@@ -2,7 +2,9 @@ defmodule App.Mailer.PhotoAskMailer do
   @moduledoc """
   The email that asks a member for a photo (#1030): from SAR Duty, with replies going to
   the team admin who asked, under the team's name. Its button opens Add a photo for the
-  member with no login (Web.PhotoAskLinks).
+  member with no login (Web.PhotoAskLinks). The email that asks a member for their
+  photos from an activity (#1034) is built the same way, and its button opens Add
+  photos.
   """
   import Swoosh.Email
 
@@ -30,6 +32,20 @@ defmodule App.Mailer.PhotoAskMailer do
     |> Mailer.deliver()
   end
 
+  @doc """
+  Emails `member` the ask for their photos from `activity`, which they attended
+  (#1034). The rest is as deliver/7 has it, and `url` opens Add photos for the activity
+  (Web.PhotoAskLinks.activity_url/1).
+  """
+  def deliver_activity(member, team, activity, asker, message, url) do
+    paragraphs = activity_paragraphs(member, team, activity, asker, message, url)
+
+    member
+    |> build(team, asker, activity_subject(activity), paragraphs)
+    |> Mailer.for_team(team)
+    |> Mailer.deliver()
+  end
+
   defp build(member, team, asker, subject, paragraphs) do
     new()
     |> to({member.name, member.email})
@@ -53,6 +69,30 @@ defmodule App.Mailer.PhotoAskMailer do
     %{subject: subject_line(:ask, team), html: Enum.map_join(paragraphs, "\n", &html/1)}
   end
 
+  @doc ~s(Pure. "Photos from Swiftwater training?".)
+  def activity_subject(activity), do: "Photos from #{activity.title}?"
+
+  @doc "Pure. paragraphs/7 for an ask for an activity's photos."
+  def activity_paragraphs(member, team, activity, asker, message, url) do
+    date = Service.Format.date_short(activity.started_at, team.timezone)
+
+    Enum.reject(
+      [
+        "Hi #{member.name},",
+        "You were at #{activity.title} on #{date}. #{team.name} would like your photos " <>
+          "from it. A team admin looks at them before the team sees them.",
+        said(asker, message),
+        {:button, "Add photos", url},
+        "#{team.name}, through SAR Duty"
+      ],
+      &is_nil/1
+    )
+  end
+
+  # The team admin's own words, under their name.
+  defp said(_asker, nil), do: nil
+  defp said(asker, message), do: "#{asker_name(asker)}: “#{message}”"
+
   @doc """
   Pure. The email as plain paragraphs and `{:button, label, url}`, so its text and HTML
   can't drift apart.
@@ -67,7 +107,7 @@ defmodule App.Mailer.PhotoAskMailer do
       [
         "Hi #{member.name},",
         "#{team.name} needs a new photo for your ID card. #{take_one}",
-        message && "#{asker_name(asker)}: “#{message}”",
+        said(asker, message),
         {:button, "Add a photo", url},
         "#{team.name}, through SAR Duty"
       ],
@@ -81,7 +121,7 @@ defmodule App.Mailer.PhotoAskMailer do
       [
         "Hi #{member.name},",
         "#{asker_name(asker)} checked the photo you added for your #{team.name} ID card, and needs another one.",
-        message && "#{asker_name(asker)}: “#{message}”",
+        said(asker, message),
         {:button, "Add another photo", url},
         "It takes a minute, with your phone, and needs no login.",
         "#{team.name}, through SAR Duty"

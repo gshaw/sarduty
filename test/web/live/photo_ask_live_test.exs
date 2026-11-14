@@ -196,7 +196,11 @@ defmodule Web.PhotoAskLiveTest do
       refute has_element?(lv, "#ask-left-out")
 
       assert has_element?(lv, "#ask-send", "Ask 3 members")
-      assert has_element?(lv, ~s|#ask-cancel[href="#{~p"/teams/#{ctx.team}/photos"}"]|)
+
+      assert has_element?(
+               lv,
+               ~s|#ask-cancel[href="#{~p"/teams/#{ctx.team}/photos?view=members"}"]|
+             )
     end
 
     test "one asked in the last 7 days starts unchecked, and asking them is an exception", ctx do
@@ -238,7 +242,7 @@ defmodule Web.PhotoAskLiveTest do
         lv
         |> form("#ask-form")
         |> render_submit(%{"member_ids" => [to_string(ctx.eli.id), to_string(ctx.riley.id)]})
-        |> follow_redirect(ctx.conn, ~p"/teams/#{ctx.team}/photos")
+        |> follow_redirect(ctx.conn, ~p"/teams/#{ctx.team}/photos?view=members")
 
       assert render(photos) =~ "2 members asked."
 

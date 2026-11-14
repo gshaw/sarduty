@@ -178,7 +178,7 @@ defmodule Web.MemberPhotoFormLive do
       member: member,
       members: nil,
       declined: MemberPhoto.declined_for_member(member),
-      back: PhotoCollectionLive.view_path(team, :members)
+      back: PhotoCollectionLive.view_path(team, :yours)
     )
   end
 
@@ -322,7 +322,7 @@ defmodule Web.MemberPhotoFormLive do
 
     socket
     |> put_flash(:info, "Photo added. A team admin checks it.")
-    |> push_navigate(to: PhotoCollectionLive.view_path(team, :members))
+    |> push_navigate(to: PhotoCollectionLive.view_path(team, :yours))
   end
 
   # A team admin's goes as the switch shows it: nothing waits, so nothing else is kept.
@@ -438,7 +438,7 @@ defmodule Web.MemberPhotoFormLive do
 
     ~H"""
     <.breadcrumbs :if={@own? or @members}>
-      <:item label="Photos" path={PhotoCollectionLive.view_path(@team, :members)} />
+      <:item label="Photos" path={PhotoCollectionLive.path(@team)} />
       <:item label={@page_title} />
     </.breadcrumbs>
     <.breadcrumbs :if={!@own? and !@members}>
