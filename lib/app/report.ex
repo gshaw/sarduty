@@ -45,9 +45,8 @@ defmodule App.Report do
 
   defp run_in(context, text, given) do
     with {:ok, query} <- parse(text, context),
-         :ok <- check_page(query, context, given) do
-      picks = Picks.resolve(query, given, context.today)
-
+         :ok <- check_page(query, context, given),
+         {:ok, picks} <- resolve(query, given, context) do
       with {:ok, plan} <- query |> Picks.plain(picks) |> Compiler.compile(context, picks.given),
            :ok <- Chart.check(query.chart, plan.columns) do
         Runner.run(plan, context.timezone, context.repo)
@@ -60,9 +59,8 @@ defmodule App.Report do
     context = Context.new(team, now)
 
     with {:ok, query} <- parse(text, context),
-         :ok <- check_page(query, context, given) do
-      picks = Picks.resolve(query, given, context.today)
-
+         :ok <- check_page(query, context, given),
+         {:ok, picks} <- resolve(query, given, context) do
       with {:ok, plan} <- query |> Picks.plain(picks) |> Compiler.compile(context, picks.given),
            :ok <- Chart.check(query.chart, plan.columns) do
         {:ok, plan}
@@ -78,13 +76,15 @@ defmodule App.Report do
     context = Context.new(team, now)
 
     with {:ok, query} <- parse(text, context),
-         :ok <- check_page(query, context, given) do
-      picks = Picks.resolve(query, given, context.today)
+         :ok <- check_page(query, context, given),
+         {:ok, picks} <- resolve(query, given, context),
+         do: run_ids(query, picks, context)
+  end
 
-      with {:ok, plan} <- query |> ids_plain(picks) |> Compiler.compile(context, picks.given),
-           {:ok, result} <- Runner.run(plan, team.timezone, context.repo) do
-        {:ok, Enum.map(result.rows, &hd/1)}
-      end
+  defp run_ids(query, picks, context) do
+    with {:ok, plan} <- query |> ids_plain(picks) |> Compiler.compile(context, picks.given),
+         {:ok, result} <- Runner.run(plan, context.timezone, context.repo) do
+      {:ok, Enum.map(result.rows, &hd/1)}
     end
   end
 
@@ -122,8 +122,52 @@ defmodule App.Report do
   end
 
   defp parse(text, context) do
-    with {:ok, query} <- Parser.parse(text), do: {:ok, visible(query, context)}
+    with {:ok, query} <- Parser.parse(text),
+         do: {:ok, query |> visible(context) |> by_id(context)}
   end
+
+  # A record a filter lists is picked by its id (#1106), so `activity = :activity`
+  # compares ids, as `activity.id = :activity` does, never titles, which repeat.
+  defp by_id(query, context) do
+    ids =
+      for %{name: name, each: %{expr: expr}} <- query.filters,
+          path = Compiler.id_path(query, expr, context),
+          into: %{},
+          do: {name, {expr, path}}
+
+    if ids == %{}, do: query, else: rewrite_ids(query, ids)
+  end
+
+  defp rewrite_ids(query, ids) do
+    filters =
+      Enum.map(query.filters, fn filter ->
+        %{
+          filter
+          | options: Enum.map(filter.options, &%{&1 | where: by_id_ast(&1.where, ids)}),
+            each: filter.each && %{filter.each | where: by_id_ast(filter.each.where, ids)}
+        }
+      end)
+
+    %{query | where: by_id_ast(query.where, ids), filters: filters}
+  end
+
+  defp by_id_ast({:op, op, field, {:value, name, _} = value, line}, ids) when op in [:eq, :ne],
+    do: {:op, op, id_field(field, ids[name]), value, line}
+
+  defp by_id_ast({:op, op, {:value, name, _} = value, field, line}, ids) when op in [:eq, :ne],
+    do: {:op, op, value, id_field(field, ids[name]), line}
+
+  defp by_id_ast(ast, ids) when is_tuple(ast),
+    do: ast |> Tuple.to_list() |> Enum.map(&by_id_ast(&1, ids)) |> List.to_tuple()
+
+  defp by_id_ast(list, ids) when is_list(list), do: Enum.map(list, &by_id_ast(&1, ids))
+  defp by_id_ast(other, _ids), do: other
+
+  defp id_field(field, {expr, path}) do
+    if Query.same?(field, expr), do: {:field, path, [], Query.line(field)}, else: field
+  end
+
+  defp id_field(field, nil), do: field
 
   # The page without the options, sorts, and search fields that read a field the team may
   # not read, and a filter left with no choices.
@@ -237,8 +281,12 @@ defmodule App.Report do
   end
 
   defp controls(view, query, picks, menus, starts, context) do
+    activities = activity_menus(query, context)
+
     filters =
-      Enum.flat_map(query.filters, &filter_menu(&1, picks, menus, view.result, starts, context))
+      query.filters
+      |> Enum.flat_map(&filter_menu(&1, picks, menus, view.result, starts, context))
+      |> Enum.map(&Map.put(&1, :combobox, &1.name in activities))
 
     defaults = query |> defaults(filters) |> Map.put("sort", starts.sort)
 
@@ -385,6 +433,15 @@ defmodule App.Report do
     end)
   end
 
+  # A menu of activities runs long, 414 incidents on one team, so it's one to type into.
+  defp activity_menus(query, context),
+    do:
+      for(
+        %{name: name, each: %{expr: expr}} <- query.filters,
+        Compiler.id_path(query, expr, context),
+        do: name
+      )
+
   defp filter_menu(%{kind: :switch}, _picks, _menus, _result, _starts, _context), do: []
 
   defp filter_menu(filter, picks, menus, result, starts, context) do
@@ -475,9 +532,22 @@ defmodule App.Report do
   # Each filter's `each` values, read once per page, and the menus of the values that
   # filters without choices of their own name.
   defp menus(query, context) do
-    query.filters
-    |> Enum.filter(& &1.each)
-    |> Enum.reduce_while({:ok, value_menus(query, context)}, fn filter, {:ok, acc} ->
+    filters = Enum.filter(query.filters, & &1.each)
+    each_menus(query, filters, value_menus(query, context), context)
+  end
+
+  # A required menu with nothing picked, or a pick it no longer has, starts on its first
+  # choice, as its page does, so a run without the page, such as Download CSV, reads the
+  # same rows.
+  defp resolve(query, given, context) do
+    filters = Enum.filter(query.filters, &(&1.required and &1.each != nil and &1.options == []))
+
+    with {:ok, menus} <- each_menus(query, filters, %{}, context),
+         do: {:ok, Picks.resolve(query, given, context.today, menus)}
+  end
+
+  defp each_menus(query, filters, menus, context) do
+    Enum.reduce_while(filters, {:ok, menus}, fn filter, {:ok, acc} ->
       case each_menu(query, filter, context) do
         {:ok, menu} -> {:cont, {:ok, Map.put(acc, filter.name, menu)}}
         {:error, error} -> {:halt, {:error, Error.in_part(error, "filter #{filter.name}")}}
@@ -530,7 +600,6 @@ defmodule App.Report do
          do: {:ok, each_choices(values, type, context)}
   end
 
-  # Activities newest first, each with its day, as one title can start many times.
   defp record_choices(records, :activity, context),
     do:
       records
@@ -538,12 +607,6 @@ defmodule App.Report do
       |> Enum.map(fn {id, text, started} ->
         {"#{text} · #{Service.Format.date_short(started, context.timezone)}", to_string(id)}
       end)
-
-  defp record_choices(records, _kind, _context),
-    do:
-      records
-      |> Enum.sort_by(fn {_id, text, _started} -> String.downcase(text) end)
-      |> Enum.map(fn {id, text, _started} -> {text, to_string(id)} end)
 
   defp each_choices(values, :year, context),
     do:

@@ -70,8 +70,6 @@ defmodule App.Report.Picks do
     end
   end
 
-  # A required filter with nothing picked starts on its first option, or its menu's
-  # first choice, such as the newest activity. With neither, the value's own default.
   defp first(%{options: [option | _]}, _menus), do: {:option, option}
 
   defp first(filter, menus) do

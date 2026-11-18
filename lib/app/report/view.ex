@@ -8,8 +8,9 @@ defmodule App.Report.View do
   - `search?`: whether it has a search box, and `q` what it searches for
   - `switch`: nil, or `%{name, label, picked, tiles}`, each tile `%{value, label, count}`
     with All first unless it's `required`
-  - `filters`: `%{name, label, picked, default, more, options}`, `options` as
-    `[{label, value}]` with All first unless it's `required`
+  - `filters`: `%{name, label, picked, default, more, options, combobox}`, `options` as
+    `[{label, value}]` with All first unless it's `required`, and `combobox` true for a
+    menu of activities
   - `sorts`: by column index, the header's `[{arrow, sort}]`, the first what a click on it
     picks; `sort` is the rows' sort
   - `values`: the query's other `:name` values (App.Report.Value), each a menu of its own

@@ -56,8 +56,8 @@ defmodule App.Report.Runner do
   end
 
   @doc """
-  The records an each's SQL gives (App.Report.Compiler.values/3): each one's id, its
-  text, and an activity's start or nil, with no blank text.
+  The activities an each's SQL gives (App.Report.Compiler.values/4): each one's id, its
+  title, and its start, with no blank title.
   """
   def records({sql, params}, repo) do
     case query(repo, sql, params) do

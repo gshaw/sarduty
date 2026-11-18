@@ -243,7 +243,7 @@ defmodule Web.Components.ReportPage do
 
   # A combobox's empty choice is All, so its options leave All out.
   defp menu(filter, combobox) do
-    if filter.name in combobox,
+    if filter.name in combobox or Map.get(filter, :combobox, false),
       do:
         Map.merge(filter, %{type: "combobox", options: List.keydelete(filter.options, "all", 1)}),
       else: Map.put(filter, :type, "select")
