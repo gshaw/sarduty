@@ -441,14 +441,14 @@ defmodule Web.Components.TravelTab do
       travel.not_set
       |> Enum.uniq_by(& &1.member.id)
       |> length()
-      |> Format.count(one: "1 member has no travel set", many: "%d members have no travel set")
+      |> Format.count(one: "1 member has travel to set", many: "%d members have travel to set")
 
     fix =
       if locked?,
         do: "To set it, " <> lower_first(D4H.unpublish_text(team)),
         else: "Set it before you publish."
 
-    "#{who}, so forms and reports count 0 km for them. #{fix}"
+    "#{who}. Forms and reports count #{Format.km(0)} for each row not set. #{fix}"
   end
 
   defp lower_first(<<first::utf8, rest::binary>>), do: String.downcase(<<first::utf8>>) <> rest

@@ -209,18 +209,24 @@ defmodule Web.ActivityTravelLiveTest do
     end
 
     test "rows not set show no km, under a warning that they count 0 km", ctx do
+      ann_row_2 = attendance_fixture(ctx.activity, ctx.ann)
       lv = open(ctx)
       assert has_element?(lv, "#travel-not-set #travel-row-#{ctx.ann_row.id}")
       refute has_element?(lv, "#travel-set")
       refute lv |> element("#travel-row-#{ctx.ann_row.id}") |> render() =~ ~r/\d km/
 
       assert lv |> element("#travel-not-set-warning") |> render() =~
-               "2 members have no travel set, so forms and reports count 0 km for them. Set it before you publish."
+               "2 members have travel to set. Forms and reports count 0 km for each row not set. Set it before you publish."
 
       set(lv, [ctx.ann_row], "icp")
 
       assert lv |> element("#travel-not-set-warning") |> render() =~
-               "1 member has no travel set, so forms and reports count 0 km for them."
+               "2 members have travel to set."
+
+      set(lv, [ann_row_2], "icp")
+
+      assert lv |> element("#travel-not-set-warning") |> render() =~
+               "1 member has travel to set. Forms and reports count 0 km for each row not set."
 
       set(lv, [ctx.bob_row], "passenger")
       refute has_element?(lv, "#travel-not-set-warning")
@@ -392,7 +398,7 @@ defmodule Web.ActivityTravelLiveTest do
       refute has_element?(lv, "#travel-locked")
 
       assert lv |> element("#travel-not-set-warning") |> render() =~
-               "2 members have no travel set, so forms and reports count 0 km for them. To set it, unpublish it with Change activity first."
+               "2 members have travel to set. Forms and reports count 0 km for each row not set. To set it, unpublish it with Change activity first."
     end
 
     test "a published activity with every row set keeps the plain hint", ctx do
