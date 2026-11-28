@@ -104,7 +104,6 @@ defmodule Web.ActivityTravelLiveTest do
     lv
   end
 
-  # A row's Change dialog, as rendered.
   defp change_dialog(lv, row) do
     lv |> element("#travel-change-#{row.id}") |> render_click()
     lv |> element("#travel-edit-dialog-#{row.id}") |> render()

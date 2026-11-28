@@ -3,8 +3,7 @@ defmodule Web.Components.TravelTab do
   An activity's Travel tab (#230), for team admins from the start: the yard to the ICP
   and back, for a team vehicle's mileage (#877), then a table of the rows
   set, with how each got there and its km, then one of the rows not set. Rows not set show
-  no km: forms and reports count 0 km for them, and a warning says so. Round trips to the
-  ICP and the yard show only in Change's dialog, where they're choices.
+  no km, since forms and reports count 0 km for them.
   Change on a row, or on the bar under the tables for every checked row, opens one
   dialog with the ways they got there: drove to the ICP or the yard at the saved round
   trip, a passenger at 0 km, Other with its km, or Not set. A row's dialog shows its km;
@@ -434,8 +433,7 @@ defmodule Web.Components.TravelTab do
 
   defp home_text(:unknown, _service), do: "Mapbox didn't answer. Reload the page to try again."
 
-  # What the rows not set cost, and what to do: set them, or unpublish first. A member
-  # with two rows counts once.
+  # A member with two rows counts once.
   defp not_set_text(travel, locked?, team) do
     who =
       travel.not_set
