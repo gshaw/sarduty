@@ -1,5 +1,4 @@
 defmodule App.Mailer.TeamAdminMailerTest do
-  # Who gets a team admin notice (#1128): team admins who have used SAR Duty.
   use App.DataCase
 
   import App.AccountsFixtures

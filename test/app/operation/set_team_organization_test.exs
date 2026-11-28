@@ -50,8 +50,7 @@ defmodule App.Operation.SetTeamOrganizationTest do
     assert event.user_id == admin.id
     assert event.data["organization_id"] == organization.id
 
-    # One email per team admin who uses SAR Duty: the two D4H rows share an email, and
-    # never@example.com has not logged in.
+    # One email per team admin: the two D4H rows share an email.
     for to <- ["office@example.com", "owner@example.com"] do
       assert_received {:email,
                        %{to: [{"", ^to}], subject: "Coast Range SAR is now in WSARA"} = email}

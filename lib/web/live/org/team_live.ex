@@ -5,6 +5,7 @@ defmodule Web.Org.TeamLive do
   import Web.Components.TeamRefresh
 
   alias App.Adapter.D4H
+  alias App.Mailer.TeamAdminMailer
   alias App.Model.Activity
   alias App.Model.Team
   alias App.Operation.SetTeamIdCards
@@ -40,6 +41,7 @@ defmodule Web.Org.TeamLive do
       now: now,
       members: [team] |> TeamSummary.member_counts(now) |> Map.get(team.id, 0),
       last_seen: TeamSummary.last_seen([team], now)[team.id],
+      recipients: TeamAdminMailer.recipients(team, now),
       hours_tags: hours_tags(team),
       cards: Map.get(TeamSummary.card_counts(), team.id, 0),
       untagged: TeamDashboardViewData.untagged_rows(team, now),
@@ -137,8 +139,7 @@ defmodule Web.Org.TeamLive do
           </p>
           <p>
             Members carry them in Apple Wallet or Google Wallet. Turning them off cancels every
-            card, and turning them back on does not bring those back. Its team admins get an
-            email either way.
+            card, and turning them back on does not bring those back.
           </p>
           <.button
             :if={!@team.id_cards_enabled}
@@ -147,6 +148,7 @@ defmodule Web.Org.TeamLive do
             type="button"
             phx-click="id_cards"
             phx-value-enabled="true"
+            {Web.TeamSwitchConfirm.id_cards_on(@team, @recipients, @current_user.is_admin)}
           >
             Turn on ID cards
           </.button>
@@ -158,7 +160,12 @@ defmodule Web.Org.TeamLive do
             variant={:danger}
             phx-click="id_cards"
             phx-value-enabled="false"
-            {Web.TeamSwitchConfirm.id_cards_off(@team, @cards)}
+            {Web.TeamSwitchConfirm.id_cards_off(
+              @team,
+              @cards,
+              @recipients,
+              @current_user.is_admin
+            )}
           >
             Turn off ID cards
           </.button>
@@ -168,8 +175,7 @@ defmodule Web.Org.TeamLive do
           <h2 class="heading">Remove from {@current_organization.short_name}</h2>
           <p>
             Its ID cards stop naming {@current_organization.name}, and its tax credit letters go
-            back to its own hours tags. Its ID cards stay on or off. Its team admins get an
-            email.
+            back to its own hours tags. Its ID cards stay on or off.
           </p>
           <.button
             id="remove-team"
@@ -177,7 +183,7 @@ defmodule Web.Org.TeamLive do
             type="button"
             variant={:danger}
             phx-click="remove"
-            data-confirm={"Remove #{@team.name} from #{@current_organization.short_name}? Its team admins get an email."}
+            {Web.TeamSwitchConfirm.remove_team(@team, @current_organization, @recipients, true)}
           >
             Remove team
           </.button>
@@ -188,9 +194,10 @@ defmodule Web.Org.TeamLive do
   end
 
   def handle_event("id_cards", %{"enabled" => enabled}, socket) do
-    %{team: team, current_user: user} = socket.assigns
+    %{team: team, current_user: user, recipients: recipients} = socket.assigns
+    emails = Enum.map(recipients, & &1.email)
 
-    case SetTeamIdCards.call(team, enabled == "true", user) do
+    case SetTeamIdCards.call(team, enabled == "true", user, emails) do
       {:ok, team} ->
         message =
           if team.id_cards_enabled,
@@ -206,8 +213,9 @@ defmodule Web.Org.TeamLive do
 
   def handle_event("remove", _params, socket) do
     %{team: team, current_organization: organization, current_user: user} = socket.assigns
+    emails = Enum.map(socket.assigns.recipients, & &1.email)
 
-    case SetTeamOrganization.call(team, nil, user) do
+    case SetTeamOrganization.call(team, nil, user, emails) do
       {:ok, team} ->
         socket =
           socket

@@ -1,6 +1,4 @@
 defmodule Web.TeamSwitchConfirmTest do
-  # The confirms before a team admin notice (#1128), with 0, 1, 3, and 4 recipients, and
-  # turning off ID cards at 2, 6, and 12 (/styles/confirm-dialog#many).
   use ExUnit.Case, async: true
 
   alias App.Model.Organization

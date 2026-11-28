@@ -38,6 +38,8 @@ defmodule Web.Org.OrgPagesTest do
     }
   end
 
+  @seen ~U[2026-11-01 12:00:00Z]
+
   defp events(kind), do: Event |> where([e], e.kind == ^kind) |> Repo.all()
 
   defp sar_duty_admin do
@@ -342,6 +344,7 @@ defmodule Web.Org.OrgPagesTest do
   describe "ID cards on a team's page" do
     test "an organization admin turns them off, and its team admins get an email",
          %{conn: conn, dana: dana, coast: coast} do
+      dana |> Ecto.Changeset.change(last_seen_at: @seen) |> Repo.update!()
       coast |> member_fixture() |> member_card_fixture()
       {:ok, lv, _html} = conn |> log_in_user(dana) |> live(~p"/orgs/wsara/teams/#{coast}")
 
@@ -355,6 +358,76 @@ defmodule Web.Org.OrgPagesTest do
       lv |> element("#id-cards-on") |> render_click()
       assert Repo.reload!(coast).id_cards_enabled
     end
+
+    test "a SAR Duty admin's confirms name who gets the email (#1128)",
+         %{conn: conn, coast: coast} do
+      seen_admins(coast)
+      for _n <- 1..25, do: coast |> member_fixture() |> member_card_fixture()
+      admin = sar_duty_admin()
+      {:ok, lv, _html} = conn |> log_in_user(admin) |> live(~p"/orgs/wsara/teams/#{coast}")
+
+      off = attributes(lv, "#id-cards-off")
+
+      assert off["data-confirm"] ==
+               "Turn off ID cards for Coast Range SAR? This cancels its 25 ID cards. Emails Alex Chen and Avery Chen, its team admins who use SAR Duty."
+
+      assert off["data-confirm-check"] == "I understand 25 ID cards stop working."
+
+      assert attributes(lv, "#remove-team")["data-confirm"] ==
+               "Remove Coast Range SAR from WSARA? Emails Alex Chen and Avery Chen, its team admins who use SAR Duty."
+
+      # Sam logs in while the dialog is open: the confirm didn't name them, so no email.
+      User
+      |> Repo.get_by!(email: "sam@example.com")
+      |> Ecto.Changeset.change(last_seen_at: @seen)
+      |> Repo.update!()
+
+      lv |> element("#id-cards-off") |> render_click()
+
+      assert_received {:email, %{to: [{"", "alex@example.com"}]}}
+      assert_received {:email, %{to: [{"", "avery@example.com"}]}}
+      refute_received {:email, _email}
+
+      assert attributes(lv, "#id-cards-on")["data-confirm"] ==
+               "Turn on ID cards for Coast Range SAR? Members add their card from Your membership. Emails Alex Chen, Avery Chen, and Sam Lee, its team admins who use SAR Duty."
+    end
+
+    test "an organization admin's confirms count, and the page names nobody",
+         %{conn: conn, dana: dana, coast: coast} do
+      seen_admins(coast)
+      {:ok, lv, html} = conn |> log_in_user(dana) |> live(~p"/orgs/wsara/teams/#{coast}")
+
+      assert attributes(lv, "#id-cards-off")["data-confirm"] ==
+               "Turn off ID cards for Coast Range SAR? This cancels its 0 ID cards. Emails 2 team admins who use SAR Duty."
+
+      lv |> element("#id-cards-off") |> render_click()
+
+      assert attributes(lv, "#id-cards-on")["data-confirm"] =~
+               "Emails 2 team admins who use SAR Duty."
+
+      for text <- ["Alex Chen", "Avery Chen", "alex@example.com", "avery@example.com"] do
+        refute html =~ text
+        refute render(lv) =~ text
+      end
+    end
+  end
+
+  defp seen_admins(team) do
+    for {name, email, seen} <- [
+          {"Alex Chen", "alex@example.com", @seen},
+          {"Avery Chen", "avery@example.com", @seen},
+          {"Sam Lee", "sam@example.com", nil}
+        ] do
+      manager_fixture(team, %{name: name, email: email})
+      user_fixture(%{email: email, last_seen_at: seen})
+    end
+  end
+
+  defp attributes(lv, selector) do
+    [{_tag, attributes, _children}] =
+      lv |> element(selector) |> render() |> Floki.parse_fragment!()
+
+    Map.new(attributes)
   end
 
   describe "the Teams stat switch" do
@@ -412,8 +485,84 @@ defmodule Web.Org.OrgPagesTest do
       refute html =~ "Coast Range SAR"
 
       lv |> form("#add-team-form", team: %{team_id: free.id}) |> render_submit()
+      lv |> element("#add-team-dialog") |> render_hook("add_confirmed", %{})
       assert_redirect(lv, ~p"/orgs/wsara/teams/#{free}")
       assert Repo.reload!(free).organization_id == organization.id
+    end
+
+    test "asks first, saying nobody gets an email when no team admin has logged in (#1128)",
+         %{conn: conn, organization: organization} do
+      free = team_fixture(%{name: "Ridge SAR"})
+      manager_fixture(free, %{email: "ridge@example.com"})
+      user = user_fixture(%{email: "ridge@example.com"})
+      {:ok, lv, _html} = conn |> log_in_user(sar_duty_admin()) |> live(~p"/orgs/wsara/teams/new")
+      refute has_element?(lv, "#add-team-changes", "email")
+
+      lv |> form("#add-team-form", team: %{team_id: free.id}) |> render_submit()
+
+      assert has_element?(lv, "#add-team-dialog-question", "Add Ridge SAR to WSARA?")
+
+      assert has_element?(
+               lv,
+               "#add-team-dialog",
+               "Its ID cards name Western SAR Association. Nobody gets an email: none of its team admins has logged in to SAR Duty yet."
+             )
+
+      assert Repo.reload!(free).organization_id == nil
+
+      lv |> element("#add-team-dialog") |> render_hook("add_cancelled", %{})
+      refute has_element?(lv, "#add-team-dialog")
+      assert Repo.reload!(free).organization_id == nil
+
+      lv |> form("#add-team-form", team: %{team_id: free.id}) |> render_submit()
+      # They log in while it's open; the dialog said nobody, so nobody gets one.
+      user |> Ecto.Changeset.change(last_seen_at: @seen) |> Repo.update!()
+      lv |> element("#add-team-dialog") |> render_hook("add_confirmed", %{})
+
+      assert_redirect(lv, ~p"/orgs/wsara/teams/#{free}")
+      assert Repo.reload!(free).organization_id == organization.id
+      refute_received {:email, _email}
+    end
+
+    test "a clashing organization tag saved before Add team shows the error, not the dialog",
+         %{conn: conn, organization: organization} do
+      free =
+        %{name: "Ridge SAR"}
+        |> team_fixture()
+        |> Ecto.Changeset.change(secondary_hours_tag: "WSARA")
+        |> Repo.update!()
+
+      {:ok, lv, _html} = conn |> log_in_user(sar_duty_admin()) |> live(~p"/orgs/wsara/teams/new")
+
+      organization |> Ecto.Changeset.change(primary_hours_tag: "WSARA") |> Repo.update!()
+      html = lv |> form("#add-team-form", team: %{team_id: free.id}) |> render_submit()
+
+      assert html =~ "Ridge SAR&#39;s own tag for secondary hours repeats one of WSARA&#39;s."
+      refute has_element?(lv, "#add-team-dialog")
+    end
+
+    test "a clashing hours tag saved while it asks adds nothing", %{
+      conn: conn,
+      organization: organization
+    } do
+      organization |> Ecto.Changeset.change(primary_hours_tag: "WSARA") |> Repo.update!()
+      free = team_fixture(%{name: "Ridge SAR"})
+      {:ok, lv, _html} = conn |> log_in_user(sar_duty_admin()) |> live(~p"/orgs/wsara/teams/new")
+
+      lv |> form("#add-team-form", team: %{team_id: free.id}) |> render_submit()
+
+      assert has_element?(
+               lv,
+               "#add-team-dialog",
+               "its tax credit letters count WSARA's hours tags"
+             )
+
+      free |> Ecto.Changeset.change(secondary_hours_tag: "WSARA") |> Repo.update!()
+      html = lv |> element("#add-team-dialog") |> render_hook("add_confirmed", %{})
+
+      assert html =~ "Ridge SAR&#39;s own tag for secondary hours repeats one of WSARA&#39;s."
+      refute has_element?(lv, "#add-team-dialog")
+      assert Repo.reload!(free).organization_id == nil
     end
 
     test "a crafted id for a team in another organization is refused", %{conn: conn} do

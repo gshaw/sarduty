@@ -36,7 +36,8 @@ defmodule Web.SlowButtonTest do
   # Slow events a confirm dialog sends as it closes (AskDialog), where its own action
   # button, not a LiveView one, is what the person pressed.
   @dialog_events %{
-    {Web.Components.TravelTab, "save_travel"} => "Change's travel dialog"
+    {Web.Components.TravelTab, "save_travel"} => "Change's travel dialog",
+    {Web.Org.TeamNewLive, "add_confirmed"} => "Add a team's confirm"
   }
 
   # Slow events sent by something other than a button in the same file.

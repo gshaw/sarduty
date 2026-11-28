@@ -12,7 +12,6 @@ defmodule Web.TeamSwitchConfirm do
   alias Service.Format
   alias Web.Components.Messages
 
-  @doc "Who gets the email, the last line of each confirm."
   def recipients_line([], _names?),
     do: "Nobody gets an email: none of its team admins has logged in to SAR Duty yet."
 
@@ -31,7 +30,6 @@ defmodule Web.TeamSwitchConfirm do
     end
   end
 
-  @doc "Turn on ID cards."
   def id_cards_on(team, recipients, names?) do
     %{
       "data-confirm" =>
@@ -53,7 +51,6 @@ defmodule Web.TeamSwitchConfirm do
     )
   end
 
-  @doc "Remove the team from its organization."
   def remove_team(team, organization, recipients, names?) do
     %{
       "data-confirm" =>

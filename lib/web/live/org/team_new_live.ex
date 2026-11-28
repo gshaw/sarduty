@@ -3,20 +3,23 @@ defmodule Web.Org.TeamNewLive do
 
   import Ecto.Query
 
+  alias App.Mailer.TeamAdminMailer
   alias App.Model.Activity
+  alias App.Model.Organization
   alias App.Model.Team
   alias App.Operation.SetTeamOrganization
   alias App.Repo
 
   # Add a team to the organization (#512), for SAR Duty admins only: it is when they
   # check a team is real. Only teams in no organization are offered, and the team is
-  # looked up again among them on save, never taken from the client.
+  # looked up again among them on save, never taken from the client. Confirming emails
+  # only those its dialog counted (#1128), so nobody it left out gets one.
   def mount(_params, _session, socket) do
     unless socket.assigns.current_user.is_admin, do: raise(Web.Status.NotFound)
 
     socket =
       socket
-      |> assign(page_title: "Add a team", teams: addable_teams())
+      |> assign(page_title: "Add a team", teams: addable_teams(), pending: nil)
       |> assign_form(%{}, [])
 
     {:ok, socket}
@@ -63,17 +66,27 @@ defmodule Web.Org.TeamNewLive do
             {@current_organization.short_name}'s organization admins can turn its ID cards on or
             off, and see its totals, never its members.
           </li>
-          <li>Its team admins get an email.</li>
         </ul>
 
         <.form_actions>
-          <.button variant={:success} phx-disable-with="Adding…">Add team</.button>
+          <.button variant={:success}>Add team</.button>
           <.button id="add-team-cancel" navigate={~p"/orgs/#{@current_organization}"}>
             Cancel
           </.button>
         </.form_actions>
       </.form>
     </div>
+
+    <.confirm_dialog
+      :if={@pending}
+      id="add-team-dialog"
+      phx-hook="AskDialog"
+      data-confirm-event="add_confirmed"
+      data-cancel-event="add_cancelled"
+      question={@pending.question}
+      body={@pending.body}
+      action="Add team"
+    />
     """
   end
 
@@ -88,13 +101,49 @@ defmodule Web.Org.TeamNewLive do
   end
 
   def handle_event("add", %{"team" => %{"team_id" => team_id}}, socket) do
-    %{current_organization: organization, current_user: user} = socket.assigns
-    team = Enum.find(addable_teams(), &(Integer.to_string(&1.id) == team_id))
+    organization = Repo.get!(Organization, socket.assigns.current_organization.id)
+    team = find_addable(team_id)
+
+    clash = team && SetTeamOrganization.hours_tag_clash(team, organization)
+
+    cond do
+      is_nil(team) ->
+        {:noreply, not_listed(socket, team_id)}
+
+      clash ->
+        {:noreply, assign_form(socket, %{"team_id" => team_id}, team_id: {clash, []})}
+
+      true ->
+        recipients = TeamAdminMailer.recipients(team, DateTime.utc_now())
+        {question, body} = Web.TeamSwitchConfirm.add_team(team, organization, recipients, true)
+
+        pending = %{
+          team_id: team.id,
+          emails: Enum.map(recipients, & &1.email),
+          question: question,
+          body: body
+        }
+
+        {:noreply, socket |> assign(pending: pending) |> assign_form(%{"team_id" => team_id}, [])}
+    end
+  end
+
+  def handle_event("add_cancelled", _params, socket), do: {:noreply, assign(socket, pending: nil)}
+
+  def handle_event("add_confirmed", _params, %{assigns: %{pending: nil}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("add_confirmed", _params, socket) do
+    %{current_organization: organization, current_user: user, pending: pending} = socket.assigns
+    team_id = Integer.to_string(pending.team_id)
+    socket = assign(socket, pending: nil)
+    organization = Repo.get!(Organization, organization.id)
 
     result =
-      if team,
-        do: SetTeamOrganization.call(team, organization, user),
-        else: {:error, :not_listed}
+      case find_addable(team_id) do
+        nil -> {:error, :not_listed}
+        team -> SetTeamOrganization.call(team, organization, user, pending.emails)
+      end
 
     case result do
       {:ok, team} ->
@@ -109,12 +158,16 @@ defmodule Web.Org.TeamNewLive do
         {:noreply, assign_form(socket, %{"team_id" => team_id}, team_id: {text, []})}
 
       {:error, _reason} ->
-        {:noreply,
-         socket
-         |> assign(teams: addable_teams())
-         |> assign_form(%{"team_id" => team_id},
-           team_id: {"Select a team in no organization.", []}
-         )}
+        {:noreply, not_listed(socket, team_id)}
     end
+  end
+
+  defp find_addable(team_id),
+    do: Enum.find(addable_teams(), &(Integer.to_string(&1.id) == team_id))
+
+  defp not_listed(socket, team_id) do
+    socket
+    |> assign(teams: addable_teams())
+    |> assign_form(%{"team_id" => team_id}, team_id: {"Select a team in no organization.", []})
   end
 end
