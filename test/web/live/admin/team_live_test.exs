@@ -3,6 +3,7 @@ defmodule Web.Admin.TeamLiveTest do
 
   import App.AccountsFixtures
   import App.DataFixtures
+  import Ecto.Query, only: [where: 2]
   import Phoenix.LiveViewTest
 
   alias App.Adapter.D4H
@@ -57,20 +58,23 @@ defmodule Web.Admin.TeamLiveTest do
   end
 
   test "Turn off and Turn on ID cards say who gets the email, and email them (#1128)",
-       %{conn: conn, team: team} do
+       %{conn: conn, admin: admin, team: team} do
     manager_fixture(team, %{name: "Alex Chen", email: "alex@example.com"})
     user_fixture(%{email: "alex@example.com", last_seen_at: ~U[2026-11-01 12:00:00Z]})
+    App.Model.Member |> where(email: ^admin.email) |> Repo.update_all(set: [name: "Zoe Admin"])
     {:ok, lv, _html} = live(conn, ~p"/admin/teams/#{team.id}")
 
     assert confirm(lv, "#id-cards-off") ==
-             "Turn off ID cards for Coast Range SAR? This cancels its 0 ID cards. Emails Alex Chen, its team admin who uses SAR Duty."
+             "Turn off ID cards for Coast Range SAR? This cancels its 0 ID cards. Emails Alex Chen and Zoe Admin, its team admins who use SAR Duty."
 
     lv |> element("#id-cards-off") |> render_click()
     assert_received {:email, %{to: [{"", "alex@example.com"}], subject: "ID cards are off" <> _}}
+    assert_received {:email, %{to: [{"", email}], subject: "ID cards are off" <> _}}
+    assert email == admin.email
     refute_received {:email, _email}
 
     assert confirm(lv, "#id-cards-on") ==
-             "Turn on ID cards for Coast Range SAR? Members add their card from Your membership. Emails Alex Chen, its team admin who uses SAR Duty."
+             "Turn on ID cards for Coast Range SAR? Members add their card from Your membership. Emails Alex Chen and Zoe Admin, its team admins who use SAR Duty."
   end
 
   defp confirm(lv, selector) do

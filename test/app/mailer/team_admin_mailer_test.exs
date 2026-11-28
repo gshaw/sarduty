@@ -47,6 +47,21 @@ defmodule App.Mailer.TeamAdminMailerTest do
            ]
   end
 
+  test "a SAR Duty admin who is a team admin counts, though their visits are never stamped" do
+    team = team_fixture()
+    manager_fixture(team, %{name: "Kim Owner", email: "kim@example.com"})
+
+    kim = user_fixture(%{email: "Kim@example.com"})
+    kim |> Ecto.Changeset.change(is_admin: true) |> Repo.update!()
+
+    manager_fixture(team, %{name: "Lee Owner", email: "lee@example.com"})
+    user_fixture(%{email: "lee@example.com"})
+
+    assert TeamAdminMailer.recipients(team, DateTime.utc_now()) == [
+             %{name: "Kim Owner", email: "kim@example.com"}
+           ]
+  end
+
   test "sends only to the confirmed emails still on the list" do
     team = team_fixture(%{name: "Coast Range SAR"})
     manager_fixture(team, %{email: "seen@example.com"})

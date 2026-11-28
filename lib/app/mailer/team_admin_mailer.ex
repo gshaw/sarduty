@@ -6,13 +6,16 @@ defmodule App.Mailer.TeamAdminMailer do
   page's confirm counted, and sends only to those still recipients (#1128), so nobody the
   confirm left out gets one. Replies reach SAR Duty at support@sarduty.com.
   """
+  import Ecto.Query, only: [where: 3, select: 3]
   import Swoosh.Email
 
+  alias App.Accounts.User
   alias App.Mailer
   alias App.Model.Activity
   alias App.Model.Member
   alias App.Model.Organization
   alias App.Model.Team
+  alias App.Repo
   alias App.ViewData.TeamSummary
 
   @doc "The team is now in the organization."
@@ -124,7 +127,8 @@ defmodule App.Mailer.TeamAdminMailer do
   @doc """
   Who gets these (#1128), and who a confirm before them names: the team's team admins
   (`TeamSummary.team_admin_rows/2`) whose login has opened a team page as one
-  (`users.last_seen_at`), one per lowercase email, A to Z by name. `[%{name:, email:}]`.
+  (`users.last_seen_at`) or is a SAR Duty admin, whose visits are never stamped, one per
+  lowercase email, A to Z by name. `[%{name:, email:}]`.
   The name is the team's D4H Owner or Editor with that email, the first A to Z; for a
   login grant alone, its member's name, else the email.
   """
@@ -133,7 +137,7 @@ defmodule App.Mailer.TeamAdminMailer do
 
     team
     |> TeamSummary.team_admin_rows(now)
-    |> Enum.filter(& &1.last_seen_at)
+    |> uses_sar_duty()
     |> Enum.map(&%{email: &1.email, name: names[&1.email] || grant_name(team, &1.email, now)})
     |> Enum.sort_by(&{String.downcase(&1.name), &1.email})
   end
@@ -145,6 +149,18 @@ defmodule App.Mailer.TeamAdminMailer do
     |> Enum.reject(&is_nil(&1.email))
     |> Enum.sort_by(&String.downcase(&1.name), :desc)
     |> Map.new(&{&1.email |> String.trim() |> String.downcase(), &1.name})
+  end
+
+  defp uses_sar_duty(rows) do
+    emails = Enum.map(rows, & &1.email)
+
+    admins =
+      User
+      |> where([u], u.is_admin and fragment("lower(?)", u.email) in ^emails)
+      |> select([u], fragment("lower(?)", u.email))
+      |> Repo.all()
+
+    Enum.filter(rows, &(&1.last_seen_at || &1.email in admins))
   end
 
   defp grant_name(team, email, now) do
