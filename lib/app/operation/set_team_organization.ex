@@ -8,7 +8,9 @@ defmodule App.Operation.SetTeamOrganization do
   one: the update matches `organization_id IS NULL`, so two adds can't race. A team whose
   own hours tags would repeat the organization's is refused. Either way the team's
   passes are rebuilt, since the back of the pass names the organization, an event
-  records it, and its team admins get an email. Its ID cards stay on or off as they are.
+  records it, and its team admins get an email: `emails` are the ones the page's confirm
+  counted, from TeamAdminMailer.recipients/2, and the mailer sends only to those still
+  on that list (#1128). Its ID cards stay on or off as they are.
   """
 
   import Ecto.Query
@@ -27,33 +29,38 @@ defmodule App.Operation.SetTeamOrganization do
   `:taken` when the team is in an organization already, `:not_in_organization` when it
   is not in the one it is removed from, or `{:hours_tag, text}` when the tags clash.
   """
-  def call(team, organization, user, now \\ DateTime.utc_now())
+  def call(team, organization, user, emails, now \\ DateTime.utc_now())
 
-  def call(%Team{}, _organization, %User{is_admin: false}, _now), do: {:error, :forbidden}
+  def call(%Team{}, _organization, %User{is_admin: false}, _emails, _now),
+    do: {:error, :forbidden}
 
-  def call(%Team{} = team, %Organization{} = organization, %User{} = user, now) do
+  def call(%Team{} = team, %Organization{} = organization, %User{} = user, emails, now) do
     with :ok <- check_hours_tags(team, organization),
          {1, _rows} <-
            Team
            |> where([t], t.id == ^team.id and is_nil(t.organization_id))
            |> Repo.update_all(set: [organization_id: organization.id]) do
-      after_change(team, organization, :organization_team_added, user, now)
+      after_change(team, organization, :organization_team_added, user, emails, now)
     else
       {0, _rows} -> {:error, :taken}
       error -> error
     end
   end
 
-  def call(%Team{organization_id: nil}, nil, %User{}, _now), do: {:error, :not_in_organization}
+  def call(%Team{organization_id: nil}, nil, %User{}, _emails, _now),
+    do: {:error, :not_in_organization}
 
-  def call(%Team{} = team, nil, %User{} = user, now) do
+  def call(%Team{} = team, nil, %User{} = user, emails, now) do
     organization = Repo.get!(Organization, team.organization_id)
 
     case Team
          |> where([t], t.id == ^team.id and t.organization_id == ^organization.id)
          |> Repo.update_all(set: [organization_id: nil]) do
-      {1, _rows} -> after_change(team, organization, :organization_team_removed, user, now)
-      {0, _rows} -> {:error, :not_in_organization}
+      {1, _rows} ->
+        after_change(team, organization, :organization_team_removed, user, emails, now)
+
+      {0, _rows} ->
+        {:error, :not_in_organization}
     end
   end
 
@@ -80,7 +87,7 @@ defmodule App.Operation.SetTeamOrganization do
     end
   end
 
-  defp after_change(team, organization, kind, user, now) do
+  defp after_change(team, organization, kind, user, emails, now) do
     team = Team |> Repo.get!(team.id) |> Repo.preload(:organization)
 
     Event.record!(kind,
@@ -92,8 +99,11 @@ defmodule App.Operation.SetTeamOrganization do
     PushPassUpdatesWorker.enqueue(team)
 
     case kind do
-      :organization_team_added -> TeamAdminMailer.deliver_joined(team, organization, now)
-      :organization_team_removed -> TeamAdminMailer.deliver_left(team, organization, now)
+      :organization_team_added ->
+        TeamAdminMailer.deliver_joined(team, organization, emails, now)
+
+      :organization_team_removed ->
+        TeamAdminMailer.deliver_left(team, organization, emails, now)
     end
 
     {:ok, team}
