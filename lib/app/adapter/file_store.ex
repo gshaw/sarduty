@@ -23,6 +23,7 @@ defmodule App.Adapter.FileStore do
   # App.Adapter.FileStoreKeysTest checks both.
   @kinds %{
     logo: %{folder: "logo", owner: :orgs, token: false, expires: nil},
+    activity_photo: %{folder: "activity-photos", owner: :teams, token: true, expires: nil},
     form_draft: %{folder: "form-draft", owner: [:teams, :orgs], token: true, expires: nil},
     integration_test: %{folder: "integration-test", owner: :site, token: true, expires: "2d"}
   }
