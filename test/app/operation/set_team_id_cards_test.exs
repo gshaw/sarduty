@@ -4,6 +4,7 @@ defmodule App.Operation.SetTeamIdCardsTest do
   import App.AccountsFixtures
   import App.DataFixtures
 
+  alias App.Mailer.TeamAdminMailer
   alias App.Model.Event
   alias App.Model.MemberCard
   alias App.Operation.IssueEveryMemberCard
@@ -23,7 +24,7 @@ defmodule App.Operation.SetTeamIdCardsTest do
     assert IssueMemberCard.call(team, member, now) == {:error, :id_cards_off}
     assert MemberCard.find_current(team, member) == nil
 
-    {:ok, team} = SetTeamIdCards.call(team, true, admin)
+    {:ok, team} = SetTeamIdCards.call(team, true, admin, [])
     assert {:ok, %MemberCard{}} = IssueMemberCard.call(team, member, now)
     assert Event.get_last(:id_cards_turned_on).team_id == team.id
   end
@@ -33,7 +34,7 @@ defmodule App.Operation.SetTeamIdCardsTest do
     card = team |> member_fixture() |> member_card_fixture()
     other = team_fixture() |> member_fixture() |> member_card_fixture()
 
-    {:ok, team} = SetTeamIdCards.call(team, false, admin)
+    {:ok, team} = SetTeamIdCards.call(team, false, admin, [])
 
     refute team.id_cards_enabled
     # Every member gets a card goes off with it, and stays off when ID cards come back.
@@ -42,7 +43,7 @@ defmodule App.Operation.SetTeamIdCardsTest do
     refute Repo.reload!(other).revoked_at
     assert Event.get_last(:id_cards_turned_off).data["revoked"] == 1
 
-    {:ok, team} = SetTeamIdCards.call(team, true, admin)
+    {:ok, team} = SetTeamIdCards.call(team, true, admin, [])
     refute team.every_member_card
   end
 
@@ -50,7 +51,7 @@ defmodule App.Operation.SetTeamIdCardsTest do
        %{admin: admin} do
     page_team = team_fixture(%{id_cards_enabled: true})
     member = member_fixture(page_team)
-    {:ok, _team} = SetTeamIdCards.call(page_team, false, admin)
+    {:ok, _team} = SetTeamIdCards.call(page_team, false, admin, [])
 
     assert IssueEveryMemberCard.set(page_team, true, admin, DateTime.utc_now()) ==
              {:error, :id_cards_off}
@@ -69,9 +70,9 @@ defmodule App.Operation.SetTeamIdCardsTest do
     organization_admin_fixture(organization_fixture(), other_admin.email)
     team = Repo.reload!(team)
 
-    assert SetTeamIdCards.call(team, true, stranger) == {:error, :forbidden}
-    assert SetTeamIdCards.call(team, true, other_admin) == {:error, :forbidden}
-    assert {:ok, %{id_cards_enabled: true}} = SetTeamIdCards.call(team, true, dana)
+    assert SetTeamIdCards.call(team, true, stranger, []) == {:error, :forbidden}
+    assert SetTeamIdCards.call(team, true, other_admin, []) == {:error, :forbidden}
+    assert {:ok, %{id_cards_enabled: true}} = SetTeamIdCards.call(team, true, dana, [])
     assert Event.get_last(:id_cards_turned_on).user_id == dana.id
   end
 
@@ -84,24 +85,48 @@ defmodule App.Operation.SetTeamIdCardsTest do
 
     loaded |> Ecto.Changeset.change(organization_id: nil) |> Repo.update!()
 
-    assert SetTeamIdCards.call(loaded, false, dana) == {:error, :forbidden}
+    assert SetTeamIdCards.call(loaded, false, dana, []) == {:error, :forbidden}
     assert Repo.reload!(team).id_cards_enabled
   end
 
-  test "each change emails the team's team admins, naming who acted", %{admin: admin} do
+  test "each change emails the confirmed team admins who use SAR Duty, naming who acted",
+       %{admin: admin} do
     team = team_fixture(%{name: "Coast Range SAR"})
     manager_fixture(team, %{email: "owner@example.com"})
+    user_fixture(%{email: "owner@example.com", last_seen_at: ~U[2026-11-01 12:00:00Z]})
+    manager_fixture(team, %{email: "never@example.com"})
     team |> member_fixture() |> member_card_fixture()
+    emails = team |> TeamAdminMailer.recipients(DateTime.utc_now()) |> Enum.map(& &1.email)
+    assert emails == ["owner@example.com"]
 
-    {:ok, team} = SetTeamIdCards.call(team, false, admin)
+    {:ok, team} = SetTeamIdCards.call(team, false, admin, emails)
 
     assert_received {:email, %{to: [{"", "owner@example.com"}]} = email}
     assert email.subject == "ID cards are off for Coast Range SAR"
     assert email.reply_to == {"", "support@sarduty.com"}
     assert email.text_body =~ "#{admin.email} turned off ID cards for Coast Range SAR"
     assert email.text_body =~ "Its 1 card is cancelled."
+    refute_received {:email, _email}
 
-    {:ok, _team} = SetTeamIdCards.call(team, true, admin)
-    assert_received {:email, %{subject: "ID cards are on for Coast Range SAR"}}
+    {:ok, _team} = SetTeamIdCards.call(team, true, admin, emails)
+
+    assert_received {:email,
+                     %{
+                       to: [{"", "owner@example.com"}],
+                       subject: "ID cards are on for Coast Range SAR"
+                     }}
+
+    refute_received {:email, _email}
+  end
+
+  test "with nobody to email, turning on and off still happens", %{admin: admin} do
+    team = team_fixture(%{id_cards_enabled: false})
+    manager_fixture(team, %{email: "never@example.com"})
+
+    assert {:ok, team} = SetTeamIdCards.call(team, true, admin, [])
+    assert team.id_cards_enabled
+    assert {:ok, team} = SetTeamIdCards.call(team, false, admin, [])
+    refute team.id_cards_enabled
+    refute_received {:email, _email}
   end
 end

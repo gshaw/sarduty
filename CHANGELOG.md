@@ -9,6 +9,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   page has a Chores tab.
 - Filter chores by category and member, so you can accept just the chores you look
   after. Accepted and Declined also filter by period, and open on the last 12 months.
+- Emails about your team joining an organization or its ID cards go only to team
+  admins who have logged in to SAR Duty, and the person making the change sees who
+  gets one first.
 
 ## Nov 16–22
 

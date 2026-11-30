@@ -11,7 +11,9 @@ defmodule App.Operation.SetTeamIdCards do
   Turning it off cancels every live card on the team, with a job per card that tells
   phones holding one to fetch the voided pass, so turning it back on never wakes old
   cards. It also turns off the team's Every member gets a card
-  (App.Operation.IssueEveryMemberCard). Either way the team's team admins get an email.
+  (App.Operation.IssueEveryMemberCard). Either way the team's team admins get an email:
+  `emails` are the ones the page's confirm counted, from TeamAdminMailer.recipients/2,
+  and the mailer sends only to those still on that list (#1128).
   """
 
   import Ecto.Query
@@ -25,9 +27,11 @@ defmodule App.Operation.SetTeamIdCards do
   alias App.Repo
   alias App.Worker.UpdateCardWorker
 
-  def call(%Team{} = team, enabled, %User{} = user, now \\ DateTime.utc_now())
-      when is_boolean(enabled) do
-    if allowed?(team, user), do: set(team, enabled, user, now), else: {:error, :forbidden}
+  def call(%Team{} = team, enabled, %User{} = user, emails, now \\ DateTime.utc_now())
+      when is_boolean(enabled) and is_list(emails) do
+    if allowed?(team, user),
+      do: set(team, enabled, user, emails, now),
+      else: {:error, :forbidden}
   end
 
   @doc "Whether the user may turn the team's ID cards on or off."
@@ -42,7 +46,7 @@ defmodule App.Operation.SetTeamIdCards do
     OrganizationAdmin.admin_of?(organization_id, user)
   end
 
-  defp set(team, enabled, user, now) do
+  defp set(team, enabled, user, emails, now) do
     {:ok, {team, revoked}} =
       Repo.transaction(fn ->
         team = team |> Ecto.Changeset.change(changes(enabled)) |> Repo.update!()
@@ -59,7 +63,7 @@ defmodule App.Operation.SetTeamIdCards do
         {team, revoked}
       end)
 
-    TeamAdminMailer.deliver_id_cards(team, enabled, user.email, length(revoked), now)
+    TeamAdminMailer.deliver_id_cards(team, enabled, user.email, length(revoked), emails, now)
     {:ok, team}
   end
 

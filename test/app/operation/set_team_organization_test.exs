@@ -16,6 +16,10 @@ defmodule App.Operation.SetTeamOrganizationTest do
     manager_fixture(team, %{email: "owner@example.com"})
     manager_fixture(team, %{email: "Owner@example.com", d4h_permission: 1})
     TeamLoginGrant.grant!(team, "office@example.com", "office")
+    manager_fixture(team, %{email: "never@example.com"})
+
+    for email <- ["owner@example.com", "office@example.com"],
+        do: user_fixture(%{email: email, last_seen_at: ~U[2026-11-01 12:00:00Z]})
 
     organization =
       organization_fixture([], %{
@@ -27,13 +31,15 @@ defmodule App.Operation.SetTeamOrganizationTest do
     %{team: team, organization: organization, admin: user_fixture(%{is_admin: true})}
   end
 
+  @emails ["office@example.com", "owner@example.com"]
+
   defp events(kind), do: Event |> where([e], e.kind == ^kind) |> Repo.all()
 
   test "adding sets the organization, queues its passes, records it, and emails each team admin",
        %{team: team, organization: organization, admin: admin} do
     Oban.Testing.with_testing_mode(:manual, fn ->
       assert {:ok, %Team{organization_id: id}} =
-               SetTeamOrganization.call(team, organization, admin)
+               SetTeamOrganization.call(team, organization, admin, @emails)
 
       assert id == organization.id
       assert_enqueued(worker: PushPassUpdatesWorker, args: %{team_id: team.id})
@@ -62,7 +68,7 @@ defmodule App.Operation.SetTeamOrganizationTest do
   test "a team in another organization can't be added, so two adds can't race",
        %{team: team, organization: organization, admin: admin} do
     other = organization_fixture([team])
-    assert SetTeamOrganization.call(team, organization, admin) == {:error, :taken}
+    assert SetTeamOrganization.call(team, organization, admin, @emails) == {:error, :taken}
     assert Repo.reload!(team).organization_id == other.id
   end
 
@@ -70,36 +76,56 @@ defmodule App.Operation.SetTeamOrganizationTest do
        %{team: team, organization: organization, admin: admin} do
     team = team |> Ecto.Changeset.change(secondary_hours_tag: "WSARA Primary") |> Repo.update!()
 
-    assert {:error, {:hours_tag, text}} = SetTeamOrganization.call(team, organization, admin)
+    assert {:error, {:hours_tag, text}} =
+             SetTeamOrganization.call(team, organization, admin, @emails)
+
     assert text =~ "Coast Range SAR's own tag for secondary hours repeats one of WSARA's."
     assert Repo.reload!(team).organization_id == nil
   end
 
   test "removing leaves its ID cards as they are and emails its team admins",
        %{team: team, organization: organization, admin: admin} do
-    {:ok, team} = SetTeamOrganization.call(team, organization, admin)
+    {:ok, team} = SetTeamOrganization.call(team, organization, admin, @emails)
     flush_emails()
 
     Oban.Testing.with_testing_mode(:manual, fn ->
       assert {:ok, %Team{organization_id: nil, id_cards_enabled: true}} =
-               SetTeamOrganization.call(team, nil, admin)
+               SetTeamOrganization.call(team, nil, admin, @emails)
 
       assert_enqueued(worker: PushPassUpdatesWorker, args: %{team_id: team.id})
     end)
 
     assert [_event] = events(:organization_team_removed)
-    assert_received {:email, %{subject: "Coast Range SAR is no longer in WSARA"} = email}
-    assert email.text_body =~ "Your ID cards stay on or off as they are."
+
+    for to <- @emails do
+      assert_received {:email,
+                       %{to: [{"", ^to}], subject: "Coast Range SAR is no longer in WSARA"} =
+                         email}
+
+      assert email.text_body =~ "Your ID cards stay on or off as they are."
+    end
+
+    refute_received {:email, _email}
   end
 
   test "only a SAR Duty admin adds or removes a team", %{team: team, organization: organization} do
     user = user_fixture()
-    assert SetTeamOrganization.call(team, organization, user) == {:error, :forbidden}
-    assert SetTeamOrganization.call(team, nil, user) == {:error, :forbidden}
+    assert SetTeamOrganization.call(team, organization, user, @emails) == {:error, :forbidden}
+    assert SetTeamOrganization.call(team, nil, user, @emails) == {:error, :forbidden}
   end
 
   test "a team with no team admins gets no email", %{organization: organization, admin: admin} do
-    {:ok, _team} = SetTeamOrganization.call(team_fixture(), organization, admin)
+    {:ok, _team} = SetTeamOrganization.call(team_fixture(), organization, admin, [])
+    refute_received {:email, _email}
+  end
+
+  test "only the confirmed emails get one, and none still adds and removes",
+       %{team: team, organization: organization, admin: admin} do
+    {:ok, team} = SetTeamOrganization.call(team, organization, admin, ["owner@example.com"])
+    assert_received {:email, %{to: [{"", "owner@example.com"}]}}
+    refute_received {:email, _email}
+
+    assert {:ok, %Team{organization_id: nil}} = SetTeamOrganization.call(team, nil, admin, [])
     refute_received {:email, _email}
   end
 

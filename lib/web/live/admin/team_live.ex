@@ -4,6 +4,7 @@ defmodule Web.Admin.TeamLive do
   import Web.Components.TeamRefresh
 
   alias App.Adapter.D4H
+  alias App.Mailer.TeamAdminMailer
   alias App.Model.Form
   alias App.Model.Team
   alias App.Model.TeamLoginGrant
@@ -41,6 +42,7 @@ defmodule Web.Admin.TeamLive do
       team: team,
       now: now,
       team_admins: TeamSummary.team_admin_rows(team, now),
+      recipients: TeamAdminMailer.recipients(team, now),
       cards: Map.get(TeamSummary.card_counts(), team.id, 0),
       forms: length(Form.get_all(team))
     )
@@ -252,6 +254,7 @@ defmodule Web.Admin.TeamLive do
             type="button"
             phx-click="id_cards"
             phx-value-enabled="true"
+            {Web.TeamSwitchConfirm.id_cards_on(@team, @recipients, true)}
           >
             Turn on ID cards
           </.button>
@@ -263,7 +266,7 @@ defmodule Web.Admin.TeamLive do
             variant={:danger}
             phx-click="id_cards"
             phx-value-enabled="false"
-            {Web.TeamSwitchConfirm.id_cards_off(@team, @cards)}
+            {Web.TeamSwitchConfirm.id_cards_off(@team, @cards, @recipients, true)}
           >
             Turn off ID cards
           </.button>
@@ -461,8 +464,9 @@ defmodule Web.Admin.TeamLive do
   end
 
   def handle_event("id_cards", %{"enabled" => enabled}, socket) do
-    %{team: team, current_user: user} = socket.assigns
-    {:ok, team} = SetTeamIdCards.call(team, enabled == "true", user)
+    %{team: team, current_user: user, recipients: recipients} = socket.assigns
+    emails = Enum.map(recipients, & &1.email)
+    {:ok, team} = SetTeamIdCards.call(team, enabled == "true", user, emails)
 
     message =
       if team.id_cards_enabled,
