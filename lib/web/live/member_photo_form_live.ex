@@ -21,8 +21,9 @@ defmodule Web.MemberPhotoFormLive do
   # certificate and Check a photo have. Before, the panel holds the photo on the card
   # now and the guide; after, the square as the card will show it, and Save photo.
   #
-  # A team admin changes any member's, at /teams/:subdomain/members/:id/photo, on every
-  # team, Photos on or not, and it is the member's photo at once. Remove photo is theirs
+  # A team admin changes any member's, at /teams/:subdomain/members/:id/photo
+  # (Web.MemberPhotoLive), on every team, Photos on or not, and it is the member's photo
+  # at once. Remove photo is theirs
   # too. Saving or Cancel goes back where they came from: `?from=photos`, `?from=card`
   # (the ID Card tab), or the member's page. With Photos on, /photos/members/new is Add a
   # photo with a Member box, for a team admin who starts from Photos. A member adds their
@@ -92,10 +93,10 @@ defmodule Web.MemberPhotoFormLive do
     {:ok, socket, layout: {Web.Layouts, :narrow}}
   end
 
-  # A team admin's Change photo, on every team.
+  # A team admin's Change photo, on every team, through Web.MemberPhotoLive, whose route
+  # is a team admin's.
   def mount(%{"id" => id} = params, _session, socket) do
-    %{current_team: team, team_admin?: admin?} = socket.assigns
-    if !admin?, do: raise(Web.Status.NotFound)
+    team = socket.assigns.current_team
     member = team |> Member.find!(id) |> Map.put(:team, team) |> CheckMemberPhoto.call()
 
     socket
@@ -180,16 +181,6 @@ defmodule Web.MemberPhotoFormLive do
       back: PhotoCollectionLive.view_path(team, :members)
     )
   end
-
-  @doc """
-  A team admin's Change photo for `member`, coming `from` Photos (`:photos`), the ID Card
-  tab (`:card`), or the member's page (nil). Saving and Cancel go back there.
-  """
-  def path(team, member, from \\ nil)
-  def path(team, member, nil), do: ~p"/teams/#{team}/members/#{member.id}/photo"
-
-  def path(team, member, from) when from in [:photos, :card],
-    do: ~p"/teams/#{team}/members/#{member.id}/photo?#{[from: from]}"
 
   defp back(team, _member, "photos"), do: PhotoCollectionLive.view_path(team, :members)
   defp back(team, member, "card"), do: ~p"/teams/#{team}/members/#{member.id}/card"
@@ -489,9 +480,10 @@ defmodule Web.MemberPhotoFormLive do
               />
             </div>
             <p :if={!@own?} class="mt-2">
-              <.a id="download-photo" href={~p"/teams/#{@team}/members/#{@member.id}/image/original"}>
-                Download original photo
-              </.a>
+              <.a
+                id="download-photo"
+                href={~p"/teams/#{@team}/members/#{@member.id}/image/original"}
+              >Download original photo</.a>
             </p>
           </section>
           <.guide rules={@rules} bad={@bad} declined={@declined} declined_message={@declined_message} />

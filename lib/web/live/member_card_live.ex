@@ -218,7 +218,7 @@ defmodule Web.MemberCardLive do
         <.button
           id="add-photo"
           variant={:primary}
-          navigate={Web.MemberPhotoFormLive.path(@member.team, @member, :card)}
+          navigate={Web.MemberPhotoLive.path(@member.team, @member, :card)}
         >
           Add a photo
         </.button>
@@ -338,7 +338,7 @@ defmodule Web.MemberCardLive do
         <.button
           :if={@photos? and !@member.has_photo}
           id="add-photo"
-          navigate={Web.MemberPhotoFormLive.path(@member.team, @member, :card)}
+          navigate={Web.MemberPhotoLive.path(@member.team, @member, :card)}
         >
           Add a photo
         </.button>

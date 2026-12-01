@@ -182,7 +182,7 @@ defmodule Web.PhotoAskLive do
           </:col>
           <:col :let={row} label="Asked">
             <span :if={row.ask} class="whitespace-nowrap">
-              {Format.month_day(row.ask.asked_at, @current_team.timezone)}
+              <.date_cell value={row.ask.asked_at} timezone={@current_team.timezone} />
               <.badge :if={row.recent?} kind={:primary}>
                 {Format.time_ago(row.ask.asked_at, @now, @current_team.timezone)}
               </.badge>
@@ -250,7 +250,7 @@ defmodule Web.PhotoAskLive do
 
   defp left_text(rows, _now, _timezone) do
     who = names_or_count(Enum.map(rows, & &1.member.name), members_text(length(rows)))
-    "#{who} were asked in the last #{AskForPhoto.recent_days()} days, so are not checked."
+    "#{who} were asked in the last #{Format.days(AskForPhoto.recent_days())}, so are not checked."
   end
 
   # Members asked lately and checked anyway: the confirm's warning line, and its box.
@@ -261,12 +261,12 @@ defmodule Web.PhotoAskLive do
     do: "#{row.member.name} was asked #{asked_when(row, now, timezone)}."
 
   defp again_text(rows, _now, _timezone) do
-    days = AskForPhoto.recent_days()
+    days = Format.days(AskForPhoto.recent_days())
 
     if name_them?(rows) do
-      "#{rows |> Enum.map(& &1.member.name) |> Format.and_list()} were asked in the last #{days} days."
+      "#{rows |> Enum.map(& &1.member.name) |> Format.and_list()} were asked in the last #{days}."
     else
-      "#{length(rows)} of them were asked in the last #{days} days."
+      "#{length(rows)} of them were asked in the last #{days}."
     end
   end
 

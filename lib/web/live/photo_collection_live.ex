@@ -84,7 +84,7 @@ defmodule Web.PhotoCollectionLive do
   team admin's Change photo, back to Photos.
   """
   def add_path(team, nil), do: ~p"/teams/#{team}/photos/members/new"
-  def add_path(team, member), do: Web.MemberPhotoFormLive.path(team, member, :photos)
+  def add_path(team, member), do: Web.MemberPhotoLive.path(team, member, :photos)
 
   def render(%{own: %{}} = assigns) do
     ~H"""
@@ -165,11 +165,7 @@ defmodule Web.PhotoCollectionLive do
             class="photo-tile photo-tile-none photo-tile-add"
             navigate={add_path(@current_team, member)}
             aria-label={"Add a photo of #{member.name}"}
-          >
-            <span aria-hidden="true">{Web.Navigation.initials(member.name)}</span>
-            <.icon name="camera" />
-            <span class="photo-tile-add-text">Add a photo</span>
-          </.a>
+          ><span aria-hidden="true">{Web.Navigation.initials(member.name)}</span><.icon name="camera" /><span>Add a photo</span></.a>
           <%!-- Initials under the photo, so one that fails to load leaves them. --%>
           <span
             :if={!add_tile?(member, @waiting_by_member)}

@@ -410,7 +410,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       other = member_fixture(team, %{name: "Sam Rivera"})
 
       # Another member's Change photo is a team admin's.
-      assert_raise Web.Status.NotFound, fn -> live(conn, add_path(team, other)) end
+      assert_error_sent 404, fn -> live(conn, add_path(team, other)) end
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/photos/members/new")
       assert has_element?(lv, "#photo-lead", "puts it on your ID card")

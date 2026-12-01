@@ -24,7 +24,7 @@ so a Try a demo visitor adds their own photo.
   and No photo counts that filter. A member sees only [their own](#a-members-own-photo).
   It is the last link of the side navigation's first section and never moves.
 - **Change photo**, `/teams/:subdomain/members/:id/photo`
-  ([Web.MemberPhotoFormLive](../lib/web/live/member_photo_form_live.ex)), a team admin's,
+  ([Web.MemberPhotoLive](../lib/web/live/member_photo_live.ex)), a team admin's,
   on every team, Photos on or off: from the member's Actions, their ID Card tab
   (`?from=card`), and a Photos tile (`?from=photos`). Saving and Cancel go back there.
   ([members.md](members.md#changing-a-members-photo)).
