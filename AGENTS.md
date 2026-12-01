@@ -67,7 +67,7 @@
   any current member logs in to the team's Dashboard and their own page, Your
   membership, `/teams/:subdomain/me` (`Member.get_logins/2`). A member in the team's
   Retiring group gets neither ([Retiring](docs/members.md#retiring)). Organization admins log in
-  with their email alone, like a login grant, and reach only their organization's space,
+  with their email alone, with no D4H match, and reach only their organization's space,
   `/orgs/:slug`, which shows each team's totals and never its people
   (`App.Model.OrganizationAdmin`; see [docs/organizations.md](docs/organizations.md)).
   Team pages are for team admins unless a LiveView says `access: :team` or `:member`. A

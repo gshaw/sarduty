@@ -16,7 +16,7 @@ Each organization has its own space at `/orgs/:slug`, beside a team's space, SAR
 admin, and account settings. A SAR Duty admin creates it in Admin › Organizations, then
 types in its **organization admins'** emails on its Organization admins tab.
 
-- **Organization admins** log in with that email alone, like a login grant: no D4H match
+- **Organization admins** log in with that email alone, with no D4H match
   (`Accounts.may_log_in?/2`). A SAR Duty admin's login still needs D4H (#141), so the
   form refuses a SAR Duty admin's email. Organization admins can't add other organization
   admins. Opening their pages stamps `organization_admins.last_seen_at`, at most hourly,
