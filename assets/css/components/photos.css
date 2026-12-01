@@ -55,6 +55,11 @@
   @media (min-width: 30rem) {
     .photo-guide-bad { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   }
+  /* In Change photo's 22rem panel (#1028): the good example smaller, and the rest 3
+     across, so their words fit. */
+  .cert-layout-panel .photo-guide-example { width: 88px; }
+  .cert-layout-panel .photo-guide-bad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cert-layout-panel .photo-guide-bad .photo-guide-example { width: auto; }
   /* Works, or does not: a mark on the example's corner. */
   .photo-guide-mark { position: absolute; top: calc(-1 * var(--sp-1)); right: calc(-1 * var(--sp-1)); display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--bg); border-radius: 50%; color: var(--on-fill); }
   .photo-guide-mark.is-good { background: var(--success); }
