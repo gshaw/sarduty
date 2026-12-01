@@ -12,6 +12,11 @@
   .photo-tile > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--surface-alt); }
   /* No photo: a dashed edge says something is missing. */
   .photo-tile-none { border: 1px dashed var(--border); }
+  /* No photo and none waiting, for a team admin: the tile is Add a photo, the initials
+     small over a camera. */
+  .photo-tile-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); color: var(--link); font-size: var(--fs-sm); line-height: var(--lh-sm); text-decoration: none; }
+  .photo-tile-add > [aria-hidden] { color: var(--text-muted); font-weight: 400; }
+  .photo-tile-add:hover { border-color: var(--link); background: var(--shade-1); }
   .photo-tile-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
   /* The photo on a member's ID card now, small under the one that waits (#1029). */
   .photo-tile-small { width: 6rem; }

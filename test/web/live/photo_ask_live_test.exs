@@ -165,18 +165,11 @@ defmodule Web.PhotoAskLiveTest do
                Enum.sort([ctx.eli.id, ctx.riley.id, ctx.sam.id])
 
       today = Format.month_day(DateTime.utc_now(), ctx.team.timezone)
+      # Asked or not, a member with no photo has the Add a photo tile.
       assert has_element?(photos, "#photo-#{ctx.eli.id}-asked", "Asked #{today}")
-      refute has_element?(photos, "#photo-#{ctx.eli.id}-add")
-      refute has_element?(photos, "#photo-#{ctx.eli.id}-ask")
-
-      # Jordan was not asked, so their tile still offers both.
+      assert has_element?(photos, "#photo-#{ctx.eli.id}-add", "Add a photo")
+      refute has_element?(photos, "#photo-#{ctx.jordan.id}-asked")
       assert has_element?(photos, "#photo-#{ctx.jordan.id}-add", "Add a photo")
-
-      assert has_element?(
-               photos,
-               ~s|#photo-#{ctx.jordan.id}-ask[href="#{ask_path(ctx.team, ctx.jordan)}"]|,
-               "Ask for a photo"
-             )
 
       # Nobody is left to ask.
       {:ok, lv, _html} = live(ctx.conn, ask_path(ctx.team))

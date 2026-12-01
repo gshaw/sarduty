@@ -35,11 +35,14 @@ defmodule Web.PhotoCollectionLiveTest do
     refute has_element?(lv, "#photo-#{sam.id}-add")
     assert has_element?(lv, "#photo-#{alex.id} img")
 
-    # No photo: initials in a dashed tile, and a link to add one.
-    assert has_element?(lv, "#photo-#{eli.id} .photo-tile-none", "EH")
-    refute has_element?(lv, "#photo-#{eli.id} img")
+    # No photo: the tile is Add a photo, with their initials, and opens Change photo for
+    # them, back to Photos. Nothing else under it.
     add = ~p"/teams/#{team}/members/#{eli.id}/photo?#{[from: "photos"]}"
-    assert has_element?(lv, ~s|#photo-#{eli.id}-add[href="#{add}"]|, "Add a photo")
+    assert has_element?(lv, ~s|#photo-#{eli.id}-add.photo-tile-none[href="#{add}"]|, "EH")
+    assert has_element?(lv, "#photo-#{eli.id}-add[aria-label='Add a photo of Eli Haddad']")
+    assert has_element?(lv, "#photo-#{eli.id}-add", "Add a photo")
+    refute has_element?(lv, "#photo-#{eli.id} img")
+    refute has_element?(lv, "#photo-#{eli.id}-ask")
 
     # The name opens the member's ID Card tab.
     card = ~p"/teams/#{team}/members/#{eli.id}/card"

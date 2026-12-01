@@ -12,7 +12,7 @@ defmodule Web.PhotoCollectionLive do
   # Photos, /teams/:subdomain/photos: one page for everyone on the team (#645).
   #
   # A team admin sees every current member's photo, as their ID card shows it (#1028). A
-  # member with none shows their initials and a link to add one. The counts filter the
+  # member with none has an Add a photo tile, with their initials. The counts filter the
   # grid. Whether a member has a photo is `has_photo`, from the night's check, so only
   # members with one ask for theirs, as each scrolls into view. Waiting lists the photos
   # members added of themselves, oldest first, each opening its check (#1029), and a
@@ -154,8 +154,24 @@ defmodule Web.PhotoCollectionLive do
 
       <ul :if={@members != []} id="photos" class="photo-grid">
         <li :for={member <- @members} id={"photo-#{member.id}"}>
+          <%!-- No photo and none waiting: the tile is Add a photo, for them. --%>
+          <.a
+            :if={add_tile?(member, @waiting_by_member)}
+            id={"photo-#{member.id}-add"}
+            kind={:custom}
+            class="photo-tile photo-tile-none photo-tile-add"
+            navigate={add_path(@current_team, member)}
+            aria-label={"Add a photo of #{member.name}"}
+          >
+            <span aria-hidden="true">{Web.Navigation.initials(member.name)}</span>
+            <.icon name="camera" />
+            <span class="photo-tile-add-text">Add a photo</span>
+          </.a>
           <%!-- Initials under the photo, so one that fails to load leaves them. --%>
-          <span class={["photo-tile", !member.has_photo && "photo-tile-none"]}>
+          <span
+            :if={!add_tile?(member, @waiting_by_member)}
+            class={["photo-tile", !member.has_photo && "photo-tile-none"]}
+          >
             <span aria-hidden="true">{Web.Navigation.initials(member.name)}</span>
             <img
               :if={member.has_photo}
@@ -179,7 +195,7 @@ defmodule Web.PhotoCollectionLive do
             class="block"
             navigate={Web.MemberPhoto.check_path(@current_team, waiting)}
           ><.badge kind={:warning}>New photo waiting</.badge></.a>
-          <%!-- Asked (#1030): the date, in place of the links. Their ID Card tab asks again. --%>
+          <%!-- Asked (#1030): the date. Ask for photos asks again. --%>
           <span
             :if={!@waiting_by_member[member.id] && @asks_by_member[member.id]}
             id={"photo-#{member.id}-asked"}
@@ -187,18 +203,6 @@ defmodule Web.PhotoCollectionLive do
           >
             Asked {Format.month_day(@asks_by_member[member.id].asked_at, @current_team.timezone)}
           </span>
-          <.a
-            :if={add_links?(member, @waiting_by_member, @asks_by_member)}
-            id={"photo-#{member.id}-add"}
-            class="block"
-            navigate={add_path(@current_team, member)}
-          >Add a photo</.a>
-          <.a
-            :if={add_links?(member, @waiting_by_member, @asks_by_member)}
-            id={"photo-#{member.id}-ask"}
-            class="block"
-            navigate={Web.PhotoAskLive.path(@current_team, member)}
-          >Ask for a photo</.a>
         </li>
       </ul>
     <% end %>
@@ -273,10 +277,9 @@ defmodule Web.PhotoCollectionLive do
     """
   end
 
-  # Add a photo and Ask for a photo, under a member with no photo, none waiting, and no
-  # ask still open.
-  defp add_links?(member, waiting, asks),
-    do: !member.has_photo and !waiting[member.id] and !asks[member.id]
+  # A member with no photo and none waiting: their tile is Add a photo. Asked or not,
+  # since an ask can go unanswered.
+  defp add_tile?(member, waiting), do: !member.has_photo and !waiting[member.id]
 
   defp empty_title(:members), do: "No current members"
   defp empty_title(:no_photo), do: "Every current member has a photo"
