@@ -8,14 +8,18 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   messages, and who gets one email each morning about certificates and chores waiting
   to accept. Team contacts moved there, and must be team admins who use SAR Duty.
 - ⭐ Photos: turn it on under Features, and a team admin adds or changes any member's
-  photo in SAR Duty. Take one with a phone or select one, place the face in the oval,
-  and save. A Photos page shows every current member's photo and who has none. On a D4H
-  team the photo becomes the member's D4H profile photo.
+  photo in SAR Duty. Drop a photo in, or take one with a phone, then zoom, rotate, and
+  place the face in the oval, with the ID card's square beside it. The guide shows what
+  makes a good ID photo. A Photos page shows every current member's photo, and a member
+  with none has an Add a photo tile. On a D4H team the photo becomes the member's D4H
+  profile photo. Change photo works the same way on every team.
 - Members add their own photo from Photos, on a team with member logins. A team admin
-  checks it first: fix the framing, then accept or decline it with a reason. Needs
+  checks it first: fix the framing, then accept it, or decline it with a message, which
+  emails the member a link to add another. Then the next photo waiting opens. Needs
   attention counts the photos waiting.
-- Ask a member for a photo, or everyone with no photo at once, from Photos or their ID
-  Card tab. Each gets an email with a link to add one, no login needed.
+- Ask for photos: check who to ask among members without a photo, read the email, and
+  send. Anyone asked in the last 7 days starts unchecked, and asking them again is an
+  exception you confirm. Each gets an email with a link to add one, no login needed.
 
 ## Nov 23–29
 
