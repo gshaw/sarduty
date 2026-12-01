@@ -5,12 +5,13 @@ defmodule App.Operation.AskForPhoto do
   and the photo they add waits for a team admin, as any member's own does
   (App.Operation.AddOwnPhoto).
 
-  plan/4 says who is asked and why the rest are not, pure. call/5 plans again, saves an
-  ask per member (App.Model.PhotoAsk) and queues its email, in one transaction each.
-  App.Worker.SendPhotoAskWorker sends each with deliver/3. The ask is open until the
-  member's photo is added, by them or a team admin. Asking a member again moves their
-  ask's date and sends another email. SAR Duty asks nobody by itself, and sends no
-  reminders.
+  plan/5 lists who can be asked, pure, and which start checked: anyone asked in the last
+  7 days starts unchecked, so asking them again is a choice. call/6 plans again, and
+  saves an ask per checked member (App.Model.PhotoAsk) and queues its email, in one
+  transaction each. App.Worker.SendPhotoAskWorker sends each with deliver/3. The ask is
+  open until the member's photo is added, by them or a team admin. Asking a member again
+  moves their ask's date and sends another email. SAR Duty asks nobody by itself, and
+  sends no reminders.
   """
   alias App.Accounts.User
   alias App.Mailer.PhotoAskMailer
@@ -23,37 +24,50 @@ defmodule App.Operation.AskForPhoto do
   alias App.Validate.Message
   alias App.Worker.SendPhotoAskWorker
 
+  @recent_days 7
+
+  @doc "How many days an ask stays recent: asking again within them is an exception."
+  def recent_days, do: @recent_days
+
+  @doc "Whether `ask`, open or nil, was made within the last #{@recent_days} days."
+  def recent?(nil, _now), do: false
+  def recent?(%{asked_at: asked_at}, now), do: DateTime.diff(now, asked_at, :day) < @recent_days
+
   @doc """
-  Pure. Who gets an email, from `members`, the team's open `asks`, and its retiring ids:
+  Pure. The rows Ask for photos lists, from `members`, the team's open `asks`, and its
+  retiring ids, in the members' order: `[%{member:, ask:, reason:, recent?:, checked?:}]`.
 
-    * `send`: `[%{member:, ask:}]`, with the member's open ask or nil.
-    * `left_out`: `[%{member:, reason:, ask:}]`, in the members' order.
-
-  `:everyone` leaves out a member with a photo (`:has_photo`) and one with an open ask
-  (`:asked`). `:one` is a team admin picking the member, so it asks them all the same: for
-  a new photo, or again. Either leaves out a member who is not a person
-  (`:not_a_person`), is retiring (`:retiring`), or has no email (`:no_email`).
+  `:everyone` lists the members with no photo. `:one` is a team admin picking the
+  member, so it lists them with a photo too, for a new one. A member who is not a person
+  or is retiring is never asked: `:everyone` leaves them out, and `:one` lists them with
+  `reason`, `:not_a_person` or `:retiring`. A member with no email is listed with
+  `reason: :no_email`. The rest have no reason and can be asked: `recent?` is an ask in
+  the last #{@recent_days} days, and `checked?` is where the page starts. `:everyone`
+  leaves a recent one unchecked; `:one` checks the member, who was picked.
   """
-  def plan(members, asks, retiring_ids, scope) when scope in [:everyone, :one] do
+  def plan(members, asks, retiring_ids, scope, now) when scope in [:everyone, :one] do
     asks = Map.new(asks, &{&1.member_id, &1})
 
-    rows =
-      for member <- members do
-        ask = asks[member.id]
-        %{member: member, ask: ask, reason: reason(member, ask, retiring_ids, scope)}
-      end
-
-    {send, left_out} = Enum.split_with(rows, &is_nil(&1.reason))
-    %{send: Enum.map(send, &Map.delete(&1, :reason)), left_out: left_out}
+    for member <- members,
+        listed?(member, retiring_ids, scope) do
+      ask = asks[member.id]
+      reason = reason(member, retiring_ids)
+      recent? = recent?(ask, now)
+      checked? = is_nil(reason) and (scope == :one or not recent?)
+      %{member: member, ask: ask, reason: reason, recent?: recent?, checked?: checked?}
+    end
   end
 
-  defp reason(member, ask, retiring_ids, scope) do
+  defp listed?(_member, _retiring_ids, :one), do: true
+
+  defp listed?(member, retiring_ids, :everyone),
+    do: !member.has_photo and !member.not_a_person and !MapSet.member?(retiring_ids, member.id)
+
+  defp reason(member, retiring_ids) do
     cond do
       member.not_a_person -> :not_a_person
       MapSet.member?(retiring_ids, member.id) -> :retiring
-      scope == :everyone and member.has_photo -> :has_photo
       member.email in [nil, ""] -> :no_email
-      scope == :everyone and ask != nil -> :asked
       true -> nil
     end
   end
@@ -65,29 +79,44 @@ defmodule App.Operation.AskForPhoto do
   def load_plan(%Team{} = team, :everyone, now) do
     team
     |> Member.get_all_counted(now)
-    |> plan(PhotoAsk.open_for_team(team), Standing.retiring_ids(team), :everyone)
+    |> plan(PhotoAsk.open_for_team(team), Standing.retiring_ids(team), :everyone, now)
   end
 
-  def load_plan(%Team{id: team_id} = team, %Member{team_id: team_id} = member, _now) do
+  def load_plan(%Team{id: team_id} = team, %Member{team_id: team_id} = member, now) do
     asks = member |> PhotoAsk.open_for_member() |> List.wrap()
-    plan([member], asks, Standing.retiring_ids(team), :one)
+    plan([member], asks, Standing.retiring_ids(team), :one, now)
   end
 
   @doc """
-  Asks everyone the plan for `scope` sends to, from `user`, with their `message` or
-  none. `{:ok, asks}`, which is `[]` when there is nobody to ask, or
+  Asks the rows of the plan for `scope` the page starts checked, as call/6 does.
+  """
+  def call(%Team{} = team, %User{} = user, scope, message, now),
+    do: call(team, user, scope, :checked, message, now)
+
+  @doc """
+  Asks the members of the plan for `scope` with an id in `member_ids`, or the rows it
+  starts checked with `:checked`, from `user`, with their `message` or none. Only a row
+  that can be asked is: the plan is made again, never taken from the page.
+  `{:ok, asks}`, which is `[]` when there is nobody to ask, or
   `{:error, :message_too_long}`.
   """
-  def call(%Team{} = team, %User{} = user, scope, message, now) do
+  def call(%Team{} = team, %User{} = user, scope, member_ids, message, now) do
     message = Message.normalize(message)
 
     if Message.fits?(message) do
-      %{send: send} = load_plan(team, scope, now)
-      {:ok, Enum.map(send, &ask(&1, team, user, message, now))}
+      rows = team |> load_plan(scope, now) |> Enum.filter(&wanted?(&1, member_ids))
+      {:ok, Enum.map(rows, &ask(&1, team, user, message, now))}
     else
       {:error, :message_too_long}
     end
   end
+
+  defp wanted?(%{checked?: checked?}, :checked), do: checked?
+
+  defp wanted?(%{reason: nil, member: member}, member_ids) when is_list(member_ids),
+    do: member.id in member_ids
+
+  defp wanted?(_row, _member_ids), do: false
 
   # The ask and its job commit together, or neither does.
   defp ask(%{member: member, ask: open}, team, user, message, now) do

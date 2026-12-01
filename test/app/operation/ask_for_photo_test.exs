@@ -17,7 +17,7 @@ defmodule App.Operation.AskForPhotoTest do
   defp member(id, name, attrs \\ %{}),
     do: struct(%Member{id: id, name: name, email: "m#{id}@example.com"}, attrs)
 
-  describe "plan/4" do
+  describe "plan/5" do
     setup do
       members = [
         member(1, "Avery Chen", %{has_photo: true}),
@@ -26,47 +26,55 @@ defmodule App.Operation.AskForPhotoTest do
         member(4, "Riley Okafor"),
         member(5, "Sam Rivera"),
         member(6, "Team Phone", %{not_a_person: true}),
-        member(7, "Blank Email", %{email: ""})
+        member(7, "Blank Email", %{email: ""}),
+        member(8, "Quinn Laval")
       ]
 
-      asked = %PhotoAsk{id: 9, member_id: 4, asked_at: @now}
-      %{members: members, asked: asked, retiring: MapSet.new([5])}
+      # Riley asked 2 days ago, Quinn 23 days ago.
+      asked = %PhotoAsk{id: 9, member_id: 4, asked_at: DateTime.add(@now, -2, :day)}
+      old = %PhotoAsk{id: 10, member_id: 8, asked_at: DateTime.add(@now, -23, :day)}
+      %{members: members, asks: [asked, old], retiring: MapSet.new([5])}
     end
 
-    test "everyone: a photo, no email, an open ask, retiring, and not a person are left out, with why",
-         %{members: members, asked: asked, retiring: retiring} do
-      plan = AskForPhoto.plan(members, [asked], retiring, :everyone)
+    defp rows(plan), do: Enum.map(plan, &{&1.member.name, &1.reason, &1.recent?, &1.checked?})
 
-      assert Enum.map(plan.send, &{&1.member.name, &1.ask}) == [{"Eli Haddad", nil}]
+    test "everyone: the members with no photo, checked but for one asked in the last 7 days",
+         %{members: members, asks: asks, retiring: retiring} do
+      plan = AskForPhoto.plan(members, asks, retiring, :everyone, @now)
 
-      assert Enum.map(plan.left_out, &{&1.member.name, &1.reason}) == [
-               {"Avery Chen", :has_photo},
-               {"Jordan Lee", :no_email},
-               {"Riley Okafor", :asked},
-               {"Sam Rivera", :retiring},
-               {"Team Phone", :not_a_person},
-               {"Blank Email", :no_email}
+      # A photo, retiring, and not a person are not listed. No email is, with why.
+      assert rows(plan) == [
+               {"Eli Haddad", nil, false, true},
+               {"Jordan Lee", :no_email, false, false},
+               {"Riley Okafor", nil, true, false},
+               {"Blank Email", :no_email, false, false},
+               {"Quinn Laval", nil, false, true}
              ]
 
-      # The ask comes with the member it leaves out, for its date.
-      assert Enum.find(plan.left_out, &(&1.reason == :asked)).ask == asked
+      assert Enum.find(plan, &(&1.member.name == "Riley Okafor")).ask == hd(asks)
     end
 
-    test "one member: a photo or an open ask does not stop a team admin asking", %{
+    test "one member: a photo or a recent ask does not stop a team admin asking", %{
       members: [avery, _eli, jordan, riley, sam, phone | _rest],
-      asked: asked,
+      asks: asks,
       retiring: retiring
     } do
-      assert %{send: [%{member: ^avery, ask: nil}], left_out: []} =
-               AskForPhoto.plan([avery], [asked], retiring, :one)
+      assert [%{member: ^avery, ask: nil, reason: nil, checked?: true}] =
+               AskForPhoto.plan([avery], asks, retiring, :one, @now)
 
-      assert %{send: [%{member: ^riley, ask: ^asked}], left_out: []} =
-               AskForPhoto.plan([riley], [asked], retiring, :one)
+      assert [%{member: ^riley, recent?: true, checked?: true}] =
+               AskForPhoto.plan([riley], asks, retiring, :one, @now)
 
       for {member, reason} <- [{jordan, :no_email}, {sam, :retiring}, {phone, :not_a_person}] do
-        assert %{send: [], left_out: [%{reason: ^reason}]} =
-                 AskForPhoto.plan([member], [asked], retiring, :one)
+        assert [%{reason: ^reason, checked?: false}] =
+                 AskForPhoto.plan([member], asks, retiring, :one, @now)
       end
+    end
+
+    test "recent means asked within the last 7 days" do
+      refute AskForPhoto.recent?(nil, @now)
+      assert AskForPhoto.recent?(%{asked_at: DateTime.add(@now, -6, :day)}, @now)
+      refute AskForPhoto.recent?(%{asked_at: DateTime.add(@now, -7, :day)}, @now)
     end
   end
 
@@ -158,7 +166,8 @@ defmodule App.Operation.AskForPhotoTest do
       assert_email_sent(subject: "Coast Range SAR needs a photo for your ID card")
     end
 
-    test "everyone: each current member with no photo, an email, and no open ask", ctx do
+    test "everyone: each current member with no photo and an email, but for one asked lately",
+         ctx do
       eli = member_fixture(ctx.team, %{name: "Eli Haddad", has_photo: false})
       member_fixture(ctx.team, %{name: "Jordan Lee", has_photo: false, email: nil})
       member_fixture(ctx.team, %{name: "Team Phone", has_photo: false, not_a_person: true})
@@ -175,6 +184,14 @@ defmodule App.Operation.AskForPhotoTest do
 
       assert Enum.map(asks, & &1.member_id) == [eli.id]
       assert {:ok, []} = AskForPhoto.call(ctx.team, ctx.user, :everyone, nil, @now)
+
+      # Checked by id, one asked lately is asked again; a member with a photo is not.
+      avery = Repo.get_by!(Member, team_id: ctx.team.id, name: "Avery Chen")
+
+      assert {:ok, [again]} =
+               AskForPhoto.call(ctx.team, ctx.user, :everyone, [eli.id, avery.id], nil, @now)
+
+      assert again.member_id == eli.id
     end
 
     test "the job sends nothing for an ask that closed, or one already sent", ctx do

@@ -41,6 +41,15 @@ defmodule App.Mailer.PhotoAskMailer do
   def subject(team), do: "#{team.name} needs a photo for your ID card"
 
   @doc """
+  Pure. The email as Ask for photos shows it, for `member`: `%{subject:, html:}`, with a
+  button that goes nowhere.
+  """
+  def preview(member, team, asker, message, clean_up?) do
+    paragraphs = paragraphs(member, team, asker, message, "#", clean_up?)
+    %{subject: subject(team), html: Enum.map_join(paragraphs, "\n", &html/1)}
+  end
+
+  @doc """
   Pure. The email as plain paragraphs and `{:button, label, url}`, so its text and HTML
   can't drift apart.
   """

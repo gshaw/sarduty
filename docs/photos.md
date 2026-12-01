@@ -132,14 +132,24 @@ a photo needs no check.
 A team admin asks a member for a photo, or everyone with no photo at once (#1030). SAR
 Duty asks nobody by itself and sends no reminders: a team admin asks again.
 
-- **The page.** Ask for a photo, `/teams/:subdomain/photos/members/ask`, built like Ask
-  for a reply: who gets an email, why the rest do not, an optional message of up to 300
-  characters, and one send. `?member=<id>` asks that member, from their ID Card tab, their
-  tile on Photos, or Actions when they have a photo: for a first photo, a new one, or
-  again. Without it, Ask for photos on Photos asks every counted, current member with no
-  photo, an email, and no ask still open.
-- **Who is asked** is [AskForPhoto.plan/4](../lib/app/operation/ask_for_photo.ex), pure,
-  with the reason for each member left out. Sending plans again.
+- **The page.** Ask for a photo, `/teams/:subdomain/photos/members/ask`, the Email
+  members pattern (/styles/email-members): Members without a photo, a check box each with
+  Select all and when each was last asked; an optional message of up to 300 characters;
+  What they get, the email as the first member checked gets it; and one send, "Ask 3
+  members". `?member=<id>` asks that member, checked, from their ID Card tab, or Actions
+  when they have a photo: for a first photo, a new one, or again. Without it, Ask for
+  photos on Photos lists every counted, current member with no photo. A member with no
+  email is a row with no check box, saying why; one retiring or not a person is not
+  listed.
+- **Asked lately.** A member asked in the last 7 days starts unchecked, and a line under
+  the table says who, named up to 3, then counted. Checking them anyway is an exception:
+  the confirm says who was asked lately on its own line and waits on "I know members
+  asked in the last 7 days should not be asked again. I'm making an exception."
+  (/styles/confirm-dialog#exception, `send_confirm/4`). From 10 members it takes the place
+  of the box that names the count.
+- **Who is asked** is [AskForPhoto.plan/5](../lib/app/operation/ask_for_photo.ex), pure:
+  the rows, why a row cannot be asked, and which start checked. Sending makes the plan
+  again and asks only the checked rows it can (`call/6`).
 - **The ask** is a `photo_asks` row, [PhotoAsk](../lib/app/model/photo_ask.ex): who
   asked, when, and the message. A member has one open ask. Asking again moves its date
   and sends another email.
