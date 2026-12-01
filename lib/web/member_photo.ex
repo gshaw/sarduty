@@ -57,13 +57,15 @@ defmodule Web.MemberPhoto do
 
   attr :label_id, :string, required: true, doc: "the element that names the square"
   attr :hint_id, :string, default: nil, doc: "the element that says what to do with it"
+  attr :preview_id, :string, default: nil, doc: "a `preview/1` that follows the square"
 
   @doc """
-  The square the ID card shows, with the photo under the oval and the tools: Rotate, Zoom
-  out, and Zoom in. The PhotoPlace hook (assets/js/photo_place.js) owns everything in
-  here, so a change on the page leaves the photo where it was placed. It fills the
-  form's `photo[turns]`, `photo[x]`, `photo[y]`, and `photo[side]`, which
-  Service.MemberPhoto.placement/1 reads.
+  The square the ID card shows, with the photo under the oval, and under it the tools, a
+  row each: Zoom, a slider, and Rotate, Left and Right. A tool to come, such as Clean up,
+  is a row under them, on the page (#1028). The PhotoPlace hook
+  (assets/js/photo_place.js) owns everything in here, so a change on the page leaves the
+  photo where it was placed. It fills the form's `photo[turns]`, `photo[x]`, `photo[y]`,
+  and `photo[side]`, which Service.MemberPhoto.placement/1 reads.
   """
   def place(assigns) do
     {turns, square} = assigns.placed
@@ -75,6 +77,7 @@ defmodule Web.MemberPhoto do
       phx-hook="PhotoPlace"
       phx-update="ignore"
       data-min-side={Service.MemberPhoto.min_share()}
+      data-preview={@preview_id}
     >
       <div
         id={@id}
@@ -92,17 +95,56 @@ defmodule Web.MemberPhoto do
           <ellipse class="photo-place-oval-line" cx="50" cy="40" rx="21" ry="26" />
         </svg>
       </div>
-      <div class="photo-place-tools">
-        <.button id="photo-rotate" type="button" icon="rotate-cw-square" data-photo-tool="rotate">
-          Rotate
-        </.button>
-        <.button id="photo-zoom-out" type="button" data-photo-tool="zoom-out">Zoom out</.button>
-        <.button id="photo-zoom-in" type="button" data-photo-tool="zoom-in">Zoom in</.button>
+      <div class="photo-tools">
+        <div class="photo-tool">
+          <label for="photo-zoom" class="label">Zoom</label>
+          <div class="photo-tool-controls">
+            <input id="photo-zoom" type="range" min="0" max="100" value="0" data-photo-tool="zoom" />
+          </div>
+        </div>
+        <div class="photo-tool" role="group" aria-labelledby="photo-rotate-label">
+          <span id="photo-rotate-label" class="label">Rotate</span>
+          <div class="photo-tool-controls">
+            <.button
+              id="photo-rotate-left"
+              type="button"
+              icon="rotate-ccw-square"
+              aria-label="Rotate left"
+              data-photo-tool="rotate-left"
+            >
+              Left
+            </.button>
+            <.button
+              id="photo-rotate-right"
+              type="button"
+              icon="rotate-cw-square"
+              aria-label="Rotate right"
+              data-photo-tool="rotate-right"
+            >
+              Right
+            </.button>
+          </div>
+        </div>
       </div>
       <input type="hidden" name="photo[turns]" value={@turns} />
       <input type="hidden" name="photo[x]" value={@square.x} />
       <input type="hidden" name="photo[y]" value={@square.y} />
       <input type="hidden" name="photo[side]" value={@square.side} />
+    </div>
+    """
+  end
+
+  attr :id, :string, required: true, doc: "the `preview_id` given to `place/1`"
+  attr :src, :string, required: true
+
+  @doc """
+  The square as the ID card shows it, small, with no oval. `place/1`'s hook moves it as
+  the photo moves, so it keeps the hook's sizes rather than the page's.
+  """
+  def preview(assigns) do
+    ~H"""
+    <div id={@id} class="photo-card" phx-update="ignore">
+      <img src={@src} alt="" draggable="false" />
     </div>
     """
   end

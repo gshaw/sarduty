@@ -63,7 +63,7 @@ defmodule Web.MemberPhotoCheckLiveTest do
     file = ~p"/teams/#{team}/photos/members/#{photo.id}/file"
     assert has_element?(lv, ~s|#accept-form .photo-place img[src^="#{file}?shape=taken"]|)
     assert has_element?(lv, "#accept-form .photo-place-oval")
-    for tool <- ~w(rotate zoom-out zoom-in), do: assert(has_element?(lv, "#photo-#{tool}"))
+    for tool <- ~w(zoom rotate-left rotate-right), do: assert(has_element?(lv, "#photo-#{tool}"))
     assert has_element?(lv, ~s|#accept-form input[name="photo[turns]"][value="1"]|)
     assert has_element?(lv, ~s|#accept-form input[name="photo[x]"][value="0.5"]|)
     assert has_element?(lv, ~s|#accept-form input[name="photo[y]"][value="0.4"]|)

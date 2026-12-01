@@ -21,11 +21,17 @@
   .photo-yours > .photo-tile { flex: none; width: 12rem; margin-bottom: 0; }
   .photo-yours > div { flex: 1; min-width: 14rem; }
 
-  /* A photo a team admin checks (#1029): the square at the certificate's width, and
-     Compare's two small photos side by side, each over its caption. */
-  .photo-check .photo-place { max-width: 26rem; }
-  /* The Clean up switch (#1031) ends where the square does. */
-  .photo-check .switch-row { max-width: 26rem; }
+  /* Change photo and Check a photo (#1028) share Check a certificate's layout: the photo
+     on the left, the panel on the right. On a phone, Change photo's guide comes before
+     the buttons that pick a photo. */
+  @media (width < 64rem) {
+    .photo-guide-first { order: -1; }
+  }
+  /* Rows under the square end where it does: the tools, and Clean up's switch (#1031). */
+  .photo-edit :is(.photo-tools, .switch-row) { max-width: 26rem; }
+
+  /* A photo a team admin checks (#1029): Compare's two small photos side by side, each
+     over its caption. */
   .photo-compare { display: flex; gap: var(--sp-4); margin: var(--sp-2) 0 0; }
   .photo-compare > figure { width: 7rem; margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-muted); }
   /* All of the photo as taken, tall or wide, on a mat the size of the card's square. */
@@ -51,7 +57,7 @@
 
   /* The square the ID card shows, with the photo under an oval for the face. The
      PhotoPlace hook moves the photo; the page never scrolls or zooms under a finger. */
-  .photo-place { position: relative; width: 100%; max-width: 20rem; aspect-ratio: 1; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .photo-place { position: relative; width: 100%; max-width: 26rem; aspect-ratio: 1; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .photo-place:active { cursor: grabbing; }
   .photo-place:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .photo-place > img { position: absolute; top: 0; left: 0; max-width: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; }
@@ -60,5 +66,34 @@
   .photo-place-oval ellipse { fill: none; vector-effect: non-scaling-stroke; }
   .photo-place-oval-edge { stroke: var(--nav); stroke-width: 4.5; opacity: 0.45; }
   .photo-place-oval-line { stroke: var(--paper); stroke-width: 2.5; stroke-dasharray: 7 5; }
-  .photo-place-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+
+  /* The tools, a row each under the square: a label, then its controls. */
+  .photo-tools { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); }
+  .photo-tool { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: var(--sp-3); }
+  .photo-tool > .label { margin: 0; }
+  .photo-tool-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+  .photo-tool-controls > input[type="range"] { flex: 1; min-width: 0; }
+
+  /* The square as the ID card shows it, small. The PhotoPlace hook sizes and moves a
+     preview's photo; a photo already on the card just fills it. */
+  .photo-card { position: relative; width: 8rem; aspect-ratio: 1; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
+  .photo-card > img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; transform-origin: 0 0; }
+
+  /* Where a photo goes before there is one: the square, with the oval, that takes a
+     photo dropped or pasted. LiveView adds phx-drop-target-active while one is over it.
+     On a touch screen it is Take a photo and Select a photo alone. */
+  .photo-drop { position: relative; display: grid; place-items: end center; max-width: 26rem; aspect-ratio: 1; padding: var(--sp-6) var(--sp-4); border: var(--border-width) dashed var(--border); border-radius: var(--radius); background: var(--surface-alt); text-align: center; }
+  .photo-drop > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .photo-drop > svg ellipse { fill: none; stroke: var(--border); stroke-width: 2; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+  .photo-drop-body { position: relative; display: grid; justify-items: center; gap: var(--sp-3); }
+  .phx-drop-target-active .photo-drop { border-color: var(--primary); background: var(--shade-1); }
+  /* Take a photo only means something on a phone; a computer opens a file either way. */
+  .photo-pick .photo-take { display: none; }
+
+  @media (pointer: coarse) {
+    .photo-drop { display: block; aspect-ratio: auto; padding: 0; border: 0; background: none; text-align: left; }
+    .photo-drop > svg, .photo-drop-text { display: none; }
+    .photo-drop-body { justify-items: start; }
+    .photo-pick .photo-take { display: inline-flex; }
+  }
 }

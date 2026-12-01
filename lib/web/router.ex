@@ -383,7 +383,7 @@ defmodule Web.Router do
       live "/teams/:subdomain/members/new", MemberFormLive, :new
       live "/teams/:subdomain/members/:id", MemberLive
       live "/teams/:subdomain/members/:id/edit", MemberFormLive, :edit
-      live "/teams/:subdomain/members/:id/photo", MemberPhotoLive
+      live "/teams/:subdomain/members/:id/photo", MemberPhotoFormLive
       live "/teams/:subdomain/members/:id/groups", MemberGroupsLive
       live "/teams/:subdomain/members/:id/chores", MemberChoresLive
       live "/teams/:subdomain/members/:id/equipment", MemberEquipmentLive

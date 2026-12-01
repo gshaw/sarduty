@@ -38,7 +38,7 @@ defmodule Web.PhotoCollectionLiveTest do
     # No photo: initials in a dashed tile, and a link to add one.
     assert has_element?(lv, "#photo-#{eli.id} .photo-tile-none", "EH")
     refute has_element?(lv, "#photo-#{eli.id} img")
-    add = ~p"/teams/#{team}/photos/members/new?#{[member: eli.id]}"
+    add = ~p"/teams/#{team}/members/#{eli.id}/photo?#{[from: "photos"]}"
     assert has_element?(lv, ~s|#photo-#{eli.id}-add[href="#{add}"]|, "Add a photo")
 
     # The name opens the member's ID Card tab.

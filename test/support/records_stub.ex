@@ -4,7 +4,9 @@ defmodule App.RecordsStub do
   `Req.Test` stub. Each write goes to `reply.(method, path, body)`, which returns
   `{status, json}`, and the test receives `{:records, method, path, body}` with the path
   after `/v3/team/<id>`. A read of a path in `reads` gets that list as a page; every other
-  read gets an empty one, so the sync after an edit finds nothing to copy.
+  read gets an empty one, so the sync after an edit finds nothing to copy. A member's
+  photo not in `reads` is none, a 404, as Records answers: Change photo asks for it as it
+  opens (#1028).
   """
 
   def stub(reply, reads \\ %{}) do
@@ -13,8 +15,14 @@ defmodule App.RecordsStub do
     Req.Test.stub(App.Adapter.D4H, fn
       %{method: "GET"} = conn ->
         path = String.replace(conn.request_path, ~r{^/v3/team/\d+}, "")
-        results = Map.get(reads, path, [])
-        Req.Test.json(conn, %{"results" => results, "totalSize" => length(results), "page" => 0})
+
+        if path =~ ~r{^/members/\d+/image$} and !Map.has_key?(reads, path) do
+          Plug.Conn.send_resp(conn, 404, "")
+        else
+          results = Map.get(reads, path, [])
+
+          Req.Test.json(conn, %{"results" => results, "totalSize" => length(results), "page" => 0})
+        end
 
       conn ->
         write(conn, test, reply)

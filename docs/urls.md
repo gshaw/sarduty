@@ -32,7 +32,8 @@ enforces the top-level list and the held URLs.
   in the query, `?group=`, `?status=` (the reply tile, such as `no-reply`), and `?q=`
   (the name search), so Cancel opens the tab as it was (#920).
 - **A member's photo is under `/photos/members`** (#1028): Add a photo is
-  `/photos/members/new`, with `?member=<id>` for one member. That leaves `/photos/:id`
+  `/photos/members/new`. A team admin's Change photo for one member is
+  `/members/:id/photo`, with `?from=photos` or `?from=card` for where it goes back to. That leaves `/photos/:id`
   for an activity's photo. A photo a member added is `/photos/members/:id`, its check
   page, and `/photos/members/:id/file` while SAR Duty keeps it (#1029). Ask for a photo
   is `/photos/members/ask`, with `?member=<id>` for one member (#1030).

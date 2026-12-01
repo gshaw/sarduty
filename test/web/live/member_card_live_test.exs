@@ -59,7 +59,7 @@ defmodule Web.MemberCardLiveTest do
     end
 
     defp add_photo_path(team, member),
-      do: ~p"/teams/#{team}/photos/members/new?#{[member: member.id]}"
+      do: ~p"/teams/#{team}/members/#{member.id}/photo?#{[from: "card"]}"
 
     test "a member with no photo gets the line and Add a photo, in Issue ID card's place",
          %{conn: conn, team: team} do

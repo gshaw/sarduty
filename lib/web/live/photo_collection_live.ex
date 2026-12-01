@@ -76,9 +76,12 @@ defmodule Web.PhotoCollectionLive do
   def view_path(team, :members), do: ~p"/teams/#{team}/photos"
   def view_path(team, view), do: ~p"/teams/#{team}/photos?#{[view: view_param(view)]}"
 
-  @doc "Add a photo, for `member` or with its Member box when nil."
+  @doc """
+  Add a photo: a member's own, or a team admin's with its Member box. For one member, a
+  team admin's Change photo, back to Photos.
+  """
   def add_path(team, nil), do: ~p"/teams/#{team}/photos/members/new"
-  def add_path(team, member), do: ~p"/teams/#{team}/photos/members/new?#{[member: member.id]}"
+  def add_path(team, member), do: Web.MemberPhotoFormLive.path(team, member, :photos)
 
   def render(%{own: %{}} = assigns) do
     ~H"""

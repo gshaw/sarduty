@@ -113,7 +113,7 @@ defmodule Web.MemberPhotoCheckLive do
     <div class="cert-layout photo-check">
       <div class="cert-layout-file">
         <%!-- Accept, in the panel, sends this form: the square as it is placed now. --%>
-        <form :if={@photo.status == :waiting} id="accept-form" phx-submit="accept">
+        <form :if={@photo.status == :waiting} id="accept-form" class="photo-edit" phx-submit="accept">
           <span id="photo-place-label" class="sr-only">Photo</span>
           <p id="photo-place-hint" class="hint mb-2">Move or zoom it so the face fills the oval.</p>
           <%!-- Each side of the Clean up switch is its own element, so it starts again. --%>

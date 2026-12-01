@@ -209,7 +209,7 @@ defmodule Web.MemberCardLive do
   end
 
   # A member with no photo, on a team with Photos on (#1028): the line, and the buttons
-  # that open Add a photo and Ask for a photo (#1030) for them.
+  # that open Change photo and Ask for a photo (#1030) for them.
   defp add_photo(assigns) do
     ~H"""
     <div id="no-photo">
@@ -218,7 +218,7 @@ defmodule Web.MemberCardLive do
         <.button
           id="add-photo"
           variant={:primary}
-          navigate={Web.PhotoCollectionLive.add_path(@member.team, @member)}
+          navigate={Web.MemberPhotoFormLive.path(@member.team, @member, :card)}
         >
           Add a photo
         </.button>
@@ -338,7 +338,7 @@ defmodule Web.MemberCardLive do
         <.button
           :if={@photos? and !@member.has_photo}
           id="add-photo"
-          navigate={Web.PhotoCollectionLive.add_path(@member.team, @member)}
+          navigate={Web.MemberPhotoFormLive.path(@member.team, @member, :card)}
         >
           Add a photo
         </.button>

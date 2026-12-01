@@ -23,16 +23,25 @@ so a Try a demo visitor adds their own photo.
   counted, current member (`Member.get_all_counted/2`) A to Z, with Members, Waiting,
   and No photo counts that filter. A member sees only [their own](#a-members-own-photo).
   It is the last link of the side navigation's first section and never moves.
-- **Add a photo**, `/teams/:subdomain/photos/members/new`, narrow: `?member=<id>` names
-  the member, and without it a Member box lists them.
-  A member's photo is under `/photos/members`, which leaves `/photos/:id` for an
-  activity's. For a member the page is always their own, whatever the URL says.
+- **Change photo**, `/teams/:subdomain/members/:id/photo`
+  ([Web.MemberPhotoFormLive](../lib/web/live/member_photo_form_live.ex)), a team admin's,
+  on every team, Photos on or off: from the member's Actions, their ID Card tab
+  (`?from=card`), and a Photos tile (`?from=photos`). Saving and Cancel go back there.
+  ([members.md](members.md#changing-a-members-photo)).
+- **Add a photo**, `/teams/:subdomain/photos/members/new`, the same page: a member's own,
+  always theirs whatever the URL says, or a team admin's with a Member box. A member's
+  photo is under `/photos/members`, which leaves `/photos/:id` for an activity's.
 - **Check a photo**, `/teams/:subdomain/photos/members/:id`, for team admins: a photo a
-  member added, on the certificate review layout.
-- The member's ID Card tab has Add a photo for a member with none. Actions has Change
-  photo on every team, Photos on or off: `/teams/:subdomain/members/:id/photo`
-  (`Web.MemberPhotoLive`, [members.md](members.md#changing-a-members-photo)), with
-  Download original photo, a plain upload, and Remove photo.
+  member added.
+
+Change photo, Add a photo, and Check a photo share one layout, Check a certificate's: the
+photo on the left, in the same 26rem square, with its tools in a list under it, and a
+panel on the right. Before a photo is in, the square is a box that takes one dropped,
+pasted, or picked, and the panel holds the photo on the ID card now (Download original
+photo, Remove photo) and the guide; on a phone the guide comes first and the box is Take
+a photo and Select a photo. After, the panel holds the square as the card will show it
+and Save photo. The email's link (#1030) is the same page on the narrow layout, one
+column.
 
 ## Who has a photo
 
@@ -54,7 +63,10 @@ shows within the hour.
 
 1. **Pick.** Take a photo and Select a photo open one file input; Take a photo sets
    `capture="user"` first (`PhotoPick` in
-   [photo_place.js](../assets/js/photo_place.js)). Images only, up to 10 MB.
+   [photo_place.js](../assets/js/photo_place.js)). On a computer the box also takes a
+   photo dropped on it or pasted. Images only, up to 10 MB. Once a photo is in, Take
+   another photo and Select another photo, or a photo dropped on it, replace it the same
+   way.
 2. **Read.** The photo uploads at once.
    [Service.MemberPhoto.prepare/1](../lib/service/member_photo.ex) reads it the way a
    certificate's photo is read (`Service.Image.jpeg/2`): HEIC too, turned the way the
@@ -63,7 +75,10 @@ shows within the hour.
    saves: SAR Duty keeps no photo a team admin adds. A page that reconnects starts again
    from the guide.
 3. **Place.** The `PhotoPlace` hook moves the copy under the oval: drag, pinch, the
-   wheel, Zoom in and Zoom out, Rotate in quarter turns, and the arrow keys. The oval is
+   wheel, the Zoom slider, Rotate Left and Right in quarter turns, and the arrow keys.
+   Each tool is a row under the square (`Web.MemberPhoto.place/1`); one to come, such as
+   Clean up's switch, is a row under them. No Reset: the slider and the other Rotate
+   button undo a change. The panel's preview follows the square. The oval is
    an ellipse centred 50% across and 40% down the square, 42% wide and 52% tall. The hook
    fills hidden fields with the quarter turns and the square: its centre as shares of the
    turned photo's width and height, and its side as a share of the shorter side.
@@ -171,8 +186,8 @@ While Clean up is available:
 - **The Clean up switch** is on. Off shows the photo as taken, placed by hand. Each side
   starts from its own place, and saving sends the one the switch shows.
 - **SAR Duty warns, and never blocks** (`CleanUpPhoto.warnings/2`, pure): more than 1
-  face, no face, or a dark photo. With a warning, Take another is the leading button,
-  and Add photo still works: a team admin decides, not SAR Duty. Sunglasses and hats get
+  face, no face, or a dark photo. With a warning, the buttons that pick another photo
+  lead, and Add photo still works: a team admin decides, not SAR Duty. Sunglasses and hats get
   no warning, since SAR Duty cannot tell for sure.
 - **Dark** is `Service.MemberPhoto.dark?/1`, pure, worked out in the app: the photo as
   taken averages under a fifth of full brightness. It measures the whole photo, never

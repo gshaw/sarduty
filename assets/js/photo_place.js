@@ -1,9 +1,11 @@
-// Add a photo (#1028, Web.MemberPhotoFormLive), and a team admin's check of a photo a
-// member added (#1029, Web.MemberPhotoLive).
+// Change photo (#1028, Web.MemberPhotoFormLive), and a team admin's check of a photo a
+// member added (#1029, Web.MemberPhotoCheckLive).
 //
-// PhotoPick: Take a photo and Select a photo open the page's one file input. Take a
-// photo asks for the camera facing the person (capture="user"), which a phone honours
-// and a computer ignores. Select a photo opens the phone's photos, or a file.
+// PhotoPick: Take a photo and Select a photo, and their "another" twins once a photo is
+// in, open the page's one file input. Take a photo asks for the camera facing the person
+// (capture="user"), which a phone honours and a computer ignores. Select a photo opens
+// the phone's photos, or a file. LiveView takes a dropped photo itself (phx-drop-target);
+// this adds paste, as the file drop does (file_drop.js).
 export const PhotoPick = {
   mounted() {
     this.el.addEventListener("click", event => {
@@ -14,12 +16,25 @@ export const PhotoPick = {
       else input.removeAttribute("capture")
       input.click()
     })
+
+    this.onPaste = event => {
+      const files = [...(event.clipboardData?.files || [])]
+      if (files.length === 0) return
+      event.preventDefault()
+      this.upload("file", files.slice(0, 1))
+    }
+    window.addEventListener("paste", this.onPaste)
+  },
+
+  destroyed() {
+    window.removeEventListener("paste", this.onPaste)
   },
 }
 
-// PhotoPlace: the photo in the square the ID card shows. Drag moves it, a pinch or the
-// wheel zooms it, the buttons zoom and turn it a quarter, and from the keyboard the arrow
-// keys move it and plus and minus zoom it. The photo always covers the square.
+// PhotoPlace: the photo in the square the ID card shows. Drag moves it, a pinch, the
+// wheel, or the Zoom slider zooms it, Left and Right turn it a quarter, and from the
+// keyboard the arrow keys move it and plus and minus zoom it. The photo always covers
+// the square. A preview (data-preview) follows the square, small and with no oval.
 //
 // What the server gets, in the form's hidden fields: `turns`, quarter turns clockwise,
 // and the square in the turned photo: `x` and `y`, its centre as shares of the width and
@@ -29,8 +44,18 @@ export const PhotoPlace = {
     this.frame = this.el.querySelector("[data-photo-frame]")
     this.img = this.frame.querySelector("img")
     this.minSide = parseFloat(this.el.dataset.minSide) || 0.2
+    this.slider = this.el.querySelector("[data-photo-tool=zoom]")
+    this.preview = this.el.dataset.preview && document.getElementById(this.el.dataset.preview)
     this.state = this.startState()
     this.pointers = new Map()
+
+    // The slider is not one of the form's fields: its moves never reach the server.
+    this.slider?.addEventListener("input", event => {
+      event.stopPropagation()
+      this.state.side = this.sideFor(this.slider.valueAsNumber)
+      this.draw({fromSlider: true})
+    })
+    this.slider?.addEventListener("change", event => event.stopPropagation())
 
     if (this.img.complete && this.img.naturalWidth) this.draw()
     else this.img.addEventListener("load", () => this.draw(), {once: true})
@@ -51,9 +76,8 @@ export const PhotoPlace = {
 
     this.el.addEventListener("click", event => {
       const tool = event.target.closest("[data-photo-tool]")?.dataset.photoTool
-      if (tool === "rotate") this.rotate()
-      if (tool === "zoom-in") this.zoom(0.8)
-      if (tool === "zoom-out") this.zoom(1.25)
+      if (tool === "rotate-left") this.rotate(-1)
+      if (tool === "rotate-right") this.rotate(1)
     })
   },
 
@@ -92,15 +116,14 @@ export const PhotoPlace = {
     state.y = Math.min(1 - halfY, Math.max(halfY, state.y))
   },
 
-  draw() {
+  draw({fromSlider = false} = {}) {
     if (!this.img.naturalWidth) return
     this.clamp()
     const {turns, x, y, side} = this.state
     const {naturalWidth: w, naturalHeight: h} = this.img
     const {width, height} = this.turned()
     const sidePx = side * Math.min(width, height)
-    // Screen px per photo px, and the square's corner in the turned photo.
-    const scale = this.frame.clientWidth / sidePx
+    // The square's corner in the turned photo.
     const left = x * width - sidePx / 2
     const top = y * height - sidePx / 2
     // Each quarter turn clockwise, moved back so the turned photo starts at 0, 0.
@@ -111,13 +134,30 @@ export const PhotoPlace = {
       `translate(0, ${w}px) rotate(270deg)`,
     ][turns]
 
-    this.img.style.width = `${w}px`
-    this.img.style.height = `${h}px`
-    this.img.style.transform = `translate(${-left * scale}px, ${-top * scale}px) scale(${scale}) ${turn}`
+    // Screen px per photo px, for the square and for its preview.
+    for (const [box, img] of [[this.frame, this.img], [this.preview, this.preview?.querySelector("img")]]) {
+      if (!box || !img) continue
+      const scale = box.clientWidth / sidePx
+      img.style.width = `${w}px`
+      img.style.height = `${h}px`
+      img.style.transform = `translate(${-left * scale}px, ${-top * scale}px) scale(${scale}) ${turn}`
+    }
+
+    if (this.slider && !fromSlider) this.slider.value = this.valueFor(side)
 
     for (const [name, value] of Object.entries(this.state)) {
       this.el.querySelector(`input[name="photo[${name}]"]`).value = value
     }
+  },
+
+  // The slider runs from 0, the whole photo, to 100, the closest zoom, evenly in steps
+  // that each zoom by the same factor.
+  sideFor(value) {
+    return Math.pow(this.minSide, value / 100)
+  },
+
+  valueFor(side) {
+    return (100 * Math.log(side)) / Math.log(this.minSide)
   },
 
   // Moves the photo by screen px: the square goes the other way over it.
@@ -135,12 +175,12 @@ export const PhotoPlace = {
     this.draw()
   },
 
-  // A quarter turn clockwise, about the square's centre.
-  rotate() {
+  // A quarter turn about the square's centre: 1 clockwise, -1 the other way.
+  rotate(way) {
     const {x, y} = this.state
-    this.state.turns = (this.state.turns + 1) % 4
-    this.state.x = 1 - y
-    this.state.y = x
+    this.state.turns = (this.state.turns + way + 4) % 4
+    this.state.x = way === 1 ? 1 - y : y
+    this.state.y = way === 1 ? x : 1 - x
     this.draw()
   },
 

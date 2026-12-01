@@ -74,18 +74,20 @@ own steps ([Retiring](#retiring)). Adding a member is a Records team's only
 ## Changing a member's photo
 
 A team admin sets or removes a member's photo on every team, from **Change photo** in
-the member's Actions (`/members/:id/photo`, #1028), a narrow page of its own: the photo,
-**Download original photo**, a drop box for a new one, Save photo, Cancel, and Remove
-photo apart on the right. A member with no photo gets "Cameron Ruiz has no photo." in
-place of the first two and no Remove photo. The page asks the team's records as it
+the member's Actions (`/members/:id/photo`, #1028), the page Photos uses
+([photos.md](photos.md#the-pages)): a box to drop a photo in, the guide to a good ID
+photo, then the photo to place in the oval, with Zoom and Rotate. Beside it, the photo
+on the ID card now, **Download original photo**, and Remove photo; with a photo in, the
+square as the card will show it, Save photo, and Cancel. A member with no photo has no
+photo on the card now and no Remove photo. The page asks the team's records as it
 opens ([CheckMemberPhoto](../lib/app/operation/check_member_photo.ex)), since the nightly
-check runs only on teams with ID cards on. Saving or removing goes back to the member's
-page with the toast; a refusal stays on the page.
+check runs only on teams with ID cards or Photos on. Saving or removing goes back to
+the member's page with the toast; a refusal stays on the page.
 
-- **What goes.** [SetMemberPhoto](../lib/app/operation/set_member_photo.ex) makes it a
-  JPEG up to 2400 px on its longer side, upright, with no metadata (a phone photo's
-  GPS): big enough for a print or a re-crop later, kept by the team's records and never
-  by SAR Duty.
+- **What goes.** The square placed, as
+  [Service.MemberPhoto.place/3](../lib/service/member_photo.ex) cuts it: a JPEG up to
+  2400 × 2400, upright, with no metadata (a phone photo's GPS), kept by the team's
+  records and never by SAR Duty.
 - **Records** takes a `PUT` on the member's image. **D4H** takes a document on the
   member with `profile` set: tried live on one South Fraser member on 2026-11-12, the
   member's image was the new photo at once, byte for byte. D4H keeps the photo it
