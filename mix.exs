@@ -35,13 +35,13 @@ defmodule App.MixProject do
   defp deps do
     [
       {:bandit, "~> 1.0"},
-      {:bcrypt_elixir, "~> 3.0"},
+      {:bcrypt_elixir, "~> 4.0"},
       {:cloak, "~> 1.1"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dns_cluster, "~> 0.2"},
       {:ecto_sql, "~> 3.12"},
       {:ecto_sqlite3, "~> 0.22"},
-      {:eqrcode, "~> 0.2.1"},
+      {:eqrcode, "~> 0.3.0"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
       {:floki, ">= 0.30.0"},
       {:gettext, "~> 1.0"},
