@@ -421,7 +421,13 @@ defmodule Web.MemberPhotoFormLive do
     <p id="photo-lead" class="lead">{lead(@own?, @member, @team)}</p>
 
     <form id="photo-form" phx-change="validate" phx-submit="save">
-      <.guide :if={!@photo} rules={@rules} bad={@bad} declined={@declined} />
+      <.guide
+        :if={!@photo}
+        rules={@rules}
+        bad={@bad}
+        declined={@declined}
+        declined_message={@declined_message}
+      />
       <.photo_column column={@column} upload={@uploads.file} />
       <.form_actions :if={@placed?} class="mt-6">
         <.button
@@ -488,7 +494,7 @@ defmodule Web.MemberPhotoFormLive do
               </.a>
             </p>
           </section>
-          <.guide rules={@rules} bad={@bad} declined={@declined} />
+          <.guide rules={@rules} bad={@bad} declined={@declined} declined_message={@declined_message} />
           <.form_actions :if={@back}>
             <.button id="photo-cancel" navigate={@back}>Cancel</.button>
             <:trailing :if={@removable?}>
@@ -566,7 +572,10 @@ defmodule Web.MemberPhotoFormLive do
       placed?: placed?,
       place_id: place_id,
       column: column,
-      removable?: !own? and is_nil(members) and match?(%Member{has_photo: true}, member)
+      removable?: !own? and is_nil(members) and match?(%Member{has_photo: true}, member),
+      declined_message:
+        assigns.declined &&
+          Web.MemberPhoto.decline_message(assigns.declined, assigns.team, DateTime.utc_now())
     )
   end
 
@@ -693,6 +702,7 @@ defmodule Web.MemberPhotoFormLive do
   attr :rules, :list, required: true
   attr :bad, :list, required: true
   attr :declined, :any, required: true
+  attr :declined_message, :string, default: nil
 
   # What makes a good ID photo: one drawn example beside the rules, then what does not
   # work. A member's last photo declined shows above it.
@@ -700,9 +710,9 @@ defmodule Web.MemberPhotoFormLive do
     ~H"""
     <div id="photo-guide">
       <.warning_text :if={@declined} id="photo-declined" class="mb-6">
-        Your last photo was declined: {Web.MemberPhoto.reason(@declined)}.
-        <span :if={@declined.decline_message} id="photo-declined-message" class="block">
-          {@declined.decline_message}
+        Your last photo was declined.
+        <span :if={@declined_message} id="photo-declined-message" class="block">
+          {@declined_message}
         </span>
       </.warning_text>
 

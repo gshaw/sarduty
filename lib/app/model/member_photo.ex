@@ -10,25 +10,15 @@ defmodule App.Model.MemberPhoto do
   alias App.Repo
 
   # A photo a member added of themselves (#1029). It waits until a team admin accepts
-  # it, which makes it the member's photo (SetMemberPhoto), or declines it with a reason
-  # the member sees. While it waits the row keeps where the member placed it: `turns`,
-  # quarter turns clockwise, and the square `x`, `y`, `side`, as Service.MemberPhoto
-  # reads them. The photo as taken is a MemberPhotoFile, `width` × `height`, kept only
-  # while the photo waits. The row stays, with who decided, when, and why.
+  # it, which makes it the member's photo (SetMemberPhoto), or declines it, with a
+  # message the member sees if they write one. While it waits the row keeps where the
+  # member placed it: `turns`, quarter turns clockwise, and the square `x`, `y`, `side`,
+  # as Service.MemberPhoto reads them. The photo as taken is a MemberPhotoFile, `width` ×
+  # `height`, kept only while the photo waits. The row stays, with who decided and when.
   #
   # With Clean up (#1031) the file keeps the cleaned-up photo too, `cleaned_width` ×
   # `cleaned_height`, and `clean_up` is whether the Clean up switch was on: on, the
   # square is placed on the cleaned-up photo, and off, on the photo as taken.
-  @reasons [
-    sunglasses: "Sunglasses",
-    hat: "Hat or helmet",
-    dark: "Too dark",
-    someone_else: "Someone else in it",
-    busy_background: "Busy background",
-    not_you: "Not a photo of you",
-    something_else: "Something else"
-  ]
-
   schema "member_photos" do
     belongs_to :team, Team
     belongs_to :member, Member
@@ -44,24 +34,11 @@ defmodule App.Model.MemberPhoto do
     field :clean_up, :boolean, default: false
     field :cleaned_width, :integer
     field :cleaned_height, :integer
-    field :decline_reason, Ecto.Enum, values: Keyword.keys(@reasons), redact: true
-    # The team admin's own words for the member, under the reason.
+    # The team admin's own words for the member, or nil.
     field :decline_message, TrimmedString, redact: true
     field :decided_at, :utc_datetime_usec
     timestamps(type: :utc_datetime_usec)
   end
-
-  @doc """
-  Why a team admin declines a photo, in the order the check page lists them:
-  `{key, text}`. While Clean up is available it removes any background, so Busy
-  background is not one of them (#1031).
-  """
-  def reasons(clean_up_available?) when is_boolean(clean_up_available?) do
-    if clean_up_available?, do: Keyword.delete(@reasons, :busy_background), else: @reasons
-  end
-
-  @doc ~s(A decline reason as people read it: "Too dark".)
-  def reason_text(reason), do: Keyword.fetch!(@reasons, reason)
 
   @doc "Where the photo is placed, as Service.MemberPhoto.placement/1 gives it."
   def placed(%MemberPhoto{turns: turns, x: x, y: y, side: side}),
@@ -83,26 +60,12 @@ defmodule App.Model.MemberPhoto do
   def size(%MemberPhoto{cleaned_width: width, cleaned_height: height}, :cleaned),
     do: {width, height}
 
-  @doc """
-  A team admin's decline: `reason`, one of `reasons/0` as the form sends it, and
-  `message`, their own words for the member, or nil.
-  """
-  def decline_changeset(%MemberPhoto{} = photo, reason, message, %User{} = user, now) do
+  @doc "A team admin's decline, with `message`, their own words for the member, or nil."
+  def decline_changeset(%MemberPhoto{} = photo, message, %User{} = user, now) do
     photo
     |> cast(%{decline_message: message}, [:decline_message])
-    |> change(
-      status: :declined,
-      decline_reason: reason(reason),
-      decided_by_user_id: user.id,
-      decided_at: now
-    )
-    |> validate_required([:decline_reason], message: "Select why not.")
+    |> change(status: :declined, decided_by_user_id: user.id, decided_at: now)
     |> validate_length(:decline_message, max: 300, message: "Keep it under 300 characters.")
-  end
-
-  # The reason the form named, or nil for none or one that is not on the list.
-  defp reason(text) do
-    Enum.find_value(@reasons, fn {key, _text} -> if Atom.to_string(key) == text, do: key end)
   end
 
   @doc """
@@ -134,6 +97,7 @@ defmodule App.Model.MemberPhoto do
       |> where([p], p.team_id == ^member.team_id and p.member_id == ^member.id)
       |> order_by([p], desc: p.id)
       |> limit(1)
+      |> preload(:decided_by_user)
       |> Repo.one()
 
     if latest && unanswered?(latest, member.photo_changed_at), do: latest

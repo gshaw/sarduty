@@ -826,7 +826,7 @@ defmodule Web.TeamDashboardLiveTest do
 
       member_photo_fixture(member, %{
         status: :declined,
-        decline_reason: :hat,
+        decline_message: "Hat off, please.",
         decided_at: DateTime.utc_now()
       })
 
@@ -836,10 +836,15 @@ defmodule Web.TeamDashboardLiveTest do
       assert has_element?(
                lv,
                ~s|#to-do-declined-photo a[href="#{add}"]|,
-               "Your photo was declined: Hat or helmet"
+               "Your photo was declined"
              )
 
-      assert has_element?(lv, "#to-do-declined-photo", "Add another.")
+      assert has_element?(
+               lv,
+               "#to-do-declined-photo",
+               "A team admin: “Hat off, please.” Add another."
+             )
+
       # Photos waiting are a team admin's to check, never a member's.
       refute has_element?(lv, "#attention-photos")
 
@@ -849,7 +854,7 @@ defmodule Web.TeamDashboardLiveTest do
 
       # With Photos off, nothing asks for one.
       Repo.delete_all(App.Model.MemberPhoto)
-      member_photo_fixture(member, %{status: :declined, decline_reason: :hat})
+      member_photo_fixture(member, %{status: :declined})
       team |> Ecto.Changeset.change(photos_enabled: false) |> Repo.update!()
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
       refute has_element?(lv, "#to-do-declined-photo")

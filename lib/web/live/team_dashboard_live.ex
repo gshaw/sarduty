@@ -800,13 +800,19 @@ defmodule Web.TeamDashboardLive do
   end
 
   defp to_do_item(%{item: %{key: :declined_photo}} = assigns) do
+    assigns =
+      assign(assigns,
+        message:
+          Web.MemberPhoto.decline_message(assigns.item.photo, assigns.team, DateTime.utc_now())
+      )
+
     ~H"""
     <li id="to-do-declined-photo" class="py-3">
       <.a
         navigate={Web.PhotoCollectionLive.add_path(@team, nil)}
         class="font-semibold"
-      >Your photo was declined: {Web.MemberPhoto.reason(@item.photo)}</.a>
-      <span class="hint block">Add another.</span>
+      >Your photo was declined</.a>
+      <span class="hint block">{if @message, do: "#{@message} Add another.", else: "Add another."}</span>
     </li>
     """
   end

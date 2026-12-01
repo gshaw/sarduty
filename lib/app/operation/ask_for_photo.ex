@@ -118,8 +118,21 @@ defmodule App.Operation.AskForPhoto do
 
   defp wanted?(_row, _member_ids), do: false
 
+  @doc """
+  Asks `member` for another photo after `user` declined theirs (#1028), with the
+  decline's `message` or none: their open ask moved, or a new one, marked `declined` so
+  its email says so, and the email queued. Call it inside the decline's transaction. A
+  member with no email gets no ask, `nil`: the decline shows on their pages.
+  """
+  def ask_after_decline(%Member{} = member, %Team{} = team, %User{} = user, message, now) do
+    if member.email not in [nil, ""] do
+      open = PhotoAsk.open_for_member(member)
+      ask(%{member: member, ask: open}, team, user, Message.normalize(message), now, true)
+    end
+  end
+
   # The ask and its job commit together, or neither does.
-  defp ask(%{member: member, ask: open}, team, user, message, now) do
+  defp ask(%{member: member, ask: open}, team, user, message, now, declined? \\ false) do
     {:ok, ask} =
       Repo.transaction(fn ->
         ask =
@@ -127,6 +140,7 @@ defmodule App.Operation.AskForPhoto do
           |> Ecto.Changeset.change(
             asked_by_user_id: user.id,
             message: message,
+            declined: declined?,
             asked_at: now,
             email_status: :queued
           )
@@ -163,7 +177,9 @@ defmodule App.Operation.AskForPhoto do
     url = Web.PhotoAskLinks.url(ask)
     clean_up? = CleanUpPhoto.available?()
 
-    case PhotoAskMailer.deliver(member, team, asker(ask, now), ask.message, url, clean_up?) do
+    kind = if ask.declined, do: :declined, else: :ask
+
+    case PhotoAskMailer.deliver(kind, member, team, asker(ask, now), ask.message, url, clean_up?) do
       {:ok, _sent} ->
         PhotoAsk.set_email_status!(ask, :sent)
         :ok

@@ -3,11 +3,13 @@ defmodule Web.MemberPhotoCheckLiveTest do
 
   import App.DataFixtures
   import Phoenix.LiveViewTest
+  import Swoosh.TestAssertions
 
   alias App.Adapter.D4H
   alias App.Model.ChangeSetRow
   alias App.Model.MemberPhoto
   alias App.Model.MemberPhotoFile
+  alias App.Model.PhotoAsk
   alias App.Operation.AddOwnPhoto
   alias App.Operation.DeclineMemberPhoto
   alias App.RecordsStub
@@ -87,28 +89,18 @@ defmodule Web.MemberPhotoCheckLiveTest do
 
     assert has_element?(lv, "#photo-accept-button[form=accept-form]", "Accept photo")
 
+    assert has_element?(lv, "#photo-next", "Then the next photo waiting opens.")
+
+    # Decline takes a message, no reason from a list, and says where it goes.
+    refute has_element?(lv, "#decline-form label.choice")
+    assert has_element?(lv, "#decline-form label", "A message (optional)")
+
     assert has_element?(
              lv,
              "#photo-decline",
-             "Cameron sees this beside the examples, and adds another."
+             "Cameron gets it by email, with a link to add another. No login needed."
            )
 
-    assert lv
-           |> render()
-           |> Floki.parse_fragment!()
-           |> Floki.find("#decline-form label.choice")
-           |> Enum.map(&(&1 |> Floki.text() |> String.trim())) ==
-             [
-               "Sunglasses",
-               "Hat or helmet",
-               "Too dark",
-               "Someone else in it",
-               "Busy background",
-               "Not a photo of you",
-               "Something else"
-             ]
-
-    assert has_element?(lv, "#decline-form label", "A message (optional)")
     assert has_element?(lv, "#photo-decline-button", "Decline photo")
   end
 
@@ -195,32 +187,13 @@ defmodule Web.MemberPhotoCheckLiveTest do
     refute Repo.reload!(cam).photo_changed_at
   end
 
-  test "Decline photo needs a reason", %{conn: conn, team: team, photo: photo} do
-    {:ok, lv, _html} = live(conn, check_path(team, photo))
-
-    html =
-      lv
-      |> form("#decline-form", decline: %{decline_message: "No reason picked"})
-      |> render_submit()
-
-    assert html =~ "Select why not."
-    assert %{status: :waiting} = Repo.reload!(photo)
-    assert is_binary(MemberPhotoFile.bytes(photo))
-  end
-
-  test "Decline photo keeps the reason and the message, and deletes the file", %{
-    conn: conn,
-    team: team,
-    photo: photo,
-    user: user
-  } do
+  test "Decline photo keeps the message, deletes the file, and emails Cameron a link to add another",
+       %{conn: conn, team: team, cam: cam, photo: photo, user: user} do
     {:ok, lv, _html} = live(conn, check_path(team, photo))
 
     {:ok, _list, html} =
       lv
-      |> form("#decline-form",
-        decline: %{decline_reason: "dark", decline_message: " Try by the hall's white wall. "}
-      )
+      |> form("#decline-form", decline: %{decline_message: " Try by the hall's white wall. "})
       |> render_submit()
       |> follow_redirect(conn, ~p"/teams/#{team}/photos?view=waiting")
 
@@ -228,22 +201,85 @@ defmodule Web.MemberPhotoCheckLiveTest do
 
     declined = Repo.reload!(photo)
     assert declined.status == :declined
-    assert declined.decline_reason == :dark
     assert declined.decline_message == "Try by the hall's white wall."
     assert declined.decided_by_user_id == user.id
     assert MemberPhotoFile.bytes(photo) == nil
     # Nothing reached the team's records.
     refute_received {:records, _method, _path, _body}
 
-    # The row stays, and its page says who decided, when, and why.
+    # The decline asks for another, by email, with a link that needs no login.
+    assert %PhotoAsk{declined: true, message: "Try by the hall's white wall."} =
+             ask = Repo.get_by!(PhotoAsk, member_id: cam.id)
+
+    assert ask.asked_by_user_id == user.id
+
+    assert_email_sent(fn email ->
+      assert email.subject == "#{team.name} needs another photo for your ID card"
+      assert email.to == [{"Cameron Ruiz", cam.email}]
+      assert email.text_body =~ "Try by the hall's white wall."
+      assert email.text_body =~ ~r{Add another photo:\n\S+/photos/\S+}
+    end)
+
+    # The row stays, and its page says who decided, when, and their message.
     {:ok, lv, _html} = live(conn, check_path(team, photo))
     assert has_element?(lv, "#photo-status", "Declined")
     assert has_element?(lv, "#photo-status", user.email)
-    assert has_element?(lv, "#photo-decline-reason", "Too dark")
-    assert has_element?(lv, "#photo-decline-reason", "Try by the hall's white wall.")
+    assert has_element?(lv, "#photo-decline-message", "Try by the hall's white wall.")
     assert has_element?(lv, "#photo-file-gone", "when it was declined")
     refute has_element?(lv, "#accept-form")
     refute has_element?(lv, "#decline-form")
+  end
+
+  test "Decline photo with no message still emails the link", %{
+    conn: conn,
+    team: team,
+    cam: cam,
+    photo: photo
+  } do
+    {:ok, lv, _html} = live(conn, check_path(team, photo))
+    lv |> form("#decline-form") |> render_submit()
+
+    assert %{status: :declined, decline_message: nil} = Repo.reload!(photo)
+    assert %PhotoAsk{declined: true, message: nil} = Repo.get_by!(PhotoAsk, member_id: cam.id)
+    assert_email_sent(subject: "#{team.name} needs another photo for your ID card")
+  end
+
+  test "a member with no email gets no ask, and the hint says where they see it", %{
+    conn: conn,
+    team: team,
+    cam: cam,
+    photo: photo
+  } do
+    cam |> Ecto.Changeset.change(email: nil) |> Repo.update!()
+    {:ok, lv, _html} = live(conn, check_path(team, photo))
+
+    assert has_element?(
+             lv,
+             "#photo-decline",
+             "Cameron has no email, so sees it on their Dashboard and Photos."
+           )
+
+    lv |> form("#decline-form") |> render_submit()
+    assert %{status: :declined} = Repo.reload!(photo)
+    assert Repo.all(PhotoAsk) == []
+  end
+
+  test "Accept and Decline open the next photo waiting, oldest first", %{
+    conn: conn,
+    team: team,
+    photo: photo
+  } do
+    riley = member_fixture(team, %{name: "Riley Okafor", has_photo: false})
+    next = member_photo_fixture(riley, %{inserted_at: ~U[2026-11-13 09:00:00.000000Z]})
+    {:ok, lv, _html} = live(conn, check_path(team, photo))
+
+    {:ok, _next_page, html} =
+      lv
+      |> form("#decline-form")
+      |> render_submit()
+      |> follow_redirect(conn, check_path(team, next))
+
+    assert html =~ "Photo declined."
   end
 
   test "a message over 300 characters is refused", %{conn: conn, team: team, photo: photo} do
@@ -251,10 +287,7 @@ defmodule Web.MemberPhotoCheckLiveTest do
 
     html =
       render_submit(lv, "decline", %{
-        "decline" => %{
-          "decline_reason" => "dark",
-          "decline_message" => String.duplicate("a", 301)
-        }
+        "decline" => %{"decline_message" => String.duplicate("a", 301)}
       })
 
     assert html =~ "Keep it under 300 characters."
@@ -271,11 +304,12 @@ defmodule Web.MemberPhotoCheckLiveTest do
     {:ok, taken} = 400 |> png_fixture(400) |> Service.MemberPhoto.prepare()
     {:ok, newer} = AddOwnPhoto.call(cam, taken, {0, %{x: 0.5, y: 0.5, side: 1.0}})
 
-    {:ok, _list, html} =
+    # On to the photo that replaced it.
+    {:ok, _next, html} =
       lv
       |> form("#accept-form")
       |> render_submit()
-      |> follow_redirect(conn, ~p"/teams/#{team}/photos?view=waiting")
+      |> follow_redirect(conn, check_path(team, newer))
 
     assert html =~ "This photo is no longer waiting."
     refute_received {:records, _method, _path, _body}
@@ -317,7 +351,7 @@ defmodule Web.MemberPhotoCheckLiveTest do
 
     test "is gone once the photo is decided", %{conn: conn, team: team, photo: photo, user: user} do
       {:ok, _declined} =
-        DeclineMemberPhoto.call(team, photo, "dark", nil, user, DateTime.utc_now())
+        DeclineMemberPhoto.call(team, photo, nil, user, DateTime.utc_now())
 
       assert conn |> get(~p"/teams/#{team}/photos/members/#{photo.id}/file") |> response(404)
     end
@@ -353,7 +387,7 @@ defmodule Web.MemberPhotoCheckLiveTest do
       size(sent)
     end
 
-    test "off: no switch on any photo, and Busy background is a reason", %{
+    test "off: no switch on any photo", %{
       conn: conn,
       team: team,
       cam: cam,
@@ -361,7 +395,6 @@ defmodule Web.MemberPhotoCheckLiveTest do
     } do
       {:ok, lv, _html} = live(conn, check_path(team, photo))
       refute has_element?(lv, "#photo-clean-up")
-      assert has_element?(lv, "#decline-form label.choice", "Busy background")
 
       # One added while Clean up ran still shows what the member placed, with no switch.
       kept = cleaned_photo(cam, true)
@@ -432,14 +465,14 @@ defmodule Web.MemberPhotoCheckLiveTest do
       assert has_element?(lv, ~s|#accept-form input[name="photo[side]"][value="1.0"]|)
     end
 
-    test "a photo with no cleaned-up copy has no switch, and Busy background is not a reason",
-         %{conn: conn, team: team, photo: photo} do
+    test "a photo with no cleaned-up copy has no switch", %{
+      conn: conn,
+      team: team,
+      photo: photo
+    } do
       CleanUpStandIn.turn_on()
       {:ok, lv, _html} = live(conn, check_path(team, photo))
-
       refute has_element?(lv, "#photo-clean-up")
-      refute has_element?(lv, "#decline-form label.choice", "Busy background")
-      assert has_element?(lv, "#decline-form label.choice", "Too dark")
     end
 
     test "Accept photo sends the cleaned-up photo with the switch on", %{
@@ -455,7 +488,7 @@ defmodule Web.MemberPhotoCheckLiveTest do
       lv
       |> form("#accept-form")
       |> render_submit(%{"photo" => %{"x" => "0.5", "y" => "0.5", "side" => "1.0"}})
-      |> follow_redirect(conn, ~p"/teams/#{team}/photos?view=waiting")
+      |> follow_redirect(conn)
 
       # The whole of the 500 × 500 cleaned-up photo.
       assert sent_size() == {500, 500}
@@ -478,7 +511,7 @@ defmodule Web.MemberPhotoCheckLiveTest do
       lv
       |> form("#accept-form")
       |> render_submit(%{"photo" => %{"x" => "0.5", "y" => "0.5", "side" => "1.0"}})
-      |> follow_redirect(conn, ~p"/teams/#{team}/photos?view=waiting")
+      |> follow_redirect(conn)
 
       # The middle square of the 800 × 600 photo as taken.
       assert sent_size() == {600, 600}
@@ -499,7 +532,7 @@ defmodule Web.MemberPhotoCheckLiveTest do
       lv
       |> form("#accept-form")
       |> render_submit(%{"photo" => %{"x" => "0.5", "y" => "0.5", "side" => "1.0"}})
-      |> follow_redirect(conn, ~p"/teams/#{team}/photos?view=waiting")
+      |> follow_redirect(conn)
 
       assert sent_size() == {500, 500}
       assert %{status: :accepted, clean_up: true} = Repo.reload!(photo)

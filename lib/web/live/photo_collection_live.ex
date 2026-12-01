@@ -41,12 +41,15 @@ defmodule Web.PhotoCollectionLive do
   # A member's own part. A URL that names one of the team's views is not found.
   def handle_params(params, _uri, socket) do
     if params["view"], do: raise(Web.Status.NotFound)
-    member = socket.assigns.current_member
+    %{current_member: member, current_team: team} = socket.assigns
+    declined = MemberPhoto.declined_for_member(member)
 
     own = %{
       member: member,
       waiting: MemberPhoto.waiting_for_member(member),
-      declined: MemberPhoto.declined_for_member(member)
+      declined: declined,
+      declined_message:
+        declined && Web.MemberPhoto.decline_message(declined, team, DateTime.utc_now())
     }
 
     {:noreply, assign(socket, own: own)}
@@ -247,11 +250,12 @@ defmodule Web.PhotoCollectionLive do
           <p :if={!@own.waiting and !@own.member.has_photo} id="your-photo-none">
             You have no photo yet.
           </p>
-          <p :if={@own.declined} id="your-photo-declined">
-            Declined {Format.date_short(@own.declined.decided_at, @team.timezone)}: {Web.MemberPhoto.reason(
-              @own.declined
-            )}.
-          </p>
+          <div :if={@own.declined} id="your-photo-declined">
+            <p>Declined {Format.date_short(@own.declined.decided_at, @team.timezone)}.</p>
+            <p :if={@own.declined_message} id="your-photo-declined-message" class="hint">
+              {@own.declined_message}
+            </p>
+          </div>
           <p class="action">
             <.a id="your-photo-add" navigate={add_path(@team, nil)}>{if @own.waiting ||
                                                                           @own.member.has_photo,

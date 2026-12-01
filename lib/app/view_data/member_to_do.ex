@@ -45,10 +45,12 @@ defmodule App.ViewData.MemberToDo do
       travel_items(trips, unset)
   end
 
-  # A team admin's ask for a photo, then the photo of theirs that was declined.
+  # A team admin's ask for a photo, then the photo of theirs that was declined. The ask a
+  # decline made (#1028) is the decline itself, so it shows once, as the decline.
   defp photo_items(extras) do
     asked = Keyword.get(extras, :photo_ask)
     declined = Keyword.get(extras, :declined_photo)
+    asked = if declined && asked && asked.ask.declined, do: nil, else: asked
 
     List.wrap(asked && Map.put(asked, :key, :photo_ask)) ++
       List.wrap(declined && %{key: :declined_photo, photo: declined})

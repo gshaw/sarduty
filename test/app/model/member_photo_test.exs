@@ -10,66 +10,33 @@ defmodule App.Model.MemberPhotoTest do
   @now ~U[2026-11-12 20:00:00.000000Z]
   @user %User{id: 4}
 
-  describe "decline_changeset/5" do
-    defp errors(reason, message) do
+  describe "decline_changeset/4" do
+    defp errors(message) do
       %MemberPhoto{}
-      |> MemberPhoto.decline_changeset(reason, message, @user, @now)
+      |> MemberPhoto.decline_changeset(message, @user, @now)
       |> Map.fetch!(:errors)
       |> Enum.map(fn {field, {text, _opts}} -> {field, text} end)
     end
 
-    test "takes one reason from the list, and a message of up to 300 characters" do
-      for {key, _text} <- MemberPhoto.reasons(false) do
-        assert errors(Atom.to_string(key), nil) == []
-      end
+    test "takes no message, or one of up to 300 characters" do
+      assert errors(nil) == []
+      assert errors(String.duplicate("a", 300)) == []
 
-      assert errors("dark", String.duplicate("a", 300)) == []
-
-      assert errors("dark", String.duplicate("a", 301)) ==
-               [decline_message: "Keep it under 300 characters."]
-    end
-
-    test "no reason, or one that is not on the list, asks for one" do
-      for reason <- [nil, "", "blurry"] do
-        assert errors(reason, "A message alone is not a reason.") ==
-                 [decline_reason: "Select why not."]
-      end
+      assert errors(String.duplicate("a", 301)) == [
+               decline_message: "Keep it under 300 characters."
+             ]
     end
 
     test "says who declined it and when" do
-      changeset = MemberPhoto.decline_changeset(%MemberPhoto{}, "hat", " Hat off. ", @user, @now)
+      changeset = MemberPhoto.decline_changeset(%MemberPhoto{}, " Hat off. ", @user, @now)
 
       assert %{
                status: :declined,
-               decline_reason: :hat,
                decline_message: "Hat off.",
                decided_by_user_id: 4,
                decided_at: @now
              } = Ecto.Changeset.apply_changes(changeset)
     end
-  end
-
-  test "the reasons read as the check page lists them" do
-    assert false |> MemberPhoto.reasons() |> Keyword.values() == [
-             "Sunglasses",
-             "Hat or helmet",
-             "Too dark",
-             "Someone else in it",
-             "Busy background",
-             "Not a photo of you",
-             "Something else"
-           ]
-
-    assert MemberPhoto.reason_text(:not_you) == "Not a photo of you"
-  end
-
-  # Clean up removes any background (#1031), so nobody declines for one while it runs.
-  test "Busy background leaves the reasons while Clean up is available" do
-    assert true |> MemberPhoto.reasons() |> Keyword.keys() ==
-             [:sunglasses, :hat, :dark, :someone_else, :not_you, :something_else]
-
-    # A photo declined for it before still says so.
-    assert MemberPhoto.reason_text(:busy_background) == "Busy background"
   end
 
   describe "the photo the Clean up switch shows" do

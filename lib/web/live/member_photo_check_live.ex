@@ -11,18 +11,18 @@ defmodule Web.MemberPhotoCheckLive do
   alias Web.PhotoCollectionLive
 
   # Check a photo (#1029), /teams/:subdomain/photos/members/:id: a photo a member added
-  # of themselves, on the certificate review layout. The square starts where the member
-  # placed it, with Add a photo's tools, so a team admin fixes the framing rather than
-  # declining for it. Beside it: the photo as taken and the one on the ID card now, then
-  # Accept, which sends the square as it is placed now (AcceptMemberPhoto), and Decline,
-  # with one reason and a message the member sees (DeclineMemberPhoto). Once decided, the
-  # page says who decided and why, and the photo is gone.
+  # of themselves, on the layout Change photo has (#1028). The square starts where the
+  # member placed it, with Change photo's tools, so a team admin fixes the framing rather
+  # than declining for it. Beside it: the photo as taken and the one on the ID card now,
+  # then Accept, which sends the square as it is placed now (AcceptMemberPhoto), and
+  # Decline, with a message if they like, which emails the member a link to add another
+  # (DeclineMemberPhoto). Either opens the next photo waiting, or Waiting when none is
+  # left. Once decided, the page says who decided, and the photo is gone.
   #
   # A photo with a cleaned-up copy (#1031) gets the Clean up switch, where the member
   # left it, while Clean up is available. It picks which of the two photos the square
   # shows: the one the member placed starts where they placed it, the other from the
-  # middle. Accept sends what the switch shows. Busy background is not a reason to
-  # decline while Clean up is available.
+  # middle. Accept sends what the switch shows.
   def mount(%{"id" => id}, _session, socket) do
     team = socket.assigns.current_team
     if !Team.photos?(team), do: raise(Web.Status.NotFound)
@@ -62,23 +62,27 @@ defmodule Web.MemberPhotoCheckLive do
     end
   end
 
-  def handle_event("decline", %{"decline" => values}, socket) do
+  def handle_event("decline", %{"decline" => %{"decline_message" => message}}, socket) do
     %{current_team: team, current_user: user, photo: photo} = socket.assigns
-    %{"decline_message" => message} = values
-    reason = values["decline_reason"]
 
-    case DeclineMemberPhoto.call(team, photo, reason, message, user, DateTime.utc_now()) do
+    case DeclineMemberPhoto.call(team, photo, message, user, DateTime.utc_now()) do
       {:ok, _declined} -> {:noreply, done(socket, :info, "Photo declined.")}
       {:error, :decided} -> {:noreply, decided(socket)}
       {:error, changeset} -> {:noreply, assign_decline_form(socket, changeset)}
     end
   end
 
-  # Back to the photos that wait, for the next one.
+  # On to the next photo waiting, oldest first, or the photos that wait when none is.
   defp done(socket, kind, text) do
-    socket
-    |> put_flash(kind, text)
-    |> push_navigate(to: PhotoCollectionLive.view_path(socket.assigns.current_team, :waiting))
+    team = socket.assigns.current_team
+
+    next =
+      case MemberPhoto.get_waiting(team, DateTime.utc_now()) do
+        [photo | _rest] -> Web.MemberPhoto.check_path(team, photo)
+        [] -> PhotoCollectionLive.view_path(team, :waiting)
+      end
+
+    socket |> put_flash(kind, text) |> push_navigate(to: next)
   end
 
   # Decided since the page opened, or the member added another, which replaced it.
@@ -187,12 +191,9 @@ defmodule Web.MemberPhotoCheckLive do
               </span>
             </dd>
           </div>
-          <div :if={@photo.status == :declined}>
-            <dt>Why not</dt>
-            <dd id="photo-decline-reason">
-              {Web.MemberPhoto.reason(@photo)}
-              <span :if={@photo.decline_message} class="hint block">{@photo.decline_message}</span>
-            </dd>
+          <div :if={@photo.status == :declined and @photo.decline_message}>
+            <dt>Message</dt>
+            <dd id="photo-decline-message">{@photo.decline_message}</dd>
           </div>
         </dl>
 
@@ -201,6 +202,7 @@ defmodule Web.MemberPhotoCheckLive do
           <p class="hint">
             It becomes {Member.first_name(@photo.member)}'s photo. Phones that hold their ID card get it within a minute.
           </p>
+          <p id="photo-next" class="hint">Then the next photo waiting opens.</p>
           <.form_actions>
             <.button
               id="photo-accept-button"
@@ -217,20 +219,14 @@ defmodule Web.MemberPhotoCheckLive do
           <h2 class="subheading">Decline</h2>
           <.form for={@decline_form} id="decline-form" phx-submit="decline">
             <.input
-              field={@decline_form[:decline_reason]}
-              type="radios"
-              label="Why not"
-              options={for {key, text} <- MemberPhoto.reasons(@clean_up_available?), do: {text, key}}
-            >
-              {Member.first_name(@photo.member)} sees this beside the examples, and adds another.
-            </.input>
-            <.input
               field={@decline_form[:decline_message]}
               type="textarea"
               rows="2"
               maxlength="300"
               label="A message (optional)"
-            />
+            >
+              {decline_hint(@photo.member)}
+            </.input>
             <.form_actions>
               <.button id="photo-decline-button" variant={:danger}>Decline photo</.button>
             </.form_actions>
@@ -240,4 +236,12 @@ defmodule Web.MemberPhotoCheckLive do
     </div>
     """
   end
+
+  # Where the decline reaches the member: an email with a link, or their pages.
+  defp decline_hint(%Member{email: email} = member) when email in [nil, ""],
+    do: "#{Member.first_name(member)} has no email, so sees it on their Dashboard and Photos."
+
+  defp decline_hint(member),
+    do:
+      "#{Member.first_name(member)} gets it by email, with a link to add another. No login needed."
 end

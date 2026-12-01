@@ -119,7 +119,7 @@ defmodule Web.PhotoCollectionLiveTest do
       newer = member_photo_fixture(sam, %{inserted_at: ~U[2026-11-12 20:00:00.000000Z]})
       older = member_photo_fixture(eli, %{inserted_at: ~U[2026-11-10 20:00:00.000000Z]})
       # One a team admin decided does not wait.
-      member_photo_fixture(sam, %{status: :declined, decline_reason: :dark})
+      member_photo_fixture(sam, %{status: :declined})
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/photos")
 
@@ -240,20 +240,27 @@ defmodule Web.PhotoCollectionLiveTest do
       assert has_element?(lv, ~s|#photo-on-card-image[src="#{image}"]|)
     end
 
-    test "a declined one says when and why, until they add another", %{
+    test "a declined one says when, with the message, until they add another", %{
       conn: conn,
       team: team,
       cam: cam
     } do
       member_photo_fixture(cam, %{
         status: :declined,
-        decline_reason: :dark,
+        decline_message: "The light is behind you. Try facing a window.",
         decided_at: ~U[2026-11-12 21:00:00.000000Z]
       })
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/photos")
 
-      assert has_element?(lv, "#your-photo-declined", "Declined Nov 12, 2026: Too dark.")
+      assert has_element?(lv, "#your-photo-declined", "Declined Nov 12, 2026.")
+
+      assert has_element?(
+               lv,
+               "#your-photo-declined-message",
+               "A team admin: “The light is behind you. Try facing a window.”"
+             )
+
       assert has_element?(lv, "#your-photo-none")
       assert has_element?(lv, "#your-photo-add", "Add a photo")
 

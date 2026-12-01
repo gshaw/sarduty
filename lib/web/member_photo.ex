@@ -5,8 +5,9 @@ defmodule Web.MemberPhoto do
   (#1028), so one just saved shows at once, and a page of 85 members asks the team's
   records once an hour, not on each visit.
 
-  Also what Add a photo and the check page share (#1029): where a waiting photo is,
-  `place/1`, the square a photo is placed in, and the decline as the member reads it.
+  Also what Change photo and the check page share (#1029): where a waiting photo is,
+  `place/1`, the square a photo is placed in, and a decline's message as the member
+  reads it.
   """
 
   use Phoenix.Component
@@ -43,8 +44,16 @@ defmodule Web.MemberPhoto do
   def check_path(%Team{} = team, %MemberPhoto{id: id}),
     do: ~p"/teams/#{team}/photos/members/#{id}"
 
-  @doc ~s(A decline as its member reads it: "Too dark".)
-  def reason(%MemberPhoto{decline_reason: reason}), do: MemberPhoto.reason_text(reason)
+  @doc """
+  A decline's message as its member reads it, after who wrote it: `Alex Chen: “Try facing
+  a window.”`, or nil with no message. Expects `decided_by_user` loaded.
+  """
+  def decline_message(%MemberPhoto{decline_message: nil}, _team, _now), do: nil
+
+  def decline_message(%MemberPhoto{decline_message: message} = photo, %Team{} = team, now) do
+    who = Member.name_for_user(team, photo.decided_by_user, now) || "A team admin"
+    "#{who}: “#{message}”"
+  end
 
   attr :id, :string, required: true, doc: "changes with the photo, so a new one starts again"
   attr :src, :string, required: true

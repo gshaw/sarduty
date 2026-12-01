@@ -382,15 +382,19 @@ defmodule Web.MemberPhotoFormLiveTest do
     } do
       member_photo_fixture(cam, %{
         status: :declined,
-        decline_reason: :sunglasses,
         decline_message: "Try by the hall's white wall.",
         decided_at: DateTime.utc_now()
       })
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/photos/members/new")
 
-      assert has_element?(lv, "#photo-declined", "Your last photo was declined: Sunglasses.")
-      assert has_element?(lv, "#photo-declined-message", "Try by the hall's white wall.")
+      assert has_element?(lv, "#photo-declined", "Your last photo was declined.")
+
+      assert has_element?(
+               lv,
+               "#photo-declined-message",
+               "A team admin: “Try by the hall's white wall.”"
+             )
 
       # It goes once they add another.
       add(conn, team)

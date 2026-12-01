@@ -114,13 +114,19 @@ a photo needs no check.
   cuts the square as it is placed now and sends it through SetMemberPhoto, as step 4
   does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`).
 - **Decline photo** ([DeclineMemberPhoto](../lib/app/operation/decline_member_photo.ex))
-  takes one reason from `MemberPhoto.reasons/1` and an optional message, up to 300
-  characters. The member's Dashboard says "Your photo was declined: Too dark" under For
-  you to do, and Add a photo shows the reason and the message above the examples. Both
-  go when they add another, or when a team admin sets their photo
-  (`MemberPhoto.declined_for_member/1`). No email goes out.
+  takes an optional message, up to 300 characters, and no reason from a list: the real
+  reason is rarely on one, and few photos get declined (#1028). It asks the member for
+  another (`AskForPhoto.ask_after_decline/5`): their ask, marked `declined`, emails
+  "Coast Range SAR needs another photo for your ID card", who checked it, the message,
+  and Add another photo, a link with no login. So a member who added it from an email's
+  link hears too. One with no email gets no ask. The member's Dashboard says "Your photo
+  was declined" under For you to do, with the message as "Alex Chen: “…”", once, not
+  beside the ask; Photos and Add a photo show it too. It goes when they add another, or
+  when a team admin sets their photo (`MemberPhoto.declined_for_member/1`).
+- **Next.** Accept and Decline open the next photo waiting, oldest first, or Waiting
+  when none is left.
 - **What is kept.** The file is deleted when the photo is accepted or declined. The row
-  stays, with who decided, when, and why. While it waits,
+  stays, with who decided, when, and their message. While it waits,
   `/photos/members/:id/file` serves it to team admins and to its own member only:
   `?shape=placed` is the square the member placed, and without it the photo as taken.
 - **One at a time.** The member adding another, an accept, and a decline take one lock
@@ -155,8 +161,8 @@ Duty asks nobody by itself and sends no reminders: a team admin asks again.
   and sends another email.
 - **It closes** when the member's photo is added: by them (AddOwnPhoto), by a team admin
   (SetMemberPhoto), or in the team's records, when the night's check finds a photo where
-  there was none (CheckMemberPhoto). A decline does not open it again: the member's
-  Dashboard asks for another, and that needs a login, or a team admin asks again.
+  there was none (CheckMemberPhoto). A decline opens it again, by email, as
+  [above](#a-members-own-photo).
 - **The email** is one `SendPhotoAskWorker` job per ask, queued in the ask's
   transaction, with the ask's id as its args. It comes from SAR Duty, and a reply goes to
   the team admin who asked, under the team's name. A send that fails every try marks the
@@ -211,8 +217,7 @@ While Clean up is available:
   A team admin's own Add a photo waits for nobody, so it keeps neither.
 - **Check a photo** gets the switch, where the member left it, for a photo with a
   cleaned-up copy. The photo the member placed starts where they placed it, and the other
-  from the middle square. Accept photo sends what the switch shows. Busy background is
-  not a reason to decline (`MemberPhoto.reasons/1`).
+  from the middle square. Accept photo sends what the switch shows.
 
 The stand-in cuts the photo to a centred square and reports 1 face, where the oval is,
 so dev shows every step but removes no background. A test gives it another answer

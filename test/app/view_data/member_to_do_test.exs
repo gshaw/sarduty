@@ -28,7 +28,7 @@ defmodule App.ViewData.MemberToDoTest do
   end
 
   test "a declined photo is one item, and none without one (#1029)" do
-    photo = %{id: 3, decline_reason: :dark}
+    photo = %{id: 3, decline_message: nil}
 
     assert [%{key: :declined_photo, photo: ^photo}] =
              MemberToDo.items(nil, false, [], declined_photo: photo)
@@ -42,6 +42,12 @@ defmodule App.ViewData.MemberToDoTest do
              MemberToDo.items(nil, false, [], declined_photo: photo, photo_ask: asked)
 
     assert MemberToDo.items(nil, false, [], photo_ask: nil) == []
+
+    # The ask the decline made (#1028) is the decline, so it shows once.
+    by_decline = %{asked | ask: %App.Model.PhotoAsk{id: 1, declined: true}}
+
+    assert [%{key: :declined_photo}] =
+             MemberToDo.items(nil, false, [], declined_photo: photo, photo_ask: by_decline)
   end
 
   test "items come card, then qualifications" do

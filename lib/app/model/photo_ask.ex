@@ -11,13 +11,15 @@ defmodule App.Model.PhotoAsk do
   # It is open until the member's photo is added, by them or a team admin, which sets
   # `closed_at`. A member has one open ask: asking again moves its date and sends another
   # email. `email_status` is how the last email went, for its job,
-  # App.Worker.SendPhotoAskWorker.
+  # App.Worker.SendPhotoAskWorker. A decline asks for another photo (#1028): `declined`,
+  # so its email says the photo was declined, until a team admin asks again.
   schema "photo_asks" do
     belongs_to :team, Team
     belongs_to :member, Member
     belongs_to :asked_by_user, User
-    # The team admin's own words, at the top of the email.
+    # The team admin's own words, in the email.
     field :message, :string, redact: true
+    field :declined, :boolean, default: false
     field :asked_at, :utc_datetime_usec
     field :closed_at, :utc_datetime_usec
     field :email_status, Ecto.Enum, values: [:queued, :sent, :failed], default: :queued
