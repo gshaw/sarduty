@@ -9,7 +9,6 @@ defmodule App.AccountsTest do
   alias App.Accounts.UserToken
   alias App.Model.Member
   alias App.Model.Team
-  alias App.Model.TeamLoginGrant
 
   @now ~U[2026-10-04 12:00:00Z]
 
@@ -47,16 +46,16 @@ defmodule App.AccountsTest do
       assert Accounts.may_log_in?("sarduty@example.com", @now)
     end
 
-    test "an email an admin let into a team may, and reaches only that team" do
+    test "only the manager rules make a team admin: no other email reaches a team (#1132)" do
       team = team_fixture()
-      TeamLoginGrant.grant!(team, " Shared@Example.com ", "role address")
+      manager_fixture(team, %{email: "owner@example.com"})
 
-      assert Accounts.may_log_in?("shared@example.com", @now)
-      assert [%{id: id}] = Team.get_managed_by("SHARED@example.com", @now)
-      assert id == team.id
-
-      TeamLoginGrant.revoke!(team, "shared@example.com")
       refute Accounts.may_log_in?("shared@example.com", @now)
+      assert Team.get_managed_by("shared@example.com", @now) == []
+
+      assert Accounts.may_log_in?("owner@example.com", @now)
+      assert [%{id: id}] = Team.get_managed_by(" Owner@Example.com ", @now)
+      assert id == team.id
     end
 
     test "an organization admin's email may, with no D4H match (#512)" do

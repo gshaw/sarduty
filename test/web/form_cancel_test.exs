@@ -11,7 +11,7 @@ defmodule Web.FormCancelTest do
   @in_place %{
     "lib/web/live/activity_attendance_live.ex" =>
       "the review step's Cancel returns to the list on the same page",
-    "lib/web/live/admin/team_live.ex" => "login grants are added on the team's admin page",
+    "lib/web/live/admin/team_live.ex" => "Delete team confirms on the team's admin page",
     "lib/web/live/certificate_live.ex" => "accept, decline, and rotate on the certificate's page",
     "lib/web/live/chore_collection_live.ex" => "accepts the chores ticked in the list",
     "lib/web/live/chore_live.ex" => "accept and decline on the chore's page",

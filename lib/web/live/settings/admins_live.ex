@@ -11,7 +11,6 @@ defmodule Web.Settings.AdminsLive do
   alias App.Model.Member
   alias App.Model.OrganizationAdmin
   alias App.Model.Team
-  alias App.Model.TeamLoginGrant
   alias App.Repo
 
   # Team settings' Admins tab (#1076): everyone who can open the team, from closest to
@@ -28,7 +27,6 @@ defmodule Web.Settings.AdminsLive do
         page_title: "Team settings · Admins",
         team_logo: Team.logo_file(team.subdomain) && Web.TeamController.logo_url(team, :square),
         managers: managers,
-        grants: TeamLoginGrant.get_for_team(team),
         login_emails: login_emails,
         organization: organization,
         organization_admins: organization_admins(organization),
@@ -59,7 +57,6 @@ defmodule Web.Settings.AdminsLive do
       <.team_managers
         id="team-managers"
         managers={@managers}
-        grants={@grants}
         login_emails={@login_emails}
       />
     </section>

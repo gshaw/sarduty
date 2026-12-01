@@ -295,6 +295,15 @@ defmodule Web.UserAuthTest do
       assert_raise Web.Status.NotFound, fn -> mount_team(user, team, Web.TeamDashboardLive) end
     end
 
+    test "no manager rule, no access: a 404 and no default team, though it was the last (#1132)",
+         %{user: user} do
+      team = App.DataFixtures.team_fixture()
+      user = %{user | last_team_id: team.id}
+
+      assert_raise Web.Status.NotFound, fn -> mount_team(user, team, Web.Settings.AdminsLive) end
+      assert UserAuth.default_team(user) == nil
+    end
+
     test "a page is for team admins unless it says otherwise" do
       assert UserAuth.page_access(Web.GroupCollectionLive) == :admin
       assert UserAuth.page_access(Web.TeamDashboardLive) == :team

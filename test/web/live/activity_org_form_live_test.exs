@@ -10,7 +10,6 @@ defmodule Web.ActivityOrgFormLiveTest do
   alias App.Model.FormAnswer
   alias App.Model.PublishedPDF
   alias App.Model.SignRequest
-  alias App.Model.TeamLoginGrant
   alias App.Operation.PublishDocument
   alias App.Repo
   alias App.ViewData.Search
@@ -804,7 +803,7 @@ defmodule Web.ActivityOrgFormLiveTest do
 
     test "a task leader who's a team admin also gets a link to the form's page", ctx do
       %{cast: cast, hiker: hiker, form: form} = ctx
-      TeamLoginGrant.grant!(cast.team, "cameron.ruiz@example.com", "test")
+      cast["Cameron Ruiz"] |> Ecto.Changeset.change(d4h_permission: 1) |> Repo.update!()
       {:ok, lv, _html} = live(log_in_user(build_conn(), cast.alex), form_path(hiker, form))
       preview(lv, "Cameron Ruiz")
       lv |> element("#publish-confirm") |> render_click()

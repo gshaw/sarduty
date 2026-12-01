@@ -5,7 +5,6 @@ defmodule App.Mailer.TeamAdminMailerTest do
   import App.DataFixtures
 
   alias App.Mailer.TeamAdminMailer
-  alias App.Model.TeamLoginGrant
 
   @seen ~U[2026-11-01 12:00:00Z]
 
@@ -20,30 +19,22 @@ defmodule App.Mailer.TeamAdminMailerTest do
     seen("zoe@example.com")
     manager_fixture(team, %{name: "Eli Editor", email: "eli@example.com", d4h_permission: 1})
     user_fixture(%{email: "eli@example.com"})
-    member_fixture(team, %{name: "Avery Grant", email: "avery@example.com"})
-    TeamLoginGrant.grant!(team, "avery@example.com", "Treasurer")
-    seen("avery@example.com")
-    TeamLoginGrant.grant!(team, "office@example.com", "Office")
     group_member_fixture(leavers, manager_fixture(team, %{email: "retiring@example.com"}))
     seen("retiring@example.com")
 
     assert TeamAdminMailer.recipients(team, DateTime.utc_now()) == [
-             %{name: "Avery Grant", email: "avery@example.com"},
              %{name: "Zoe Owner", email: "zoe@example.com"}
            ]
   end
 
-  test "a grant with no member is named by its email; one email in two cases is one recipient" do
+  test "one email in two cases is one recipient" do
     team = team_fixture()
     manager_fixture(team, %{name: "Riley Owner", email: "Riley@example.com"})
     manager_fixture(team, %{name: "ash Editor", email: "riley@example.com", d4h_permission: 1})
     seen("riley@example.com")
-    TeamLoginGrant.grant!(team, "office@example.com", "Office")
-    seen("office@example.com")
 
     assert TeamAdminMailer.recipients(team, DateTime.utc_now()) == [
-             %{name: "ash Editor", email: "riley@example.com"},
-             %{name: "office@example.com", email: "office@example.com"}
+             %{name: "ash Editor", email: "riley@example.com"}
            ]
   end
 

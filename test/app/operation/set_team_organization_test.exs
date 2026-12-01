@@ -7,7 +7,6 @@ defmodule App.Operation.SetTeamOrganizationTest do
 
   alias App.Model.Event
   alias App.Model.Team
-  alias App.Model.TeamLoginGrant
   alias App.Operation.SetTeamOrganization
   alias App.Worker.PushPassUpdatesWorker
 
@@ -15,7 +14,7 @@ defmodule App.Operation.SetTeamOrganizationTest do
     team = team_fixture(%{name: "Coast Range SAR"})
     manager_fixture(team, %{email: "owner@example.com"})
     manager_fixture(team, %{email: "Owner@example.com", d4h_permission: 1})
-    TeamLoginGrant.grant!(team, "office@example.com", "office")
+    manager_fixture(team, %{email: "office@example.com", d4h_permission: 1})
     manager_fixture(team, %{email: "never@example.com"})
 
     for email <- ["owner@example.com", "office@example.com"],

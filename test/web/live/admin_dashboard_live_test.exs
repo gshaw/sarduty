@@ -5,7 +5,6 @@ defmodule Web.AdminDashboardLiveTest do
   import Phoenix.LiveViewTest
 
   alias App.Model.Team
-  alias App.Model.TeamLoginGrant
 
   test "renders admin dashboard for admin users", %{conn: conn} do
     %{user: user} = user_with_team_fixture()
@@ -58,13 +57,15 @@ defmodule Web.AdminDashboardLiveTest do
     manager_fixture(team, %{email: "owner@example.com"})
     manager_fixture(team, %{email: "editor@example.com", d4h_permission: 1})
     manager_fixture(team, %{email: "member@example.com", d4h_permission: 2})
-    TeamLoginGrant.grant!(team, "owner@example.com", "also a grant")
-    TeamLoginGrant.grant!(team, "office@example.com", nil)
+    manager_fixture(team, %{email: "Owner@Example.com", d4h_permission: 1})
+    solo = team_fixture()
+    manager_fixture(solo, %{email: "solo@example.com"})
     nobody = team_fixture()
 
     {:ok, lv, _html} = conn |> log_in_user(admin) |> live(~p"/admin")
 
-    assert has_element?(lv, "#team-#{team.id}-team-admins", "3")
+    assert has_element?(lv, "#team-#{team.id}-team-admins", "2")
+    assert has_element?(lv, "#team-#{solo.id}-team-admins", "1")
     assert has_element?(lv, "#team-#{nobody.id}-team-admins.text-danger-text", "None")
     refute has_element?(lv, "#team-#{team.id}", "owner@example.com")
   end

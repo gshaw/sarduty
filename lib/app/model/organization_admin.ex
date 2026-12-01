@@ -10,7 +10,7 @@ defmodule App.Model.OrganizationAdmin do
   alias App.Validate
 
   # An email a SAR Duty admin lets into an organization's space (#512). The email alone
-  # logs them in, like a login grant: no D4H match. They see each team's totals, never
+  # logs them in, with no D4H match. They see each team's totals, never
   # its people. Only SAR Duty admins add and remove them. Emails are stored lowercase.
   schema "organization_admins" do
     belongs_to :organization, Organization

@@ -15,20 +15,19 @@ defmodule App.ViewData.TeamSummary do
   alias App.Model.PublishedPDF
   alias App.Model.TaxCreditLetter
   alias App.Model.Team
-  alias App.Model.TeamLoginGrant
   alias App.Repo
   alias App.ViewData.TeamDashboardViewData
 
   @doc """
   Who reaches each team as a team admin, by lowercase email, A to Z: the D4H Owners and
-  Editors with an email that `Member.get_managers/2` counts, and its login grants. One
-  entry per email. `%{team_id => [email]}`, with every team in it.
+  Editors with an email that `Member.get_managers/2` counts. One entry per email. `%{team_id => [email]}`, with every team in it.
   """
   def team_admin_emails(teams, now) do
     ids = Enum.map(teams, & &1.id)
 
     by_team =
-      (manager_emails(teams, now) ++ grant_emails(ids))
+      teams
+      |> manager_emails(now)
       |> Enum.group_by(&elem(&1, 0), &normalize(elem(&1, 1)))
 
     Map.new(ids, &{&1, by_team |> Map.get(&1, []) |> Enum.uniq() |> Enum.sort()})
@@ -44,46 +43,36 @@ defmodule App.ViewData.TeamSummary do
     |> Repo.all()
   end
 
-  defp grant_emails(ids) do
-    TeamLoginGrant
-    |> where([g], g.team_id in ^ids)
-    |> select([g], {g.team_id, g.email})
-    |> Repo.all()
-  end
-
   @doc """
   Everyone who reaches one team as a team admin, one row per email, A to Z, for its
-  SAR Duty admin page (#513): `%{email:, roles:, grant:, last_seen_at:}`. `roles` are its
-  D4H access levels, such as "D4H Owner", and `grant` its login grant, or nil. An email
-  that is both is one row.
+  SAR Duty admin page (#513): `%{email:, name:, roles:, last_seen_at:}`. `name` is the
+  first A to Z of the managers with that email, and `roles` their D4H access levels, such
+  as "D4H Owner".
   """
   def team_admin_rows(%Team{} = team, now) do
-    roles = manager_roles(team, now)
-    grants = team |> TeamLoginGrant.get_for_team() |> Map.new(&{&1.email, &1})
-    emails = Enum.uniq(Map.keys(roles) ++ Map.keys(grants))
-    seen = last_seen_by_email(emails)
+    service = D4H.service_name(team)
+    by_email = managers_by_email(team, now)
+    seen = by_email |> Map.keys() |> last_seen_by_email()
 
-    for email <- Enum.sort(emails) do
+    for {email, [first | _] = managers} <- Enum.sort(by_email) do
       %{
         email: email,
-        roles: roles |> Map.get(email, []) |> Enum.uniq(),
-        grant: grants[email],
+        name: first.name,
+        roles:
+          managers
+          |> Enum.map(&"#{service} #{Member.permission_label(&1.d4h_permission)}")
+          |> Enum.uniq(),
         last_seen_at: seen[email]
       }
     end
   end
 
-  # Each manager's email and their access, such as "D4H Owner".
-  defp manager_roles(team, now) do
-    service = D4H.service_name(team)
-
+  defp managers_by_email(team, now) do
     team
     |> Member.get_managers(now)
     |> Enum.reject(&is_nil(&1.email))
-    |> Enum.group_by(
-      &normalize(&1.email),
-      &"#{service} #{Member.permission_label(&1.d4h_permission)}"
-    )
+    |> Enum.sort_by(&String.downcase(&1.name))
+    |> Enum.group_by(&normalize(&1.email))
   end
 
   defp normalize(email), do: email |> String.trim() |> String.downcase()

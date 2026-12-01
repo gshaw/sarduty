@@ -216,8 +216,7 @@ defmodule Web.AdminDashboardLive do
       </dd>
       <dt>Team admins</dt>
       <dd>
-        Who can log in as one: the D4H Owners and Editors with an email, and login grants. Last
-        seen says who does.
+        Who can log in as one: the D4H Owners and Editors with an email. Last seen says who does.
       </dd>
       <dt>Key</dt>
       <dd>
