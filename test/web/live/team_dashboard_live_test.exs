@@ -19,6 +19,17 @@ defmodule Web.TeamDashboardLiveTest do
     Map.merge(%{started_at: started_at, finished_at: DateTime.add(started_at, 2, :hour)}, attrs)
   end
 
+  # From December to April a team missing these gets the letter settings warning (#995).
+  defp with_letter_settings(team) do
+    team
+    |> Ecto.Changeset.change(
+      mailing_address: "PO Box 1, Hope BC",
+      authorized_by_name: "Pat Lee",
+      authorized_by_title: "Treasurer"
+    )
+    |> Repo.update!()
+  end
+
   test "attendance nobody sent opens the activity's Attendance page (#475)", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     activity = activity_fixture(team, at(-24, %{title: "Training night"}))
@@ -118,7 +129,7 @@ defmodule Web.TeamDashboardLiveTest do
 
   test "an empty team has nothing coming up and nothing to do", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
-    team = team_contact_fixture(team)
+    team = team |> with_letter_settings() |> team_contact_fixture()
 
     {:ok, lv, _html} = open(conn, user, team)
 
@@ -393,6 +404,7 @@ defmodule Web.TeamDashboardLiveTest do
         certificates_enabled: true
       )
       |> Repo.update!()
+      |> with_letter_settings()
       |> team_contact_fixture()
 
     member = member_fixture(team, %{phone: nil})
