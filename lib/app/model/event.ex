@@ -38,8 +38,6 @@ defmodule App.Model.Event do
     team_signed_up: 730,
     team_deleted: 730,
     team_key_changed: 730,
-    login_grant_added: 730,
-    login_grant_removed: 730,
     passkey_added: 730,
     passkey_removed: 730,
     tax_credit_letters_sent: 730,

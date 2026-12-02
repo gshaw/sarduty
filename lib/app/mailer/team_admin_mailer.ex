@@ -12,7 +12,6 @@ defmodule App.Mailer.TeamAdminMailer do
   alias App.Accounts.User
   alias App.Mailer
   alias App.Model.Activity
-  alias App.Model.Member
   alias App.Model.Organization
   alias App.Model.Team
   alias App.Repo
@@ -129,26 +128,14 @@ defmodule App.Mailer.TeamAdminMailer do
   (`TeamSummary.team_admin_rows/2`) whose login has opened a team page as one
   (`users.last_seen_at`) or is a SAR Duty admin, whose visits are never stamped, one per
   lowercase email, A to Z by name. `[%{name:, email:}]`.
-  The name is the team's D4H Owner or Editor with that email, the first A to Z; for a
-  login grant alone, its member's name, else the email.
+  The name is the team's D4H Owner or Editor with that email, the first A to Z.
   """
   def recipients(%Team{} = team, now) do
-    names = manager_names(team, now)
-
     team
     |> TeamSummary.team_admin_rows(now)
     |> uses_sar_duty()
-    |> Enum.map(&%{email: &1.email, name: names[&1.email] || grant_name(team, &1.email, now)})
+    |> Enum.map(&%{email: &1.email, name: &1.name})
     |> Enum.sort_by(&{String.downcase(&1.name), &1.email})
-  end
-
-  # A to Z the way the list sorts, so the first name per email wins.
-  defp manager_names(team, now) do
-    team
-    |> Member.get_managers(now)
-    |> Enum.reject(&is_nil(&1.email))
-    |> Enum.sort_by(&String.downcase(&1.name), :desc)
-    |> Map.new(&{&1.email |> String.trim() |> String.downcase(), &1.name})
   end
 
   defp uses_sar_duty(rows) do
@@ -161,12 +148,5 @@ defmodule App.Mailer.TeamAdminMailer do
       |> Repo.all()
 
     Enum.filter(rows, &(&1.last_seen_at || &1.email in admins))
-  end
-
-  defp grant_name(team, email, now) do
-    case Member.find_by_email(team, email, now) do
-      %Member{name: name} -> name
-      nil -> email
-    end
   end
 end

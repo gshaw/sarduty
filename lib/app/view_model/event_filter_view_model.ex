@@ -36,8 +36,6 @@ defmodule App.ViewModel.EventFilterViewModel do
   def label(:team_deleted), do: "Team deleted"
   def label(:demo_deleted), do: "Demo deleted"
   def label(:team_key_changed), do: "D4H access key changed"
-  def label(:login_grant_added), do: "Login grant added"
-  def label(:login_grant_removed), do: "Login grant removed"
   def label(:passkey_added), do: "Passkey added"
   def label(:passkey_removed), do: "Passkey removed"
   def label(:tax_credit_letters_sent), do: "Tax credit letters emailed"

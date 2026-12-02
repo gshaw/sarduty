@@ -1,7 +1,7 @@
 defmodule Web.Components.TeamManagers do
   @moduledoc """
-  Who can log in to a team: its D4H managers, flagged where odd or not a person, and the
-  emails an admin let in. Shared by a team's managers page and /admin.
+  Who can log in to a team: its D4H managers, flagged where odd or not a person. Shared
+  by a team's managers page and /admin.
   """
   use Web, :function_component
 
@@ -12,7 +12,6 @@ defmodule Web.Components.TeamManagers do
 
   attr :id, :string, required: true
   attr :managers, :list, required: true
-  attr :grants, :list, default: []
   attr :login_emails, :any, required: true, doc: "a MapSet of lowercase user emails"
 
   def team_managers(assigns) do
@@ -35,40 +34,22 @@ defmodule Web.Components.TeamManagers do
             <span>{row.access}</span>
             <.badge :for={{kind, text} <- row.badges} kind={kind}>{text}</.badge>
           </div>
-          <div :if={row.reason} class="hint">{row.reason}</div>
         </:col>
       </.table>
     </div>
     """
   end
 
-  # Managers first, by name, then the emails an admin let in.
-  defp rows(%{managers: managers, grants: grants, login_emails: login_emails}) do
-    manager_rows =
-      for member <- managers do
-        %{
-          id: "manager-#{member.id}",
-          name: member.name,
-          access: Member.permission_label(member.d4h_permission),
-          email: member.email,
-          badges: badges(member, managers, login_emails),
-          reason: nil
-        }
-      end
-
-    grant_rows =
-      for grant <- grants do
-        %{
-          id: "grant-#{grant.id}",
-          name: nil,
-          access: "Let in by a SAR Duty site admin",
-          email: grant.email,
-          badges: [],
-          reason: grant.reason
-        }
-      end
-
-    manager_rows ++ grant_rows
+  defp rows(%{managers: managers, login_emails: login_emails}) do
+    for member <- managers do
+      %{
+        id: "manager-#{member.id}",
+        name: member.name,
+        access: Member.permission_label(member.d4h_permission),
+        email: member.email,
+        badges: badges(member, managers, login_emails)
+      }
+    end
   end
 
   defp badges(member, managers, login_emails) do

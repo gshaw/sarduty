@@ -10,7 +10,6 @@ defmodule App.Model.Team do
   alias App.Model.Member
   alias App.Model.Organization
   alias App.Model.Team
-  alias App.Model.TeamLoginGrant
   alias App.Repo
   alias App.Validate
 
@@ -341,23 +340,10 @@ defmodule App.Model.Team do
   end
 
   @doc """
-  The teams this email manages: it matches a member App.Model.Member.managers_query/2
-  lets in, a current D4H Owner or Editor who isn't marked not a person or retiring (#514)
-  and isn't the team key's "SAR Duty" account. Teams an admin let the email into
-  (App.Model.TeamLoginGrant) count too. By name.
+  The teams this email manages, by name: those with a member
+  App.Model.Member.managers_query/2 lets in whose email it matches.
   """
   def get_managed_by(email, now) when is_binary(email) do
-    (teams_managed_in_d4h(email, now) ++ teams_granted(email))
-    |> Enum.uniq_by(& &1.id)
-    |> Enum.sort_by(& &1.name)
-  end
-
-  @doc "Whether `email` passes the bar get_managed_by/2 sets for this team."
-  def managed_by?(%Team{id: id}, email, now) when is_binary(email) do
-    email |> get_managed_by(now) |> Enum.any?(&(&1.id == id))
-  end
-
-  defp teams_managed_in_d4h(email, now) do
     email = email |> String.trim() |> String.downcase()
 
     managers =
@@ -367,17 +353,12 @@ defmodule App.Model.Team do
       |> Member.managers_query(now)
       |> select([m], m.team_id)
 
-    Team |> where([t], t.id in subquery(managers)) |> Repo.all()
+    Team |> where([t], t.id in subquery(managers)) |> order_by([t], asc: t.name) |> Repo.all()
   end
 
-  # Teams an admin let this email into with App.Model.TeamLoginGrant.
-  defp teams_granted(email) do
-    email = email |> String.trim() |> String.downcase()
-
-    Team
-    |> join(:inner, [t], g in TeamLoginGrant, on: g.team_id == t.id)
-    |> where([t, g], g.email == ^email)
-    |> Repo.all()
+  @doc "Whether `email` passes the bar get_managed_by/2 sets for this team."
+  def managed_by?(%Team{id: id}, email, now) when is_binary(email) do
+    email |> get_managed_by(now) |> Enum.any?(&(&1.id == id))
   end
 
   @doc "Whether the team shows chores (#341): member logins and the chores setting on."

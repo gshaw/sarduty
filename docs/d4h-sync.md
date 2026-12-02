@@ -350,20 +350,14 @@ back in is `bin/prod console` ([production.md](production.md)).
   show an attack's shape: one team's roster, role addresses, or a member's typo
   (2026-11-09). It's also kept as `who`, a keyed hash (`App.Model.Event.who/1`), which
   groups tries on one account however it was typed, and each IP as `ip_key`, IPv6 by its
-  /64 as the limits count it. Both are indexed columns (#974). A team key change and
-  login grants added or removed are kept two years. `/admin/events` lists the IPs (a /64
+  /64 as the limits count it. Both are indexed columns (#974). A team key change is kept
+  two years. `/admin/events` lists the IPs (a /64
   as one) with the most wrong codes, limits, blocks, and failed sign-ups over the last 7
   days, and the emails and numbers with the most wrong codes and blocks. Each opens the
   events filtered to it, and the list searches by email or number.
 - **A bot logs in like any member** (2026-10-30). Not a person changes counts and
   pickers, never access: a team admin marks the team key's account Not a person, and it
   stays on Team admins with its badge, since D4H made it an Owner or Editor.
-- **Login grants** let an email into one team that D4H doesn't list as a manager there: a
-  shared role address, or a team whose key fails. A grant can do everything a team admin
-  does. A SAR Duty admin adds and removes them on the team's admin page,
-  `/admin/teams/:id` (#513), which keeps who added each; their events record who acted.
-  The team's Team admins page lists them too. From a console it is
-  `TeamLoginGrant.grant!(team, email, reason)` and `revoke!(team, email)`.
 - **Landing**: the page that asked for a login, else the team the user last opened
   (`users.last_team_id`), else their first. An admin with no team lands on `/admin`.
 - `/teams/:subdomain/settings/admins` shows the team who can log in, with the same list on `/admin`.

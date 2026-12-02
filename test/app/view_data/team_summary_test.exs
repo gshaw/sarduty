@@ -21,4 +21,17 @@ defmodule App.ViewData.TeamSummaryTest do
     assert TeamSummary.member_counts([team], @now) == %{team.id => 1}
     assert TeamSummary.team_admin_emails([team], @now) == %{team.id => ["staying@example.com"]}
   end
+
+  # Name and access come from one roster read, so a refresh between two reads can't
+  # leave TeamAdminMailer.recipients/2 a row with no name.
+  test "a team admin row names the first manager A to Z with that email, and their access" do
+    team = team_fixture()
+    manager_fixture(team, %{name: "Riley Owner", email: "Riley@example.com"})
+    manager_fixture(team, %{name: "ash Editor", email: "riley@example.com", d4h_permission: 1})
+
+    assert [%{email: "riley@example.com", name: "ash Editor", roles: roles}] =
+             TeamSummary.team_admin_rows(team, @now)
+
+    assert Enum.sort(roles) == ["D4H Editor", "D4H Owner"]
+  end
 end

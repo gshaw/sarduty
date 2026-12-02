@@ -218,12 +218,15 @@ defmodule Sanitize do
     exec(conn, "DELETE FROM oban_jobs")
     exec(conn, "DELETE FROM pass_registrations")
 
-    for [id, email, reason] <- rows(conn, "SELECT id, email, reason FROM team_login_grants") do
-      exec(conn, "UPDATE team_login_grants SET email = ?, reason = ? WHERE id = ?", [
-        Map.get(emails, String.downcase(email), fake_email_for(email)),
-        scrub.(reason),
-        id
-      ])
+    # A backup from before #1132 still has this table.
+    if "team_login_grants" in tables(conn) do
+      for [id, email, reason] <- rows(conn, "SELECT id, email, reason FROM team_login_grants") do
+        exec(conn, "UPDATE team_login_grants SET email = ?, reason = ? WHERE id = ?", [
+          Map.get(emails, String.downcase(email), fake_email_for(email)),
+          scrub.(reason),
+          id
+        ])
+      end
     end
 
     for [id, reason, error] <-
