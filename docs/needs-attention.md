@@ -45,7 +45,7 @@ other kind of item stays on the list until it's done:
 | Tax credit letters, last year's hours tags                 | No     | Has a deadline                     |
 | Letter settings incomplete                                 | No     | Has a deadline                     |
 | Team name too long                                         | No     | No ids to come back on             |
-| Pick team contacts                                         | No     | One step in SAR Duty               |
+| Pick team contacts (Notifications › Get help, #847)        | No     | One step in SAR Duty               |
 
 ## Adding an item
 

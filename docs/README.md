@@ -163,6 +163,7 @@ have decided since the page loaded, stays in `call`.
 - [sar-command-assist.md](sar-command-assist.md) — SAR Command Assist, the incident tool many teams run beside SAR Duty, and where the two meet.
 - [organizations.md](organizations.md) — parent organizations like BCSARA, their branding, and giving one its own verify host.
 - [jobs.md](jobs.md) — background jobs: when work is a job, how one is shaped, and how it reports a failure.
+- [notifications.md](notifications.md) — which team admins SAR Duty emails when a member sends the team something.
 - [files.md](files.md) — the file store: S3 in Calgary, the key's shape, every kind of file and how long it's kept, and adding a kind.
 - [external-services.md](external-services.md) — every third-party boundary, its credentials, and what breaks without it.
 - [deployment.md](deployment.md) — Fly, Litestream, migrations, backups, and changing production data.
