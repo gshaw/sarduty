@@ -121,6 +121,7 @@ case $task:$status in
   # The copy comes down encrypted, so no plain copy lands on disk. Decrypt with the
   # identity from the password manager: age -d -i <identity file> <backup> | tar xz
   backup:0)
+    mkdir -p "$ROOT/backups"
     file="$ROOT/backups/data_backup_$(date +%F-%H%M).tar.gz.age"
     if fly ssh console -a "$APP" -q \
       -C "sh -c 'tar cz -C / $SNAPSHOT mnt/sarduty/team-logos && rm /$SNAPSHOT'" |

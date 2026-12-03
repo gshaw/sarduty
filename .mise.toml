@@ -92,7 +92,3 @@ run = "bin/deploy"
 
 [tasks.vacuum]
 run = "sqlite3 db/sarduty_dev.db \"VACUUM;\""
-
-[tasks.sanitize]
-description = "Load a production backup into the dev database with personal data replaced"
-run = "mix run --no-start backups/sanitize.exs"
