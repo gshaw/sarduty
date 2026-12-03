@@ -610,8 +610,12 @@ defmodule Sanitize do
 
   defp contacts_in(nil), do: []
 
+  # A member's column holds the contact itself; a change set's value nests it by key.
   defp contacts_in(json) do
     case Jason.decode(json) do
+      {:ok, %{"name" => _} = contact} ->
+        [contact]
+
       {:ok, %{} = map} ->
         for key <- ~w(primary_emergency_contact secondary_emergency_contact),
             %{} = contact <- [map[key]],
