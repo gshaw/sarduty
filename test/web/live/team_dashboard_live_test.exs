@@ -7,6 +7,7 @@ defmodule Web.TeamDashboardLiveTest do
   alias App.AttendanceStub
   alias App.Model.AttendanceScan
   alias App.Model.Team
+  alias App.Operation.SaveTeamNotification
   alias App.Repo
 
   defp open(conn, user, team), do: conn |> log_in_user(user) |> live(~p"/teams/#{team}")
@@ -122,6 +123,12 @@ defmodule Web.TeamDashboardLiveTest do
            )
 
     refute has_element?(lv, "#snooze-team_contacts")
+
+    # A saved contact who never logged in doesn't count (#847).
+    never = manager_fixture(team, %{name: "Never Logged"})
+    {:ok, _team} = SaveTeamNotification.save(team, :get_help, :picked, [never.id])
+    {:ok, lv, _html} = open(conn, user, team)
+    assert has_element?(lv, "#attention-team_contacts", "Pick team contacts")
 
     {:ok, lv, _html} = open(conn, user, team_contact_fixture(team))
     refute has_element?(lv, "#attention-team_contacts")

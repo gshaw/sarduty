@@ -89,6 +89,28 @@ defmodule Web.HelpLiveTest do
     refute_email_sent()
   end
 
+  test "a contact who is no longer a team admin who logs in is not listed (#847)",
+       %{conn: conn, team: team} do
+    {team, alex, sam} = with_contacts(team)
+    sam |> Ecto.Changeset.change(d4h_permission: 2) |> App.Repo.update!()
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/help")
+
+    assert has_element?(lv, "#help-contact-#{alex.id}")
+    refute has_element?(lv, "#help-contact-#{sam.id}")
+  end
+
+  test "Every team admin lists each team admin who logs in (#847)", %{conn: conn, team: team} do
+    {team, alex, sam} = with_contacts(team)
+    manager_fixture(team, %{name: "Never Logged"})
+    {:ok, team} = SaveTeamNotification.save(team, :get_help, :every, [])
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/help")
+
+    assert has_element?(lv, "#help-to", "Alex Chen and Sam Rivera")
+    assert has_element?(lv, "#help-contact-#{alex.id}")
+    assert has_element?(lv, "#help-contact-#{sam.id}")
+    refute has_element?(lv, "#help-to", "Never Logged")
+  end
+
   test "a team with no contacts is greyed out, and the site admins are ticked instead",
        %{conn: conn, team: team} do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/help")

@@ -17,7 +17,8 @@ defmodule App.Worker.ScheduleNotificationsWorker do
   alias App.Repo
   alias App.Worker.DispatchNotificationWorker
 
-  @hour ~T[07:00:00]
+  # In microseconds, as chores and certificates keep their times, so a query can take it.
+  @hour ~T[07:00:00.000000]
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do

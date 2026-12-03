@@ -15,7 +15,7 @@ defmodule Web.Settings.AdminsLive do
 
   # Team settings' Admins tab (#1076): everyone who can open the team, from closest to
   # furthest, each with a logo by its heading: the team's admins, its organization's, and
-  # SAR Duty's. Team contacts are on General.
+  # SAR Duty's. Team contacts are on Notifications (#847).
   def mount(_params, _session, socket) do
     team = socket.assigns.current_team
     managers = Member.get_managers(team, DateTime.utc_now())
