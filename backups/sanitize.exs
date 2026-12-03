@@ -490,7 +490,6 @@ defmodule Sanitize do
   end
 
   defp sanitize_activities(conn, team_by_id, scrub) do
-    # Only an incident's text fields are replaced; every other activity's are scrubbed.
     text_fields =
       rows(conn, "SELECT team_id, target, d4h_custom_field_id, field_type FROM custom_fields")
       |> Enum.filter(fn [_, target | _] -> target == "incident" end)
@@ -710,8 +709,7 @@ defmodule Sanitize do
     end
   end
 
-  # A home reads as its member's address, and its point moves 1–2 km in a direction and
-  # distance drawn fresh each run, so the copy can't be undone back to the real house.
+  # Drawn fresh each run, so the move can't be undone back to the real house.
   defp sanitize_homes(conn, people) do
     by_id = Map.new(people, &{&1.id, &1})
 
@@ -770,8 +768,7 @@ defmodule Sanitize do
     end
   end
 
-  # Every text column the scan reads gets the scrub too, so a column added later is
-  # covered without a line here. JSON is scrubbed string by string.
+  # The scan's own columns, so a column added later needs no line here.
   defp scrub_columns(conn, scrub) do
     for table <- tables(conn), column <- text_columns(conn, table) do
       sql = ~s(SELECT rowid, "#{column}" FROM "#{table}" WHERE "#{column}" IS NOT NULL)
@@ -864,7 +861,6 @@ defmodule Sanitize do
     {compile(Map.keys(map)), map}
   end
 
-  # A team's initials, unless they're another team's real subdomain.
   defp abbreviation(t, subdomains) do
     initials = initials(t.place) <> "SAR"
     if String.downcase(initials) in subdomains, do: t.fake_subdomain, else: initials
