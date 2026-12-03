@@ -3,7 +3,8 @@
 # realistic fakes. Run with `mise run sanitize <backup>`, where <backup> is a
 # data_backup_*.tar.gz.age from bin/prod backup (needs AGE_IDENTITY, the path to the backup
 # identity file) or a plain .db file. Writes db/sarduty_dev.db, keeping the old one
-# beside it. No network, no AI: the same snapshot gives the same fakes every run.
+# beside it. No network, no AI: the same snapshot gives the same fakes every run, but
+# for home points, which move at random so they can't be worked back.
 #
 # Admins, and members who share an email or a name with an admin's member row, stay
 # real. Teams in @keep_teams keep their name. Everything else that identifies a person
@@ -152,7 +153,10 @@ defmodule Sanitize do
     members = rows(conn, "SELECT id, team_id, name, email, phone, address FROM members")
 
     teams =
-      rows(conn, "SELECT id, name, subdomain, mailing_address, authorized_by_name FROM teams")
+      rows(conn, """
+      SELECT id, name, subdomain, mailing_address, authorized_by_name, authorized_by_phone,
+        authorized_by_email FROM teams
+      """)
 
     kept_names =
       for [_, _, name, email | _] <- members,
@@ -168,8 +172,9 @@ defmodule Sanitize do
     team_by_id = Map.new(teams, &{&1.id, &1})
     people = fake_people(members, kept?, team_by_id)
     emails = fake_emails(conn, people, admins)
+    contacts = fake_contacts(conn, team_by_id, kept_names)
 
-    replacements = replacements(people, teams, emails)
+    replacements = replacements(people, teams, emails, contacts)
     scrub = fn text -> scrub(text, replacements) end
 
     for p <- people, not p.kept? do
@@ -195,9 +200,18 @@ defmodule Sanitize do
         conn,
         """
         UPDATE teams SET name = ?, subdomain = ?, mailing_address = ?, authorized_by_name = ?,
-          d4h_access_key = NULL, d4h_refresh_result = NULL WHERE id = ?
+          authorized_by_phone = ?, authorized_by_email = ?, d4h_access_key = NULL,
+          d4h_refresh_result = NULL WHERE id = ?
         """,
-        [t.fake_name, t.fake_subdomain, t.fake_mailing_address, t.fake_authorized_by, t.id]
+        [
+          t.fake_name,
+          t.fake_subdomain,
+          t.fake_mailing_address,
+          t.fake_authorized_by,
+          t.fake_authorized_by_phone,
+          t.fake_authorized_by_email,
+          t.id
+        ]
       )
     end
 
@@ -248,31 +262,60 @@ defmodule Sanitize do
       ])
     end
 
-    for [id, name] <- rows(conn, "SELECT id, name FROM organizations") do
-      place = pick(@places, {:organization, name})
+    rows(conn, "SELECT id, name FROM organizations")
+    |> Enum.reduce(MapSet.new(), fn [id, name], used ->
+      place = unused_place({:organization, name}, used)
 
       exec(
         conn,
-        "UPDATE organizations SET name = ?, short_name = ?, slug = ?, website = NULL, logo = NULL WHERE id = ?",
+        "UPDATE organizations SET name = ?, short_name = ?, slug = ?, website = NULL, logo_at = NULL WHERE id = ?",
         ["#{place} SAR Association", initials(place) <> "SARA", slug(place) <> "sara", id]
       )
+
+      MapSet.put(used, place)
+    end)
+
+    for [id, member_id] <- rows(conn, "SELECT id, member_id FROM member_cards") do
+      exec(conn, "UPDATE member_cards SET serial_number = ? WHERE id = ?", [
+        "member-#{member_id}",
+        id
+      ])
     end
 
+    for table <- ~w(certificate_files outbox_attachments outbox_messages route_distances),
+        do: exec(conn, ~s(DELETE FROM "#{table}"))
+
+    sanitize_contacts(conn, team_by_id, scrub)
+    sanitize_homes(conn, people)
     sanitize_activities(conn, team_by_id, scrub)
-    sanitize_letters(conn, people, team_by_id)
-    check_for_leaks(conn, people, teams, emails)
+    sanitize_published_pdfs(conn, scrub)
+    scrub_columns(conn, scrub)
+    check_for_leaks(conn, people, teams, emails, contacts)
 
     exec(conn, "COMMIT")
   end
 
   defp fake_teams(teams, kept_names) do
     {teams, _used} =
-      Enum.map_reduce(teams, MapSet.new(), fn [id, name, subdomain, address, authorized_by],
+      Enum.map_reduce(teams, MapSet.new(), fn [
+                                                id,
+                                                name,
+                                                subdomain,
+                                                address,
+                                                authorized_by,
+                                                signer_phone,
+                                                signer_email
+                                              ],
                                               used ->
         place = unused_place({:team, id}, used)
         province = province(address)
         kept? = subdomain in @keep_teams
         suffix = Enum.find(@team_suffixes, "Search and Rescue", &String.contains?(name, &1))
+
+        kept_signer? =
+          kept? and is_binary(authorized_by) and names_a_kept_person?(authorized_by, kept_names)
+
+        signer_name = fake_name({:authorized_by, id}, false)
 
         team = %{
           id: id,
@@ -295,6 +338,19 @@ defmodule Sanitize do
               id,
               authorized_by,
               kept? and names_a_kept_person?(authorized_by, kept_names)
+            ),
+          authorized_by_phone: blank_to_nil(signer_phone),
+          authorized_by_email: blank_to_nil(signer_email),
+          kept_signer?: kept_signer?,
+          fake_authorized_by_phone:
+            if(kept_signer? or is_nil(blank_to_nil(signer_phone)),
+              do: signer_phone,
+              else: fake_phone({:authorized_by, id}, signer_phone, province)
+            ),
+          fake_authorized_by_email:
+            if(kept_signer? or is_nil(blank_to_nil(signer_email)),
+              do: signer_email,
+              else: email_from_name(signer_name)
             )
         }
 
@@ -434,10 +490,27 @@ defmodule Sanitize do
   end
 
   defp sanitize_activities(conn, team_by_id, scrub) do
-    sql =
-      "SELECT id, team_id, activity_kind, title, description, address, coordinate, tags FROM activities"
+    # Only an incident's text fields are replaced; every other activity's are scrubbed.
+    text_fields =
+      rows(conn, "SELECT team_id, target, d4h_custom_field_id, field_type FROM custom_fields")
+      |> Enum.filter(fn [_, target | _] -> target == "incident" end)
+      |> Enum.group_by(fn [team_id, target | _] -> {team_id, target} end)
+      |> Map.new(fn {key, fields} ->
+        {key,
+         MapSet.new(fields, fn [_, _, d4h_id, type] ->
+           if type in ["text", "text_area"],
+             do: {:text, to_string(d4h_id)},
+             else: {:field, to_string(d4h_id)}
+         end)}
+      end)
 
-    for [id, team_id, kind, title, description, address, coordinate, tags] <- rows(conn, sql) do
+    sql = """
+    SELECT id, team_id, activity_kind, title, description, address, coordinate, tags,
+      custom_values FROM activities
+    """
+
+    for [id, team_id, kind, title, description, address, coordinate, tags, custom_values] <-
+          rows(conn, sql) do
       team = Map.fetch!(team_by_id, team_id)
       incident? = kind == "incident"
 
@@ -451,26 +524,62 @@ defmodule Sanitize do
           true -> scrub.(address)
         end
 
-      coordinate = if incident?, do: jitter(coordinate, id), else: coordinate
+      coordinate =
+        if incident?,
+          do: jitter(coordinate, hash({:angle, id}, 360), 1 + hash({:km, id}, 1000) / 1000),
+          else: coordinate
 
       exec(
         conn,
-        "UPDATE activities SET title = ?, description = ?, address = ?, coordinate = ?, tags = ? WHERE id = ?",
-        [title, description, address, coordinate, scrub.(tags), id]
+        "UPDATE activities SET title = ?, description = ?, address = ?, coordinate = ?, tags = ?, custom_values = ? WHERE id = ?",
+        [
+          title,
+          description,
+          address,
+          coordinate,
+          scrub.(tags),
+          custom_values(
+            custom_values,
+            Map.get(text_fields, {team_id, kind}, MapSet.new()),
+            scrub
+          ),
+          id
+        ]
       )
     end
   end
 
-  # Moves an incident 1–2 km, so the spot no longer points at someone's home.
-  defp jitter(nil, _id), do: nil
+  # An incident's typed notes say what happened to whom, so they go; a choice, a number,
+  # or a date stays. A key with no field left can't be told apart, so it's scrubbed.
+  defp custom_values(nil, _text_fields, _scrub), do: nil
 
-  defp jitter(coordinate, id) do
+  defp custom_values(json, text_fields, scrub) do
+    json
+    |> Jason.decode!()
+    |> Map.new(fn {key, value} ->
+      cond do
+        MapSet.member?(text_fields, {:text, key}) and is_binary(value) ->
+          {key, "Notes for this incident."}
+
+        MapSet.member?(text_fields, {:field, key}) ->
+          {key, value}
+
+        true ->
+          {key, scrub_json(value, scrub)}
+      end
+    end)
+    |> Jason.encode!()
+  end
+
+  # Moves a point 1–2 km, so it no longer points at someone's home.
+  defp jitter(nil, _degrees, _km), do: nil
+
+  defp jitter(coordinate, degrees, km) do
     with [lat, lng] <- String.split(coordinate, ","),
          {lat, ""} <- Float.parse(String.trim(lat)),
          {lng, ""} <- Float.parse(String.trim(lng)),
          true <- lat != 0.0 or lng != 0.0 do
-      angle = hash({:angle, id}, 360) * :math.pi() / 180
-      km = 1 + hash({:km, id}, 1000) / 1000
+      angle = degrees * :math.pi() / 180
       lat = lat + km / 111 * :math.sin(angle)
       lng = lng + km / (111 * :math.cos(lat * :math.pi() / 180)) * :math.cos(angle)
       :io_lib.format("~.5f,~.5f", [lat, lng]) |> to_string()
@@ -479,103 +588,254 @@ defmodule Sanitize do
     end
   end
 
-  # Letters are rebuilt from the fakes, keeping the hours and the certified date. Their
-  # saved PDFs (#918) hold the real text and logos, so every one goes; a download in
-  # dev draws and saves a new one.
-  defp sanitize_letters(conn, people, team_by_id) do
+  # Emergency contacts are other people, so every member's are faked, kept members'
+  # too. A fake comes from the real value, so a contact reads the same in `members` and
+  # in a change set's old and new values.
+  defp fake_contacts(conn, team_by_id, kept_names) do
+    sql = """
+    SELECT team_id, primary_emergency_contact, secondary_emergency_contact FROM members
+    UNION ALL SELECT team_id, old_value, new_value FROM change_set_rows
+    """
+
+    pairs =
+      for [team_id, a, b] <- rows(conn, sql),
+          json <- [a, b],
+          contact <- contacts_in(json),
+          {real, fake} <- contact_pairs(contact, Map.fetch!(team_by_id, team_id).province),
+          not MapSet.member?(kept_names, real),
+          do: {real, fake}
+
+    Enum.uniq_by(pairs, &elem(&1, 0))
+  end
+
+  defp contacts_in(nil), do: []
+
+  defp contacts_in(json) do
+    case Jason.decode(json) do
+      {:ok, %{} = map} ->
+        for key <- ~w(primary_emergency_contact secondary_emergency_contact),
+            %{} = contact <- [map[key]],
+            do: contact
+
+      _ ->
+        []
+    end
+  end
+
+  defp contact_pairs(contact, province) do
+    fake = fake_contact(contact, province)
+
+    for key <- ~w(name primary_phone secondary_phone),
+        real = if(key == "name", do: identifying_name(contact[key]), else: contact[key]),
+        is_binary(real),
+        real != fake[key],
+        do: {real, fake[key]}
+  end
+
+  defp fake_contact(contact, province) do
+    Map.new(contact, fn
+      {"name", name} when is_binary(name) ->
+        {"name",
+         blank_to_nil(name) &&
+           fake_name({:contact, String.downcase(name)}, String.contains?(name, ","))}
+
+      {key, phone} when key in ["primary_phone", "secondary_phone"] and is_binary(phone) ->
+        digits = String.replace(phone, ~r/\D/, "")
+        {key, blank_to_nil(phone) && fake_phone({:contact, digits}, phone, province)}
+
+      other ->
+        other
+    end)
+  end
+
+  defp sanitize_contacts(conn, team_by_id, scrub) do
+    province = fn team_id -> Map.fetch!(team_by_id, team_id).province end
+
+    for [id, team_id, primary, secondary] <-
+          rows(
+            conn,
+            "SELECT id, team_id, primary_emergency_contact, secondary_emergency_contact FROM members"
+          ) do
+      exec(
+        conn,
+        "UPDATE members SET primary_emergency_contact = ?, secondary_emergency_contact = ? WHERE id = ?",
+        [
+          contact_json(primary, province.(team_id)),
+          contact_json(secondary, province.(team_id)),
+          id
+        ]
+      )
+    end
+
+    for [id, team_id, old_value, new_value] <-
+          rows(conn, "SELECT id, team_id, old_value, new_value FROM change_set_rows") do
+      exec(conn, "UPDATE change_set_rows SET old_value = ?, new_value = ? WHERE id = ?", [
+        change_json(old_value, province.(team_id), scrub),
+        change_json(new_value, province.(team_id), scrub),
+        id
+      ])
+    end
+  end
+
+  defp contact_json(nil, _province), do: nil
+
+  defp contact_json(json, province),
+    do: json |> Jason.decode!() |> fake_contact(province) |> Jason.encode!()
+
+  defp change_json(nil, _province, _scrub), do: nil
+
+  defp change_json(json, province, scrub) do
+    case Jason.decode(json) do
+      {:ok, %{} = map} ->
+        map
+        |> Map.new(fn
+          {key, %{} = contact}
+          when key in ["primary_emergency_contact", "secondary_emergency_contact"] ->
+            {key, fake_contact(contact, province)}
+
+          {key, value} ->
+            {key, scrub_json(value, scrub)}
+        end)
+        |> Jason.encode!()
+
+      {:ok, value} ->
+        value |> scrub_json(scrub) |> Jason.encode!()
+
+      {:error, _} ->
+        scrub.(json)
+    end
+  end
+
+  # A home reads as its member's address, and its point moves 1–2 km in a direction and
+  # distance drawn fresh each run, so the copy can't be undone back to the real house.
+  defp sanitize_homes(conn, people) do
     by_id = Map.new(people, &{&1.id, &1})
 
-    if "letter_pdfs" in tables(conn) do
-      exec(conn, "DELETE FROM letter_pdf_files")
-      exec(conn, "DELETE FROM letter_pdfs")
+    for [id, member_id, coordinate] <-
+          rows(conn, "SELECT id, member_id, coordinate FROM home_coordinates"),
+        p = Map.fetch!(by_id, member_id),
+        not p.kept? do
+      exec(conn, "UPDATE home_coordinates SET address = ?, coordinate = ? WHERE id = ?", [
+        p.fake_address,
+        jitter(coordinate, :rand.uniform() * 360, 1 + :rand.uniform()),
+        id
+      ])
     end
+  end
+
+  # A saved PDF holds the real text and logos, and the scan can't read it, so each one
+  # becomes the same placeholder. Its row stays, so a download or an email still works.
+  defp sanitize_published_pdfs(conn, scrub) do
+    {:ok, placeholder} =
+      Service.Typst.compile("""
+      #set page(paper: "us-letter")
+      Sanitized copy: this PDF was removed.
+      """)
+
+    sha256 = :sha256 |> :crypto.hash(placeholder) |> Base.encode16(case: :lower)
+    exec(conn, "UPDATE published_pdf_files SET bytes = ?", [{:blob, placeholder}])
 
     sql = """
-    SELECT l.id, l.member_id, l.ref_id, l.year, l.letter_content, m.team_id
-    FROM tax_credit_letters l JOIN members m ON m.id = l.member_id
+    SELECT id, title, subject, signed_by, signed_for, keep, answers, shows FROM published_pdfs
     """
 
-    for [id, member_id, ref_id, year, content, team_id] <- rows(conn, sql) do
-      p = Map.fetch!(by_id, member_id)
+    for [id, title, subject, signed_by, signed_for, keep, answers, shows] <- rows(conn, sql) do
+      title = scrub.(title)
 
-      unless p.kept? do
-        team = Map.fetch!(team_by_id, team_id)
-        content = letter(team, p, ref_id, year, decrypt_letter(content))
-        exec(conn, "UPDATE tax_credit_letters SET letter_content = ? WHERE id = ?", [content, id])
+      exec(
+        conn,
+        """
+        UPDATE published_pdfs SET code = ?, title = ?, filename = ?, subject = ?, signed_by = ?,
+          signed_for = ?, keep = ?, answers = ?, shows = ?, byte_size = ?, sha256 = ? WHERE id = ?
+        """,
+        [
+          App.Model.PublishedPDF.generate_code(),
+          title,
+          Service.StringHelpers.to_filename(title <> ".pdf"),
+          scrub.(subject),
+          scrub.(signed_by),
+          scrub.(signed_for),
+          scrub_json_text(keep, scrub),
+          scrub_json_text(answers, scrub),
+          scrub_json_text(shows, scrub),
+          byte_size(placeholder),
+          sha256,
+          id
+        ]
+      )
+    end
+  end
+
+  # Every text column the scan reads gets the scrub too, so a column added later is
+  # covered without a line here. JSON is scrubbed string by string.
+  defp scrub_columns(conn, scrub) do
+    for table <- tables(conn), column <- text_columns(conn, table) do
+      sql = ~s(SELECT rowid, "#{column}" FROM "#{table}" WHERE "#{column}" IS NOT NULL)
+
+      for [id, value] <- rows(conn, sql), is_binary(value) do
+        scrubbed =
+          if String.starts_with?(value, ["{", "["]),
+            do: scrub_json_text(value, scrub),
+            else: scrub.(value)
+
+        if scrubbed != value,
+          do:
+            exec(conn, ~s(UPDATE "#{table}" SET "#{column}" = ? WHERE rowid = ?), [scrubbed, id])
       end
     end
   end
 
-  # A copy taken before #113 still has letters under Cloak.
-  defp decrypt_letter(content) do
-    with {:ok, bytes} <- Base.decode64(content),
-         plain when is_binary(plain) <- App.Vault.decrypt!(bytes) do
-      plain
-    else
-      _ -> content
+  # JSON is scrubbed string by string, since a scrub of the raw text misses escaped
+  # characters and can break the JSON.
+  defp scrub_json_text(json, scrub) do
+    case Jason.decode(json) do
+      {:ok, value} -> value |> scrub_json(scrub) |> Jason.encode!()
+      {:error, _} -> scrub.(json)
     end
-  rescue
-    _ -> content
   end
 
-  defp letter(team, p, ref_id, year, old) do
-    line = fn label ->
-      case Regex.run(~r/#{label}: (.*)/, old) do
-        [_, value] -> value
-        _ -> "0 hours"
-      end
-    end
+  defp scrub_json(value, scrub) when is_binary(value), do: scrub.(value)
+  defp scrub_json(value, scrub) when is_list(value), do: Enum.map(value, &scrub_json(&1, scrub))
 
-    certified =
-      case Regex.run(~r/Certified on (.*)\./, old) do
-        [_, value] -> value
-        _ -> "January 15, #{year + 1}"
-      end
+  defp scrub_json(%{} = value, scrub),
+    do: Map.new(value, fn {k, v} -> {k, scrub_json(v, scrub)} end)
 
-    """
-    #{team.fake_mailing_address}
-
-
-    To whom it may concern:
-
-    Name: #{p.fake_name}
-    Address: #{p.fake_address}
-
-    This letter serves to confirm that the above noted individual has completed eligible volunteer search and rescue hours for #{team.fake_name}, an ‘Eligible Search and Rescue Organization recognized by the RCMP’ in the #{year} calendar year.
-
-    Primary Hours: #{line.("Primary Hours")}
-    Secondary Hours: #{line.("Secondary Hours")}
-    Total Hours: #{line.("Total Hours")}
-
-    Please contact the writer if you have any questions.
-
-    Certified on #{certified}.
-
-
-
-
-    #{team.fake_authorized_by || team.fake_name}
-
-    Reference: #{ref_id}
-    """
-  end
+  defp scrub_json(value, _scrub), do: value
 
   # ---- Replacing and finding real values in free text
 
-  defp replacements(people, teams, emails) do
+  defp replacements(people, teams, emails, contacts) do
     people_pairs =
       for p <- people,
           not p.kept?,
-          {real, fake} <- [{p.name, p.fake_name}, {p.address, p.fake_address}],
+          {real, fake} <- [
+            {identifying_name(p.name), p.fake_name},
+            {p.address, p.fake_address},
+            {p.phone, p.fake_phone}
+          ],
           do: {real, fake}
+
+    subdomains = MapSet.new(teams, &String.downcase(&1.subdomain))
 
     team_pairs =
       for t <- teams,
           not t.kept?,
-          {real, fake} <- [{t.name, t.fake_name}, {t.subdomain, initials(t.place) <> "SAR"}],
+          {real, fake} <-
+            [{t.name, t.fake_name}, {t.subdomain, abbreviation(t, subdomains)}] ++
+              mailing_pairs(t),
           do: {real, fake}
 
-    pairs = Enum.to_list(emails) ++ people_pairs ++ team_pairs
+    signer_pairs =
+      for t <- teams,
+          not t.kept_signer?,
+          {real, fake} <- [
+            {t.authorized_by_phone, t.fake_authorized_by_phone},
+            {t.authorized_by_email, t.fake_authorized_by_email}
+          ],
+          do: {real, fake}
+
+    # Later pairs win a clash, so a member's own fakes beat a contact's or a signer's.
+    pairs = contacts ++ signer_pairs ++ Enum.to_list(emails) ++ people_pairs ++ team_pairs
 
     map =
       for {real, fake} <- pairs, real, String.length(real) >= 4, real != fake, into: %{} do
@@ -583,6 +843,43 @@ defmodule Sanitize do
       end
 
     {compile(Map.keys(map)), map}
+  end
+
+  # A team's initials, unless they're another team's real subdomain.
+  defp abbreviation(t, subdomains) do
+    initials = initials(t.place) <> "SAR"
+    if String.downcase(initials) in subdomains, do: t.fake_subdomain, else: initials
+  end
+
+  # A hall's street line, such as an exercise's address at the hall, reads as the fake
+  # box; the town line as the fake town.
+  defp mailing_pairs(%{mailing_address: nil}), do: []
+
+  defp mailing_pairs(t) do
+    [box, town] = String.split(t.fake_mailing_address, "\n")
+
+    for line <- mailing_lines(t.mailing_address),
+        do: {line, if(line =~ ~r/^\d/, do: box, else: town)}
+  end
+
+  # A line that's only the country names no one.
+  defp mailing_lines(nil), do: []
+
+  defp mailing_lines(address) do
+    for line <- String.split(address, "\n"),
+        line = String.trim(line),
+        line != "",
+        String.downcase(line) != "canada",
+        do: line
+  end
+
+  # A one-word name, such as "Andrew", or the app's own name on a bot member, says who
+  # nobody is, and replacing it everywhere breaks kept text such as a signer's email.
+  defp identifying_name(nil), do: nil
+
+  defp identifying_name(name) do
+    words = String.split(name, ~r/[\s,]+/, trim: true)
+    if length(words) >= 2 and String.downcase(name) != "sar duty", do: name
   end
 
   defp scrub(nil, _replacements), do: nil
@@ -604,11 +901,13 @@ defmodule Sanitize do
   defp compile([]), do: nil
   defp compile(needles), do: :binary.compile_pattern(needles)
 
-  defp check_for_leaks(conn, people, teams, emails) do
+  defp check_for_leaks(conn, people, teams, emails, contacts) do
     fakes =
       MapSet.new(
         Enum.flat_map(people, &[&1.fake_name, &1.fake_address, &1.fake_phone]) ++
           Enum.flat_map(teams, &[&1.fake_name, &1.fake_subdomain, &1.fake_mailing_address]) ++
+          Enum.flat_map(teams, &[&1.fake_authorized_by_phone, &1.fake_authorized_by_email]) ++
+          Enum.map(contacts, &elem(&1, 1)) ++
           Map.values(emails),
         &(&1 && String.downcase(&1, :ascii))
       )
@@ -624,10 +923,18 @@ defmodule Sanitize do
       )
 
     needles =
-      (Enum.flat_map(Enum.reject(people, & &1.kept?), &[&1.name, &1.email, &1.phone, &1.address]) ++
+      (Enum.flat_map(
+         Enum.reject(people, & &1.kept?),
+         &[identifying_name(&1.name), &1.email, &1.phone, &1.address]
+       ) ++
          Enum.flat_map(Enum.reject(teams, & &1.kept?), fn t ->
-           [t.name, t.subdomain, t.authorized_by | String.split(t.mailing_address || "", "\n")]
-         end))
+           [t.name, t.subdomain, t.authorized_by | mailing_lines(t.mailing_address)]
+         end) ++
+         Enum.flat_map(
+           Enum.reject(teams, & &1.kept_signer?),
+           &[&1.authorized_by_phone, &1.authorized_by_email]
+         ) ++
+         Enum.map(contacts, &elem(&1, 0)))
       |> Enum.reject(&is_nil/1)
       |> Enum.map(&(&1 |> String.trim() |> String.downcase(:ascii)))
       |> Enum.filter(&(String.length(&1) >= 5))
