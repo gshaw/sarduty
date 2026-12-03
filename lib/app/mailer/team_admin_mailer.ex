@@ -122,12 +122,12 @@ defmodule App.Mailer.TeamAdminMailer do
 
   @doc """
   Who gets these (#1128), and who a confirm before them names: the team admins
-  Member.get_notified_managers/2 gives, one per lowercase email, A to Z by name.
+  Member.get_logged_in_managers/2 gives, one per lowercase email, A to Z by name.
   `[%{name:, email:}]`. The name is the first A to Z of those with that email.
   """
   def recipients(%Team{} = team, now) do
     team
-    |> Member.get_notified_managers(now)
+    |> Member.get_logged_in_managers(now)
     |> Enum.uniq_by(&Member.normalize_email(&1.email))
     |> Enum.map(&%{email: Member.normalize_email(&1.email), name: &1.name})
     |> Enum.sort_by(&{String.downcase(&1.name), &1.email})

@@ -41,7 +41,12 @@ defmodule App.Model.TeamNotification do
 
   defp picked(_kind, picked, _team_admins), do: one_per_email(picked)
 
-  defp one_per_email(members), do: Enum.uniq_by(members, &Member.normalize_email(&1.email))
+  # Trimmed, as D4H may keep a space after an address and a mail service takes it as is.
+  defp one_per_email(members) do
+    members
+    |> Enum.uniq_by(&Member.normalize_email(&1.email))
+    |> Enum.map(&%{&1 | email: String.trim(&1.email)})
+  end
 
   @doc """
   Pure. What the tab's Who gets it cell says: `{:picked, members}`, `{:every, members}`
@@ -51,21 +56,32 @@ defmodule App.Model.TeamNotification do
     members = recipients(kind, who, pick_ids, team_admins)
 
     cond do
-      who == :picked and Enum.any?(members, &(&1.id in pick_ids)) -> {:picked, members}
-      who == :every or (who == :picked and members != []) -> {:every, members}
-      true -> :nobody
+      who == :picked and Enum.any?(members, &(&1.id in pick_ids)) ->
+        {:picked, members}
+
+      who == :every or (who == :picked and App.Notification.falls_back?(kind)) ->
+        {:every, members}
+
+      true ->
+        :nobody
     end
   end
 
   @doc "What `team` saved for `kind`: `%{who:, pick_ids:}`, `who` nil when nothing is."
   def get_setting(%Team{} = team, kind) do
-    who =
-      TeamNotification
-      |> where([n], n.team_id == ^team.id and n.kind == ^kind)
-      |> select([n], n.who)
-      |> Repo.one()
+    # One read, so a save between the two can't pair the old choice with the new picks.
+    {:ok, setting} =
+      Repo.transaction(fn ->
+        who =
+          TeamNotification
+          |> where([n], n.team_id == ^team.id and n.kind == ^kind)
+          |> select([n], n.who)
+          |> Repo.one()
 
-    %{who: who, pick_ids: pick_ids(team, kind)}
+        %{who: who, pick_ids: pick_ids(team, kind)}
+      end)
+
+    setting
   end
 
   defp pick_ids(team, kind) do

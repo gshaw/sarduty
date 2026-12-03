@@ -549,25 +549,30 @@ defmodule App.Model.Member do
   end
 
   @doc """
-  The team admins SAR Duty emails (#1129, #847): the team's managers (get_managers/2)
+  The team admins team admin emails go to (#1129): the team's managers (get_managers/2)
   with an email, whose login has opened a team page as one (`users.last_seen_at`) or is
-  a SAR Duty admin's, whose visits are never stamped. On a Try a demo team every one
-  counts, since its people have no logins. A to Z by name; two who share an email are
-  both here.
+  a SAR Duty admin's, whose visits are never stamped. A to Z by name; two who share an
+  email are both here.
+  """
+  def get_logged_in_managers(%Team{} = team, now) do
+    managers = with_email(team, now)
+    used = managers |> Enum.map(&normalize_email(&1.email)) |> Enum.uniq() |> logged_in_emails()
+    Enum.filter(managers, &(normalize_email(&1.email) in used))
+  end
+
+  @doc """
+  Who can get notifications (#847): get_logged_in_managers/2, or on a Try a demo team
+  every manager with an email, since its people have no logins.
   """
   def get_notified_managers(%Team{} = team, now) do
-    managers =
-      team
-      |> get_managers(now)
-      |> Enum.reject(&(normalize_email(&1.email) == ""))
-      |> Enum.sort_by(&{String.downcase(&1.name), &1.id})
+    if DemoTeam.demo?(team), do: with_email(team, now), else: get_logged_in_managers(team, now)
+  end
 
-    if DemoTeam.demo?(team) do
-      managers
-    else
-      used = managers |> Enum.map(&normalize_email(&1.email)) |> Enum.uniq() |> logged_in_emails()
-      Enum.filter(managers, &(normalize_email(&1.email) in used))
-    end
+  defp with_email(team, now) do
+    team
+    |> get_managers(now)
+    |> Enum.reject(&(normalize_email(&1.email) == ""))
+    |> Enum.sort_by(&{String.downcase(&1.name), &1.id})
   end
 
   defp logged_in_emails([]), do: []

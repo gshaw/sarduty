@@ -19,7 +19,8 @@ defmodule Web.HelpLiveTest do
 
   defp with_contacts(team) do
     alex = logged_in_manager_fixture(team, %{name: "Alex Chen", email: "alex.chen@example.com"})
-    sam = logged_in_manager_fixture(team, %{name: "Sam Rivera", email: "sam.rivera@example.com"})
+    # D4H can keep a space after an address; the email goes to it trimmed.
+    sam = logged_in_manager_fixture(team, %{name: "Sam Rivera", email: "sam.rivera@example.com "})
     {:ok, team} = SaveTeamNotification.save(team, :get_help, :picked, [alex.id, sam.id])
     {team, alex, sam}
   end

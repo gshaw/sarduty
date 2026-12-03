@@ -309,8 +309,10 @@ defmodule App.DataFixtures do
     manager = manager_fixture(team, attrs)
     seen = DateTime.utc_now(:second)
 
-    case Repo.get_by(User, email: manager.email) do
-      nil -> AccountsFixtures.user_fixture(%{email: manager.email, last_seen_at: seen})
+    email = String.trim(manager.email)
+
+    case Repo.get_by(User, email: email) do
+      nil -> AccountsFixtures.user_fixture(%{email: email, last_seen_at: seen})
       user -> user |> Ecto.Changeset.change(last_seen_at: seen) |> Repo.update!()
     end
 

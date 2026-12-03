@@ -3,6 +3,7 @@ defmodule App.Model.TeamNotificationTest do
 
   import App.DataFixtures
 
+  alias App.Mailer.TeamAdminMailer
   alias App.Model.Member
   alias App.Model.TeamNotification
 
@@ -49,10 +50,11 @@ defmodule App.Model.TeamNotificationTest do
       twin = admin(4, "Blake Chen", " ALEX@example.com")
       team_admins = [twin, c.alex, c.morgan]
 
-      assert TeamNotification.recipients(:chores, :every, [], team_admins) == [twin, c.morgan]
+      assert TeamNotification.recipients(:chores, :every, [], team_admins) ==
+               [%{twin | email: "ALEX@example.com"}, c.morgan]
 
-      assert TeamNotification.recipients(:chores, :picked, [c.alex.id, twin.id], team_admins) ==
-               [twin]
+      assert TeamNotification.recipients(:chores, :picked, [c.alex.id, twin.id], team_admins)
+             |> Enum.map(& &1.id) == [twin.id]
     end
   end
 
@@ -66,6 +68,7 @@ defmodule App.Model.TeamNotificationTest do
       assert TeamNotification.shown(:chores, :picked, [9], [alex, sam]) == {:every, [alex, sam]}
       assert TeamNotification.shown(:get_help, :picked, [9], [alex, sam]) == :nobody
       assert TeamNotification.shown(:chores, nil, [], [alex, sam]) == :nobody
+      assert TeamNotification.shown(:chores, :picked, [9], []) == {:every, []}
     end
   end
 
@@ -104,13 +107,14 @@ defmodule App.Model.TeamNotificationTest do
              |> Enum.map(& &1.id) == [kept.id, site_admin.id]
     end
 
-    test "on a Try a demo team every team admin counts as logged in" do
+    test "on a Try a demo team every team admin counts as logged in, for notifications only" do
       team = team_fixture()
       demo_team_fixture(team)
       alex = manager_fixture(team, %{name: "Alex Chen"})
+      now = DateTime.utc_now()
 
-      assert team |> Member.get_notified_managers(DateTime.utc_now()) |> Enum.map(& &1.id) ==
-               [alex.id]
+      assert team |> Member.get_notified_managers(now) |> Enum.map(& &1.id) == [alex.id]
+      assert TeamAdminMailer.recipients(team, now) == []
     end
   end
 end
