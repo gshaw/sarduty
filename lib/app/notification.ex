@@ -38,17 +38,14 @@ defmodule App.Notification do
   def falls_back?(:get_help), do: false
   def falls_back?(_kind), do: true
 
-  @doc "Its name on the Notifications tab."
   def name(:get_help), do: "Get help messages"
   def name(:certificates), do: "Certificates"
   def name(:chores), do: "Chores"
 
-  @doc "The heading of its page."
   def heading(:get_help), do: "Who gets Get help messages"
   def heading(:certificates), do: "Who gets certificates"
   def heading(:chores), do: "Who gets chores"
 
-  @doc "The line under its name on the tab."
   def line(:get_help), do: "A member asks the team a question."
 
   def line(:certificates),
@@ -56,7 +53,6 @@ defmodule App.Notification do
 
   def line(:chores), do: "A member logs a chore to accept. One email each morning."
 
-  @doc "What the email says, under its page's heading."
   def about(:get_help),
     do:
       "An email when a member asks the team a question with Get help. Get help lists these people with their email and phone."
@@ -69,7 +65,6 @@ defmodule App.Notification do
     do:
       "One email each morning, when members logged chores the day before that still wait. It names each member. Never what they did."
 
-  @doc "Nobody's hint on its page."
   def nobody_hint(:get_help),
     do: "Get help lists no team contacts. Messages go to the SAR Duty site admins."
 
@@ -78,7 +73,6 @@ defmodule App.Notification do
 
   def nobody_hint(:chores), do: "The Dashboard lists waiting chores for every team admin."
 
-  @doc "The line under Nobody on the tab."
   def nobody_line(:get_help), do: "Get help lists no team contacts."
   def nobody_line(_kind), do: "The Dashboard lists them."
 end

@@ -31,7 +31,6 @@ defmodule App.Worker.ScheduleNotificationsWorker do
     :ok
   end
 
-  # `{team_id, kind}` for each morning kind saved as anything but Nobody.
   defp not_nobody do
     TeamNotification
     |> where([n], n.kind in [:certificates, :chores] and n.who != :nobody)

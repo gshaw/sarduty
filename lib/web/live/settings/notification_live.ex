@@ -8,10 +8,6 @@ defmodule Web.Settings.NotificationLive do
   alias App.Notification
   alias App.Operation.SaveTeamNotification
 
-  # Who gets one notification (#847), /teams/:subdomain/settings/notifications/:kind:
-  # every team admin, the team admins picked, or nobody. Only team admins who have logged
-  # in are listed (Member.get_notified_managers/2). Save and Cancel go back to the tab.
-  # A kind that isn't one, or whose feature is off, is not found.
   def mount(%{"kind" => slug}, _session, socket) do
     team = socket.assigns.current_team
     kind = Notification.from_slug(slug)

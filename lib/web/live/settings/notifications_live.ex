@@ -7,10 +7,6 @@ defmodule Web.Settings.NotificationsLive do
   alias App.Model.TeamNotification
   alias App.Notification
 
-  # Team settings' Notifications tab (#847): which team admins SAR Duty emails when a
-  # member sends the team something, one row per notification with who gets one now.
-  # Certificates and chores show only with their feature on. Each name opens its page,
-  # Web.Settings.NotificationLive.
   def mount(_params, _session, socket) do
     team = socket.assigns.current_team
     team_admins = Member.get_notified_managers(team, DateTime.utc_now())

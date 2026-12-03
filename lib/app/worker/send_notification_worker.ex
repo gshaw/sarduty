@@ -31,7 +31,6 @@ defmodule App.Worker.SendNotificationWorker do
     |> Oban.insert!()
   end
 
-  # After 30 minutes, an hour, then 90 minutes and 2 hours.
   @impl Oban.Worker
   def backoff(%Oban.Job{attempt: attempt}), do: attempt * 30 * 60
 
@@ -70,8 +69,8 @@ defmodule App.Worker.SendNotificationWorker do
 
   defp still_gets?(_team, nil, _member, _now), do: false
 
-  # The same member the dispatch queued, not just their address: another pick who shares
-  # it has a send of their own.
+  # The member the dispatch queued, not just their address: one who lost access while
+  # another pick shares it sends nothing.
   defp still_gets?(team, kind, member, now) do
     Notification.on?(team, kind) and
       team
