@@ -6,16 +6,13 @@ defmodule App.Mailer.TeamAdminMailer do
   page's confirm counted, and sends only to those still recipients (#1128), so nobody the
   confirm left out gets one. Replies reach SAR Duty at support@sarduty.com.
   """
-  import Ecto.Query, only: [where: 3, select: 3]
   import Swoosh.Email
 
-  alias App.Accounts.User
   alias App.Mailer
   alias App.Model.Activity
+  alias App.Model.Member
   alias App.Model.Organization
   alias App.Model.Team
-  alias App.Repo
-  alias App.ViewData.TeamSummary
 
   @doc "The team is now in the organization."
   def deliver_joined(%Team{} = team, %Organization{} = organization, emails, now) do
@@ -124,29 +121,15 @@ defmodule App.Mailer.TeamAdminMailer do
   defp paragraph(text), do: text
 
   @doc """
-  Who gets these (#1128), and who a confirm before them names: the team's team admins
-  (`TeamSummary.team_admin_rows/2`) whose login has opened a team page as one
-  (`users.last_seen_at`) or is a SAR Duty admin, whose visits are never stamped, one per
-  lowercase email, A to Z by name. `[%{name:, email:}]`.
-  The name is the team's D4H Owner or Editor with that email, the first A to Z.
+  Who gets these (#1128), and who a confirm before them names: the team admins
+  Member.get_notified_managers/2 gives, one per lowercase email, A to Z by name.
+  `[%{name:, email:}]`. The name is the first A to Z of those with that email.
   """
   def recipients(%Team{} = team, now) do
     team
-    |> TeamSummary.team_admin_rows(now)
-    |> uses_sar_duty()
-    |> Enum.map(&%{email: &1.email, name: &1.name})
+    |> Member.get_notified_managers(now)
+    |> Enum.uniq_by(&Member.normalize_email(&1.email))
+    |> Enum.map(&%{email: Member.normalize_email(&1.email), name: &1.name})
     |> Enum.sort_by(&{String.downcase(&1.name), &1.email})
-  end
-
-  defp uses_sar_duty(rows) do
-    emails = Enum.map(rows, & &1.email)
-
-    admins =
-      User
-      |> where([u], u.is_admin and fragment("lower(?)", u.email) in ^emails)
-      |> select([u], fragment("lower(?)", u.email))
-      |> Repo.all()
-
-    Enum.filter(rows, &(&1.last_seen_at || &1.email in admins))
   end
 end
