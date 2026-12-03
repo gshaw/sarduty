@@ -847,14 +847,7 @@ defmodule Sanitize do
     pairs = contacts ++ signer_pairs ++ Enum.to_list(emails) ++ people_pairs ++ team_pairs
 
     # A value a kept member or team also has stays, or the scrub would rewrite their rows.
-    kept =
-      MapSet.new(
-        Enum.flat_map(Enum.filter(people, & &1.kept?), &[&1.name, &1.email, &1.phone, &1.address]) ++
-          Enum.flat_map(Enum.filter(teams, & &1.kept?), fn t ->
-            [t.name, t.subdomain, t.authorized_by | mailing_lines(t.mailing_address)]
-          end),
-        &(&1 && String.downcase(&1, :ascii))
-      )
+    kept = kept_values(people, teams)
 
     map =
       for {real, fake} <- pairs,
@@ -905,6 +898,25 @@ defmodule Sanitize do
     if length(words) >= 2 and String.downcase(name) != "sar duty", do: name
   end
 
+  defp kept_values(people, teams) do
+    MapSet.new(
+      Enum.flat_map(Enum.filter(people, & &1.kept?), &[&1.name, &1.email, &1.phone, &1.address]) ++
+        Enum.flat_map(Enum.filter(teams, & &1.kept?), fn t ->
+          [
+            t.name,
+            t.subdomain,
+            t.mailing_address,
+            t.authorized_by | mailing_lines(t.mailing_address)
+          ]
+        end) ++
+        Enum.flat_map(
+          Enum.filter(teams, & &1.kept_signer?),
+          &[&1.authorized_by_phone, &1.authorized_by_email]
+        ),
+      &(&1 && String.downcase(&1, :ascii))
+    )
+  end
+
   defp scrub(nil, _replacements), do: nil
   defp scrub(text, {nil, _map}), do: text
 
@@ -935,15 +947,7 @@ defmodule Sanitize do
         &(&1 && String.downcase(&1, :ascii))
       )
 
-    kept =
-      MapSet.new(
-        Enum.flat_map(Enum.filter(people, & &1.kept?), &[&1.name, &1.email, &1.phone, &1.address]) ++
-          Enum.flat_map(
-            Enum.filter(teams, & &1.kept?),
-            &[&1.name, &1.mailing_address, &1.authorized_by]
-          ),
-        &(&1 && String.downcase(&1, :ascii))
-      )
+    kept = kept_values(people, teams)
 
     needles =
       (Enum.flat_map(
