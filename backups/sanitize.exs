@@ -841,10 +841,25 @@ defmodule Sanitize do
     # Later pairs win a clash, so a member's own fakes beat a contact's or a signer's.
     pairs = contacts ++ signer_pairs ++ Enum.to_list(emails) ++ people_pairs ++ team_pairs
 
+    # A value a kept member or team also has stays, or the scrub would rewrite their rows.
+    kept =
+      MapSet.new(
+        Enum.flat_map(Enum.filter(people, & &1.kept?), &[&1.name, &1.email, &1.phone, &1.address]) ++
+          Enum.flat_map(Enum.filter(teams, & &1.kept?), fn t ->
+            [t.name, t.subdomain, t.authorized_by | mailing_lines(t.mailing_address)]
+          end),
+        &(&1 && String.downcase(&1, :ascii))
+      )
+
     map =
-      for {real, fake} <- pairs, real, String.length(real) >= 4, real != fake, into: %{} do
-        {String.downcase(real, :ascii), fake}
-      end
+      for {real, fake} <- pairs,
+          real,
+          String.length(real) >= 4,
+          real != fake,
+          key = String.downcase(real, :ascii),
+          not MapSet.member?(kept, key),
+          into: %{},
+          do: {key, fake}
 
     {compile(Map.keys(map)), map}
   end
