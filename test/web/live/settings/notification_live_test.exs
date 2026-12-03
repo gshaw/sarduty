@@ -30,6 +30,17 @@ defmodule Web.Settings.NotificationLiveTest do
     assert render(lv) =~ "The Dashboard lists waiting chores for every team admin."
   end
 
+  test "Every team admin names one per email; each gets a check box", %{conn: conn, team: team} do
+    twin = manager_fixture(team, %{name: "Zed Twin", email: "Alex@Example.com"})
+    alex = App.Repo.get_by!(App.Model.Member, team_id: team.id, name: "Alex Chen")
+    twin |> Ecto.Changeset.change(email: alex.email) |> App.Repo.update!()
+    {:ok, lv, _html} = open(conn, team, "chores")
+
+    refute has_element?(lv, "#notification-who", "Zed Twin")
+    lv |> element("#notification-form") |> render_change(%{notification: %{who: "picked"}})
+    assert has_element?(lv, "#notification-pick-#{twin.id}")
+  end
+
   test "saves each choice and returns to the tab", %{conn: conn, team: team, alex: alex} do
     {:ok, lv, _html} = open(conn, team, "chores")
     lv |> element("#notification-form") |> render_change(%{notification: %{who: "picked"}})

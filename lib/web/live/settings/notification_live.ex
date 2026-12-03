@@ -26,7 +26,6 @@ defmodule Web.Settings.NotificationLive do
     |> then(&{:ok, &1})
   end
 
-  # What's saved, with only the picks still listed checked.
   defp saved(team, kind, team_admins) do
     %{who: who, pick_ids: pick_ids} = TeamNotification.get_setting(team, kind)
     allowed = Enum.map(team_admins, & &1.id)
@@ -65,7 +64,7 @@ defmodule Web.Settings.NotificationLive do
           />
           <span>
             Every team admin
-            <span :if={@team_admins != []} class="hint block">{names(@team_admins)}</span>
+            <span :if={@team_admins != []} class="hint block">{every_names(@kind, @team_admins)}</span>
             <span class="hint block">Someone who becomes a team admin and logs in gets them too.</span>
           </span>
         </label>
@@ -126,7 +125,13 @@ defmodule Web.Settings.NotificationLive do
     """
   end
 
-  defp names(members), do: members |> Enum.map(& &1.name) |> Service.Format.and_list()
+  # One name per email, as Every team admin sends one email per address.
+  defp every_names(kind, team_admins) do
+    kind
+    |> TeamNotification.recipients(:every, [], team_admins)
+    |> Enum.map(& &1.name)
+    |> Service.Format.and_list()
+  end
 
   def handle_event("validate", %{"notification" => params}, socket) do
     {:noreply, assign(socket, who: params["who"] || socket.assigns.who, picked: picked(params))}

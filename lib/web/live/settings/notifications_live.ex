@@ -37,14 +37,14 @@ defmodule Web.Settings.NotificationsLive do
       row_id={&"notification-#{Notification.slug(&1.kind)}"}
       class="table-striped table-stack"
     >
-      <:col :let={row} label="Notification" class="stack-title w-1/3">
+      <:col :let={row} label="Notification" class="stack-title md:w-1/3">
         <.a
           id={"notification-#{Notification.slug(row.kind)}-link"}
           navigate={~p"/teams/#{@current_team}/settings/notifications/#{Notification.slug(row.kind)}"}
         >{Notification.name(row.kind)}</.a>
         <span class="hint block">{Notification.line(row.kind)}</span>
       </:col>
-      <:col :let={row} label="Who gets it">
+      <:col :let={row} label="Who gets it" class="stack-full">
         <div id={"notification-#{Notification.slug(row.kind)}-who"}>
           <.who kind={row.kind} shown={row.shown} />
         </div>
