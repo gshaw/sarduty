@@ -65,8 +65,8 @@ Search finds the pages people go to by name, and never the steps reached from on
 A page matches only where a word of its name starts, so "ali" finds Alice but not
 Qualifications, or where one of its `words` starts. The words are the ones people search
 for it by, beside its link or tab: help, support, contact, question, problem, bug, and
-feedback find Get help (#780); logo, access key, time zone, address, and contacts find
-Team settings; card, phone, address, and emergency contacts find Your membership. Never
+feedback find Get help (#780); logo, access key, time zone, and address find Team
+settings, and contacts and emails its Notifications tab (#847); card, phone, address, and emergency contacts find Your membership. Never
 "admin", which team admins search for the admin pages, or "report", which is for reports
 (#768). A word match ranks below a name match, so "chores" lists Chores before Features.
 

@@ -1,4 +1,5 @@
 defmodule App.DataFixtures do
+  alias App.Accounts.User
   alias App.AccountsFixtures
   alias App.Adapter.D4H
   alias App.Adapter.FileStore
@@ -28,10 +29,12 @@ defmodule App.DataFixtures do
   alias App.Model.Tag
   alias App.Model.TaxCreditLetter
   alias App.Model.Team
+  alias App.Model.TeamNotification
   alias App.Model.Template
   alias App.Model.TemplateGroup
   alias App.Model.TemplateItem
   alias App.Model.TemplateTag
+  alias App.Operation.SaveTeamNotification
   alias App.Repo
 
   require Ecto.Query
@@ -287,10 +290,33 @@ defmodule App.DataFixtures do
     user_with_team_fixture(%{team: team_attrs})
   end
 
-  @doc "A member the team picks as its first team contact (#780). Returns the team."
+  @doc """
+  A team admin who has logged in, picked as a team contact: Get help's (#780, #847).
+  Returns the team.
+  """
   def team_contact_fixture(%Team{} = team, attrs \\ %{}) do
-    contact = member_fixture(team, attrs)
-    team |> Ecto.Changeset.change(first_contact_id: contact.id) |> App.Repo.update!()
+    contact = logged_in_manager_fixture(team, attrs)
+    %{pick_ids: ids} = TeamNotification.get_setting(team, :get_help)
+    {:ok, team} = SaveTeamNotification.save(team, :get_help, :picked, [contact.id | ids])
+    team
+  end
+
+  @doc """
+  A team admin whose login has opened a team page, so notifications can go to them
+  (Member.get_notified_managers/2).
+  """
+  def logged_in_manager_fixture(%Team{} = team, attrs \\ %{}) do
+    manager = manager_fixture(team, attrs)
+    seen = DateTime.utc_now(:second)
+
+    email = String.trim(manager.email)
+
+    case Repo.get_by(User, email: email) do
+      nil -> AccountsFixtures.user_fixture(%{email: email, last_seen_at: seen})
+      user -> user |> Ecto.Changeset.change(last_seen_at: seen) |> Repo.update!()
+    end
+
+    manager
   end
 
   @doc "A member D4H makes an Owner, so a user with their email manages the team."

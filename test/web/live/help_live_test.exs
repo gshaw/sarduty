@@ -5,6 +5,8 @@ defmodule Web.HelpLiveTest do
   import Phoenix.LiveViewTest
   import Swoosh.TestAssertions
 
+  alias App.Operation.SaveTeamNotification
+
   setup %{conn: conn} do
     %{team: team, member: member, user: user} = member_with_login_fixture(%{name: "Cameron Ruiz"})
     # The site admins: Jordan, named by their member on the team, and Riley, by email.
@@ -16,14 +18,10 @@ defmodule Web.HelpLiveTest do
   end
 
   defp with_contacts(team) do
-    alex = member_fixture(team, %{name: "Alex Chen", email: "alex.chen@example.com"})
-    sam = member_fixture(team, %{name: "Sam Rivera", email: "sam.rivera@example.com"})
-
-    team =
-      team
-      |> Ecto.Changeset.change(first_contact_id: alex.id, second_contact_id: sam.id)
-      |> App.Repo.update!()
-
+    alex = logged_in_manager_fixture(team, %{name: "Alex Chen", email: "alex.chen@example.com"})
+    # D4H can keep a space after an address; the email goes to it trimmed.
+    sam = logged_in_manager_fixture(team, %{name: "Sam Rivera", email: "sam.rivera@example.com "})
+    {:ok, team} = SaveTeamNotification.save(team, :get_help, :picked, [alex.id, sam.id])
     {team, alex, sam}
   end
 
@@ -90,6 +88,28 @@ defmodule Web.HelpLiveTest do
     assert has_element?(lv, "#help-to", "Select who to send it to")
     assert has_element?(lv, "#help-form", "Enter a message")
     refute_email_sent()
+  end
+
+  test "a contact who is no longer a team admin who logs in is not listed (#847)",
+       %{conn: conn, team: team} do
+    {team, alex, sam} = with_contacts(team)
+    sam |> Ecto.Changeset.change(d4h_permission: 2) |> App.Repo.update!()
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/help")
+
+    assert has_element?(lv, "#help-contact-#{alex.id}")
+    refute has_element?(lv, "#help-contact-#{sam.id}")
+  end
+
+  test "Every team admin lists each team admin who logs in (#847)", %{conn: conn, team: team} do
+    {team, alex, sam} = with_contacts(team)
+    manager_fixture(team, %{name: "Never Logged"})
+    {:ok, team} = SaveTeamNotification.save(team, :get_help, :every, [])
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/help")
+
+    assert has_element?(lv, "#help-to", "Alex Chen and Sam Rivera")
+    assert has_element?(lv, "#help-contact-#{alex.id}")
+    assert has_element?(lv, "#help-contact-#{sam.id}")
+    refute has_element?(lv, "#help-to", "Never Logged")
   end
 
   test "a team with no contacts is greyed out, and the site admins are ticked instead",

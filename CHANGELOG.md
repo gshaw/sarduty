@@ -2,6 +2,12 @@
 
 What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
+## Nov 30–Dec 6
+
+- ⭐ Team settings has a Notifications tab: pick which team admins get Get help
+  messages, and who gets one email each morning about certificates and chores waiting
+  to accept. Team contacts moved there, and must be team admins who use SAR Duty.
+
 ## Nov 23–29
 
 - ⭐ Log a chore for everyone who did it: pick them under Who did it, and each gets

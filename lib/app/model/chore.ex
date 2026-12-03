@@ -311,6 +311,38 @@ defmodule App.Model.Chore do
 
   defp without_own(query, _member, _other_managers?), do: query
 
+  @doc """
+  The team's chores first saved from `start`, included, to `finish`, not, that still
+  wait, with their members: the morning email's (#847). Leaves out every chore of
+  `reader_ids`, the members its reader is: theirs, logged together with one of theirs,
+  or logged by them, even with no other team admin to accept them. One whose logger
+  isn't recorded stays in.
+  """
+  def get_waiting_sent(%Team{} = team, start, finish, reader_ids) do
+    Chore
+    |> where([c], c.team_id == ^team.id and c.status == :waiting)
+    |> where([c], c.inserted_at >= ^start and c.inserted_at < ^finish)
+    |> without_readers(team, reader_ids)
+    |> preload(:member)
+    |> Repo.all()
+  end
+
+  defp together_ids_query(team, member_ids) do
+    from c in Chore,
+      where: c.team_id == ^team.id and c.member_id in ^member_ids,
+      where: not is_nil(c.logged_together_id),
+      select: c.logged_together_id
+  end
+
+  defp without_readers(query, team, reader_ids) do
+    together = together_ids_query(team, reader_ids)
+
+    query
+    |> where([c], c.member_id not in ^reader_ids)
+    |> where([c], is_nil(c.logged_by_member_id) or c.logged_by_member_id not in ^reader_ids)
+    |> where([c], is_nil(c.logged_together_id) or c.logged_together_id not in subquery(together))
+  end
+
   @doc "How many chores each of the team's categories has in `year`, as category id to count."
   def count_by_category(team_id, year) do
     {first, last} = {Date.new!(year, 1, 1), Date.new!(year, 12, 31)}

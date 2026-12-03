@@ -14,6 +14,7 @@ defmodule App.FeatureReachTest do
       "lib/app/model/activity.ex" => "logged time (#848), the one place shared code reads chores",
       "lib/app/view_data/team_dashboard_view_data.ex" =>
         "the Dashboard's chores to accept and send",
+      "lib/app/worker/send_notification_worker.ex" => "the morning email's chores (#847)",
       "lib/web/live/me_live.ex" => "Your membership's chores section",
       "lib/web/live/team_dashboard_live.ex" => "the Dashboard's chores tile"
     },
@@ -21,6 +22,7 @@ defmodule App.FeatureReachTest do
       "lib/app/operation/award_qualification.ex" =>
         "awarding a qualification accepts its waiting certificate (#493)",
       "lib/app/view_data/team_dashboard_view_data.ex" => "the Dashboard's certificates to review",
+      "lib/app/worker/send_notification_worker.ex" => "the morning email's certificates (#847)",
       "lib/web/controllers/me_controller.ex" => "a member downloads their own certificate",
       "lib/web/controllers/member_controller.ex" => "a team admin downloads a certificate",
       "lib/web/controllers/style_guide_html/sample_data.ex" => "the style guide's sample file",

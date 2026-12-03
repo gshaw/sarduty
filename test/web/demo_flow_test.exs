@@ -19,6 +19,7 @@ defmodule Web.DemoFlowTest do
   alias App.Model.OrganizationAdmin
   alias App.Model.OutboxMessage
   alias App.Model.Team
+  alias App.Model.TeamNotification
   alias App.Operation.BuildDemoTeam
   alias App.Operation.CreateDemo
   alias App.RecordsStub
@@ -280,6 +281,10 @@ defmodule Web.DemoFlowTest do
 
     assert %Organization{logo_at: %DateTime{}} =
              Repo.get_by!(Organization, slug: "wesara-#{demo.id}")
+
+    # Get help lists Alex Chen, though nobody on a demo has logged in (#847).
+    assert team |> TeamNotification.get_recipients(:get_help, now) |> Enum.map(& &1.name) ==
+             ["Alex Chen"]
   end
 
   test "a forged, expired, or deleted demo's link goes back to /demo", %{conn: conn} do

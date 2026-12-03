@@ -119,7 +119,10 @@ config :sarduty, Oban,
       {"30 5 * * *", App.Worker.PruneEventsWorker},
       {"15 8 * * *", App.Worker.ReseedSampleWorker},
       # Try a demo (#857): deletes the demos past their time.
-      {"5 * * * *", App.Worker.DemoTeamsWorker}
+      {"5 * * * *", App.Worker.DemoTeamsWorker},
+      # The morning emails (#847): each team's at 07:00 on its clock, healing until its
+      # midnight. On the hour, so a half-hour zone gets its at 07:30.
+      {"0 * * * *", App.Worker.ScheduleNotificationsWorker}
     ]
   ]
 

@@ -15,8 +15,8 @@ defmodule Web.Settings.TeamLive do
   # Settings' General tab (#153), an overview of the team like a record page (#1076): the
   # team on top, its details and organization, and its records and Actions beside them.
   # Change team edits the names and address, which letters and forms print (#995);
-  # Change logo sets the logo (#1075); Change team contacts picks who Get help lists
-  # (#780); Change access key replaces the key (#727). Under the details, the values of
+  # Change logo sets the logo (#1075); Change access key replaces the key (#727). Who Get
+  # help lists is on Notifications (#847). Under the details, the values of
   # the fields on the team itself (#1056 step 5), the team's own and its organization's,
   # changed on Change fields. The team comes from the URL, /teams/:subdomain/settings.
   def mount(_params, _session, socket) do
@@ -170,12 +170,6 @@ defmodule Web.Settings.TeamLive do
           </li>
           <li>
             <.a id="team-logo-change" navigate={~p"/teams/#{@team}/settings/logo"}>Change logo</.a>
-          </li>
-          <li>
-            <.a
-              id="team-contacts-change"
-              navigate={~p"/teams/#{@team}/settings/contacts"}
-            >Change team contacts</.a>
           </li>
           <li :if={!App.Model.DemoTeam.demo?(@team)}>
             <.a

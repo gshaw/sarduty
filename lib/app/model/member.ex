@@ -549,22 +549,58 @@ defmodule App.Model.Member do
   end
 
   @doc """
-  The team's contacts (#780), first then second: the members a team admin picked, while
-  they are current, not retiring, and have an email. One who leaves drops off, so the
-  team is asked to pick again. `[]` for none.
+  The team admins team admin emails go to (#1129): the team's managers (get_managers/2)
+  with an email, whose login has opened a team page as one (`users.last_seen_at`) or is
+  a SAR Duty admin's, whose visits are never stamped. A to Z by name; two who share an
+  email are both here.
   """
-  def get_team_contacts(%Team{} = team, now) do
-    ids = [team.first_contact_id, team.second_contact_id] |> Enum.reject(&is_nil/1) |> Enum.uniq()
-    found = team |> team_contacts_query(ids) |> current_query(now) |> Repo.all()
-    Enum.flat_map(ids, fn id -> Enum.filter(found, &(&1.id == id)) end)
+  def get_logged_in_managers(%Team{} = team, now) do
+    managers = with_email(team, now)
+    used = managers |> Enum.map(&normalize_email(&1.email)) |> Enum.uniq() |> logged_in_emails()
+    Enum.filter(managers, &(normalize_email(&1.email) in used))
   end
 
-  defp team_contacts_query(team, ids) do
-    Member
-    |> where([m], m.team_id == ^team.id and m.id in ^ids)
-    |> where([m], not is_nil(m.email) and m.email != "")
-    |> not_retiring_query()
+  @doc """
+  Who can get notifications (#847): get_logged_in_managers/2, or on a Try a demo team
+  every manager with an email, since its people have no logins.
+  """
+  def get_notified_managers(%Team{} = team, now) do
+    if DemoTeam.demo?(team), do: with_email(team, now), else: get_logged_in_managers(team, now)
   end
+
+  defp with_email(team, now) do
+    team
+    |> get_managers(now)
+    |> Enum.reject(&(normalize_email(&1.email) == ""))
+    |> Enum.sort_by(&{String.downcase(&1.name), &1.id})
+  end
+
+  defp logged_in_emails([]), do: []
+
+  defp logged_in_emails(emails) do
+    App.Accounts.User
+    |> where([u], fragment("lower(?)", u.email) in ^emails)
+    |> where([u], not is_nil(u.last_seen_at) or u.is_admin)
+    |> select([u], fragment("lower(?)", u.email))
+    |> Repo.all()
+  end
+
+  @doc """
+  Every current member of the team whose email, trimmed and in lowercase, is `email`:
+  team admins or not, marked not a person or not. Who a morning email's reader is (#847).
+  """
+  def get_current_by_email(%Team{} = team, email, now) do
+    email = normalize_email(email)
+
+    Member
+    |> where([m], m.team_id == ^team.id and fragment("lower(trim(?))", m.email) == ^email)
+    |> current_query(now)
+    |> Repo.all()
+  end
+
+  @doc "Pure. An email as SAR Duty compares them: trimmed and in lowercase, \"\" for nil."
+  def normalize_email(nil), do: ""
+  def normalize_email(email), do: email |> String.trim() |> String.downcase()
 
   @doc "The team's managers (managers_query/2), by name."
   def get_managers(%Team{} = team, now) do

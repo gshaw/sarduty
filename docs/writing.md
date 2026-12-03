@@ -219,7 +219,8 @@ and must not be used for it.
 | Owner, Editor                       | owner, editor                                  | D4H's access levels that make a member a team admin. Capitalized, as D4H writes them.                |
 | SAR Duty site admin                 | SAR Duty admin, superuser, staff               | A person who runs SAR Duty and can open every team: Gerry Shaw and Andrew Wallwork.                  |
 | Adminland                           | SAR Duty admin, admin panel, admin (alone)     | The area where SAR Duty site admins run SAR Duty, at /admin, with a key icon. Never the people.      |
-| team contact                        | support contact, help contact, support person  | A member a team admin picks to answer Get help. Any member can be one.                               |
+| team contact                        | support contact, help contact, support person  | A team admin picked to get Get help messages. Get help lists them.                                   |
+| notification                        | notice, alert                                  | An email SAR Duty sends team admins when a member sends the team something.                          |
 | Get help                            | support, contact us, help desk                 | The page that sends a question to the team contacts or the SAR Duty site admins.                     |
 | organization                        | association, parent, society                   | An association of teams, such as BCSARA, with its own space in SAR Duty.                             |
 | organization admin                  | org admin, association admin, administrator    | Someone a SAR Duty site admin lets into an organization's space. They see team totals, not people.   |

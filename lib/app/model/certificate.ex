@@ -244,6 +244,20 @@ defmodule App.Model.Certificate do
   defp without_own(query, %Member{id: id}, true), do: where(query, [c], c.member_id != ^id)
   defp without_own(query, _member, _other_managers?), do: query
 
+  @doc """
+  The team's certificates first sent from `start`, included, to `finish`, not, that still
+  wait, with their members: the morning email's (#847). Leaves out those sent by
+  `reader_ids`, the members its reader is, even with no other team admin to accept them.
+  """
+  def get_waiting_sent(%Team{} = team, start, finish, reader_ids) do
+    Certificate
+    |> where([c], c.team_id == ^team.id and c.status == :waiting)
+    |> where([c], c.inserted_at >= ^start and c.inserted_at < ^finish)
+    |> where([c], c.member_id not in ^reader_ids)
+    |> preload(:member)
+    |> Repo.all()
+  end
+
   @doc "One of the team's certificates, with what its page shows."
   def find!(%Team{} = team, id) do
     Certificate

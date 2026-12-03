@@ -1,14 +1,15 @@
 defmodule App.Operation.SendHelpMessage do
   @moduledoc """
-  Sends a Get help message (#780): one email to the team's contacts, the SAR Duty site
-  admins, or both, as the sender ticked. A team with no contacts can't be ticked, and
+  Sends a Get help message (#780): one email to the team's contacts, the people
+  Notifications gives Get help (#847), the SAR Duty site admins, or both, as the sender
+  ticked. A team with no contacts can't be ticked, and
   nothing ever falls back to every team admin. Inline, since the person waits to hear it
   went.
   """
 
   alias App.Mailer.HelpMailer
-  alias App.Model.Member
   alias App.Model.Team
+  alias App.Model.TeamNotification
   alias App.ViewModel.HelpFormViewModel
 
   @doc """
@@ -29,7 +30,7 @@ defmodule App.Operation.SendHelpMessage do
   `{:error, changeset}` for the form, or `{:error, reason}` when the send fails.
   """
   def call(%Team{} = team, sender, params, about, now \\ DateTime.utc_now()) do
-    contacts = Member.get_team_contacts(team, now)
+    contacts = TeamNotification.get_recipients(team, :get_help, now)
 
     with {:ok, form} <- HelpFormViewModel.validate(%HelpFormViewModel{}, params, contacts != []),
          to = recipients(form.to, contacts, App.Support.site_admins(now)),

@@ -7,6 +7,7 @@ defmodule Web.TeamDashboardLiveTest do
   alias App.AttendanceStub
   alias App.Model.AttendanceScan
   alias App.Model.Team
+  alias App.Operation.SaveTeamNotification
   alias App.Repo
 
   defp open(conn, user, team), do: conn |> log_in_user(user) |> live(~p"/teams/#{team}")
@@ -117,11 +118,16 @@ defmodule Web.TeamDashboardLiveTest do
 
     assert has_element?(
              lv,
-             ~s{#attention-team_contacts a[href="/teams/#{team.subdomain}/settings/contacts"]},
+             ~s{#attention-team_contacts a[href="/teams/#{team.subdomain}/settings/notifications/get-help"]},
              "Pick team contacts"
            )
 
     refute has_element?(lv, "#snooze-team_contacts")
+
+    never = manager_fixture(team, %{name: "Never Logged"})
+    {:ok, _team} = SaveTeamNotification.save(team, :get_help, :picked, [never.id])
+    {:ok, lv, _html} = open(conn, user, team)
+    assert has_element?(lv, "#attention-team_contacts", "Pick team contacts")
 
     {:ok, lv, _html} = open(conn, user, team_contact_fixture(team))
     refute has_element?(lv, "#attention-team_contacts")
