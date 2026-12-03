@@ -636,10 +636,9 @@ defmodule Sanitize do
         do: {real, fake[key]}
   end
 
-  # A placeholder such as "000000" calls no one.
+  # Too short to call, such as a placeholder "000000".
   defp real_phone(phone) when is_binary(phone) do
-    digits = String.replace(phone, ~r/\D/, "")
-    if String.length(digits) >= 7 and String.trim(digits, String.first(digits)) != "", do: phone
+    if String.length(String.replace(phone, ~r/\D/, "")) >= 7, do: phone
   end
 
   defp real_phone(_phone), do: nil
