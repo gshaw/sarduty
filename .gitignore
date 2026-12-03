@@ -42,8 +42,7 @@ npm-debug.log
 # Ignore developer environment config file that may contain secrets
 .mise.local.toml
 
-/backups/*
-!/backups/*.exs
+/backups/
 
 # Claude Code's local files stay out; the repo's hooks and their settings are shared.
 !.claude/

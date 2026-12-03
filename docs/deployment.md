@@ -124,11 +124,6 @@ through the sync's ping every 10 minutes, still alerts when the app or Oban is d
   `bin/prod fix restore-team <file> <team id> --why "…"`. It refuses when the team signed up again since. Tried on a copy of South Fraser: every
   row came back the same. A Records team is held in Records for the same 7 days: switch
   it on in Records' admin first, then restore.
-- **A dev copy** from a snapshot: `AGE_IDENTITY=<identity file> mise run sanitize
-backups/<snapshot>` writes `db/sarduty_dev.db` with every name, email, phone, address,
-  incident, and credential replaced by stable fakes. Admins and their member rows stay
-  real. It refuses to write if a real value is left anywhere
-  ([backups/sanitize.exs](../backups/sanitize.exs)).
 
 ## Changing production data
 

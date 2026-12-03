@@ -35,7 +35,7 @@ bin/prod console --why "app won't boot"
 it's written. It stops at 10 s and prints at most 50 rows. A heavy query competes with
 every page and the D4H sync on one shared CPU, and on 2026-10-25 one ran the machine
 throttled for 7 minutes. Aggregate in SQL and return a few rows. Analysis that needs
-every row runs on a sanitized copy ([deployment.md](deployment.md#database-and-backups)).
+every row runs on a `backup` copy, decrypted locally.
 
 A query's SQL is kept in its event. Find rows by id, not by a person's name or email,
 where you can.
