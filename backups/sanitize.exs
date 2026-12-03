@@ -629,11 +629,20 @@ defmodule Sanitize do
     fake = fake_contact(contact, province)
 
     for key <- ~w(name primary_phone secondary_phone),
-        real = if(key == "name", do: identifying_name(contact[key]), else: contact[key]),
+        real =
+          if(key == "name", do: identifying_name(contact[key]), else: real_phone(contact[key])),
         is_binary(real),
         real != fake[key],
         do: {real, fake[key]}
   end
+
+  # A placeholder such as "000000" calls no one.
+  defp real_phone(phone) when is_binary(phone) do
+    digits = String.replace(phone, ~r/\D/, "")
+    if String.length(digits) >= 7 and String.trim(digits, String.first(digits)) != "", do: phone
+  end
+
+  defp real_phone(_phone), do: nil
 
   defp fake_contact(contact, province) do
     Map.new(contact, fn
