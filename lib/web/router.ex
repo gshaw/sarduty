@@ -432,7 +432,8 @@ defmodule Web.Router do
       live "/teams/:subdomain/tax-credit-letters/:year/members/:id", TaxCreditLetterLive
       live "/teams/:subdomain/settings", Settings.TeamLive
       live "/teams/:subdomain/settings/edit", Settings.TeamFormLive
-      live "/teams/:subdomain/settings/contacts", Settings.TeamContactsLive
+      live "/teams/:subdomain/settings/notifications", Settings.NotificationsLive
+      live "/teams/:subdomain/settings/notifications/:kind", Settings.NotificationLive
       live "/teams/:subdomain/settings/logo", Settings.TeamLogoLive
       live "/teams/:subdomain/settings/admins", Settings.AdminsLive
       live "/teams/:subdomain/settings/access-key", Settings.AccessKeyLive

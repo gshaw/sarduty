@@ -159,6 +159,19 @@ defmodule Web.SearchTest do
              )
     end
 
+    # Team contacts are on Notifications (#847).
+    test "contacts, emails, and notifications find Notifications, never General" do
+      team = team_fixture()
+      settings = "/teams/#{team.subdomain}/settings"
+
+      for words <- ["contacts", "emails", "notifications"] do
+        assert page_hit(team, words, @admin, settings <> "/notifications"),
+               "#{words} doesn't find Notifications"
+
+        refute page_hit(team, words, @admin, settings), "#{words} finds General"
+      end
+    end
+
     # A Change page is a step from General, so its words find General (docs/search.md).
     test "a Change page's words find Team settings, never the Change page" do
       team = team_fixture()
@@ -168,8 +181,6 @@ defmodule Web.SearchTest do
             "logo",
             "access key",
             "time zone",
-            "contacts",
-            "team contacts",
             "address",
             "legal name",
             "token"
@@ -177,9 +188,9 @@ defmodule Web.SearchTest do
         assert page_hit(team, words, @admin, settings), "#{words} doesn't find Team settings"
       end
 
-      steps = for step <- ~w(edit logo contacts access-key), do: "#{settings}/#{step}"
+      steps = for step <- ~w(edit logo access-key), do: "#{settings}/#{step}"
 
-      for words <- ["change", "change team", "change logo", "logo", "contacts", "access key"],
+      for words <- ["change", "change team", "change logo", "logo", "access key"],
           group <- search(team, words, @admin),
           hit <- group.hits do
         refute hit.path in steps, "#{words} found #{hit.path}"

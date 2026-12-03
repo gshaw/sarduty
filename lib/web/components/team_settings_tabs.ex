@@ -4,8 +4,9 @@ defmodule Web.Components.TeamSettingsTabs do
   alias App.Model.Team
 
   # Team settings is one link in the side navigation (#406); its pages are tabs under one
-  # title, a topic each: the team and what it has turned on, then its members, who signs
-  # its letters and forms, and its activities. Fields, after Members, is what each custom
+  # title, a topic each: the team, its admins and who of them gets its emails (#847),
+  # and what it has turned on, then its members, who signs its letters and forms, and its
+  # activities. Fields, after Members, is what each custom
   # field on its records means (#872), then Forms with team forms on (#1083). Chore
   # categories shows with chores on, and Agents with Agents on. The key, rarely needed,
   # is Change access key from General (#727).
@@ -17,6 +18,7 @@ defmodule Web.Components.TeamSettingsTabs do
     values: [
       :general,
       :admins,
+      :notifications,
       :members,
       :fields,
       :forms,
@@ -50,9 +52,12 @@ defmodule Web.Components.TeamSettingsTabs do
     [
       tab(:general, "General", ~p"/teams/#{team}/settings",
         words: ~w(legal abbreviated address mailing city postal place time zone timezone logo
-             contacts access key token api records organization names)
+             access key token api records organization names)
       ),
       tab(:admins, "Admins", ~p"/teams/#{team}/settings/admins", words: ~w(owner editor)),
+      tab(:notifications, "Notifications", ~p"/teams/#{team}/settings/notifications",
+        words: ~w(notifications emails contacts)
+      ),
       tab(:features, "Features", ~p"/teams/#{team}/settings/features",
         words: ~w(logins id cards certificates chores travel whiteboard)
       ),
