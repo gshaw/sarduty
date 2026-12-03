@@ -20,7 +20,6 @@ defmodule App.Worker.SendNotificationWorkerTest do
       day: day,
       start: start,
       finish: finish,
-      # Yesterday afternoon, inside the window.
       afternoon: DateTime.add(start, 8, :hour)
     }
   end
@@ -44,7 +43,6 @@ defmodule App.Worker.SendNotificationWorkerTest do
   defp chore(c, member, attrs \\ %{}),
     do: chore_fixture(member, c.category, Map.merge(%{inserted_at: c.afternoon}, attrs))
 
-  # Every email sent so far, by who it went to.
   defp emails do
     receive do
       {:email, email} -> [email | emails()]
@@ -213,6 +211,17 @@ defmodule App.Worker.SendNotificationWorkerTest do
     assert email.to == [{"Alex Chen", "chen@example.com"}]
     assert [line] = listed(email)
     assert line =~ "- Sam Rivera, "
+  end
+
+  test "a pick who lost access sends nothing, though another pick shares their email", c do
+    alex = logged_in_manager_fixture(c.team, %{name: "Alex Chen", email: "chen@example.com"})
+    blake = manager_fixture(c.team, %{name: "Blake Chen", email: "chen@example.com"})
+    {:ok, _team} = SaveTeamNotification.save(c.team, :chores, :picked, [alex.id, blake.id])
+    chore(c, member_fixture(c.team, %{name: "Sam Rivera"}))
+
+    alex |> Ecto.Changeset.change(d4h_permission: 2) |> Repo.update!()
+    assert perform_job(SendNotificationWorker, send_args(c, :chores, alex)) == :ok
+    assert emails() == []
   end
 
   test "when only the second of two who share an email is picked, it goes to that pick", c do

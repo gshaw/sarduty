@@ -70,13 +70,13 @@ defmodule App.Worker.SendNotificationWorker do
 
   defp still_gets?(_team, nil, _member, _now), do: false
 
+  # The same member the dispatch queued, not just their address: another pick who shares
+  # it has a send of their own.
   defp still_gets?(team, kind, member, now) do
-    email = Member.normalize_email(member.email)
-
     Notification.on?(team, kind) and
       team
       |> TeamNotification.get_recipients(kind, now)
-      |> Enum.any?(&(Member.normalize_email(&1.email) == email))
+      |> Enum.any?(&(&1.id == member.id))
   end
 
   defp items(team, :chores, start, finish, readers) do
