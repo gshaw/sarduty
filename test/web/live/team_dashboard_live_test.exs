@@ -124,7 +124,6 @@ defmodule Web.TeamDashboardLiveTest do
 
     refute has_element?(lv, "#snooze-team_contacts")
 
-    # A saved contact who never logged in doesn't count (#847).
     never = manager_fixture(team, %{name: "Never Logged"})
     {:ok, _team} = SaveTeamNotification.save(team, :get_help, :picked, [never.id])
     {:ok, lv, _html} = open(conn, user, team)

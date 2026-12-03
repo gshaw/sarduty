@@ -159,7 +159,6 @@ defmodule Web.SearchTest do
              )
     end
 
-    # Team contacts are on Notifications (#847).
     test "contacts, emails, and notifications find Notifications, never General" do
       team = team_fixture()
       settings = "/teams/#{team.subdomain}/settings"
