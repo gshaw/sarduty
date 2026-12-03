@@ -23,6 +23,7 @@ defmodule App.ViewData.TeamDashboardViewData do
   alias App.Model.Tag
   alias App.Model.TaxCreditLetter
   alias App.Model.Team
+  alias App.Model.TeamNotification
   alias App.Operation.BuildGroupRulePreview
   alias App.Operation.PrintTaxCreditLetter
   alias App.Operation.SyncD4HChanges
@@ -105,7 +106,7 @@ defmodule App.ViewData.TeamDashboardViewData do
       service: D4H.service(team),
       refresh: refresh_row(team, refresh_result),
       abbreviated_name: team.abbreviated_name,
-      contacts?: Member.get_team_contacts(team, now) != [],
+      contacts?: TeamNotification.get_recipients(team, :get_help, now) != [],
       draft_ids: recent_draft_ids(team, now),
       missing_fields_ids: missing_fields_ids(team, now),
       expiring_days: BuildGroupRulePreview.expiring_days(),

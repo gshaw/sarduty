@@ -5,6 +5,8 @@ defmodule Web.HelpLiveTest do
   import Phoenix.LiveViewTest
   import Swoosh.TestAssertions
 
+  alias App.Operation.SaveTeamNotification
+
   setup %{conn: conn} do
     %{team: team, member: member, user: user} = member_with_login_fixture(%{name: "Cameron Ruiz"})
     # The site admins: Jordan, named by their member on the team, and Riley, by email.
@@ -16,14 +18,9 @@ defmodule Web.HelpLiveTest do
   end
 
   defp with_contacts(team) do
-    alex = member_fixture(team, %{name: "Alex Chen", email: "alex.chen@example.com"})
-    sam = member_fixture(team, %{name: "Sam Rivera", email: "sam.rivera@example.com"})
-
-    team =
-      team
-      |> Ecto.Changeset.change(first_contact_id: alex.id, second_contact_id: sam.id)
-      |> App.Repo.update!()
-
+    alex = logged_in_manager_fixture(team, %{name: "Alex Chen", email: "alex.chen@example.com"})
+    sam = logged_in_manager_fixture(team, %{name: "Sam Rivera", email: "sam.rivera@example.com"})
+    {:ok, team} = SaveTeamNotification.save(team, :get_help, :picked, [alex.id, sam.id])
     {team, alex, sam}
   end
 

@@ -579,7 +579,7 @@ defmodule Web.TeamDashboardLive do
        do: ~p"/teams/#{team}/reports/activities-with-two-hours-tags?#{[year: year]}"
 
   defp attention_path(team, %{key: :team_contacts}),
-    do: ~p"/teams/#{team}/settings/contacts"
+    do: ~p"/teams/#{team}/settings/notifications/get-help"
 
   defp attention_path(team, %{key: :drafts}),
     do: ~p"/teams/#{team}/activities?status=draft&when=recent&sort=date-"

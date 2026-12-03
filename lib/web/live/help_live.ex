@@ -6,16 +6,18 @@ defmodule Web.HelpLive do
 
   alias App.Mailer.HelpMailer
   alias App.Model.Member
+  alias App.Model.TeamNotification
   alias App.Operation.SendHelpMessage
   alias App.ViewModel.HelpFormViewModel
 
   # Get help (#780), /teams/:subdomain/help, from the team picker: a form that sends one
-  # email to the team's contacts, the SAR Duty site admins, or both, and the people to
-  # ask beside it. A team with no contacts can't be ticked; nothing falls back to every
-  # team admin. `?from=` is the page the picker was opened on, for the email's footer.
+  # email to the team's contacts (Notifications' Get help, #847), the SAR Duty site
+  # admins, or both, and the people to ask beside it. A team with no contacts can't be
+  # ticked; nothing falls back to every team admin. `?from=` is the page the picker was
+  # opened on, for the email's footer.
   def mount(params, _session, socket) do
     team = socket.assigns.current_team
-    contacts = Member.get_team_contacts(team, DateTime.utc_now())
+    contacts = TeamNotification.get_recipients(team, :get_help, DateTime.utc_now())
 
     socket
     |> assign(page_title: "Get help", contacts: contacts, sent: nil)

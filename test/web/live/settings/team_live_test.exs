@@ -56,15 +56,16 @@ defmodule Web.Settings.TeamLiveTest do
     assert has_element?(lv, "#team-records", "Alex Chen's key, an Owner in D4H.")
   end
 
-  test "Change team contacts and Change access key are actions", %{conn: conn} do
+  test "Change access key is an action, and team contacts are on Notifications (#847)",
+       %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
+    conn = log_in_user(conn, user)
 
-    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/settings")
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings")
 
-    assert has_element?(
-             lv,
-             ~s(#team-contacts-change[href="/teams/#{team.subdomain}/settings/contacts"])
-           )
+    refute has_element?(lv, "#team-contacts-change")
+    refute render(lv) =~ "Change team contacts"
+    assert get(conn, "/teams/#{team.subdomain}/settings/contacts").status == 404
 
     assert has_element?(
              lv,

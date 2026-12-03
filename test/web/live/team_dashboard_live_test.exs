@@ -117,7 +117,7 @@ defmodule Web.TeamDashboardLiveTest do
 
     assert has_element?(
              lv,
-             ~s{#attention-team_contacts a[href="/teams/#{team.subdomain}/settings/contacts"]},
+             ~s{#attention-team_contacts a[href="/teams/#{team.subdomain}/settings/notifications/get-help"]},
              "Pick team contacts"
            )
 

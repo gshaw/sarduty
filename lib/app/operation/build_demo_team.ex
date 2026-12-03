@@ -38,6 +38,7 @@ defmodule App.Operation.BuildDemoTeam do
   alias App.Operation.AddDemoForms
   alias App.Operation.DeleteTeam
   alias App.Operation.RefreshD4HData
+  alias App.Operation.SaveTeamNotification
   alias App.Repo
   alias App.SilverBasin
 
@@ -367,7 +368,7 @@ defmodule App.Operation.BuildDemoTeam do
     Repo.update_all(query, set: [has_photo: true])
   end
 
-  # Get help goes to Alex Chen, as a team that picked its contacts has it (#780).
+  # Get help goes to Alex Chen, as a team that picked its contacts has it (#780, #847).
   defp put_contact(team, ids) do
     alex =
       Repo.get_by!(Member,
@@ -375,7 +376,8 @@ defmodule App.Operation.BuildDemoTeam do
         d4h_member_id: ids[DemoCast.key({:member, "Alex Chen"})]
       )
 
-    team |> Ecto.Changeset.change(first_contact_id: alex.id) |> Repo.update!()
+    {:ok, team} = SaveTeamNotification.save(team, :get_help, :picked, [alex.id])
+    team
   end
 
   defp by_d4h_id(schema, field, team) do

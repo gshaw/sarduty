@@ -616,8 +616,9 @@ defmodule App.ViewData.TeamAttention do
     }
   end
 
-  # Get help sends the team's messages to its contacts (#780), and never to every team
-  # admin, so a team with none leaves members only the SAR Duty site admins.
+  # Get help sends the team's messages to its contacts (#780), the people Notifications
+  # gives it (#847), and never falls back to every team admin, so a team with none
+  # leaves members only the SAR Duty site admins.
   defp contacts_item(true), do: nil
 
   defp contacts_item(false) do
