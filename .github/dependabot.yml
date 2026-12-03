@@ -13,6 +13,11 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # 2.0.0 fails restoring its cache: a postinst runs py3compile on a
+      # package dpkg doesn't know. https://github.com/gshaw/sarduty/pull/1130
+      - dependency-name: awalsh128/cache-apt-pkgs-action
+        versions: ["2.0.0"]
     groups:
       actions:
         patterns: ["*"]
