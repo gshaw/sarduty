@@ -27,7 +27,8 @@
   .filter-menu-label { color: var(--text-muted); white-space: nowrap; cursor: pointer; }
   .filter-menu select { width: auto; min-height: 32px; padding: 0 var(--sp-8) 0 var(--sp-1); border: 0; background-color: transparent; font-weight: 600; }
   .filter-menu .combobox { width: 14rem; }
-  .filter-menu input[type="date"] { width: auto; min-height: 32px; padding: 0 var(--sp-2) 0 var(--sp-1); border: 0; background: transparent; font-weight: 600; }
+  /* Safari sets a date box's value at the top of a min-height, so it hugs its text and the menu centres it. */
+  .filter-menu input[type="date"] { width: auto; min-height: 0; padding: 0 var(--sp-2) 0 var(--sp-1); border: 0; background: transparent; font-weight: 600; }
   .filter-menu .combobox-input input { min-height: 32px; border: 0; padding-block: 0; padding-left: var(--sp-1); font-weight: 600; background: transparent; }
   .filter-menu .combobox-input input::placeholder { color: var(--text); }
   .filter-menu.is-on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--bg)); }
