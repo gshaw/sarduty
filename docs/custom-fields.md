@@ -13,13 +13,18 @@ ones, edit them, and fill them from templates (#307).
 - **Definitions** are copied to `custom_fields` by
   [UpsertCustomFields](../lib/app/operation/refresh_d4h_data/upsert_custom_fields.ex):
   the team's own fields and its organization's, for events, exercises, incidents,
-  members, equipment, and the team itself, archived ones too. D4H's other targets
-  (health and safety reports, persons involved, incident weather) are left out. Choice
+  members, equipment, the team itself, and safety reports (#841), archived ones too.
+  D4H's other targets (persons involved, incident weather) are left out. Choice
   fields keep their options in `options`, each with the team or organization that
   added it: a team can add choices to its organization's field. Each field also keeps
   when it was added (`d4h_created_at`), and D4H's `searchable` and `frozen`, which
   #724 needs. The sync's 16th list head. SAR Duty Records serves them in D4H's shape
   too (#1003): a Records team does everything a D4H team does with fields.
+- **Safety report fields** (#841) are copied for every D4H team, whatever its Safety
+  reports switch says, and shown only on a report's page. They aren't one of
+  `CustomField.targets/0`, so they're off team settings' Fields tab, the organization's
+  Fields page, and the new-field form, and a report field's own page is not found:
+  they're changed in D4H. See [safety-reports.md](safety-reports.md).
 - **Bundles** are D4H's resource bundles, named groups of one kind's fields, such as
   BCSARA's KMS Data on incidents (#872). A field is in one bundle or none, and a
   bundle holds one kind's. They're copied to `custom_field_bundles` with the fields,

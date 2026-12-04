@@ -39,7 +39,9 @@ Each kind opens one page, listed in `Web.Search.live_views/0`, and that page's `
 decides who finds it, by the same rule as the team pages' hook (`UserAuth.opens?/3`). A
 member who logs in finds activities; a team admin finds every kind. Chores are found only
 on a team with chores on (`Team.chores?/1`), as their pages open only there, and
-certificates only on a team with them on (`Team.certificates?/1`).
+certificates only on a team with them on (`Team.certificates?/1`). A safety report
+(#841) isn't a kind yet: the Safety reports page lists them all, and search finds the
+page by its name, not a report by its words.
 
 ## Which pages
 
