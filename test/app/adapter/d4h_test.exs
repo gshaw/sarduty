@@ -677,7 +677,10 @@ defmodule App.Adapter.D4HTest do
       assert {:ok, _item} = D4H.update_equipment_item(records_context(), 50, attrs)
 
       refute_received {"POST", "/equipment-brands", _params, _json}
-      assert_received {"GET", "/equipment-models", %{"brand_id" => "7"}, _json}
+      assert_received {"GET", "/equipment-brands", %{"title" => "motorola"}, _json}
+
+      assert_received {"GET", "/equipment-models", %{"brand_id" => "7", "title" => "APX 900"},
+                       _json}
 
       assert_received {"POST", "/equipment-models", _params,
                        %{"title" => "APX 900", "brandId" => 7}}
@@ -689,16 +692,8 @@ defmodule App.Adapter.D4HTest do
       assert_received {"PATCH", "/equipment/50", _params, %{"brandId" => 7, "modelId" => 9}}
     end
 
-    test "a lookup Records doesn't answer, on any page, is an error, not a crash" do
-      Req.Test.stub(App.Adapter.D4H, fn conn ->
-        conn = Plug.Conn.fetch_query_params(conn)
-
-        case conn.query_params["page"] do
-          "0" -> Req.Test.json(conn, %{"results" => [], "totalSize" => 1500})
-          _later -> Req.Test.transport_error(conn, :timeout)
-        end
-      end)
-
+    test "a lookup Records doesn't answer is an error, not a crash" do
+      Req.Test.stub(App.Adapter.D4H, &Req.Test.transport_error(&1, :timeout))
       attrs = %{"brand" => "Motorola", "model" => "APX 900"}
 
       assert {:error, %D4H.Error{}} = D4H.update_equipment_item(records_context(), 50, attrs)
