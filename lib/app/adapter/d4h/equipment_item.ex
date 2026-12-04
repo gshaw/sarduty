@@ -11,6 +11,8 @@ defmodule App.Adapter.D4H.EquipmentItem do
             title: nil,
             item_type: nil,
             kind: nil,
+            brand: nil,
+            model: nil,
             status: nil,
             barcode: nil,
             serial: nil,
@@ -37,7 +39,13 @@ defmodule App.Adapter.D4H.EquipmentItem do
     }
     |> struct!(place_fields(place(record["location"]), locations))
     |> struct!(kind_and_costs(record, kind(record["kind"], kinds)))
+    |> struct!(brand_and_model(record))
   end
+
+  # D4H embeds the brand and model on every item; its "none" is an object with a null id
+  # and no title (#1142).
+  defp brand_and_model(record),
+    do: [brand: embedded_title(record["brand"]), model: embedded_title(record["model"])]
 
   defp place_fields(place, locations) do
     [
@@ -53,6 +61,11 @@ defmodule App.Adapter.D4H.EquipmentItem do
     do: {record["id"], Map.take(record, ~w(title costPerDistance costPerHour costPerUse))}
 
   defp title(record), do: blank_to_nil(record["ref"]) || "Item #{record["id"]}"
+
+  defp embedded_title(%{"title" => title}) when is_binary(title),
+    do: title |> String.trim() |> blank_to_nil()
+
+  defp embedded_title(_none), do: nil
 
   defp place(%{"resourceType" => "EquipmentLocation", "id" => id}) when is_integer(id),
     do: %{location: id}

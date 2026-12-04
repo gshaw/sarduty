@@ -18,6 +18,9 @@ defmodule App.Model.EquipmentItem do
     field :title, TrimmedString
     field :item_type, :string
     field :kind, :string
+    # D4H's brand and model titles (#1142), such as "Motorola" and "APX 900".
+    field :brand, :string
+    field :model, :string
     field :status, :string
     field :barcode, :string
     field :serial, :string
@@ -43,6 +46,8 @@ defmodule App.Model.EquipmentItem do
     :title,
     :item_type,
     :kind,
+    :brand,
+    :model,
     :status,
     :barcode,
     :serial,
