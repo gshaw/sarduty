@@ -42,6 +42,13 @@ defmodule Web.StyleGuideHTML.Values do
          {"date_short(now, zone)", Format.date_short(@now, @zone)},
          {"date_short(~D[2025-09-28])", Format.date_short(~D[2025-09-28])}
        ]},
+      {:date_span, "The days a report's period ran over, after its count",
+       [
+         {"date_span(~D[2025-12-01], ~D[2026-11-30])",
+          Format.date_span(~D[2025-12-01], ~D[2026-11-30])},
+         {"date_span(~D[2025-12-01], ~D[2025-12-01])",
+          Format.date_span(~D[2025-12-01], ~D[2025-12-01])}
+       ]},
       {:day_in_year, "A table date, with the year only when it is not this year",
        [
          {"day_in_year(~D[2026-03-01], today)", Format.day_in_year(~D[2026-03-01], @today)},

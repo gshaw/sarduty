@@ -35,6 +35,12 @@ defmodule Service.Format do
   def date_short(%Date{} = date), do: Calendar.strftime(date, "%b %-d, %Y")
   def date_short(datetime, timezone), do: datetime(datetime, timezone, "%x")
 
+  @doc ~s(A first and last day, as date_short/1: "Dec 1, 2025 to Nov 30, 2026", or "Dec 1, 2025" for one.)
+  def date_span(%Date{} = first, %Date{} = first), do: date_short(first)
+
+  def date_span(%Date{} = first, %Date{} = last),
+    do: "#{date_short(first)} to #{date_short(last)}"
+
   def month_year(datetime, timezone), do: datetime(datetime, timezone, "%b %Y")
 
   # A time always follows its date after a comma: "Oct 20, 12:00", "Oct 20, 2026, 12:00".
