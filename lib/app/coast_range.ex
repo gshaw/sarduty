@@ -958,7 +958,6 @@ defmodule App.CoastRange do
     report = %SafetyReport{
       d4h_safety_report_id: 9_600_000 + n,
       status: status,
-      activity: activity,
       d4h_category_id: category,
       d4h_severity_id: severity,
       starts_at: starts_at,
