@@ -24,6 +24,45 @@ defmodule App.DemoCastTest do
 
   defp silver_basin, do: DemoCast.silver_basin(@now, organization())
 
+  # The dev teams' Coast Range has safety reports (#841); a visitor's demo doesn't yet.
+  test "safety reports come only when asked, with BCSARA's fields and approval last" do
+    refute Enum.any?(rows(), &(&1["resource"] == "health-safety-reports"))
+
+    dev_rows = DemoCast.cast(@now, @visitor, safety_reports: true)["rows"]
+
+    report_fields =
+      for %{
+            "resource" => "custom-fields",
+            "body" => %{"targetResourceType" => "HealthSafetyReport"}
+          } =
+            row <- dev_rows,
+          do: row
+
+    assert length(report_fields) == 20
+    assert Enum.all?(report_fields, &(&1["owner"] == "organization"))
+    assert Enum.count(report_fields, & &1["body"]["mandatory"]) == 10
+
+    reports = for %{"resource" => "health-safety-reports"} = row <- dev_rows, do: row
+    assert length(reports) == 4
+    assert Enum.count(reports, & &1["approved"]) == 3
+
+    mandatory = for row <- report_fields, row["body"]["mandatory"], do: row["key"]
+
+    for report <- reports, report["approved"] do
+      assert mandatory -- Map.keys(report["fields"]) == []
+    end
+
+    tied = Enum.filter(reports, & &1["refs"])
+    assert length(tied) == 3
+
+    for report <- tied do
+      assert %{"targetResourceType" => "Incident", "location" => %{"lat" => _, "lng" => _}} =
+               report["body"]
+
+      assert report["refs"]["targetResourceId"] =~ "activity:"
+    end
+  end
+
   test "a demo copies every feature Coast Range SAR turns on" do
     [{:team, :coastrange, team, []} | _rows] = CoastRange.build(@now)
 

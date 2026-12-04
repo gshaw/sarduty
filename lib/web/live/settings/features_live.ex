@@ -63,18 +63,14 @@ defmodule Web.Settings.FeaturesLive do
     %{current_team: team, current_user: user} = socket.assigns
     feature = Enum.find(SetTeamFeature.features(), &(Atom.to_string(&1) == name))
 
-    case SetTeamFeature.call(team, feature, !on?(team, feature), user) do
-      {:ok, team} ->
-        socket
-        |> assign(current_team: team)
-        |> put_flash(:info, message(team, feature))
-        |> read_whiteboard(feature)
-        |> read_safety_reports(feature)
-        |> then(&{:noreply, &1})
+    {:ok, team} = SetTeamFeature.call(team, feature, !on?(team, feature), user)
 
-      {:error, :records} ->
-        {:noreply, socket}
-    end
+    socket
+    |> assign(current_team: team)
+    |> put_flash(:info, message(team, feature))
+    |> read_whiteboard(feature)
+    |> read_safety_reports(feature)
+    |> then(&{:noreply, &1})
   end
 
   # The whiteboard's notes come from D4H, read after the switch has answered.
@@ -248,7 +244,6 @@ defmodule Web.Settings.FeaturesLive do
         </div>
 
         <.switch
-          :if={!App.Adapter.D4H.records?(@current_team)}
           id="feature-safety-reports"
           label="Safety reports"
           checked={@current_team.safety_reports_enabled}
