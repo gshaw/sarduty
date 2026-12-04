@@ -9,14 +9,15 @@ defmodule App.Model.CustomField do
   alias App.Repo
 
   # A copy of one of D4H's custom fields (#681), kept by the sync: the team's own or its
-  # organisation's, for activities, members, equipment, and the team itself (#1056 step
-  # 5). Values live on the records, the team's on the team, in `custom_values`, keyed by
-  # the D4H field id as a string. Choice values are lists of D4H option ids, which
-  # `options` names. See docs/custom-fields.md.
+  # organisation's, for activities, members, equipment, the team itself (#1056 step 5),
+  # and safety reports (#841). Values live on the records, the team's on the team, in
+  # `custom_values`, keyed by the D4H field id as a string. Choice values are lists of D4H
+  # option ids, which `options` names. See docs/custom-fields.md.
   schema "custom_fields" do
     belongs_to :team, Team
     field :d4h_custom_field_id, :integer
-    # "event", "exercise", "incident", "member", "equipment", or "team".
+    # "event", "exercise", "incident", "member", "equipment", or "team", and
+    # "safety_report" (#841), which only the copy and a report's page know.
     field :target, :string
     field :title, TrimmedString
     # D4H's type, lowercased: "text", "text_area", "number", "date", "datetime", "time",
@@ -69,9 +70,15 @@ defmodule App.Model.CustomField do
     |> Repo.all()
   end
 
-  @doc "One of the team's fields by its local id, with its bundle."
+  @doc """
+  One of the team's fields by its local id, with its bundle. A safety report's field
+  (#841) isn't one: it's changed in D4H, so its page is not found.
+  """
   def get_for_team!(team_id, id) do
-    CustomField |> preload(:bundle) |> Repo.get_by!(id: id, team_id: team_id)
+    CustomField
+    |> where([f], f.target in ^@targets)
+    |> preload(:bundle)
+    |> Repo.get_by!(id: id, team_id: team_id)
   end
 
   @doc """
@@ -101,7 +108,7 @@ defmodule App.Model.CustomField do
     copies = get_all_organisation(team_ids)
 
     copy =
-      Enum.find(copies, &(to_string(&1.id) == to_string(id))) ||
+      Enum.find(copies, &(to_string(&1.id) == to_string(id) and &1.target in @targets)) ||
         raise Ecto.NoResultsError, queryable: CustomField
 
     [field] =

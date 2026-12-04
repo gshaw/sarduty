@@ -609,6 +609,28 @@ defmodule App.Adapter.D4H do
     error in D4H.Error -> if error.status == 403, do: :off, else: reraise(error, __STACKTRACE__)
   end
 
+  @doc """
+  The team's health and safety reports (#841), approved or not: `{:ok, reports}`, or
+  `:off` when D4H answers 403 because the team has the module off. Any other failure
+  raises D4H.Error, as for the other lists.
+  """
+  def fetch_safety_reports(context),
+    do: fetch_module(context, "/health-safety-reports", &D4H.SafetyReport.build/1)
+
+  @doc "The organization's health and safety categories (#841), answered as fetch_safety_reports/1."
+  def fetch_safety_report_categories(context),
+    do: fetch_module(context, "/health-safety-categories", &D4H.SafetyReportCategory.build/1)
+
+  @doc "The organization's health and safety severities (#841), answered as fetch_safety_reports/1."
+  def fetch_safety_report_severities(context),
+    do: fetch_module(context, "/health-safety-severities", &D4H.SafetyReportSeverity.build/1)
+
+  defp fetch_module(context, url, build) do
+    {:ok, fetch_all(context, url, build)}
+  rescue
+    error in D4H.Error -> if error.status == 403, do: :off, else: reraise(error, __STACKTRACE__)
+  end
+
   defp fetch_all(context, url, build, params \\ []) do
     context
     |> reduce_pages(url, build, [], &[&1 | &2], params)
@@ -661,13 +683,25 @@ defmodule App.Adapter.D4H do
     params = [page: page_number, size: size] ++ request.params
     response = Req.get!(request.context, url: request.url, params: params)
 
-    with 200 <- response.status,
-         {:ok, page} <- D4H.Page.build(response.body) do
-      {:ok, page}
-    else
-      _ -> {:error, D4H.Error.exception(response)}
+    case response.status do
+      200 ->
+        case D4H.Page.build(response.body) do
+          {:ok, page} -> {:ok, page}
+          _not_a_page -> {:error, not_a_page(request.url)}
+        end
+
+      _status ->
+        {:error, D4H.Error.exception(response)}
     end
   end
+
+  # A 200 that isn't a page may be a list's rows, which can hold a safety report's
+  # words (#841), so the error names the list and never the answer.
+  defp not_a_page(url),
+    do: %D4H.Error{
+      status: 200,
+      message: "D4H answered #{url} with something that isn't a page (200)"
+    }
 
   defp page!({:ok, page}), do: page
   defp page!({:error, error}), do: raise(error)

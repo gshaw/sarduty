@@ -30,7 +30,10 @@ defmodule App.Adapter.D4H.CustomField do
     "Member" => "member",
     "Equipment" => "equipment",
     # Fields on the team itself, such as BCSARA's Duty Phone (#1056 step 5).
-    "Team" => "team"
+    "Team" => "team",
+    # Safety reports' fields (#841). App.Model.CustomField leaves this target out of its
+    # own list, so they're copied but never on the Fields pages.
+    "HealthSafetyReport" => "safety_report"
   }
 
   def targets, do: Map.values(@targets)
