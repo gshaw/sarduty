@@ -64,7 +64,6 @@ listenForBarMenuKeys()
 listenForThemeChoices()
 listenForPrivateTaps()
 
-// Photos that fail to load show the initials under them (Web.CSP: no onerror=).
 hideImagesOnError()
 
 // Show progress bar on live navigation and form submits
