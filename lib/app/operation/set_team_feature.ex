@@ -10,12 +10,15 @@ defmodule App.Operation.SetTeamFeature do
   - `:travel` (#230), on incidents only (App.Model.Activity.travel?/2).
   - `:whiteboard` (#515). Once it's on, the page calls read_whiteboard/1, so its notes
     show at once and the page can say when D4H has the module off.
+  - `:safety_reports` (#841), the same way with read_safety_reports/1. Never on a SAR
+    Duty Records team, which has no reports.
   """
 
   alias App.Accounts.User
   alias App.Adapter.D4H
   alias App.Model.Event
   alias App.Model.Team
+  alias App.Operation.RefreshD4HData.UpsertSafetyReports
   alias App.Operation.RefreshD4HData.UpsertWhiteboardNotes
   alias App.Repo
 
@@ -26,14 +29,21 @@ defmodule App.Operation.SetTeamFeature do
     chores: :chores_enabled,
     certificates: :certificates_enabled,
     whiteboard: :whiteboard_enabled,
+    safety_reports: :safety_reports_enabled,
     travel: :travel_enabled
   }
 
   def features, do: Map.keys(@fields)
 
-  @doc "`{:ok, team}`."
+  @doc "`{:ok, team}`, or `{:error, :records}` for safety reports on a Records team."
   def call(%Team{} = team, feature, enabled, %User{} = user)
       when is_map_key(@fields, feature) and is_boolean(enabled) do
+    if feature == :safety_reports and D4H.records?(team),
+      do: {:error, :records},
+      else: set(team, feature, enabled, user)
+  end
+
+  defp set(team, feature, enabled, user) do
     {:ok, team} =
       Repo.transaction(fn ->
         team = team |> Ecto.Changeset.change([{@fields[feature], enabled}]) |> Repo.update!()
@@ -64,4 +74,24 @@ defmodule App.Operation.SetTeamFeature do
   end
 
   def read_whiteboard(team), do: team
+
+  @doc """
+  Reads the safety reports from D4H for a team that just turned them on, and returns the
+  team with `d4h_safety_reports` as the read found it. A failed read leaves it as it
+  was: the next sync or the night's refresh reads it.
+  """
+  def read_safety_reports(%Team{d4h_access_key: key} = team) when key not in [nil, ""] do
+    if D4H.records?(team),
+      do: team,
+      else: team |> D4H.build_context_from_team() |> UpsertSafetyReports.call(team)
+  rescue
+    error in D4H.Error ->
+      Logger.warning(
+        "Safety reports read failed for team #{team.id}: #{Exception.message(error)}"
+      )
+
+      team
+  end
+
+  def read_safety_reports(team), do: team
 end

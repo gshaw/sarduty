@@ -37,6 +37,13 @@ defmodule Web.RecordsTeamTest do
     end
   end
 
+  # Records has no safety reports (#841).
+  test "Features has no Safety reports switch", %{conn: conn, team: team} do
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings/features")
+    assert has_element?(lv, "#feature-travel")
+    refute has_element?(lv, "#feature-safety-reports")
+  end
+
   test "every editing page opens", %{conn: conn, team: team} do
     member = member_fixture(team)
     activity = activity_fixture(team)
