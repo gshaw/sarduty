@@ -18,7 +18,6 @@ defmodule App.Model.EquipmentItem do
     field :title, TrimmedString
     field :item_type, :string
     field :kind, :string
-    # D4H's brand and model titles (#1142), such as "Motorola" and "APX 900".
     field :brand, :string
     field :model, :string
     field :status, :string
@@ -221,10 +220,7 @@ defmodule App.Model.EquipmentItem do
   """
   def usable?(%{status: status}), do: status not in ["retired", "lost"]
 
-  @doc """
-  The item's model as the Equipment tables show it (#1142): the brand, then the model,
-  "Motorola APX 900". The model alone without a brand, and nil without a model.
-  """
+  @doc "The model as the Equipment tables show it, brand first: \"Motorola APX 900\"."
   def model_label(%{model: model}) when model in [nil, ""], do: nil
   def model_label(%{brand: brand, model: model}) when brand in [nil, ""], do: model
   def model_label(%{brand: brand, model: model}), do: "#{brand} #{model}"

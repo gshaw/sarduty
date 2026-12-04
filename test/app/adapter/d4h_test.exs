@@ -632,7 +632,6 @@ defmodule App.Adapter.D4HTest do
   end
 
   describe "an item's brand and model on Records (#1142)" do
-    # Records with one brand, Motorola, which has no models yet. It keeps what is added.
     defp brands_stub do
       test = self()
       {:ok, store} = Agent.start_link(fn -> %{brands: [{7, "Motorola"}], models: []} end)

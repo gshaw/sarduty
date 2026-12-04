@@ -248,7 +248,6 @@ defmodule App.CoastRange do
     {9_800_011, "Headlamp 3", "equipment", "Headlamp", "lost", nil}
   ]
 
-  # Brands and models (#1142): Radios 1 and 2 alike until the model column shows Radio 3.
   @models %{
     9_800_001 => {"Ford", "F-550"},
     9_800_002 => {"Motorola", "APX 900"},

@@ -125,7 +125,6 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     |> Enum.any?(&(&1.d4h_equipment_id == item.d4h_equipment_id))
   end
 
-  @doc "The form's changeset on a team whose records are in `service`, `:records` or `:d4h`."
   def changeset(%__MODULE__{} = form, params \\ %{}, service \\ :records) do
     form
     |> cast(params, @fields)
@@ -151,8 +150,7 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
       else: changeset
   end
 
-  # In D4H and Records a model belongs to a brand. A D4H team's form has neither field,
-  # and D4H can hold a model with no brand, so only a Records team's is checked.
+  # D4H can hold a model with no brand, so only a Records team's form is checked.
   defp validate_model_brand(changeset, :records) do
     if get_field(changeset, :model) && !get_field(changeset, :brand),
       do: add_error(changeset, :brand, "Enter the model's brand."),

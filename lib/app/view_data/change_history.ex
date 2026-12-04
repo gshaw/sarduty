@@ -342,7 +342,7 @@ defmodule App.ViewData.ChangeHistory do
   defp item_line("kind", old, new, _tz),
     do: ["Category changed from #{blank(old)} to #{blank(new)}"]
 
-  # A save sends brand and model together, so the one that stayed the same says nothing.
+  # A save sends brand and model together (#1142).
   defp item_line(field, old, new, _tz) when field in ["brand", "model"] do
     if EquipmentItem.same_name?(old, new),
       do: [],

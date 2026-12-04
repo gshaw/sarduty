@@ -1448,8 +1448,7 @@ defmodule App.Adapter.D4H do
     end
   end
 
-  # Records only (#1142): a brand and model by title, each found ignoring case or added,
-  # sent together. A blank brand clears both.
+  # Records only: D4H's item writes take no brand or model (#1142).
   defp put_brand_and_model(json, context, attrs) do
     if Map.has_key?(attrs, "brand") or Map.has_key?(attrs, "model") do
       with {:ok, ids} <- brand_and_model_ids(context, attrs["brand"], attrs["model"]),
@@ -1486,9 +1485,7 @@ defmodule App.Adapter.D4H do
   defp place_json(_context, %{"type" => type, "id" => id}),
     do: {:ok, %{resourceType: type, id: id}}
 
-  # A location, brand, or model with the title, ignoring case, or a new one. `extra` goes
-  # on the new one and narrows the list: a model's brand. A retry after a failed item
-  # write finds what the first try added.
+  # Ignoring case, so a retry after a failed item write finds what the first try added.
   defp find_or_create_by_title(context, url, title, extra) do
     params = if id = extra[:brandId], do: [brand_id: id], else: []
 
