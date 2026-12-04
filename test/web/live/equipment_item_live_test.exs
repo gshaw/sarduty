@@ -34,6 +34,31 @@ defmodule Web.EquipmentItemLiveTest do
     assert has_element?(lv, "#item-fields-change[href$='/equipment/#{item.id}/fields/edit']")
   end
 
+  test "Brand and Model follow Category, each only when the item has one (#1142)", %{
+    conn: conn
+  } do
+    %{user: user, team: team} = user_with_team_fixture()
+    radio = equipment_item_fixture(team, %{brand: "Motorola", model: "APX 900"})
+    plain = equipment_item_fixture(team)
+    conn = log_in_user(conn, user)
+
+    {:ok, _lv, html} = live(conn, ~p"/teams/#{team}/equipment/#{radio.id}")
+
+    rows =
+      html
+      |> Floki.parse_document!()
+      |> Floki.find("#item-details dt")
+      |> Enum.map(fn dt -> dt |> Floki.text() |> String.trim() end)
+
+    assert ["Category", "Brand", "Model" | _rest] = Enum.drop_while(rows, &(&1 != "Category"))
+    assert html =~ "Motorola"
+    assert html =~ "APX 900"
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{plain.id}")
+    refute has_element?(lv, "#item-details dt", "Brand")
+    refute has_element?(lv, "#item-details dt", "Model")
+  end
+
   test "an item with no fields has Activities and History, no Fields", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     item = equipment_item_fixture(team)
