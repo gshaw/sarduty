@@ -112,7 +112,8 @@ defmodule App.DemoCast do
     {:team, _key, team, []} = hd(rows)
     fields = for {:custom_field, id, field, []} <- rows, into: %{}, do: {"#{id}", field}
     context = %{fields: fields, organization: organization}
-    records = Enum.filter(rows, &records?(&1, organization))
+
+    records = records(rows, organization)
     items = for {:equipment_item, _key, item, _links} <- records, do: item
 
     %{
@@ -124,6 +125,19 @@ defmodule App.DemoCast do
         ])
     }
   end
+
+  defp records(rows, organization) do
+    kinds =
+      for {:activity, key, activity, _links} <- rows, into: %{}, do: {key, activity.activity_kind}
+
+    rows |> Enum.filter(&records?(&1, organization)) |> Enum.map(&put_target(&1, kinds))
+  end
+
+  # A report's row links its activity by key, and its body names the activity's kind.
+  defp put_target({:safety_report, key, report, [activity_id: {:activity, id}] = links}, kinds),
+    do: {:safety_report, key, report, [{:target_kind, Map.fetch!(kinds, id)} | links]}
+
+  defp put_target(record, _kinds), do: record
 
   # What Records keeps: a field only when this cast makes it.
   defp records?({:custom_field, _key, field, _links}, organization), do: own?(field, organization)
@@ -415,8 +429,7 @@ defmodule App.DemoCast do
       "measures" => report.measures,
       "address" => report.address && %{"street" => report.address},
       "location" => report_location(report.coordinate),
-      "targetResourceType" =>
-        links[:activity_id] && Map.fetch!(@targets, report.activity.activity_kind)
+      "targetResourceType" => links[:target_kind] && Map.fetch!(@targets, links[:target_kind])
     }
     |> Map.reject(fn {_field, value} -> is_nil(value) end)
   end
