@@ -38,7 +38,8 @@ defmodule App.DemoCast do
     :equipment_item,
     :equipment_usage,
     :whiteboard_note,
-    :location_bookmark
+    :location_bookmark,
+    :safety_report
   ]
   @local_kinds [
     :endorsement,
@@ -66,7 +67,8 @@ defmodule App.DemoCast do
     "incident" => "Incident",
     "member" => "Member",
     "equipment" => "Equipment",
-    "team" => "Team"
+    "team" => "Team",
+    "safety_report" => "HealthSafetyReport"
   }
 
   # Every Records team has these (Records' create_team), under these keys.
@@ -77,10 +79,10 @@ defmodule App.DemoCast do
 
   @doc """
   The cast for a visitor `%{name:, email:}` as of `now`: `%{"team" => …, "rows" => […]}`.
-  It makes WESARA, with its fields.
+  It makes WESARA, with its fields. `opts` go to App.CoastRange.build/2.
   """
-  def cast(%DateTime{} = now, %{name: _name, email: _email} = visitor),
-    do: now |> CoastRange.build(visitor: visitor) |> records_cast(:new)
+  def cast(%DateTime{} = now, %{name: _name, email: _email} = visitor, opts \\ []),
+    do: now |> CoastRange.build([visitor: visitor] ++ opts) |> records_cast(:new)
 
   @doc """
   Silver Basin SAR as of `now`, in cast/2's shape: a demo's second team. It joins the
@@ -390,6 +392,35 @@ defmodule App.DemoCast do
     [row("location-bookmarks", {:location_bookmark, title}, body)]
   end
 
+  # D4H's report body (#841), approved once Records has every row, as D4H refuses to
+  # approve one with a mandatory field empty.
+  defp rows({:safety_report, id, report, links}) do
+    row = row("health-safety-reports", {:safety_report, id}, report_body(report, links))
+
+    row =
+      if links[:activity_id],
+        do: Map.put(row, "refs", %{"targetResourceId" => key(links[:activity_id])}),
+        else: row
+
+    [if(report.status == :accepted, do: Map.put(row, "approved", true), else: row)]
+  end
+
+  defp report_body(report, links) do
+    %{
+      "categoryId" => report.d4h_category_id,
+      "severityId" => report.d4h_severity_id,
+      "startsAt" => iso(report.starts_at),
+      "description" => report.description,
+      "cause" => report.cause,
+      "measures" => report.measures,
+      "address" => report.address && %{"street" => report.address},
+      "location" => report_location(report.coordinate),
+      "targetResourceType" =>
+        links[:activity_id] && Map.fetch!(@targets, report.activity.activity_kind)
+    }
+    |> Map.reject(fn {_field, value} -> is_nil(value) end)
+  end
+
   defp field_body(field) do
     %{
       "targetResourceType" => Map.fetch!(@targets, field.target),
@@ -448,6 +479,14 @@ defmodule App.DemoCast do
   defp location(coordinate) do
     [lat, lng] = coordinate |> String.split(",") |> Enum.map(&String.to_float/1)
     %{"latitude" => lat, "longitude" => lng}
+  end
+
+  # D4H's report takes `{lat, lng}`, not an activity's `{latitude, longitude}`.
+  defp report_location(nil), do: nil
+
+  defp report_location(coordinate) do
+    %{"latitude" => lat, "longitude" => lng} = location(coordinate)
+    %{"lat" => lat, "lng" => lng}
   end
 
   defp iso(nil), do: nil

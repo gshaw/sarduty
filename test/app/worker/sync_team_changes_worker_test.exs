@@ -513,16 +513,21 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
       refute_received {:safety, _list, _params}
     end
 
-    test "a team that hasn't turned them on, or a Records team, is never asked" do
+    test "a team that hasn't turned them on is never asked" do
       stub_safety_reports(%{})
+      assert perform(synced_team()) == :ok
+      refute_received {:safety, _list, _params}
+    end
 
-      for team <- [
-            synced_team(),
-            reports_team(%{d4h_api_host: D4H.records_host()})
-          ] do
-        assert perform(team) == :ok
-        refute_received {:safety, _list, _params}
-      end
+    # SAR Duty Records serves D4H's reports (sarduty-records, #841), so a Records team's
+    # moved head copies them as a D4H team's does.
+    test "a Records team's moved head copies the reports, as a D4H team's does" do
+      team = reports_team(%{d4h_api_host: D4H.records_host()})
+      stub_safety_reports(%{"health-safety-reports" => [App.SafetyReportStub.report(5)]})
+
+      assert perform(team) == :ok
+      assert_received {:safety, "health-safety-reports", %{"size" => "1"}}
+      assert [%SafetyReport{d4h_safety_report_id: 5}] = SafetyReport.accepted(team)
     end
 
     defp flush_safety do

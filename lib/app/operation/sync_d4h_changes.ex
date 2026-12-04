@@ -430,7 +430,7 @@ defmodule App.Operation.SyncD4HChanges do
   defp fetch_list("location-bookmarks", d4h, team, _progress),
     do: UpsertLocationBookmarks.call(d4h, team)
 
-  defp asks_for_safety_reports?(team), do: Team.safety_reports?(team) and not D4H.records?(team)
+  defp asks_for_safety_reports?(team), do: Team.safety_reports?(team)
 
   # D4H ids of the activities saved or marked deleted whose attendance is worth checking.
   defp sync_activities(_d4h, _team, activities, _now) when activities == %{}, do: MapSet.new()
