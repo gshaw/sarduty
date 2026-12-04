@@ -13,7 +13,7 @@ defmodule App.CoastRange do
   equipment and its use; chores; an away member, a retired one, and one that isn't a
   person; and the sample ID cards the verify site's /samples page shows (#854). Its
   incidents carry BCSARA's 27 incident fields with made-up values (#950), so a BC form
-  tried here fills every line. A team TIME field, Time subject found, has values on a few.
+  tried here fills every line.
 
   It also stages what a demo shows off, so each feature has something to see the moment
   it opens: whiteboard notes, saved places, templates, group rules with changes to
@@ -293,7 +293,6 @@ defmodule App.CoastRange do
     "Overdue snowshoers" => 2,
     "Evidence search" => 0
   }
-  # When each subject was found, for the TIME field: a few searches leave it blank.
   @found %{
     "Missing hiker" => "17:40",
     "Lost child, day-use area" => "19:15",
