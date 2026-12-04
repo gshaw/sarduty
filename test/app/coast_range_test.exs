@@ -75,6 +75,25 @@ defmodule App.CoastRangeTest do
     assert :group |> rows() |> Enum.any?(&(&1.title == "Retiring"))
   end
 
+  test "the team's fields cover every D4H type, and WESARA's fields stay BCSARA's" do
+    fields = rows(:custom_field)
+    types = fields |> Enum.map(& &1.field_type) |> Enum.uniq() |> Enum.sort()
+
+    assert types ==
+             ~w(date datetime multiple_choice number single_choice text text_area time)
+
+    assert [found] = Enum.filter(fields, &(&1.field_type == "time"))
+
+    assert %{title: "Time subject found", target: "incident", owner_type: "Team"} = found
+
+    organization =
+      for {:custom_field, _id, field, _links} <- CoastRange.organization_fields(), do: field
+
+    assert Enum.all?(organization, &(&1.owner_type == "Organisation"))
+    assert length(organization) == 32
+    refute Enum.any?(organization, &(&1.field_type == "time"))
+  end
+
   test "nobody has a row on an activity from before they joined" do
     joined = :member |> rows() |> Map.new(&{&1.name, &1.joined_at})
 

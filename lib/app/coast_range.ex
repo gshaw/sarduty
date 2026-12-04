@@ -283,6 +283,8 @@ defmodule App.CoastRange do
   @event_leader 9_400_009
   @areas 9_400_010
   @birth_year 9_400_011
+  @found_at 9_400_012
+  @stood_down 9_400_013
 
   # Each incident's people helped, and a team admin's notes (RESTRICTED).
   @helped %{
@@ -290,6 +292,12 @@ defmodule App.CoastRange do
     "Stranded skiers" => 3,
     "Overdue snowshoers" => 2,
     "Evidence search" => 0
+  }
+  @found %{
+    "Missing hiker" => "17:40",
+    "Lost child, day-use area" => "19:15",
+    "Missing hunter" => "15:20",
+    "Missing berry picker" => "16:45"
   }
   @notes %{
     "Missing hunter" => "Debrief: radios had a dead spot at the north gate.",
@@ -665,6 +673,12 @@ defmodule App.CoastRange do
         member_privacy: "editable",
         restricted: true,
         hint: "In what year were you born?"
+      ),
+      custom_field(@found_at, "incident", "Time subject found", "time",
+        hint: "The time the subject was found, if the search found them."
+      ),
+      custom_field(@stood_down, "incident", "Stood down", "datetime",
+        hint: "When the requesting agency stood the team down."
       )
     ] ++ organization_fields()
   end
@@ -1089,6 +1103,8 @@ defmodule App.CoastRange do
   defp incidents(today) do
     for {{days, hour, hours, title, description}, n} <- Enum.with_index(@incidents) do
       start = today |> Date.add(-days) |> local(hour)
+      finished = DateTime.add(start, hours, :hour)
+      stood_down = %{"#{@stood_down}" => DateTime.to_iso8601(finished)}
 
       %Activity{
         activity_kind: "incident",
@@ -1096,9 +1112,9 @@ defmodule App.CoastRange do
         description: description,
         tracking_number: "CR-#{4113 - n}",
         started_at: start,
-        finished_at: DateTime.add(start, hours, :hour),
+        finished_at: finished,
         tags: incident_tags(title),
-        custom_values: incident_values(title, days, n, today),
+        custom_values: title |> incident_values(days, n, today) |> Map.merge(stood_down),
         coordinate: incident_place(n),
         address: "Cedar Creek forest road, spur #{rem(n * 4, 9) + 1}"
       }
@@ -1205,6 +1221,7 @@ defmodule App.CoastRange do
     }
 
     values = if @notes[title], do: Map.put(values, "#{@team_notes}", @notes[title]), else: values
+    values = if @found[title], do: Map.put(values, "#{@found_at}", @found[title]), else: values
     file_number = if days != 3, do: "#{26 - div(days, 365)}-#{7310 - n * 37}"
 
     title
