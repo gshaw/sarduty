@@ -125,6 +125,26 @@ defmodule Web.Settings.FieldsLiveTest do
     assert has_element?(lv, "#field-on", "under KMS Data")
   end
 
+  test "a safety report's field shows no kind, and its pages are not found (#841)",
+       %{conn: conn, team: team} do
+    custom_field_fixture(team, %{title: "Area"})
+    report_field = custom_field_fixture(team, %{title: "Form 7 sent", target: "safety_report"})
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings/fields")
+    refute has_element?(lv, "#fields-kind-safety_report")
+    refute render(lv) =~ "Form 7 sent"
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings/fields?kind=safety_report")
+    refute render(lv) =~ "Form 7 sent"
+
+    for path <- [
+          ~p"/teams/#{team}/settings/fields/#{report_field.id}",
+          ~p"/teams/#{team}/settings/fields/#{report_field.id}/edit"
+        ] do
+      assert_raise Ecto.NoResultsError, fn -> live(conn, path) end
+    end
+  end
+
   test "another team's field is not found", %{conn: conn} do
     other = team_fixture()
     field = custom_field_fixture(other, %{title: "Theirs"})

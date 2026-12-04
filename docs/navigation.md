@@ -56,6 +56,7 @@ is left out, and so is its divider.
 | 3       | Groups, Qualifications, Endorsements, Tax credit letters | team admins |
 | 4       | Equipment                                                | team admins |
 | 4       | Chores                                                   | everyone    |
+| 4       | Safety reports                                           | team admins |
 | 5       | Reports                                                  | team admins |
 | 6       | Team settings                                            | team admins |
 | 7       | Your membership                                          | members     |
@@ -99,7 +100,7 @@ is left out, and so is its divider.
   and SAR Duty's admins. General held the letters and the attendance check until then, one long form
   with four topics.
 - **Features is where a team turns things on** (2026-10-28): member logins, with chores
-  and certificates under them, and the whiteboard, one switch each that saves when
+  and certificates under them, safety reports, and the whiteboard, one switch each that saves when
   flipped. ID cards show as on or off; SAR Duty turns them on when a team asks. Every
   member gets a card sits under ID cards, a team admin's switch (#893). Agents
   isn't offered: it shows only once a SAR Duty admin turns it on. A feature's own
@@ -110,6 +111,10 @@ is left out, and so is its divider.
 - **Chores shares Equipment's section** for team admins (2026-10-22): most chores are
   equipment upkeep, and a section of one link looked lost. Members get it in a section of
   its own (#645). Chores shows only with member logins and chores on (#463).
+- **Safety reports follow Chores** in Equipment's section (#841), or follow Equipment on
+  a team without chores, while the team has them on and D4H answers for them. Team
+  admins only for now: reports hold injuries and illness. Members get it when they can
+  write their own, in a later step.
 - **Milestones sits right after Members** (2026-10-23): every current member's
   milestones. It's about members themselves, as Members is; Groups, Qualifications, and
   Endorsements set up what members hold. Members open both (#440).

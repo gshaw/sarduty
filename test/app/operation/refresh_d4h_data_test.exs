@@ -3,6 +3,8 @@ defmodule App.Operation.RefreshD4HDataTest do
 
   import App.DataFixtures
 
+  alias App.Adapter.D4H
+  alias App.Model.SafetyReport
   alias App.Model.Team
   alias App.Operation.RefreshD4HData
 
@@ -71,6 +73,70 @@ defmodule App.Operation.RefreshD4HDataTest do
     assert {:ok, _team, _missed} = RefreshD4HData.call(team)
     assert %{timezone: "America/Toronto", lat: 43.7, lng: -79.4} = refreshed = Repo.reload!(team)
     assert refreshed.name == team.name
+  end
+
+  describe "safety reports (#841)" do
+    # Every list empty but the safety report lists, which `lists` answers. Tells the test
+    # each safety report request.
+    defp stub_refresh(lists) do
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        if String.starts_with?(List.last(conn.path_info), "health-safety-") do
+          send(test, {:safety, List.last(conn.path_info)})
+          App.SafetyReportStub.answer(conn, lists)
+        else
+          Req.Test.json(conn, %{"results" => [], "totalSize" => 0, "page" => 0})
+        end
+      end)
+    end
+
+    defp reports_team(attrs) do
+      team = team_fixture(%{d4h_access_key: "key"})
+      on_exit(fn -> team.subdomain |> Team.logo_path() |> File.rm() end)
+      team |> Ecto.Changeset.change(attrs) |> Repo.update!()
+    end
+
+    test "a team with them off is never asked" do
+      team = reports_team(safety_reports_enabled: false)
+      stub_refresh(%{})
+
+      assert {:ok, _team, _missed} = RefreshD4HData.call(team)
+      refute_received {:safety, _list}
+    end
+
+    test "a Records team is never asked" do
+      team = reports_team(safety_reports_enabled: true, d4h_api_host: D4H.records_host())
+      stub_refresh(%{})
+
+      assert {:ok, _team, _missed} = RefreshD4HData.call(team)
+      refute_received {:safety, _list}
+    end
+
+    test "asks every night while they're on, D4H's last no included" do
+      team = reports_team(safety_reports_enabled: true, d4h_safety_reports: false)
+      stub_refresh(%{"health-safety-reports" => [App.SafetyReportStub.report(5)]})
+
+      assert {:ok, _team, _missed} = RefreshD4HData.call(team)
+      assert_received {:safety, "health-safety-reports"}
+      team = Repo.reload!(team)
+      assert team.d4h_safety_reports
+      assert [%{d4h_safety_report_id: 5}] = SafetyReport.accepted(team)
+    end
+
+    test "a no from only the categories or the severities keeps the reports and finishes" do
+      for list <- ~w(health-safety-categories health-safety-severities) do
+        team = reports_team(safety_reports_enabled: true)
+        kept = safety_report_fixture(team)
+        stub_refresh(%{list => 403})
+
+        assert {:ok, team, _missed} = RefreshD4HData.call(team)
+        refute Repo.reload!(team).d4h_safety_reports
+        assert Repo.reload(kept)
+        # The stages after it ran too: the heads are saved and the refresh time set.
+        assert team.d4h_refreshed_at
+      end
+    end
   end
 
   test "a key D4H rejects comes back as an error for a person to fix" do
