@@ -413,7 +413,7 @@ defmodule App.ViewData.ChangeHistoryTest do
              ) == "Brand changed from Kenwood to Motorola"
 
       assert item_row(
-               %{"brand" => "Motorola", "model" => "APX 900"},
+               %{"brand" => "motorola", "model" => "APX 900"},
                %{"brand" => "Motorola", "model" => "APX 8000"}
              ) == "Model changed from APX 900 to APX 8000"
     end

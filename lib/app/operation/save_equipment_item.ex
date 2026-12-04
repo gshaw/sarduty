@@ -88,8 +88,8 @@ defmodule App.Operation.SaveEquipmentItem do
     end
   end
 
-  defp same?(key, old, new) when key in ["brand", "model"] and is_binary(old) and is_binary(new),
-    do: String.downcase(old) == String.downcase(new)
+  defp same?(key, old, new) when key in ["brand", "model"],
+    do: EquipmentItem.same_name?(old, new)
 
   defp same?(_key, old, new), do: old == new
 

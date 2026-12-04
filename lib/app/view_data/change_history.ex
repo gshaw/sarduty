@@ -343,9 +343,11 @@ defmodule App.ViewData.ChangeHistory do
     do: ["Category changed from #{blank(old)} to #{blank(new)}"]
 
   # A save sends brand and model together, so the one that stayed the same says nothing.
-  defp item_line(field, same, same, _tz) when field in ["brand", "model"], do: []
-  defp item_line("brand", old, new, _tz), do: [number_line("Brand", old, new)]
-  defp item_line("model", old, new, _tz), do: [number_line("Model", old, new)]
+  defp item_line(field, old, new, _tz) when field in ["brand", "model"] do
+    if EquipmentItem.same_name?(old, new),
+      do: [],
+      else: [number_line(String.capitalize(field), old, new)]
+  end
 
   defp item_line("status", old, new, _tz),
     do: ["Status changed from #{item_status(old)} to #{item_status(new)}"]

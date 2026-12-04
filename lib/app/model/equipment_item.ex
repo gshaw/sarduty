@@ -229,6 +229,15 @@ defmodule App.Model.EquipmentItem do
   def model_label(%{brand: brand, model: model}) when brand in [nil, ""], do: model
   def model_label(%{brand: brand, model: model}), do: "#{brand} #{model}"
 
+  @doc """
+  Whether two brand or model names are the same one. Records and D4H find them ignoring
+  case, so "motorola" is Motorola.
+  """
+  def same_name?(a, b) when is_binary(a) and is_binary(b),
+    do: String.downcase(a) == String.downcase(b)
+
+  def same_name?(a, b), do: a == b
+
   @doc "Whether D4H takes hours for a usage of the item. Vehicles take km, supplies a count."
   def takes_hours?(%EquipmentItem{item_type: "equipment"}), do: true
   def takes_hours?(%EquipmentItem{}), do: false
