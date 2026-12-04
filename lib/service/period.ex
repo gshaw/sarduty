@@ -19,6 +19,9 @@ defmodule Service.Period do
     In November 2026, `"3mo"` is September 1 to November 30. A month is `mo`, never `m`,
     which is minutes in a duration. Only Chores offers them, so a month's chore activity
     shows whole or not at all; `valid?/1` doesn't take them.
+  - **Dates**: two days, both included, as `"2025-12-01..2026-11-30"` (#1137). A
+    report's period (`report?/1`) takes these, the last n days and months, and a year,
+    never All.
   """
 
   @recent_days 30
@@ -75,19 +78,146 @@ defmodule Service.Period do
   def valid?(_value), do: false
 
   @doc """
-  The UTC `{start, finish}` a year or rolling period covers, as `Service.YearRange`
-  bounds: start inclusive, finish exclusive. A rolling period is the last n days.
+  Whether `value` is a period a report takes (#1137): the last n days or months, a year,
+  or dates. Never `"all"`.
+  """
+  def report?(value), do: kind(value) != nil
+
+  @doc """
+  What kind of period `value` is: `:days`, `:months`, `:year`, `:dates`, or nil for one
+  a report doesn't take.
+  """
+  def kind(value) when is_binary(value) do
+    cond do
+      value in Enum.map(@rolling_days, &"#{&1}d") -> :days
+      month_period?(value) -> :months
+      value =~ ~r/\A\d{4}\z/ -> :year
+      parse_dates(value) != nil -> :dates
+      true -> nil
+    end
+  end
+
+  def kind(_value), do: nil
+
+  @doc ~s(Two days as a period: `"2025-12-01..2026-11-30"`.)
+  def dates(%Date{} = first, %Date{} = last), do: "#{first}..#{last}"
+
+  @doc ~s(The first and last day of dates, such as `"2025-12-01..2026-11-30"`, or nil.)
+  def parse_dates(value) when is_binary(value) do
+    with [from, to] <- String.split(value, ".."),
+         {:ok, first} <- Date.from_iso8601(from),
+         {:ok, last} <- Date.from_iso8601(to),
+         true <- Date.compare(first, last) != :gt do
+      {first, last}
+    else
+      _other -> nil
+    end
+  end
+
+  def parse_dates(_value), do: nil
+
+  @doc """
+  The first and last day of a report's period in `timezone`, on `now`'s day: the last n
+  days, the last n whole months, a year, or the dates. Nil for All or anything else.
+  """
+  def days(period, %DateTime{} = now, timezone) do
+    case kind(period) do
+      :days ->
+        {n, "d"} = Integer.parse(period)
+        today = today(now, timezone)
+        {Date.add(today, -n), today}
+
+      :months ->
+        {n, "mo"} = Integer.parse(period)
+        month_dates(n, now, timezone)
+
+      :year ->
+        year = String.to_integer(period)
+        {Date.new!(year, 1, 1), Date.new!(year, 12, 31)}
+
+      :dates ->
+        parse_dates(period)
+
+      nil ->
+        nil
+    end
+  end
+
+  @doc ~s(A report's period as a menu shows it: "Last 60 days", "This month", "2026", or "Pick dates".)
+  def label(period) do
+    case kind(period) do
+      :days -> period |> Integer.parse() |> elem(0) |> then(&"Last #{Service.Format.days(&1)}")
+      :months -> period |> Integer.parse() |> elem(0) |> Service.Format.last_months()
+      :year -> period
+      :dates -> "Pick dates"
+    end
+  end
+
+  @report_kinds ["30d", "90d", "12mo"]
+
+  @doc """
+  A report's period menu (#1137): Pick dates first, its value the dates `picked` covers,
+  so picking it keeps them; then the last 30 and 90 days and 12 months; then each year
+  from this year, or the newest of `years` when later, back to the oldest. `extras`, such
+  as the pick and the filter's default, join their kind when the menu lacks them. Dates
+  add none.
+  """
+  def report_menu(picked, years, extras, %DateTime{} = now, timezone) do
+    {first, last} = days(picked, now, timezone)
+    pick_dates = if kind(picked) == :dates, do: "Pick dates", else: "Pick dates…"
+    this_year = today(now, timezone).year
+
+    presets = extras |> presets() |> Enum.map(&{label(&1), &1})
+    years = this_year |> menu_years(years, extras) |> Enum.map(&{"#{&1}", "#{&1}"})
+    [{pick_dates, dates(first, last)} | presets] ++ years
+  end
+
+  # The last 30 and 90 days and 12 months, and any extra, the days before the months.
+  defp presets(extras) do
+    (@report_kinds ++ Enum.filter(extras, &(kind(&1) in [:days, :months])))
+    |> Enum.uniq()
+    |> Enum.sort_by(&preset_order/1)
+  end
+
+  defp preset_order(period) do
+    {n, unit} = Integer.parse(period)
+    {if(unit == "d", do: 0, else: 1), n}
+  end
+
+  # Every year from the newest back to the oldest, none left out, newest first.
+  defp menu_years(this_year, years, extras) do
+    {oldest, newest} = Enum.min_max([this_year | years])
+    extra_years = for e <- extras, kind(e) == :year, do: String.to_integer(e)
+
+    newest..oldest//-1
+    |> Enum.concat(extra_years)
+    |> Enum.uniq()
+    |> Enum.sort(:desc)
+  end
+
+  @doc """
+  The UTC `{start, finish}` a period covers, as `Service.YearRange` bounds: start
+  inclusive, finish exclusive. The last n days, a year, and, for a report, the last n
+  months and dates (`days/3`).
   """
   def bounds(year, timezone, _now) when is_integer(year),
     do: Service.YearRange.bounds(year, timezone)
 
   def bounds(period, timezone, %DateTime{} = now) when is_binary(period) do
-    case Integer.parse(period) do
-      {days, "d"} ->
+    case kind(period) do
+      :days ->
+        {days, "d"} = Integer.parse(period)
         Service.DayRange.last(now, timezone, days)
 
-      {_year, ""} ->
+      :year ->
         Service.YearRange.bounds(period, timezone)
+
+      _months_or_dates ->
+        {first, last} = days(period, now, timezone)
+        after_last = Date.add(last, 1)
+
+        {Service.DayRange.start_of_day(first, timezone),
+         Service.DayRange.start_of_day(after_last, timezone)}
     end
   end
 end
