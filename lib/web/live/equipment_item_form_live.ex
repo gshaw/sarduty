@@ -31,7 +31,7 @@ defmodule Web.EquipmentItemFormLive do
       |> assign(item: item, form_data: form, places: places)
       |> assign(records?: D4H.records?(team), service: D4H.service(team))
       |> assign(service_name: D4H.service_name(team))
-      |> assign_form(EquipmentItemFormViewModel.changeset(form))
+      |> assign_form(EquipmentItemFormViewModel.changeset(form, %{}, D4H.service(team)))
 
     {:ok, socket}
   end
@@ -75,6 +75,10 @@ defmodule Web.EquipmentItemFormLive do
             options={EquipmentItemFormViewModel.statuses()}
           />
         </div>
+        <div class="grid grid-cols-2 gap-x-6">
+          <.input field={@form[:brand]} label="Brand (optional)" />
+          <.input field={@form[:model]} label="Model (optional)" />
+        </div>
         <.input field={@form[:place]} type="select" label="Where it is" options={@places} />
         <.input :if={@form[:place].value == "new"} field={@form[:new_place]} label="New place">
           Such as the hall or the yard.
@@ -86,7 +90,7 @@ defmodule Web.EquipmentItemFormLive do
         <.input field={@form[:expires_on]} type="date" label="Expires (optional)" />
       <% else %>
         <p id="equipment-item-elsewhere" class="hint">
-          Name, type, place, serial number, and expiry change in {@service_name}.
+          Name, type, place, brand, model, serial number, and expiry change in {@service_name}.
         </p>
         <.input
           :if={EquipmentItemFormViewModel.status_changes?(@item, @service)}
@@ -125,7 +129,7 @@ defmodule Web.EquipmentItemFormLive do
   def handle_event("validate", %{"form" => params}, socket) do
     changeset =
       socket.assigns.form_data
-      |> EquipmentItemFormViewModel.changeset(params)
+      |> EquipmentItemFormViewModel.changeset(params, socket.assigns.service)
       |> Map.put(:action, :validate)
 
     {:noreply, assign_form(socket, changeset)}

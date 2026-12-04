@@ -406,6 +406,18 @@ defmodule App.ViewData.ChangeHistoryTest do
                "Expiry changed to Jan 31, 2027"
     end
 
+    test "Change item names a brand or model only when it changed (#1142)" do
+      assert item_row(
+               %{"brand" => "Kenwood", "model" => nil},
+               %{"brand" => "Motorola", "model" => nil}
+             ) == "Brand changed from Kenwood to Motorola"
+
+      assert item_row(
+               %{"brand" => "Motorola", "model" => "APX 900"},
+               %{"brand" => "Motorola", "model" => "APX 8000"}
+             ) == "Model changed from APX 900 to APX 8000"
+    end
+
     test "a row with nothing a sentence names keeps its line" do
       assert item_row(%{}, %{"notes" => "Dented"}) == "Changed in SAR Duty"
     end

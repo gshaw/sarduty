@@ -529,12 +529,12 @@ defmodule App.Operation.ApplyChangeSet do
     do:
       d4h
       |> D4H.create_equipment_item(new_value)
-      |> record_result(& &1.d4h_equipment_id)
+      |> answer_result(& &1.d4h_equipment_id)
 
   defp write(d4h, %ChangeSetRow{action: :update_equipment_item} = row) do
     d4h
     |> D4H.update_equipment_item(row.d4h_record_id, row.new_value)
-    |> record_result(& &1.d4h_equipment_id)
+    |> answer_result(& &1.d4h_equipment_id, row)
   end
 
   defp write(d4h, %ChangeSetRow{action: :delete_equipment_item} = row),

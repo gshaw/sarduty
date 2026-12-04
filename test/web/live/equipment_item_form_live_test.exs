@@ -58,6 +58,8 @@ defmodule Web.EquipmentItemFormLiveTest do
              "status" => "OPERATIONAL",
              "barcode" => "R1",
              "serial" => nil,
+             "brandId" => nil,
+             "modelId" => nil,
              "location" => %{"resourceType" => "EquipmentLocation", "id" => 5},
              "dateExpires" => "2027-01-01T07:00:00Z"
            }
@@ -113,6 +115,62 @@ defmodule Web.EquipmentItemFormLiveTest do
            }
   end
 
+  test "Brand and Model follow Type, and a model needs its brand (#1142)",
+       %{conn: conn, team: team} do
+    {:ok, lv, html} = live(conn, ~p"/teams/#{team}/equipment/new")
+
+    labels =
+      html
+      |> Floki.parse_document!()
+      |> Floki.find("#equipment-item-form label")
+      |> Enum.map(fn label -> label |> Floki.text() |> String.trim() end)
+
+    assert ["Type", "Status", "Brand (optional)", "Model (optional)" | _rest] =
+             Enum.drop_while(labels, &(&1 != "Type"))
+
+    html =
+      lv
+      |> form("#equipment-item-form", form: %{title: "Radio 1", model: "APX 900"})
+      |> render_submit()
+
+    assert html =~ "Enter the model&#39;s brand."
+  end
+
+  defp brand_reply("POST", "/equipment-models", body), do: {200, Map.put(body, "id", 9)}
+
+  defp brand_reply("PATCH", "/equipment/" <> id, _body) do
+    {200,
+     %{
+       "id" => String.to_integer(id),
+       "ref" => "Radio 1",
+       "brand" => %{"id" => 7, "resourceType" => "EquipmentBrand", "title" => "Motorola"},
+       "model" => %{"id" => 9, "resourceType" => "EquipmentModel", "title" => "APX 900"}
+     }}
+  end
+
+  test "a brand typed in another case is History's in Records' spelling (#1142)",
+       %{conn: conn, team: team} do
+    item =
+      equipment_item_fixture(team, %{d4h_equipment_id: 40, brand: "Kenwood", model: "NX-5300"})
+
+    RecordsStub.stub(&brand_reply/3, %{
+      "/equipment-brands" => [%{"id" => 7, "title" => "Motorola"}]
+    })
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+
+    lv
+    |> form("#equipment-item-form", form: %{brand: "motorola", model: "APX 900"})
+    |> render_submit()
+
+    [row] = Repo.all(ChangeSetRow)
+    assert row.new_value == %{"brand" => "Motorola", "model" => "APX 900"}
+
+    {:ok, history, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/history")
+    assert has_element?(history, "#item-history", "Brand changed from Kenwood to Motorola")
+    assert has_element?(history, "#item-history", "Model changed from NX-5300 to APX 900")
+  end
+
   test "an item is deleted", %{conn: conn, team: team} do
     stub()
     item = equipment_item_fixture(team, %{d4h_equipment_id: 12})
@@ -156,7 +214,14 @@ defmodule Web.EquipmentItemFormLiveTest do
       refute has_element?(lv, "#form_place")
       refute has_element?(lv, "#form_serial")
       refute has_element?(lv, "#form_expires_on")
-      assert has_element?(lv, "#equipment-item-elsewhere", "change in D4H")
+      refute has_element?(lv, "#form_brand")
+      refute has_element?(lv, "#form_model")
+
+      assert has_element?(
+               lv,
+               "#equipment-item-elsewhere",
+               "Name, type, place, brand, model, serial number, and expiry change in D4H."
+             )
     end
 
     test "saving sends D4H only the status and barcode that changed",
@@ -174,6 +239,18 @@ defmodule Web.EquipmentItemFormLiveTest do
 
       [row] = Repo.all(ChangeSetRow)
       assert {row.action, row.status} == {:update_equipment_item, :applied}
+    end
+
+    test "a barcode change saves on an item with a model and no brand (#1142)",
+         %{conn: conn, team: team} do
+      stub()
+      item = equipment_item_fixture(team, %{d4h_equipment_id: 23, model: "APX 900"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+
+      lv |> form("#equipment-item-form", form: %{barcode: "R7"}) |> render_submit()
+
+      assert_received {:records, "PATCH", "/equipment/23", body}
+      assert body == %{"barcode" => "R7"}
     end
 
     test "a retired item's status stays as D4H has it", %{conn: conn, team: team} do

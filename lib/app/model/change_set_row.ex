@@ -84,18 +84,35 @@ defmodule App.Model.ChangeSetRow do
   end
 
   @doc "Records how the write went: `{:applied, d4h_record_id}`, or `{status, error}`."
-  def record!(%ChangeSetRow{} = row, {:applied, d4h_record_id}, now) do
-    row
-    |> change(status: :applied, d4h_record_id: d4h_record_id, error: nil, applied_at: now)
-    |> Repo.update!()
-  end
+  def record!(%ChangeSetRow{} = row, {:applied, d4h_record_id}, now),
+    do: row |> applied(d4h_record_id, now) |> Repo.update!()
 
-  def record!(%ChangeSetRow{} = row, {:applied, d4h_record_id, answer}, now),
-    do: %{record!(row, {:applied, d4h_record_id}, now) | answer: answer}
+  def record!(%ChangeSetRow{} = row, {:applied, d4h_record_id, answer}, now) do
+    recorded =
+      row
+      |> applied(d4h_record_id, now)
+      |> change(new_value: answered_value(row, answer))
+      |> Repo.update!()
+
+    %{recorded | answer: answer}
+  end
 
   def record!(%ChangeSetRow{} = row, {status, error}, _now) when status in [:failed, :skipped] do
     row |> change(status: status, error: error) |> Repo.update!()
   end
+
+  # Records finds a brand or model ignoring case (#1142), so History shows the names it
+  # kept, "Motorola" for "motorola" typed.
+  defp answered_value(%ChangeSetRow{action: action} = row, %{brand: _, model: _} = answer)
+       when action in [:create_equipment_item, :update_equipment_item] do
+    answered = %{"brand" => answer.brand, "model" => answer.model}
+    Map.merge(row.new_value, Map.take(answered, Map.keys(row.new_value)))
+  end
+
+  defp answered_value(row, _answer), do: row.new_value
+
+  defp applied(row, d4h_record_id, now),
+    do: change(row, status: :applied, d4h_record_id: d4h_record_id, error: nil, applied_at: now)
 
   @doc "Fills in the activity a `created_in_set` row goes on, once the set has created it."
   def fill_activity!(%ChangeSetRow{} = row, d4h_activity_id) do
