@@ -224,6 +224,50 @@
     />
   </div>
 
+  <h2 id="exception">Making an exception</h2>
+  <p>
+    When SAR Duty has a rule a team admin may break, the box says the rule, and that they
+    are breaking it on purpose: "I know … I'm making an exception." What it guards stays off
+    until it is checked.
+  </p>
+  <ul>
+    <li>
+      <strong>On the page</strong>, under the form, when the exception is part of the form:
+      Accept my own chores, Accept my own certificate, Remove without emailing them. The label
+      says what it does; the hint says the rule.
+    </li>
+    <li>
+      <strong>In the confirm</strong>, when only some of those checked break the rule, such as
+      members asked for a photo in the last 7 days: a warning line says who, named up to 3,
+      then counted, as <a href="#many">Many at once</a> says, and the box follows. From 10
+      members it takes the place of the box that names the count, since the question names it
+      already. <code>send_confirm/4</code> builds it.
+    </li>
+  </ul>
+  <div class="demo grid gap-6">
+    <div class="example">
+      <Web.ChoreText.own_box checked={false} />
+    </div>
+    <.confirm_dialog
+      id="confirm-example-exception"
+      open
+      question="Email 5 members to ask for a photo?"
+      body="Each gets a link to add a photo, with no login."
+      warning="Jordan Lee was asked 2 days ago."
+      check="I know members asked in the last 7 days should not be asked again. I'm making an exception."
+      action="Ask 5 members"
+    />
+    <.confirm_dialog
+      id="confirm-example-exception-many"
+      open
+      question="Email 12 members to ask for a photo?"
+      list={["Each gets a link to add a photo, with no login."]}
+      warning="10 of them were asked in the last 7 days."
+      check="I know members asked in the last 7 days should not be asked again. I'm making an exception."
+      action="Ask 12 members"
+    />
+  </div>
+
   <h2 id="type-to-confirm">Type to confirm</h2>
   <p>
     Built, and used nowhere yet. Only for something that wipes a team's data. The action

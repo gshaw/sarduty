@@ -1,0 +1,125 @@
+<.shell current={:email_members} theme={@theme}>
+  <h1>Email members</h1>
+  <p class="lead">
+    Ask members for something, or tell them something, by email: check who, pick what, read
+    the email, send.
+  </p>
+
+  <h2>When to use</h2>
+  <p>
+    A page where a team admin emails members they pick: Ask for a reply and Send an update on
+    an activity's Members tab, and Ask for photos. Not for an email SAR Duty sends by itself,
+    such as a reminder.
+  </p>
+
+  <h2 id="check-who">1. Check who</h2>
+  <p>
+    A <a href={page_path(:table)}>table</a>
+    headed by who is in it, such as Members without a photo, with Select all and a column for
+    when each was last asked. Anyone asked in the last 7 days starts unchecked, and a line under
+    the table says who, named up to 3, then counted. A member it cannot reach, such as one with
+    no email, is a row with no check box that says why.
+  </p>
+  <div class="example" data-example-form>
+    <form>
+      <h2 class="subheading">Members without a photo</h2>
+      <.table id="sample-email-members" rows={email_members_rows()} class="table-striped w-fit">
+        <:col :let={row} label="" class="w-px" select_all>
+          <input
+            :if={!row.why}
+            type="checkbox"
+            id={"sample-email-#{row.id}"}
+            name="member_ids[]"
+            value={row.id}
+            checked={row.checked}
+          />
+        </:col>
+        <:col :let={row} label="Member">
+          <.member_cell
+            member={%{id: 0, name: row.name}}
+            team={sample_team()}
+            label_for={!row.why && "sample-email-#{row.id}"}
+          />
+          <div :if={row.why} class="hint">{row.why}</div>
+        </:col>
+        <:col :let={row} label="Asked">
+          <span :if={row.asked} class="whitespace-nowrap">
+            {row.asked}
+            <.badge :if={row.recent} kind={:primary}>{row.recent}</.badge>
+          </span>
+        </:col>
+        <:col :let={row} label="Email">{row.email}</:col>
+      </.table>
+      <p class="hint mt-2">Jordan Lee was asked 2 days ago, so is not checked.</p>
+    </form>
+  </div>
+
+  <h2 id="pick-what">2. Pick what to do</h2>
+  <p>
+    Under the table, radios headed For the checked members, each with a hint the checks fill
+    in, and one button in an <a href={page_path(:action_bar)}>action bar</a>
+    that names the action and the count. A page with one thing to do, such as Ask for photos,
+    has no radios: the button says it.
+  </p>
+  <div class="example" data-example-form>
+    <.input
+      type="radios"
+      id="sample-email-choice"
+      name="sample-email-choice"
+      label="For the checked members"
+      value="ask"
+      options={[
+        {"Ask for a reply", "ask", "Emails Will you be there? to the 3 checked."},
+        {"Send an update", "update", "Emails your message to the 3 checked."}
+      ]}
+    />
+    <.action_bar id="sample-email-bar">
+      <.button type="button" variant={:primary}>Ask 3 members</.button>
+    </.action_bar>
+  </div>
+
+  <h2 id="read-the-email">3. Read the email</h2>
+  <p>
+    An optional message, then What they get: who it is from, where replies go, and the <a href={
+      page_path(:email_preview)
+    }>email preview</a>, the email as the first member checked
+    gets it, message and all, above the button.
+  </p>
+  <div class="example">
+    <h2 class="subheading">What they get</h2>
+    <p class="hint mb-3">From Coast Range SAR. Replies come to you at alex.chen@example.com.</p>
+    <.email_preview
+      id="sample-email-preview"
+      subject={sample_photo_ask_email().subject}
+      html={sample_photo_ask_email().html}
+    />
+  </div>
+
+  <h2 id="confirm">4. Confirm</h2>
+  <p>
+    The <a href={page_path(:confirm_dialog)}>confirm dialog</a>
+    names the count. When someone checked was asked in the last 7 days, a warning line says
+    who, named up to 3, then counted, and the send waits on <a href={page_path(:confirm_dialog) <> "#exception"}>making an exception</a>. Otherwise,
+    from 10 members, the box that names the count.
+  </p>
+  <div class="demo">
+    <.confirm_dialog
+      id="sample-email-confirm"
+      open
+      question="Email 5 members to ask for a photo?"
+      body="Each gets a link to add a photo, with no login."
+      warning="Jordan Lee was asked 2 days ago."
+      check="I know members asked in the last 7 days should not be asked again. I'm making an exception."
+      action="Ask 5 members"
+    />
+  </div>
+
+  <p class="spec">
+    In the app: <code>&lt;.table&gt;</code>
+    with a <code>select_all</code>
+    column, <code>&lt;.action_bar&gt;</code>, <code>&lt;.email_preview&gt;</code>
+    from the mailer's own <code>preview</code>, and the button's <code>send_confirm/3</code>, or
+    <code>send_confirm/4</code>
+    for the exception.
+  </p>
+</.shell>
