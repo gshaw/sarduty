@@ -74,6 +74,26 @@
     color: var(--text-muted);
     padding-top: var(--sp-2);
   }
+  /* With two or more groups, the title row is one button that collapses its group.
+     visibility: collapse keeps the hidden rows' widths, so the columns never move. */
+  table.table .table-group-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 100%;
+    min-height: 24px;
+    text-align: left;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  @media (pointer: coarse) { table.table .table-group-toggle { min-height: 44px; } }
+  table.table .table-group-toggle[aria-expanded="false"] .icon { transform: rotate(-90deg); }
+  table.table-group-toggles tbody.is-collapsed tr:not(.table-group-row) { visibility: collapse; }
+  .collapse-all[data-all-collapsed="true"] .collapse-all-collapse,
+  .collapse-all:not([data-all-collapsed="true"]) .collapse-all-expand { display: none; }
   table.table :is(tbody, tr).is-muted td { color: var(--text-muted); }
   table.table tbody:not(:last-child) tr:last-child :is(td, th) { border-bottom: 1px solid var(--border-subtle); }
 

@@ -234,6 +234,9 @@ defmodule Web.EquipmentCollectionLive do
         options={EquipmentList.expires_options()}
         default=""
       />
+      <:summary_end :if={!@browsing and (@by_holder? or !@held_place?) and length(@groups) > 1}>
+        <.collapse_all table={if @by_holder?, do: "equipment-holders", else: "equipment-items"} />
+      </:summary_end>
     </.filter_bar>
 
     <div :if={@rows != []} class="hidden pointer-coarse:block measure mb-6">

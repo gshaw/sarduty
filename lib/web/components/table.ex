@@ -22,7 +22,8 @@ defmodule Web.Components.Table do
     default: nil,
     doc: """
     rows in groups, `[%{id:, title:, rows:}]`, each under a title row in its own tbody
-    (`id-group-id`). `muted: true` greys a group, such as expired ones.
+    (`id-group-id`). `muted: true` greys a group, such as expired ones. With two or more,
+    each title row collapses its group, and `collapse_all/1` does every group.
     """
 
   attr :row_id, :any, default: nil, doc: "the function for generating the row id"
@@ -65,9 +66,15 @@ defmodule Web.Components.Table do
         assign(assigns, row_id: assigns.row_id || fn {id, _item} -> id end)
       end
 
+    assigns = assign(assigns, :toggles?, length(assigns.groups || []) > 1)
+
     ~H"""
     <div class="table-wrap">
-      <table class={["table", @class]}>
+      <table
+        id={@groups && @id}
+        class={["table", @toggles? && "table-group-toggles", @class]}
+        phx-hook={@toggles? && "TableGroups"}
+      >
         <thead>
           <tr :if={@header_row != []} class="table-header-row">
             {render_slot(@header_row)}
@@ -102,7 +109,18 @@ defmodule Web.Components.Table do
           class={group[:muted] && "is-muted"}
         >
           <tr class="table-group-row">
-            <th colspan={length(@col)} scope="colgroup">{group.title}</th>
+            <th colspan={length(@col)} scope="colgroup">
+              <button
+                :if={@toggles?}
+                type="button"
+                class="table-group-toggle"
+                aria-expanded="true"
+                aria-controls={"#{@id}-#{group.id}"}
+              >
+                <span class="icon icon-chevron-down icon-sm" />{group.title}
+              </button>
+              {if !@toggles?, do: group.title}
+            </th>
           </tr>
           <.table_row
             :for={row <- group.rows}
@@ -115,6 +133,25 @@ defmodule Web.Components.Table do
         </tbody>
       </table>
     </div>
+    """
+  end
+
+  attr :table, :string, required: true, doc: "the grouped table's id"
+
+  @doc """
+  Collapses every group of a grouped table, or expands them once all are collapsed. It sits
+  at the right end of the line above the table, such as the filter bar's `summary_end`.
+  """
+  def collapse_all(assigns) do
+    ~H"""
+    <button
+      type="button"
+      class="link collapse-all"
+      data-collapse-all={@table}
+      phx-click={Phoenix.LiveView.JS.dispatch("table-groups:all", to: "##{@table}")}
+    >
+      <span class="collapse-all-collapse">Collapse all</span><span class="collapse-all-expand">Expand all</span>
+    </button>
     """
   end
 

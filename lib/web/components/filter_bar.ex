@@ -62,6 +62,9 @@ defmodule Web.Components.FilterBar do
   attr :hidden, :list, default: [], doc: "fields the form keeps but doesn't show, such as sort"
   attr :rest, :global, doc: "more attributes for the form"
 
+  slot :summary_end,
+    doc: "at the right end of the line under the bar, such as a grouped table's Collapse all"
+
   slot :search do
     attr :field, Phoenix.HTML.FormField, required: true
     attr :placeholder, :string
@@ -186,7 +189,7 @@ defmodule Web.Components.FilterBar do
     </div>
 
     <div
-      :if={!@repeats || @dates || @total || @clear? || paged?(@page)}
+      :if={!@repeats || @dates || @total || @clear? || paged?(@page) || @summary_end != []}
       class="table-summary"
       id={"#{@id}-summary"}
     >
@@ -201,6 +204,7 @@ defmodule Web.Components.FilterBar do
         </span>
       </span>
       <span :if={paged?(@page)}>{range(@page)}</span>
+      {render_slot(@summary_end)}
     </div>
     """
   end
