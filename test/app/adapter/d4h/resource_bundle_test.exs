@@ -24,11 +24,16 @@ defmodule App.Adapter.D4H.ResourceBundleTest do
            }
   end
 
-  test "a bundle of fields SAR Duty doesn't copy, or of something else, builds nothing" do
+  test "builds a bundle of safety report fields (#841)" do
     reports = put_in(@kms, ["target", "subResourceType"], "HealthSafetyReport")
+    assert %ResourceBundle{target: "safety_report"} = ResourceBundle.build(reports)
+  end
+
+  test "a bundle of fields SAR Duty doesn't copy, or of something else, builds nothing" do
+    people = put_in(@kms, ["target", "subResourceType"], "PersonInvolved")
     groups = put_in(@kms, ["target", "resourceType"], "MemberGroup")
 
-    assert ResourceBundle.build(reports) == nil
+    assert ResourceBundle.build(people) == nil
     assert ResourceBundle.build(groups) == nil
     assert @kms |> Map.delete("target") |> ResourceBundle.build() == nil
   end

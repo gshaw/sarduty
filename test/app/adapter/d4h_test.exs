@@ -49,6 +49,58 @@ defmodule App.Adapter.D4HTest do
     end
   end
 
+  describe "safety reports (#841)" do
+    test "a 403 from any of the three lists is the module off, and any other failure raises" do
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        conn |> Plug.Conn.put_status(403) |> Req.Test.json(%{"title" => "Forbidden"})
+      end)
+
+      assert D4H.fetch_safety_reports(context()) == :off
+      assert D4H.fetch_safety_report_categories(context()) == :off
+      assert D4H.fetch_safety_report_severities(context()) == :off
+
+      Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, 500, ""))
+      assert_raise D4H.Error, fn -> D4H.fetch_safety_reports(context()) end
+    end
+
+    test "reads the lists from the team's own paths" do
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        App.SafetyReportStub.answer(conn, %{
+          "health-safety-reports" => [App.SafetyReportStub.report(5)],
+          "health-safety-categories" => [App.SafetyReportStub.category(1, "Near Miss")],
+          "health-safety-severities" => [App.SafetyReportStub.severity(2, "Minor")]
+        })
+      end)
+
+      assert {:ok, [%D4H.SafetyReport{d4h_safety_report_id: 5}]} =
+               D4H.fetch_safety_reports(context())
+
+      assert {:ok, [%{d4h_category_id: 1, title: "Near Miss"}]} =
+               D4H.fetch_safety_report_categories(context())
+
+      assert {:ok, [%{d4h_severity_id: 2, title: "Minor", score: 2}]} =
+               D4H.fetch_safety_report_severities(context())
+    end
+
+    # A 200 that isn't a page may be the rows themselves, and its error reaches the log
+    # and Honeybadger, so it must not carry a report's words.
+    test "an answer that isn't a page raises without its words" do
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        Req.Test.json(conn, [%{"id" => 1, "description" => "Broke my wrist on the ridge"}])
+      end)
+
+      for read <- [
+            fn -> D4H.fetch_safety_reports(context()) end,
+            fn -> D4H.fetch_list_head(context(), "/health-safety-reports") end
+          ] do
+        error = assert_raise D4H.Error, read
+        refute Exception.message(error) =~ "wrist"
+        refute Exception.message(error) =~ "ridge"
+        assert Exception.message(error) =~ "/health-safety-reports"
+      end
+    end
+  end
+
   describe "fetch_whoami (#537)" do
     defp whoami, do: fetch_whoami([])
 
