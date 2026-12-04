@@ -164,6 +164,7 @@ defmodule Web.EquipmentItemFormLiveTest do
     |> render_submit()
 
     [row] = Repo.all(ChangeSetRow)
+    assert row.status == :applied
     assert row.new_value == %{"brand" => "Motorola", "model" => "APX 900"}
 
     {:ok, history, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/history")
