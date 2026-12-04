@@ -104,7 +104,10 @@ defmodule App.ViewData.EquipmentList do
 
   defp matches?(item, q) do
     q = String.downcase(q)
-    Enum.any?([item.title, item.barcode, item.serial, item.kind], &contains?(&1, q))
+
+    [item.title, EquipmentItem.model_label(item), item.brand, item.model]
+    |> Enum.concat([item.barcode, item.serial, item.kind])
+    |> Enum.any?(&contains?(&1, q))
   end
 
   @doc """

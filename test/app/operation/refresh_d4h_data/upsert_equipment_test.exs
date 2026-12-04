@@ -128,4 +128,36 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
     assert Repo.get(EquipmentItem, their_item.id)
     assert Repo.get(EquipmentUsage, their_usage.id)
   end
+
+  test "a refresh copies brand and model to a new item and one copied before, and updates them" do
+    team = team_fixture(%{d4h_access_key: "team-key"})
+    copied_before = equipment_item_fixture(team, %{d4h_equipment_id: 201})
+
+    radio = fn id, model ->
+      %{
+        "id" => id,
+        "ref" => "RADIO #{id}",
+        "type" => "EQUIPMENT",
+        "status" => "OPERATIONAL",
+        "brand" => %{"id" => 7, "resourceType" => "EquipmentBrand", "title" => "Motorola"},
+        "model" => %{"id" => 9, "resourceType" => "EquipmentModel", "title" => model}
+      }
+    end
+
+    stub(%{"equipment" => [radio.(200, "APX 900"), radio.(201, "APX 900")]})
+    run(team)
+
+    brand_and_model = fn id ->
+      item = Repo.get_by!(EquipmentItem, team_id: team.id, d4h_equipment_id: id)
+      {item.brand, item.model}
+    end
+
+    assert brand_and_model.(200) == {"Motorola", "APX 900"}
+    assert brand_and_model.(copied_before.d4h_equipment_id) == {"Motorola", "APX 900"}
+
+    stub(%{"equipment" => [radio.(200, "APX 8000"), radio.(201, "APX 900")]})
+    run(team)
+
+    assert brand_and_model.(200) == {"Motorola", "APX 8000"}
+  end
 end

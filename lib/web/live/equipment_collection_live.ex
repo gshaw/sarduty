@@ -219,7 +219,7 @@ defmodule Web.EquipmentCollectionLive do
       path_fn={path_fn(@current_team, @form)}
       hidden={[@form[:show]]}
     >
-      <:search field={@form[:q]} placeholder="Name, barcode, or serial" />
+      <:search field={@form[:q]} placeholder="Name, model, barcode, or serial" />
       <:filter
         field={@form[:place]}
         label="Where"
@@ -274,6 +274,7 @@ defmodule Web.EquipmentCollectionLive do
       <:col :let={row} label="Item">
         <.item_cell item={row.item} team={@current_team} status={@item_status?} />
       </:col>
+      <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
       <:col :let={row} label="Where">{row.inside}</:col>
       <:col :let={row} label="Category">{row.item.kind}</:col>
       <:col :let={row} label="Barcode" class="w-px whitespace-nowrap">{row.item.barcode}</:col>
@@ -306,6 +307,7 @@ defmodule Web.EquipmentCollectionLive do
         <:col :let={row} label="Item">
           <.item_cell item={row.item} team={@current_team} status={@item_status?} />
         </:col>
+        <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
         <:col :let={row} label="Where">
           {where(row)}
         </:col>

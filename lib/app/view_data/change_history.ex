@@ -322,7 +322,7 @@ defmodule App.ViewData.ChangeHistory do
 
   # An item's fields in the item page's order, each with its row keys and D4H change
   # fields, which are the same names.
-  @item_fields ~w(title item_type kind status where barcode serial expires_at custom_values
+  @item_fields ~w(title item_type kind brand model status where barcode serial expires_at custom_values
                   cost_per_km_cents cost_per_hour_cents cost_per_use_cents)
 
   # A sentence for each of `fields` that changed, in the page's order.
@@ -341,6 +341,13 @@ defmodule App.ViewData.ChangeHistory do
 
   defp item_line("kind", old, new, _tz),
     do: ["Category changed from #{blank(old)} to #{blank(new)}"]
+
+  # A save sends brand and model together (#1142).
+  defp item_line(field, old, new, _tz) when field in ["brand", "model"] do
+    if EquipmentItem.same_name?(old, new),
+      do: [],
+      else: [number_line(String.capitalize(field), old, new)]
+  end
 
   defp item_line("status", old, new, _tz),
     do: ["Status changed from #{item_status(old)} to #{item_status(new)}"]

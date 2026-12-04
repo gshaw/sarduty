@@ -366,6 +366,27 @@ defmodule App.ReportTest do
   end
 
   # cspell:ignore Atended
+  test "equipment has brand and model, which sort and search like serial (#1142)" do
+    team = team_fixture()
+    radio = equipment_item_fixture(team, %{brand: "Motorola", model: "APX 900"})
+    other = equipment_item_fixture(team, %{brand: "Kenwood", model: "NX-5300"})
+    shelf = equipment_item_fixture(team)
+
+    result = run!("select title, brand, model from equipment order by brand", team)
+
+    assert Enum.map(result.columns, & &1.label) == ["Item", "Brand", "Model"]
+
+    assert result.rows == [
+             [shelf.id, nil, nil],
+             [other.id, "Kenwood", "NX-5300"],
+             [radio.id, "Motorola", "APX 900"]
+           ]
+
+    assert run!("select title from equipment where model contains 'apx'", team).rows == [
+             [radio.id]
+           ]
+  end
+
   test "status says the glossary's words, and compares by them" do
     team = team_fixture()
     member = member_fixture(team)

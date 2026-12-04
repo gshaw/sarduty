@@ -9,6 +9,8 @@ defmodule Web.Components.Equipment do
   import Web.Components.Columns
   import Web.Components.Table
 
+  alias App.Model.EquipmentItem
+
   attr :id, :string, required: true
   attr :rows, :list, required: true, doc: "`%{item, inside}`, kits then their contents"
   attr :team, :map, required: true
@@ -27,6 +29,7 @@ defmodule Web.Components.Equipment do
       <:col :let={row} label="Item">
         <.item_cell item={row.item} team={@team} link={@links} status={@status} />
       </:col>
+      <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
       <:col :let={row} :if={@where?} label="Where">{row.inside}</:col>
       <:col :let={row} label="Category">{row.item.kind}</:col>
       <:col :let={row} label="Barcode" class="w-px whitespace-nowrap">{row.item.barcode}</:col>

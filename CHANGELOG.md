@@ -7,6 +7,10 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 - ⭐ Team settings has a Notifications tab: pick which team admins get Get help
   messages, and who gets one email each morning about certificates and chores waiting
   to accept. Team contacts moved there, and must be team admins who use SAR Duty.
+- Equipment shows each item's model, such as Motorola APX 900, so radios that look
+  alike can be told apart, and search finds it. The item shows its brand and model,
+  reports can use both, and SAR Duty Records teams set them on Change item, picking
+  from names the team already uses.
 
 ## Nov 23–29
 

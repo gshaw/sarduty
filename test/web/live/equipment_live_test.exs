@@ -48,6 +48,30 @@ defmodule Web.EquipmentLiveTest do
     refute has_element?(lv, "#item-#{ctx.phone.id}")
   end
 
+  test "Model follows Item, brand first, and the search finds it (#1142)", ctx do
+    ctx.radio |> Ecto.Changeset.change(brand: "Motorola", model: "APX 900") |> Repo.update!()
+    model_only = equipment_item_fixture(ctx.team, %{title: "Radio 8", model: "NX-5300"})
+    brand_only = equipment_item_fixture(ctx.team, %{title: "Radio 9", brand: "Kenwood"})
+
+    {:ok, lv, html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment?show=all")
+
+    headers =
+      html |> Floki.parse_document!() |> Floki.find("#place-yard th") |> Enum.map(&Floki.text/1)
+
+    assert headers |> Enum.map(&String.trim/1) |> Enum.take(3) == ["Item", "Model", "Where"]
+    assert has_element?(lv, "#item-#{ctx.radio.id} td", "Motorola APX 900")
+    assert has_element?(lv, "#item-#{model_only.id} td", "NX-5300")
+    refute has_element?(lv, "#item-#{brand_only.id} td", "Kenwood")
+
+    for q <- ["apx", "Motorola APX 900", "motorola"] do
+      lv |> form("#equipment-filter", form: %{q: q}) |> render_change()
+      assert has_element?(lv, "#item-#{ctx.radio.id}")
+      refute has_element?(lv, "#item-#{ctx.phone.id}")
+    end
+
+    assert has_element?(lv, ~s{input[placeholder="Name, model, barcode, or serial"]})
+  end
+
   test "Unserviceable and Lost are tiles of their own, and Expires filters across them",
        ctx do
     soon = DateTime.add(DateTime.utc_now(), 10, :day)

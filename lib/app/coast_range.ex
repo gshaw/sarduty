@@ -248,6 +248,15 @@ defmodule App.CoastRange do
     {9_800_011, "Headlamp 3", "equipment", "Headlamp", "lost", nil}
   ]
 
+  @models %{
+    9_800_001 => {"Ford", "F-550"},
+    9_800_002 => {"Motorola", "APX 900"},
+    9_800_003 => {"Motorola", "APX 900"},
+    9_800_004 => {"Kenwood", "NX-5300"},
+    9_800_005 => {"Motorola", "APX 900"},
+    9_800_008 => {"Philips", "HeartStart"}
+  }
+
   # D4H's costs in whole cents, per km, per hour, and per use, as EMCR's claim reads them
   # (#950). Others have none.
   @costs %{
@@ -1401,7 +1410,12 @@ defmodule App.CoastRange do
 
   defp item_row(item, holder) do
     links = if holder, do: [member_id: {:member, holder}], else: []
-    {:equipment_item, item.d4h_equipment_id, with_costs(item), links}
+    {:equipment_item, item.d4h_equipment_id, item |> with_costs() |> with_model(), links}
+  end
+
+  defp with_model(item) do
+    {brand, model} = Map.get(@models, item.d4h_equipment_id, {nil, nil})
+    %{item | brand: brand, model: model}
   end
 
   defp with_costs(item) do

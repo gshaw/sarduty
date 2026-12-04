@@ -39,6 +39,43 @@ defmodule App.Adapter.D4H.EquipmentItemTest do
     assert item.expires_at == ~U[2027-03-01 00:00:00Z]
   end
 
+  test "an item takes its embedded brand and model titles" do
+    item =
+      %{"resourceType" => "EquipmentLocation", "id" => 875}
+      |> record()
+      |> Map.merge(%{
+        "brand" => %{"id" => 7, "resourceType" => "EquipmentBrand", "title" => "Motorola"},
+        "model" => %{"id" => 9, "resourceType" => "EquipmentModel", "title" => "APX 900"}
+      })
+      |> EquipmentItem.build()
+
+    assert {item.brand, item.model} == {"Motorola", "APX 900"}
+  end
+
+  test "D4H's none, null, a missing object, or a blank title is no brand or model" do
+    nones = [
+      nil,
+      %{"id" => nil, "resourceType" => "EquipmentModel"},
+      %{"id" => 9, "resourceType" => "EquipmentModel", "title" => ""},
+      %{"id" => 9, "resourceType" => "EquipmentModel", "title" => "  "}
+    ]
+
+    for none <- nones do
+      item =
+        %{"resourceType" => "EquipmentLocation", "id" => 875}
+        |> record()
+        |> Map.merge(%{"brand" => none, "model" => none})
+        |> EquipmentItem.build()
+
+      assert {item.brand, item.model} == {nil, nil}
+    end
+
+    item =
+      %{"resourceType" => "EquipmentLocation", "id" => 875} |> record() |> EquipmentItem.build()
+
+    assert {item.brand, item.model} == {nil, nil}
+  end
+
   test "an item's blank cost is its kind's, in whole cents" do
     kinds =
       Map.new([

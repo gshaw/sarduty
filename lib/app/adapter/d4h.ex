@@ -1439,17 +1439,47 @@ defmodule App.Adapter.D4H do
       end)
       |> put_custom_values(attrs)
 
-    case place_json(context, attrs["place"]) do
-      {:ok, nil} -> {:ok, json}
-      {:ok, location} -> {:ok, Map.put(json, "location", location)}
-      error -> error
+    with {:ok, json} <- put_brand_and_model(json, context, attrs) do
+      case place_json(context, attrs["place"]) do
+        {:ok, nil} -> {:ok, json}
+        {:ok, location} -> {:ok, Map.put(json, "location", location)}
+        error -> error
+      end
     end
   end
+
+  # Records only: D4H's item writes take no brand or model (#1142).
+  defp put_brand_and_model(json, context, attrs) do
+    if Map.has_key?(attrs, "brand") or Map.has_key?(attrs, "model") do
+      with {:ok, ids} <- brand_and_model_ids(context, attrs["brand"], attrs["model"]),
+           do: {:ok, Map.merge(json, ids)}
+    else
+      {:ok, json}
+    end
+  end
+
+  defp brand_and_model_ids(_context, brand, _model) when brand in [nil, ""],
+    do: {:ok, %{"brandId" => nil, "modelId" => nil}}
+
+  defp brand_and_model_ids(context, brand, model) do
+    with {:ok, brand_id} <- find_titled(context, "/equipment-brands", brand, %{}, title: brand),
+         {:ok, model_id} <- model_id(context, brand_id, model),
+         do: {:ok, %{"brandId" => brand_id, "modelId" => model_id}}
+  end
+
+  defp model_id(_context, _brand_id, model) when model in [nil, ""], do: {:ok, nil}
+
+  defp model_id(context, brand_id, model),
+    do:
+      find_titled(context, "/equipment-models", model, %{brandId: brand_id},
+        title: model,
+        brand_id: brand_id
+      )
 
   defp place_json(_context, nil), do: {:ok, nil}
 
   defp place_json(context, %{"title" => title}) do
-    with {:ok, id} <- find_or_create_equipment_location(context, title),
+    with {:ok, id} <- find_titled(context, "/equipment-locations", title, %{}, []),
          do: {:ok, %{resourceType: "EquipmentLocation", id: id}}
   end
 
@@ -1459,23 +1489,22 @@ defmodule App.Adapter.D4H do
   defp place_json(_context, %{"type" => type, "id" => id}),
     do: {:ok, %{resourceType: type, id: id}}
 
-  # A location with the title, ignoring case, or a new one. A retry after a failed item
-  # write finds the location the first try added.
-  defp find_or_create_equipment_location(context, title) do
+  # Found ignoring case, or added with `extra`, so a retry after a failed item write finds
+  # what the first try added. `params` narrows Records' list: its `title` matches part of
+  # a title in any case (#1142), so a save fetches its few matches, not every brand.
+  defp find_titled(context, url, title, extra, params) do
     found =
       context
-      |> fetch_all("/equipment-locations", &{&1["id"], &1["title"]})
+      |> fetch_all(url, &{&1["id"], &1["title"]}, params)
       |> Enum.find(fn {_id, t} -> String.downcase(t || "") == String.downcase(title) end)
 
     case found do
-      {id, _title} ->
-        {:ok, id}
-
-      nil ->
-        write(context, :post, "/equipment-locations", %{title: title}, & &1["id"])
+      {id, _title} -> {:ok, id}
+      nil -> write(context, :post, url, Map.put(extra, :title, title), & &1["id"])
     end
   rescue
     error in D4H.Error -> {:error, error}
+    error in Req.TransportError -> {:error, write_error({:error, error})}
   end
 
   defp activity_json(attrs) do
