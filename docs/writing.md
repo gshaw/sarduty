@@ -119,7 +119,8 @@ thing is on the page, such as "the button on the right".
 "(optional)" after the label. Do not mark required fields.
 
 **Hints.** One or two short sentences under the label. Give an example of the format:
-"Latitude and longitude, like 49.75533, -123.13110."
+"Latitude and longitude, like 49.75533, -123.13110." A field with a hint shares a row only with
+one whose hint is about as long ([Two on a row](https://sarduty.com/styles/forms#two-on-a-row)).
 
 **Choices for checked rows.** One list headed "For the checked members", in the Actions
 order: changes, then sends, then Remove last. Each label starts with a verb: Mark absent,

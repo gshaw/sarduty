@@ -44,7 +44,7 @@ defmodule Web.MemberFormLive do
     <.form for={@form} id="member-form" phx-change="validate" phx-submit="save" class="measure">
       <.error_summary form={@form} />
       <.input field={@form[:name]} label="Name" />
-      <div class="grid grid-cols-2 gap-x-6">
+      <div class="grid md:grid-cols-2 gap-x-6">
         <.input field={@form[:ref_id]} label="ID (optional)" />
         <.input
           field={@form[:position]}
