@@ -50,7 +50,7 @@ defmodule Web.ReportControllerTest do
     query = """
     select title from activities
     where started_at = :when
-    filter when 'Period' default '12mo'
+    filter when 'Period' default '#{today.year - 3}'
     """
 
     {:ok, report} =
@@ -62,7 +62,7 @@ defmodule Web.ReportControllerTest do
       csv =
         conn |> get(~p"/teams/#{team}/reports/#{report.id}/csv?#{[when: bad]}") |> response(200)
 
-      assert csv == "Activity\r\nThis month\r\n", bad
+      assert csv == "Activity\r\nYears back\r\n", bad
     end
   end
 

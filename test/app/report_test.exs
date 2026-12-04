@@ -1491,10 +1491,12 @@ defmodule App.ReportTest do
     test "a pick that isn't a period runs the default, on the page and in a run", %{team: team} do
       period_activity(team, "This year", ~U[2026-05-01 18:00:00Z])
       period_activity(team, "Last year", ~U[2025-05-01 18:00:00Z])
+      # Not this year, which a bad pick runs when nothing checks it.
+      last_year = String.replace(@period, "'12mo'", "'2025'")
 
       for bad <- ["all", "2026-11-30..2025-12-01", "soon"] do
-        assert [%{picked: "12mo"}] = period_page(team, @period, %{"when" => bad}).filters
-        assert period_titles(team, @period, %{"when" => bad}) == ["This year"], bad
+        assert [%{picked: "2025"}] = period_page(team, last_year, %{"when" => bad}).filters
+        assert period_titles(team, last_year, %{"when" => bad}) == ["Last year"], bad
       end
     end
 
