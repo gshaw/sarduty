@@ -279,9 +279,13 @@ AI writing picks the model and the monthly budget.
 | `TEAM_LOGO_PATH`  | Directory for team logos. Read when a logo is used, not at boot. |
 | `DATABASE_PATH`   | SQLite file. Set in `fly.toml`.                                  |
 | `PHX_HOST`        | Public host. Set in `fly.toml`.                                  |
+| `RELEASE_COOKIE`  | A secret shared by clustered servers. Needed off Fly.            |
+| `NODE_IP`         | This server's private address in a cluster. Off Fly only.        |
 
-Phoenix's release scripts and `fly.toml` set `PHX_SERVER`, `PORT`, `DNS_CLUSTER_QUERY`,
-and `RELEASE_NAME`. `DATABASE_POOL_SIZE` defaults to 5. None is a secret.
+Clustering off Fly is in [deployment.md](deployment.md#clustering). Phoenix's release
+scripts and `fly.toml` set `PHX_SERVER`, `PORT`, `DNS_CLUSTER_QUERY`, and
+`RELEASE_NAME`. `DATABASE_POOL_SIZE` defaults to 5. None of these is a secret;
+`RELEASE_COOKIE` is.
 
 Losing `CLOAK_KEY` makes every D4H and Records access key, Apple pass token, attendance
 link, and short link target unreadable.
