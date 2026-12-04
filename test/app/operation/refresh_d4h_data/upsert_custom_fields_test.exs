@@ -51,6 +51,17 @@ defmodule App.Operation.RefreshD4HData.UpsertCustomFieldsTest do
     assert [_] = CustomField.get_all(other_team.id, "incident")
   end
 
+  test "keeps a safety report's fields and their bundle (#841)" do
+    team = team_fixture()
+    embc = %{bundle(50, "EMBC") | target: "safety_report"}
+    form7 = field(1, "Form 7 sent", %{target: "safety_report", d4h_bundle_id: 50})
+
+    UpsertCustomFields.save(team.id, [embc], [form7], @now)
+
+    assert [%{title: "Form 7 sent", bundle: %{title: "EMBC"}}] =
+             CustomField.get_all(team.id, "safety_report")
+  end
+
   test "keeps each field's bundle, and a field whose bundle D4H dropped joins none (#872)" do
     team = team_fixture()
     kms = field(1, "Primary Cause", %{d4h_bundle_id: 43, frozen: true, searchable: true})
