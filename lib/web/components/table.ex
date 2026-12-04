@@ -72,8 +72,8 @@ defmodule Web.Components.Table do
     <div class="table-wrap">
       <table
         id={@groups && @id}
-        class={["table", @toggles? && "table-group-toggles", @class]}
-        phx-hook={@toggles? && "TableGroups"}
+        class={["table", @class]}
+        phx-hook={@groups && "TableGroups"}
       >
         <thead>
           <tr :if={@header_row != []} class="table-header-row">
@@ -109,7 +109,7 @@ defmodule Web.Components.Table do
           class={group[:muted] && "is-muted"}
         >
           <tr class="table-group-row">
-            <th colspan={length(@col)} scope="colgroup">
+            <th colspan={length(@col)} scope="rowgroup">
               <button
                 :if={@toggles?}
                 type="button"

@@ -6,6 +6,7 @@ import {DragList} from "./drag_list"
 import {listenForConfirms} from "./confirm_dialog"
 import {RichText} from "./rich_text"
 import {Search} from "./search"
+import {TableGroups} from "./table_groups"
 import {listenForThemeChoices} from "./theme"
 import {hideImagesOnError} from "./hide_on_error"
 // The top bar's Log out is a DELETE link, which phoenix_html sends.
@@ -32,7 +33,7 @@ listenForBarMenuKeys()
 listenForThemeChoices()
 
 // A drag list here has no LiveView to tell, so its rows only move on the page.
-for (const [name, Hook] of Object.entries({Combobox, DragList, RichText})) {
+for (const [name, Hook] of Object.entries({Combobox, DragList, RichText, TableGroups})) {
   document.querySelectorAll(`[phx-hook=${name}]`).forEach(el => {
     const hook = Object.create(Hook)
     hook.el = el

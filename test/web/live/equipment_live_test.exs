@@ -67,6 +67,8 @@ defmodule Web.EquipmentLiveTest do
     assert has_element?(lv, "#equipment-items-place-yard th", "Yard · 1")
     refute has_element?(lv, ".table-group-toggle")
     refute has_element?(lv, "[data-collapse-all]")
+    # The hook stays on, so it isn't mounted a second time when the search widens again.
+    assert has_element?(lv, ~s{#equipment-items[phx-hook="TableGroups"]})
   end
 
   test "Model follows Item, brand first, and the search finds it (#1142)", ctx do

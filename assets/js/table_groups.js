@@ -1,34 +1,68 @@
-// A grouped table's title rows collapse and expand their group (table.ex groups=), and
-// its Collapse all button (collapse_all/1) does every group, then says Expand all once
-// all are collapsed. Classes and attributes go through this.js(), so the server's renders
-// keep them; a group a new search brings in starts open.
+// The collapsed groups live here, not in the DOM: a LiveView patch re-renders the rows'
+// classes and the buttons' aria-expanded, and the observer puts them back before the next
+// paint. A group that loses its button, as when a search leaves one group, opens again.
 export const TableGroups = {
   mounted() {
-    this.el.addEventListener("click", event => {
+    this.collapsed = new Set()
+    this.onClick = event => {
       const toggle = event.target.closest(".table-group-toggle")
-      if (toggle) this.collapse([toggle.closest("tbody")], toggle.getAttribute("aria-expanded") === "true")
+      if (!toggle) return
+      const id = toggle.getAttribute("aria-controls")
+      if (!this.collapsed.delete(id)) this.collapsed.add(id)
+      this.render()
+    }
+    this.onAll = () => {
+      const ids = this.groupIds()
+      if (ids.every(id => this.collapsed.has(id))) this.collapsed.clear()
+      else for (const id of ids) this.collapsed.add(id)
+      this.render()
+    }
+    this.el.addEventListener("click", this.onClick)
+    this.el.addEventListener("table-groups:all", this.onAll)
+    this.observer = new MutationObserver(() => this.render())
+    this.observer.observe(this.el, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["class", "aria-expanded"],
     })
-    this.el.addEventListener("table-groups:all", () => {
-      const groups = [...this.el.tBodies]
-      this.collapse(groups, !groups.every(group => group.classList.contains("is-collapsed")))
-    })
-    this.sync()
+    this.render()
   },
   updated() {
-    this.sync()
+    this.render()
   },
-  collapse(groups, collapsed) {
-    for (const group of groups) {
-      if (collapsed) this.js().addClass(group, "is-collapsed")
-      else this.js().removeClass(group, "is-collapsed")
-      this.js().setAttribute(group.querySelector(".table-group-toggle"), "aria-expanded", `${!collapsed}`)
+  destroyed() {
+    this.observer.disconnect()
+    this.el.removeEventListener("click", this.onClick)
+    this.el.removeEventListener("table-groups:all", this.onAll)
+  },
+  groupIds() {
+    return [...this.el.querySelectorAll(".table-group-toggle")].map(toggle =>
+      toggle.getAttribute("aria-controls"),
+    )
+  },
+  render() {
+    const ids = this.groupIds()
+    for (const id of this.collapsed) if (!ids.includes(id)) this.collapsed.delete(id)
+
+    for (const group of this.el.tBodies) {
+      const collapsed = this.collapsed.has(group.id)
+      if (group.classList.contains("is-collapsed") !== collapsed) {
+        group.classList.toggle("is-collapsed", collapsed)
+      }
+      const toggle = group.querySelector(".table-group-toggle")
+      if (toggle && toggle.getAttribute("aria-expanded") !== `${!collapsed}`) {
+        toggle.setAttribute("aria-expanded", `${!collapsed}`)
+      }
     }
-    this.sync()
-  },
-  sync() {
+
+    // The button sits outside the table, so a patch there isn't seen here: this.js() keeps
+    // its label through patches. The style guide mounts the hook without LiveView.
     const button = document.querySelector(`[data-collapse-all="${this.el.id}"]`)
-    if (!button) return
-    const all = [...this.el.tBodies].every(group => group.classList.contains("is-collapsed"))
-    this.js().setAttribute(button, "data-all-collapsed", `${all}`)
+    const all = `${ids.length > 0 && ids.every(id => this.collapsed.has(id))}`
+    if (button && button.dataset.allCollapsed !== all) {
+      button.dataset.allCollapsed = all
+      if (this.js) this.js().setAttribute(button, "data-all-collapsed", all)
+    }
   },
 }
