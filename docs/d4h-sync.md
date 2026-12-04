@@ -226,8 +226,8 @@ severities, are copied to `safety_reports`, `safety_report_categories`, and
 See [safety-reports.md](safety-reports.md).
 
 - **Only while the team has them on** (`teams.safety_reports_enabled`, team settings'
-  Features tab, off on a new team). Turning them on reads them at once. SAR Duty
-  Records has none, and is never asked.
+  Features tab, off on a new team). Turning them on reads them at once. A SAR Duty
+  Records team is asked the same way; Records' module is always on, so it never answers 403.
 - The reports are the sync's 17th list head, asked only while the team has them on and
   D4H answers for them. A team that has neither has no head for them. A head that moved
   reads all three lists whole and replaces the team's copy in one transaction, keyed by
