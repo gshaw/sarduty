@@ -9,8 +9,7 @@ defmodule Web.SafetyReportLive do
   alias App.Model.Team
 
   # One accepted safety report (#841), /teams/:subdomain/safety-reports/:id, for team
-  # admins, on the record layout: its facts beside what happened. Read only in step 1:
-  # step 2 adds who wrote it, Change, and Accept for a waiting one.
+  # admins, on the record layout: its facts beside what happened.
   def mount(%{"id" => id}, _session, socket) do
     team = socket.assigns.current_team
     if !Team.safety_reports?(team), do: raise(Web.Status.NotFound)

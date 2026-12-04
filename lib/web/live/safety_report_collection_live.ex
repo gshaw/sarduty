@@ -5,8 +5,7 @@ defmodule Web.SafetyReportCollectionLive do
   alias App.Model.Team
 
   # The team's safety reports (#841), /teams/:subdomain/safety-reports, for team admins:
-  # reports hold injuries and illness. Step 1 lists the accepted ones, copied from D4H;
-  # step 2 adds Waiting, Declined, and Yours, and opens the page to members.
+  # reports hold injuries and illness.
   def mount(_params, _session, socket) do
     team = socket.assigns.current_team
     if !Team.safety_reports?(team), do: raise(Web.Status.NotFound)

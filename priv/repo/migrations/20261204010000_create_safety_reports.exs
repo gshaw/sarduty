@@ -2,7 +2,7 @@ defmodule App.Repo.Migrations.CreateSafetyReports do
   use Ecto.Migration
 
   # A copy of the team's D4H safety reports (#841 step 1), with its organization's
-  # categories and severities. Read only for now: step 2 adds who wrote and accepted one.
+  # categories and severities.
   def change do
     create table(:safety_report_categories) do
       add :team_id, references(:teams, on_delete: :delete_all), null: false

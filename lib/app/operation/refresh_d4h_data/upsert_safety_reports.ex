@@ -86,8 +86,6 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
     }
   end
 
-  # The local ids of the activities the reports name, by D4H id. One SAR Duty hasn't
-  # copied gives nil.
   defp activity_ids(team_id, reports) do
     ids = reports |> Enum.map(& &1.d4h_activity_id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
