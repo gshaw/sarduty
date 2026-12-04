@@ -42,6 +42,13 @@ defmodule App.AI.ReportJobTest do
     refute sent =~ "Swiftwater callout at Hope"
   end
 
+  test "Claude learns the Period picker from the language page (#1137)" do
+    team = team_fixture()
+    [shared, _own] = ReportJob.build(team, %{query: "", name: "", about: ""}, "x", @now).system
+    assert shared =~ "where started_at = :when"
+    assert shared =~ "filter when 'Period' default '12mo'"
+  end
+
   test "the language and the rules come first, so they cache for every team" do
     team = team_fixture()
     job = ReportJob.build(team, %{query: "", name: "", about: ""}, "anything", @now)

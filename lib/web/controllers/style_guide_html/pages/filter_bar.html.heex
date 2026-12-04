@@ -42,6 +42,29 @@
     </.filter_bar>
   </div>
 
+  <h2 id="period">A period</h2>
+  <p>
+    A report's Period on Pick dates: From and To after the menu, and the days it ran over after the count.
+  </p>
+
+  <div class="demo">
+    <.filter_bar
+      for={sample_period_filters()}
+      id="filter-bar-period"
+      count="3 rows"
+      dates="Dec 1, 2025 to Nov 30, 2026"
+      data-example-form
+    >
+      <:filter
+        field={sample_period_filters()[:when]}
+        label="Period"
+        options={sample_periods()}
+        default="12mo"
+        dates={sample_period_boxes()}
+      />
+    </.filter_bar>
+  </div>
+
   <h2>When to use</h2>
   <p>
     Above a list long enough to page through, often 200 rows or more: activities, members, a member's attendance. Changing a menu updates the list straight away, so there is no button.
@@ -78,6 +101,9 @@
     <li>
       Lists page by 50, with <a href={page_path(:pagination)}>pagination</a> under the table.
     </li>
+    <li>
+      A report's Period has no All. Pick dates comes first, then the last 30 and 90 days and 12 months, then every year, with a line between each kind. On Pick dates, From and To follow the menu, and the line under the bar says which days the list covers, for every choice.
+    </li>
   </ul>
 
   <h2>In the app</h2>
@@ -89,7 +115,10 @@
     on the ones that can wait behind More filters. A
     <a href={page_path(:stat_switch)}>stat switch</a>
     goes above it. Put a long menu, such as groups, in a <code>type="combobox"</code>
-    filter. Give the sort to <code>hidden</code>
+    filter, and <code>all={"{false}"}</code>
+    for one with no All, such as a period's. A filter's <code>dates</code>
+    draws date boxes after its menu, and the bar's <code>dates</code>
+    follows the count. Give the sort to <code>hidden</code>
     so a change keeps it. It is a <code>&lt;.filter_form&gt;</code>, which sends
     <code>change</code>
     on every edit and on Enter. The <a href={page_path(:filter_a_list)}>Filter a list</a>
