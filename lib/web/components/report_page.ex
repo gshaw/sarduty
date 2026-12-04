@@ -83,6 +83,7 @@ defmodule Web.Components.ReportPage do
       for={@form}
       id={"#{@id}-filters"}
       count={@count || count(@view)}
+      dates={dates(@view)}
       repeats={repeats?(@view)}
       clear={@path_fn.(:clear)}
       path_fn={@path_fn}
@@ -98,6 +99,8 @@ defmodule Web.Components.ReportPage do
         default={filter.default || ""}
         more={filter.more}
         type={filter.type}
+        all={!filter[:period]}
+        dates={date_boxes("values[#{filter.name}]", "#{@id}-filters-#{filter.name}", filter[:dates])}
       />
     </.filter_bar>
 
@@ -111,15 +114,33 @@ defmodule Web.Components.ReportPage do
         label="Search"
         phx-debounce="300"
       />
-      <.input
-        :for={filter <- @view.filters}
-        type="select"
-        id={"#{@id}-filter-#{filter.name}"}
-        name={"report[values][#{filter.name}]"}
-        value={filter.picked}
-        label={filter.label}
-        options={Enum.map(filter.options, fn {label, value} -> {label, value} end)}
-      />
+      <%= for filter <- Enum.map(@view.filters, &editor_menu/1) do %>
+        <.input
+          type={filter.type}
+          id={"#{@id}-filter-#{filter.name}"}
+          name={"report[values][#{filter.name}]"}
+          value={filter.picked}
+          label={filter.label}
+          options={filter.options}
+        />
+        <.input
+          :for={
+            box <-
+              date_boxes(
+                "report[values][#{filter.name}]",
+                "#{@id}-filter-#{filter.name}",
+                filter[:dates]
+              )
+          }
+          type="date"
+          id={box.id}
+          name={box.name}
+          value={box.value}
+          label={box.label}
+          min={box.min}
+          max={box.max}
+        />
+      <% end %>
     </div>
 
     <.report_chart
@@ -131,7 +152,9 @@ defmodule Web.Components.ReportPage do
       now={@now}
     />
 
-    <p :if={!@bar? or !@path_fn} id={"#{@id}-count"} class="hint">{@count || count(@view)}</p>
+    <p :if={!@bar? or !@path_fn} id={"#{@id}-count"} class="hint">
+      {@count || with_dates(count(@view), @view)}
+    </p>
 
     {render_slot(@table)}
 
@@ -209,6 +232,18 @@ defmodule Web.Components.ReportPage do
     end
   end
 
+  @doc ~s{The days a report's period ran over (#1137): "Dec 1, 2025 to Nov 30, 2026", or nil.}
+  def dates(%View{period: {first, last}}), do: Format.date_span(first, last)
+  def dates(%View{}), do: nil
+
+  @doc ~s(A count with the period's days after it: "3 rows, Dec 1, 2025 to Nov 30, 2026".)
+  def with_dates(count, %View{} = view) do
+    case dates(view) do
+      nil -> count
+      dates -> "#{count}, #{dates}"
+    end
+  end
+
   defp kind_name(kind), do: Atom.to_string(kind)
 
   defp kind_names(:activity), do: "activities"
@@ -241,13 +276,26 @@ defmodule Web.Components.ReportPage do
       }
   end
 
-  # A combobox's empty choice is All, so its options leave All out.
+  # A combobox's empty choice is All, so its options leave All out. A period has no All:
+  # over 12 choices it's a combobox, and a select draws lines between its kinds (#1137).
+  defp menu(%{period: true} = filter, _combobox) do
+    if period_combobox?(filter.options),
+      do: Map.put(filter, :type, "combobox"),
+      else: Map.merge(filter, %{type: "select", options: period_lines(filter.options)})
+  end
+
   defp menu(filter, combobox) do
     if filter.name in combobox or Map.get(filter, :combobox, false),
       do:
         Map.merge(filter, %{type: "combobox", options: List.keydelete(filter.options, "all", 1)}),
       else: Map.put(filter, :type, "select")
   end
+
+  # The editor draws each filter as a plain select, but a period as its page does.
+  defp editor_menu(%{period: true} = filter), do: menu(filter, [])
+  defp editor_menu(filter), do: Map.put(filter, :type, "select")
+
+  defp field(form, %{type: "combobox", period: true} = filter), do: form[filter.name]
 
   defp field(form, %{type: "combobox"} = filter) do
     field = form[filter.name]

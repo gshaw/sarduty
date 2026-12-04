@@ -505,6 +505,83 @@ defmodule Web.ReportFormLiveTest do
       assert report.values == %{"activity" => "incident", "sort" => "title-", "status" => "draft"}
     end
 
+    test "a period picks in the preview as on the page, and Save keeps it (#1137)", %{conn: conn} do
+      %{user: user, team: team} = user_with_team_fixture()
+      today = Service.Period.today(DateTime.utc_now(), team.timezone)
+      at = DateTime.new!(today, ~T[12:00:00], team.timezone)
+
+      activity_fixture(team, %{
+        title: "Today",
+        started_at: at,
+        finished_at: DateTime.add(at, 3600)
+      })
+
+      {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/new")
+
+      query = """
+      select title from activities
+      where started_at = :when
+      filter when 'Period' default '12mo'
+      """
+
+      lv |> form("#report-form", report: %{query: query}) |> render_change()
+      {first, last} = Service.Period.days("12mo", DateTime.utc_now(), team.timezone)
+      span = Service.Format.date_span(first, last)
+      assert has_element?(lv, "#report-preview-count", "1 activity, #{span}")
+      assert lv |> element("#report-preview-filter-when") |> render() |> String.contains?("<hr")
+
+      twelve = Service.Period.dates(first, last)
+      values = %{when: twelve}
+      lv |> form("#report-form", report: %{query: query, values: values}) |> render_change()
+      assert has_element?(lv, "#report-preview-filter-when-from[value='#{first}']")
+
+      dates = %{when: twelve, _dates: %{when: %{from: "2025-12-01", to: "2026-11-30"}}}
+      lv |> form("#report-form", report: %{query: query, values: dates}) |> render_change()
+      assert has_element?(lv, "#report-preview-count", "Dec 1, 2025 to Nov 30, 2026")
+
+      agm = %{when: "2025-12-01..2026-11-30"}
+
+      lv
+      |> form("#report-form", report: %{query: query, name: "AGM year", values: agm})
+      |> render_submit()
+
+      report = App.Repo.get_by!(SavedReport, team_id: team.id, name: "AGM year")
+      assert report.values == %{"when" => "2025-12-01..2026-11-30"}
+
+      {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/new")
+      lv |> form("#report-form", report: %{query: query}) |> render_change()
+
+      lv
+      |> form("#report-form", report: %{query: query, name: "Last 30", values: %{when: "30d"}})
+      |> render_submit()
+
+      assert App.Repo.get_by!(SavedReport, team_id: team.id, name: "Last 30").values == %{
+               "when" => "30d"
+             }
+    end
+
+    test "a period's menu over 12 choices is the combobox in the preview too (#1137)", %{
+      conn: conn
+    } do
+      %{user: user, team: team} = user_with_team_fixture()
+      year = Service.Period.today(DateTime.utc_now(), team.timezone).year
+      day = Date.new!(year - 7, 6, 1)
+      old = DateTime.new!(day, ~T[12:00:00], team.timezone)
+      activity_fixture(team, %{started_at: old, finished_at: DateTime.add(old, 3600)})
+      {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/new")
+      query = "select title from activities where started_at = :when\nfilter when 'Period'"
+
+      lv |> form("#report-form", report: %{query: query}) |> render_change()
+      assert has_element?(lv, "select#report-preview-filter-when")
+
+      day = Date.new!(year - 8, 6, 1)
+
+      older = DateTime.new!(day, ~T[12:00:00], team.timezone)
+      activity_fixture(team, %{started_at: older, finished_at: DateTime.add(older, 3600)})
+      lv |> form("#report-form", report: %{query: query <> "\n"}) |> render_change()
+      assert has_element?(lv, "#report-preview-filter-when-combobox")
+    end
+
     test "a mistake in an option names its line and the option", %{conn: conn} do
       %{user: user, team: team} = user_with_team_fixture()
       {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/new")

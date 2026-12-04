@@ -230,4 +230,194 @@ defmodule Web.ReportLiveTest do
       refute csv =~ "Lost hiker"
     end
   end
+
+  describe "a period (#1137)" do
+    @period """
+    select title, started_at
+    from activities
+    where started_at = :when
+    order by started_at desc
+    filter when 'Period' default '12mo'
+    sort date 'Date' started_at
+    page 1
+    """
+
+    defp days(period),
+      do: Service.Period.days(period, DateTime.utc_now(), "America/Vancouver")
+
+    defp dates(period) do
+      {first, last} = days(period)
+      Service.Period.dates(first, last)
+    end
+
+    defp this_year, do: Service.Period.today(DateTime.utc_now(), "America/Vancouver").year
+
+    defp save_period(team, user, query \\ @period, values \\ %{}) do
+      {:ok, report} =
+        SaveReport.call(team, user, nil, %{
+          "name" => "Period",
+          "query" => query,
+          "values" => values
+        })
+
+      ~p"/teams/#{team}/reports/#{report.id}"
+    end
+
+    setup do
+      %{user: user, team: team} = user_with_team_fixture()
+      today = Service.Period.today(DateTime.utc_now(), team.timezone)
+      at = DateTime.new!(today, ~T[12:00:00], team.timezone)
+
+      activity_fixture(team, %{
+        title: "Today",
+        started_at: at,
+        finished_at: DateTime.add(at, 3600)
+      })
+
+      %{user: user, team: team}
+    end
+
+    test "Pick dates freezes the period on screen, and From and To change it", ctx do
+      %{conn: conn, user: user, team: team} = ctx
+      path = save_period(team, user)
+      {:ok, lv, _html} = conn |> log_in_user(user) |> live(path <> "?when=30d")
+      thirty = dates("30d")
+      {first, last} = days("30d")
+
+      assert has_element?(lv, "#report-filters option[value='#{thirty}']", "Pick dates…")
+      refute has_element?(lv, "#report-filters-when-from")
+
+      lv |> form("#report-filters", values: %{when: thirty}) |> render_change()
+      assert_patch(lv, path <> "?" <> URI.encode_query(%{"when" => thirty}))
+      assert has_element?(lv, "#report-rows-0", "Today")
+      assert has_element?(lv, "#report-filters option[selected][value='#{thirty}']", "Pick dates")
+      refute has_element?(lv, "#report-filters option", "Pick dates…")
+      assert has_element?(lv, "#report-filters-when-from[value='#{first}'][max='#{last}']")
+      assert has_element?(lv, "#report-filters-when-to[value='#{last}'][min='#{first}']")
+
+      later = Date.add(first, 1)
+      dated = Service.Period.dates(later, last)
+
+      lv
+      |> form("#report-filters",
+        values: %{when: thirty, _dates: %{when: %{from: Date.to_iso8601(later), to: last}}}
+      )
+      |> render_change()
+
+      assert_patch(lv, path <> "?" <> URI.encode_query(%{"when" => dated}))
+
+      for box <- [%{from: "", to: last}, %{from: Date.add(last, 1), to: last}] do
+        lv
+        |> form("#report-filters", values: %{when: dated, _dates: %{when: box}})
+        |> render_change()
+
+        assert has_element?(lv, "#report-filters-when-from[value='#{later}']")
+        assert has_element?(lv, "#report-csv[href*='#{URI.encode_www_form(dated)}']")
+      end
+
+      year = Integer.to_string(this_year())
+      lv |> form("#report-filters", values: %{when: year}) |> render_change()
+      assert_patch(lv, path <> "?when=#{year}")
+      refute has_element?(lv, "#report-filters-when-from")
+
+      lv |> form("#report-filters", values: %{when: "12mo"}) |> render_change()
+      assert_patch(lv, path)
+    end
+
+    test "the line over the rows names the days it ran over", ctx do
+      %{conn: conn, user: user, team: team} = ctx
+      path = save_period(team, user)
+      {:ok, lv, _html} = conn |> log_in_user(user) |> live(path)
+      {first, last} = days("12mo")
+
+      assert has_element?(
+               lv,
+               "#report-filters-summary",
+               "1 activity, #{Service.Format.date_span(first, last)}"
+             )
+
+      {:ok, lv, _html} = live(conn |> log_in_user(user), path <> "?when=2025-12-01..2025-12-01")
+      assert has_element?(lv, "#report-filters-dates", "Dec 1, 2025")
+      refute has_element?(lv, "#report-filters-dates", " to ")
+
+      tiles = """
+      select title from activities
+      where started_at = :when
+      switch activity 'Kind'
+        option any 'Any' where title != ''
+      filter when 'Period'
+      """
+
+      {:ok, lv, _html} =
+        live(conn |> log_in_user(user), save_period(team, user, tiles) <> "?activity=any")
+
+      {first, last} = days("#{this_year()}")
+      assert has_element?(lv, "#report-filters-summary", Service.Format.date_span(first, last))
+      refute has_element?(lv, "#report-filters-summary strong")
+    end
+
+    test "with no default, it opens with no Clear filters, and this year leaves the link", ctx do
+      %{conn: conn, user: user, team: team} = ctx
+      path = save_period(team, user, String.replace(@period, " default '12mo'", ""))
+      {:ok, lv, _html} = conn |> log_in_user(user) |> live(path)
+
+      refute has_element?(lv, "#report-filters-summary a", "Clear filters")
+      lv |> form("#report-filters", values: %{when: "30d"}) |> render_change()
+      assert_patch(lv, path <> "?when=30d")
+      lv |> form("#report-filters", values: %{when: "#{this_year()}"}) |> render_change()
+      assert_patch(lv, path)
+    end
+
+    test "12 choices are a select with its lines, 13 the combobox with Pick dates first", ctx do
+      %{conn: conn, user: user, team: team} = ctx
+      day = Date.new!(this_year() - 7, 6, 1)
+      old = DateTime.new!(day, ~T[12:00:00], team.timezone)
+      activity_fixture(team, %{started_at: old, finished_at: DateTime.add(old, 3600)})
+      path = save_period(team, user)
+      {:ok, lv, _html} = conn |> log_in_user(user) |> live(path)
+
+      assert lv
+             |> element("#report-filters select[name='values[when]']")
+             |> render()
+             |> count("<option") == 12
+
+      assert lv
+             |> element("#report-filters select[name='values[when]']")
+             |> render()
+             |> count("<hr") == 2
+
+      day = Date.new!(this_year() - 8, 6, 1)
+
+      older = DateTime.new!(day, ~T[12:00:00], team.timezone)
+      activity_fixture(team, %{started_at: older, finished_at: DateTime.add(older, 3600)})
+      {:ok, lv, _html} = live(conn |> log_in_user(user), path)
+
+      refute has_element?(lv, "#report-filters select[name='values[when]']:not(.hidden)")
+      assert has_element?(lv, "#values_when-combobox:not([data-clearable])")
+
+      assert has_element?(
+               lv,
+               "#values_when-select option:nth-child(2)",
+               "Pick dates…"
+             )
+
+      refute has_element?(lv, "#values_when-select option", "All")
+    end
+
+    test "a pick other than the saved one stays in every link, and Clear returns to it", ctx do
+      %{conn: conn, user: user, team: team} = ctx
+      path = save_period(team, user, @period, %{"when" => "30d"})
+      {:ok, lv, _html} = conn |> log_in_user(user) |> live(path)
+
+      refute has_element?(lv, "#report-filters-summary a", "Clear filters")
+      lv |> form("#report-filters", values: %{when: "12mo"}) |> render_change()
+      assert_patch(lv, path <> "?when=12mo")
+
+      assert has_element?(lv, "th a[href*='when=12mo'][href*='sort=']")
+      assert has_element?(lv, "#report-csv[href$='/csv?when=12mo']")
+      assert has_element?(lv, "#report-filters-summary a[href='#{path}']", "Clear filters")
+    end
+
+    defp count(html, text), do: length(String.split(html, text)) - 1
+  end
 end

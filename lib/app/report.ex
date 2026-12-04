@@ -299,8 +299,38 @@ defmodule App.Report do
         sorts: sorts(query, view.result),
         sort: picks.sort,
         values: plain_values(query, view.result),
-        params: params(picks, query, defaults, view.result)
+        period: period(view.result, context),
+        picks: picks(picks, query, view.result)
     }
+    |> start_on(%{})
+  end
+
+  @doc """
+  `view` with `starts` as where its controls start, over the query's own, such as the
+  picks saved with a report: a pick other than its start stays in the URL (#1137).
+  """
+  def start_on(%View{} = view, starts) do
+    defaults = Map.merge(view.defaults, starts)
+    started = fn control -> %{control | default: Map.get(defaults, control.name)} end
+
+    %{
+      view
+      | defaults: defaults,
+        params: Map.reject(view.picks, fn {name, value} -> start?(name, value, defaults) end),
+        filters: Enum.map(view.filters, started),
+        switch: view.switch && started.(view.switch)
+    }
+  end
+
+  defp start?("page", 1, _defaults), do: true
+  defp start?(name, value, defaults), do: Map.get(defaults, name) == value
+
+  # The first and last day of the report's one period (#1137): none for two.
+  defp period(result, context) do
+    case result.values |> Enum.filter(&(&1.kind == :period)) |> Enum.uniq_by(& &1.name) do
+      [value] -> Service.Period.days(value.value, context.now, context.timezone)
+      _none_or_many -> nil
+    end
   end
 
   # The query's own `:name` values, not the controls'.
@@ -446,18 +476,39 @@ defmodule App.Report do
 
   defp filter_menu(filter, picks, menus, result, starts, context) do
     pick = picks.filters[filter.name]
+    period? = Map.get(menus, filter.name) == :period
+    picked = picked(pick, filter.name, result)
+    default = filter_default(filter, context, starts, period?)
+
+    options =
+      if period?,
+        do: period_menu(picked, default, context),
+        else: menu_options(filter, pick, Map.get(menus, filter.name, []))
 
     [
       %{
         name: filter.name,
         label: filter.label,
-        picked: picked(pick, filter.name, result),
-        default: filter_default(filter, context, starts),
+        picked: picked,
+        default: default,
         more: filter.more,
-        options: menu_options(filter, pick, Map.get(menus, filter.name, []))
+        period: period?,
+        dates: if(period?, do: Service.Period.parse_dates(picked)),
+        options: options
       }
     ]
   end
+
+  # Its default stays listed while another choice is picked, as a way back (#1137).
+  defp period_menu(picked, default, context),
+    do:
+      Service.Period.report_menu(
+        picked,
+        context.years,
+        [picked, default],
+        context.now,
+        context.timezone
+      )
 
   # What a pick shows: a required filter with nothing picked shows the value's default.
   defp picked(:each_default, name, result), do: value_param(result, name)
@@ -470,10 +521,11 @@ defmodule App.Report do
     end
   end
 
-  defp filter_default(filter, context, starts) do
+  defp filter_default(filter, context, starts, period?) do
     cond do
       filter.default == :this_year -> Integer.to_string(context.today.year)
       filter.default -> filter.default
+      period? -> Integer.to_string(context.today.year)
       not filter.required -> "all"
       filter.options != [] -> hd(filter.options).value
       true -> Map.get(starts.values, filter.name)
@@ -486,7 +538,7 @@ defmodule App.Report do
     filters |> Map.new(&{&1.name, &1.default}) |> Map.merge(switch)
   end
 
-  defp params(picks, query, defaults, result) do
+  defp picks(picks, query, result) do
     values = Map.new(result.values, &{&1.name, Value.param(&1)})
 
     controls =
@@ -497,9 +549,7 @@ defmodule App.Report do
     values
     |> Map.merge(controls)
     |> Map.merge(%{"q" => picks.q, "sort" => picks.sort, "page" => picks.page})
-    |> Map.reject(fn {name, value} ->
-      value in [nil, ""] or Map.get(defaults, name) == value or (name == "page" and value == 1)
-    end)
+    |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
   end
 
   # Header sorts by column: a sort belongs to the column with its label, or the one that
@@ -539,10 +589,12 @@ defmodule App.Report do
   # A required menu with nothing picked, or a pick it no longer has, starts on its first
   # choice, as its page does, so a run without the page, such as Download CSV, reads the
   # same rows.
+  # A period's pick is checked as the page checks it (#1137).
   defp resolve(query, given, context) do
     filters = Enum.filter(query.filters, &(&1.required and &1.each != nil and &1.options == []))
+    periods = query |> value_menus(context) |> Map.filter(&(elem(&1, 1) == :period))
 
-    with {:ok, menus} <- each_menus(query, filters, %{}, context),
+    with {:ok, menus} <- each_menus(query, filters, periods, context),
          do: {:ok, Picks.resolve(query, given, context.today, menus)}
   end
 
@@ -556,6 +608,7 @@ defmodule App.Report do
   end
 
   # A value's own choices but its All, which the menu adds unless the filter is required.
+  # A period's is `:period`: its menu depends on its pick (#1137).
   defp value_menus(query, context) do
     case Enum.filter(query.filters, &no_choices?/1) do
       [] ->
@@ -565,12 +618,14 @@ defmodule App.Report do
         {:ok, plan} = query |> Picks.clear() |> Compiler.compile(context, %{})
         names = Enum.map(filters, & &1.name)
 
-        for %Value{name: name, choices: choices} <- plan.values,
-            name in names,
-            into: %{},
-            do: {name, Enum.reject(choices, &(elem(&1, 1) == "all"))}
+        for %Value{name: name} = value <- plan.values, name in names, into: %{} do
+          {name, value_menu(value)}
+        end
     end
   end
+
+  defp value_menu(%Value{kind: :period}), do: :period
+  defp value_menu(%Value{choices: choices}), do: Enum.reject(choices, &(elem(&1, 1) == "all"))
 
   defp each_menu(query, filter, context) do
     case query
@@ -638,7 +693,8 @@ defmodule App.Report do
 
     with {:ok, plan} <- Compiler.compile(base, context, given),
          :ok <- check_choices(query, plan),
-         :ok <- check_required(query),
+         :ok <- check_required(query, plan),
+         :ok <- check_periods(query, plan),
          :ok <- check_search(base, query, context, given),
          :ok <- check_filters(base, query, context, given) do
       check_sorts(base, query, plan, context, given)
@@ -648,7 +704,8 @@ defmodule App.Report do
   # A filter without options or each must name a value a field takes, whose menu it
   # shows, as `filter when 'Period'` does for `on_team(:when)`.
   defp check_choices(query, plan) do
-    values = for %Value{kind: :choice, name: name} <- plan.values, do: name
+    values =
+      for %Value{kind: kind, name: name} <- plan.values, kind in [:choice, :period], do: name
 
     case Enum.find(query.filters, &(no_choices?(&1) and &1.name not in values)) do
       nil ->
@@ -663,8 +720,9 @@ defmodule App.Report do
     end
   end
 
-  defp check_required(query) do
-    read = values_read(Picks.clear(query))
+  # A period has no All, so its filter needs no required (#1137).
+  defp check_required(query, plan) do
+    read = values_read(Picks.clear(query)) -- periods(plan)
 
     case Enum.find(query.filters, &(not &1.required and &1.name in read)) do
       nil ->
@@ -678,6 +736,28 @@ defmodule App.Report do
          )}
     end
   end
+
+  defp check_periods(query, plan) do
+    periods = periods(plan)
+
+    case Enum.find(query.filters, &(&1.name in periods and not period_default?(&1.default))) do
+      nil ->
+        :ok
+
+      filter ->
+        {:error,
+         Error.new(
+           filter.line,
+           "Start #{filter.name} on a period, such as '12mo', '2026', or '2025-12-01..2026-11-30'."
+         )}
+    end
+  end
+
+  defp period_default?(nil), do: true
+  defp period_default?(:this_year), do: true
+  defp period_default?(default), do: Service.Period.report?(default)
+
+  defp periods(plan), do: for(%Value{kind: :period, name: name} <- plan.values, do: name)
 
   # The `:name` values a query compares with, not those a field takes as an argument.
   defp values_read(query) do

@@ -3,6 +3,7 @@ defmodule Web.ReportControllerTest do
 
   import App.DataFixtures
 
+  alias App.Operation.SaveReport
   alias App.Report
   alias App.ViewData.ReportRecords
   alias Web.ReportCSV
@@ -33,6 +34,36 @@ defmodule Web.ReportControllerTest do
              "Member,Incident,Exercise,Total\r\n" <>
                "\"Chen, Avery\",1.00,2.50,3.50\r\n" <>
                "Total,1.00,2.50,3.50\r\n"
+  end
+
+  test "a period that isn't one runs the filter's default, as the page does (#1137)", %{
+    conn: conn
+  } do
+    %{user: user, team: team} = user_with_team_fixture()
+    today = Service.Period.today(DateTime.utc_now(), team.timezone)
+    this = today |> Date.beginning_of_month() |> DateTime.new!(~T[12:00:00], team.timezone)
+    activity_fixture(team, %{title: "This month", started_at: this, finished_at: this})
+    day = Date.new!(today.year - 3, 6, 1)
+    old = DateTime.new!(day, ~T[12:00:00], team.timezone)
+    activity_fixture(team, %{title: "Years back", started_at: old, finished_at: old})
+
+    query = """
+    select title from activities
+    where started_at = :when
+    filter when 'Period' default '12mo'
+    """
+
+    {:ok, report} =
+      SaveReport.call(team, user, nil, %{"name" => "Period", "query" => query})
+
+    conn = log_in_user(conn, user)
+
+    for bad <- ["all", "2026-11-30..2025-12-01", "soon"] do
+      csv =
+        conn |> get(~p"/teams/#{team}/reports/#{report.id}/csv?#{[when: bad]}") |> response(200)
+
+      assert csv == "Activity\r\nThis month\r\n", bad
+    end
   end
 
   test "a place is two columns, Latitude and Longitude, never quoted as a formula" do

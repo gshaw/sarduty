@@ -20,6 +20,10 @@ defmodule Web.Components.FilterBar do
   Under a stat switch, set `repeats`: the current tile counts the search and filters too
   (#935), so the line leaves out the number and keeps any total, Clear, and page range.
 
+  A menu of periods can have From and To date boxes after it (`dates`), and the line can
+  say which days the list covers after the count (`dates` on the bar), as a report's
+  Period does (#1137).
+
   ## Examples
 
       <.filter_bar
@@ -39,6 +43,10 @@ defmodule Web.Components.FilterBar do
   attr :id, :string, required: true, doc: "the form's id"
   attr :count, :string, required: true, doc: "what the list shows, such as \"212 activities\""
   attr :total, :string, default: nil, doc: "a total after the count, such as \"40 hours total\""
+
+  attr :dates, :string,
+    default: nil,
+    doc: "the days the list covers, after the count: \"Dec 1, 2025 to Nov 30, 2026\""
 
   attr :repeats, :boolean,
     default: false,
@@ -71,6 +79,11 @@ defmodule Web.Components.FilterBar do
 
     attr :more, :boolean,
       doc: "behind More filters on a wide screen while at its default; on a phone, as any"
+
+    attr :all, :boolean, doc: "false for a combobox with no All, such as a period's"
+
+    attr :dates, :list,
+      doc: "date boxes after the menu, each `%{id, name, label, value, min, max}`"
   end
 
   def filter_bar(assigns) do
@@ -116,7 +129,20 @@ defmodule Web.Components.FilterBar do
         <span :if={@on != []} class="filter-bar-count">{length(@on)}</span>
       </button>
       <div :if={@filters != []} id={"#{@id}-menus"} class="filter-bar-menus">
-        <.filter_menu :for={filter <- @filters} filter={filter} />
+        <%= for filter <- @filters do %>
+          <.filter_menu filter={filter} />
+          <div :for={box <- filter[:dates] || []} class="filter-menu filter-menu-date">
+            <label for={box.id} class="filter-menu-label">{box.label}</label>
+            <input
+              type="date"
+              id={box.id}
+              name={box.name}
+              value={box.value}
+              min={box.min}
+              max={box.max}
+            />
+          </div>
+        <% end %>
         <button
           :if={@more?}
           type="button"
@@ -160,15 +186,18 @@ defmodule Web.Components.FilterBar do
     </div>
 
     <div
-      :if={!@repeats || @total || @clear? || paged?(@page)}
+      :if={!@repeats || @dates || @total || @clear? || paged?(@page)}
       class="table-summary"
       id={"#{@id}-summary"}
     >
       <span>
-        <strong :if={!@repeats} class="text-text">{@count}</strong>
-        <span :if={@total}>{!@repeats && "· "}{@total}</span>
+        <strong :if={!@repeats} class="text-text">{@count}</strong><span
+          :if={@dates}
+          id={"#{@id}-dates"}
+        >{!@repeats && ", "}{@dates}</span>
+        <span :if={@total}>{(!@repeats || @dates) && "· "}{@total}</span>
         <span :if={@clear?}>
-          {(!@repeats || @total) && "· "}<.link patch={@clear} class="link">{@clear_label}</.link>
+          {(!@repeats || @dates || @total) && "· "}<.link patch={@clear} class="link">{@clear_label}</.link>
         </span>
       </span>
       <span :if={paged?(@page)}>{range(@page)}</span>
@@ -193,9 +222,9 @@ defmodule Web.Components.FilterBar do
         name={@filter.field.name}
         value={@filter.field.value}
         options={@filter.options}
-        prompt="All"
-        placeholder="All"
-        clearable
+        prompt={@filter.all? && "All"}
+        placeholder={if @filter.all?, do: "All", else: "Type to search"}
+        clearable={@filter.all?}
       />
     </div>
     """
@@ -215,7 +244,12 @@ defmodule Web.Components.FilterBar do
   # A `more` filter waits behind More filters only while it filters nothing.
   defp mark(filter) do
     on? = on?(filter)
-    Map.merge(filter, %{on?: on?, more?: filter[:more] == true and not on?})
+
+    Map.merge(filter, %{
+      on?: on?,
+      more?: filter[:more] == true and not on?,
+      all?: filter[:all] != false
+    })
   end
 
   defp on?(filter), do: blank(filter.field.value) not in ["", filter.default]
