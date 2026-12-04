@@ -74,6 +74,27 @@
     color: var(--text-muted);
     padding-top: var(--sp-2);
   }
+  table.table .table-group-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 100%;
+    min-height: 24px;
+    text-align: left;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  @media (pointer: coarse) { table.table .table-group-toggle { min-height: 44px; } }
+  table.table .table-group-toggle[aria-expanded="false"] .icon { transform: rotate(-90deg); }
+  /* visibility: collapse, not display: none, so the hidden rows still size the columns
+     and they never move. */
+  table.table tbody.is-collapsed tr:not(.table-group-row) { visibility: collapse; }
+  .collapse-all[data-all-collapsed="true"] .collapse-all-collapse,
+  .collapse-all:not([data-all-collapsed="true"]) .collapse-all-expand { display: none; }
+  @media (pointer: coarse) { .collapse-all { padding-block: var(--sp-3); margin-block: calc(-1 * var(--sp-3)); } }
   table.table :is(tbody, tr).is-muted td { color: var(--text-muted); }
   table.table tbody:not(:last-child) tr:last-child :is(td, th) { border-bottom: 1px solid var(--border-subtle); }
 

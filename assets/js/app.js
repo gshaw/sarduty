@@ -42,6 +42,7 @@ import {ScannerInput} from "./scanner_input"
 import {RichText} from "./rich_text"
 import {SaveImage} from "./save_image"
 import {Search} from "./search"
+import {TableGroups} from "./table_groups"
 import {Seconds} from "./seconds"
 import {Unsaved} from "./unsaved"
 import {Toast} from "./toast"
@@ -54,7 +55,7 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, AIPanel, AskDialog, AskEnter, Combobox, DemoBanner, DragList, FileDrop, InsertField, PasskeyAdd, PasskeyLogin, QRScanner, RichText, SaveImage, ScannerInput, Search, Seconds, SelectAll, SoundSwitch, ThemeSaved, Toast, Unsaved, WebOTP},
+  hooks: {...colocatedHooks, AIPanel, AskDialog, AskEnter, Combobox, DemoBanner, DragList, FileDrop, InsertField, PasskeyAdd, PasskeyLogin, QRScanner, RichText, SaveImage, ScannerInput, Search, Seconds, SelectAll, SoundSwitch, TableGroups, ThemeSaved, Toast, Unsaved, WebOTP},
 })
 
 trackPointer()

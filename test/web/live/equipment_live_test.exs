@@ -51,6 +51,26 @@ defmodule Web.EquipmentLiveTest do
     refute has_element?(lv, "#item-#{ctx.phone.id}")
   end
 
+  test "each place collapses, with Collapse all, and one place has neither", ctx do
+    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment?show=all")
+
+    assert has_element?(
+             lv,
+             ~s{#equipment-items-place-yard th button[aria-controls="equipment-items-place-yard"][aria-expanded="true"]},
+             "Yard · 2"
+           )
+
+    assert has_element?(lv, ~s{#equipment-filter-summary [data-collapse-all="equipment-items"]})
+    refute render(lv) =~ ~r/>\s*false\s*</
+
+    lv |> form("#equipment-filter", form: %{q: "radio 7"}) |> render_change()
+    assert has_element?(lv, "#equipment-items-place-yard th", "Yard · 1")
+    refute has_element?(lv, ".table-group-toggle")
+    refute has_element?(lv, "[data-collapse-all]")
+    # The hook stays on, so it isn't mounted a second time when the search widens again.
+    assert has_element?(lv, ~s{#equipment-items[phx-hook="TableGroups"]})
+  end
+
   test "Model follows Item, brand first, and the search finds it (#1142)", ctx do
     ctx.radio |> Ecto.Changeset.change(brand: "Motorola", model: "APX 900") |> Repo.update!()
     model_only = equipment_item_fixture(ctx.team, %{title: "Radio 8", model: "NX-5300"})
@@ -198,6 +218,7 @@ defmodule Web.EquipmentLiveTest do
     assert has_element?(lv, "#equipment-holders-member-#{sam.id} #item-#{splint.id}", "Splint")
     assert has_element?(lv, "#equipment-holders-member-#{ty.id} #item-#{gps.id}", "GPS 5")
     refute has_element?(lv, "td", "Radio 22")
+    assert has_element?(lv, ~s{[data-collapse-all="equipment-holders"]})
   end
 
   test "With members is one table, a group per member (#514)", ctx do
