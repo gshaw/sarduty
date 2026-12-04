@@ -166,6 +166,43 @@ defmodule App.DataFixtures do
     |> Repo.insert!()
   end
 
+  @doc "A copy of one of the team's safety reports (#841), accepted unless told otherwise."
+  def safety_report_fixture(%Team{} = team, attrs \\ %{}) do
+    %App.Model.SafetyReport{
+      team_id: team.id,
+      d4h_safety_report_id: System.unique_integer([:positive]),
+      status: :accepted,
+      starts_at: ~U[2026-10-30 23:20:00Z],
+      description: "Slipped on wet rock on the descent.",
+      custom_values: %{}
+    }
+    |> struct!(attrs)
+    |> Repo.insert!()
+  end
+
+  @doc "A copy of one of the organization's safety report categories (#841)."
+  def safety_report_category_fixture(%Team{} = team, attrs \\ %{}) do
+    %App.Model.SafetyReportCategory{
+      team_id: team.id,
+      d4h_category_id: System.unique_integer([:positive]),
+      title: "Near Miss"
+    }
+    |> struct!(attrs)
+    |> Repo.insert!()
+  end
+
+  @doc "A copy of one of the organization's safety report severities (#841)."
+  def safety_report_severity_fixture(%Team{} = team, attrs \\ %{}) do
+    %App.Model.SafetyReportSeverity{
+      team_id: team.id,
+      d4h_severity_id: System.unique_integer([:positive]),
+      title: "Minor",
+      score: 1
+    }
+    |> struct!(attrs)
+    |> Repo.insert!()
+  end
+
   @doc "A copy of one of the team's location bookmarks (#614), the sync's row."
   def location_bookmark_fixture(%Team{} = team, attrs \\ %{}) do
     %App.Model.LocationBookmark{

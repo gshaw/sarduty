@@ -8,6 +8,8 @@ defmodule App.Model.RedactFieldsTest do
   """
   use ExUnit.Case, async: true
 
+  alias App.Model.SafetyReport
+
   @personal ~r/email|phone|address|contact|note|message|reason|text|description|content|value|token|code|key|secret|sent_to|signature|details/
 
   # Fields whose names match but hold no one's personal data or secret.
@@ -59,5 +61,14 @@ defmodule App.Model.RedactFieldsTest do
     assert exposed == [],
            "Give these `redact: true`, or list them in @not_personal with what they hold: " <>
              inspect(exposed)
+  end
+
+  # Reports hold injuries and illness (#841), and some of these names say nothing of it.
+  test "a safety report's words, place, and answers are redacted" do
+    redacted = SafetyReport.__schema__(:redact_fields)
+
+    for field <- ~w(description cause measures address coordinate custom_values)a do
+      assert field in redacted, "SafetyReport.#{field} isn't redacted"
+    end
   end
 end
