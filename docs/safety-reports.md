@@ -15,8 +15,11 @@ writes or accepts a report in SAR Duty yet.
 - D4H answers 403 when the team has its Health and Safety module off. The switch stays
   on and says so, and the side navigation link and both pages go until D4H answers
   again. The night's refresh asks again every night.
-- SAR Duty Records has no reports, so a Records team gets no switch, and SAR Duty never
-  asks Records for them.
+- A SAR Duty Records team gets the same switch and the same reads. Records serves D4H's
+  reports, categories, severities, and report fields in D4H's shapes and follows its
+  rules (sarduty-records #62), so SAR Duty has no Records exception here. Records'
+  categories and severities are D4H's six defaults, and its Health and Safety is always
+  on, so a Records team never sees the D4H-off line.
 - Turning it off takes away the link and the pages and stops the reads. The copy stays.
 
 ## The copy
@@ -36,6 +39,15 @@ field values. How fresh it is: [d4h-sync.md](d4h-sync.md#safety-reports).
   plain text.
 - A report's fields are D4H's `HealthSafetyReport` custom fields, copied with the team's
   other fields ([custom-fields.md](custom-fields.md)). They show only on a report's page.
+
+## The dev teams
+
+`tools/dev-teams.exs` gives Coast Range SAR four made-up reports in Records: three
+accepted, tied to Injured mountain biker, Fallen climber, and none, and one from Missing
+hiker still waiting. WESARA owns BCSARA's 20 report fields, 10 mandatory, as D4H gives a
+BC team its organization's, and each accepted report answers them. A Try a demo team has
+neither yet (`App.CoastRange.build/2`'s `safety_reports: true`). Turn the switch on in
+Features to copy them.
 
 ## Who sees them
 

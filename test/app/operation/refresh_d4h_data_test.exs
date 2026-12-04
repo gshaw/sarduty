@@ -105,12 +105,16 @@ defmodule App.Operation.RefreshD4HDataTest do
       refute_received {:safety, _list}
     end
 
-    test "a Records team is never asked" do
+    test "a Records team is asked, as a D4H team is" do
       team = reports_team(safety_reports_enabled: true, d4h_api_host: D4H.records_host())
-      stub_refresh(%{})
+      stub_refresh(%{"health-safety-reports" => [App.SafetyReportStub.report(5)]})
 
       assert {:ok, _team, _missed} = RefreshD4HData.call(team)
-      refute_received {:safety, _list}
+
+      for list <- ~w(health-safety-reports health-safety-categories health-safety-severities),
+          do: assert_received({:safety, ^list})
+
+      assert [%{d4h_safety_report_id: 5}] = SafetyReport.accepted(team)
     end
 
     test "asks every night while they're on, D4H's last no included" do
