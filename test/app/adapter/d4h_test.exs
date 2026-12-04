@@ -690,6 +690,13 @@ defmodule App.Adapter.D4HTest do
       assert_received {"PATCH", "/equipment/50", _params, %{"brandId" => 7, "modelId" => 9}}
     end
 
+    test "a lookup Records doesn't answer is an error, not a crash" do
+      Req.Test.stub(App.Adapter.D4H, &Req.Test.transport_error(&1, :timeout))
+      attrs = %{"brand" => "Motorola", "model" => "APX 900"}
+
+      assert {:error, %D4H.Error{}} = D4H.update_equipment_item(records_context(), 50, attrs)
+    end
+
     test "blanks send null for both" do
       brands_stub()
 

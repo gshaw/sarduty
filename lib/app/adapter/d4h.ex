@@ -1503,6 +1503,7 @@ defmodule App.Adapter.D4H do
     end
   rescue
     error in D4H.Error -> {:error, error}
+    error in Req.TransportError -> {:error, write_error({:error, error})}
   end
 
   defp activity_json(attrs) do
