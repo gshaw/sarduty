@@ -283,41 +283,43 @@ defmodule Web.EquipmentCollectionLive do
       </:col>
     </.table>
 
+    <%!-- A member's items, as their Equipment tab shows them. --%>
     <section
-      :for={{place, rows} <- if(@browsing or @by_holder?, do: [], else: @groups)}
+      :for={{place, rows} <- if(!@browsing and @held_place? and !@by_holder?, do: @groups, else: [])}
       id={"place-#{slug(place)}"}
       class="mb-8"
     >
       <h2 class="heading">{place} · {length(rows)}</h2>
-      <%!-- A member's items, as their Equipment tab shows them. --%>
       <.held_table
-        :if={@held_place?}
         id={"equipment-#{slug(place)}"}
         rows={rows}
         team={@current_team}
         status={@item_status?}
       />
-      <.table
-        :if={!@held_place?}
-        id={"equipment-#{slug(place)}"}
-        rows={rows}
-        row_id={&"item-#{&1.item.id}"}
-        class="table-striped"
-      >
-        <:col :let={row} label="Item">
-          <.item_cell item={row.item} team={@current_team} status={@item_status?} />
-        </:col>
-        <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
-        <:col :let={row} label="Where">
-          {where(row)}
-        </:col>
-        <:col :let={row} label="Category">{row.item.kind}</:col>
-        <:col :let={row} label="Barcode" class="w-px whitespace-nowrap">{row.item.barcode}</:col>
-        <:col :let={row} label="Expires" class="w-px whitespace-nowrap">
-          <.expires_cell value={row.item.expires_at} timezone={@current_team.timezone} />
-        </:col>
-      </.table>
     </section>
+
+    <%!-- Places: one table, so the columns line up, a title row each. --%>
+    <.table
+      :if={!@browsing and !@by_holder? and !@held_place? and @groups != []}
+      id="equipment-items"
+      groups={
+        for {place, rows} <- @groups,
+            do: %{id: "place-#{slug(place)}", title: "#{place} · #{length(rows)}", rows: rows}
+      }
+      row_id={&"item-#{&1.item.id}"}
+      class="table-striped"
+    >
+      <:col :let={row} label="Item">
+        <.item_cell item={row.item} team={@current_team} status={@item_status?} />
+      </:col>
+      <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
+      <:col :let={row} label="Where">{where(row)}</:col>
+      <:col :let={row} label="Category">{row.item.kind}</:col>
+      <:col :let={row} label="Barcode" class="w-px whitespace-nowrap">{row.item.barcode}</:col>
+      <:col :let={row} label="Expires" class="w-px whitespace-nowrap">
+        <.expires_cell value={row.item.expires_at} timezone={@current_team.timezone} />
+      </:col>
+    </.table>
 
     <.empty_state :if={@rows == []} id="no-equipment" title="No equipment yet">
       {if D4H.records?(@current_team),
