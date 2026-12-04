@@ -4,6 +4,10 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
 ## Nov 30–Dec 6
 
+- Reports can pick their dates: one Period menu with Pick dates, the last 30 and 90
+  days, the last 12 months, and every year. The line over the rows says which dates it
+  ran over.
+
 - ⭐ Team settings has a Notifications tab: pick which team admins get Get help
   messages, and who gets one email each morning about certificates and chores waiting
   to accept. Team contacts moved there, and must be team admins who use SAR Duty.

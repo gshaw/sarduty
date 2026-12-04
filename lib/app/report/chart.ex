@@ -133,7 +133,8 @@ defmodule App.Report.Chart do
     end
   end
 
-  # Each year picked one less: a report for 2026 compares with 2025.
+  # Each year picked one less: a report for 2026 compares with 2025. A period's year and
+  # dates move back a year too; the last n days count back from a year ago (#1137).
   defp year_back(result, given) do
     Enum.reduce(result.values, given, fn
       %Value{kind: :year} = value, acc ->
@@ -143,9 +144,27 @@ defmodule App.Report.Chart do
           Integer.to_string(String.to_integer("#{Value.param(value)}") - 1)
         )
 
+      %Value{kind: :period} = value, acc ->
+        Map.put(acc, value.name, period_back(value.value))
+
       _value, acc ->
         acc
     end)
+  end
+
+  defp period_back(period) do
+    case Service.Period.kind(period) do
+      :year ->
+        "#{String.to_integer(period) - 1}"
+
+      :dates ->
+        {first, last} = Service.Period.parse_dates(period)
+        {first, last} = {Date.shift(first, year: -1), Date.shift(last, year: -1)}
+        Service.Period.dates(first, last)
+
+      _counted_from_today ->
+        period
+    end
   end
 
   # The query without its axis: one row, the stat's own number.

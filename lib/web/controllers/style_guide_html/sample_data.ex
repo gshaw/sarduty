@@ -7,6 +7,7 @@ defmodule Web.StyleGuideHTML.SampleData do
   alias App.ViewData.Milestones
   alias Service.Format
   alias Web.Components.ActivityMap
+  alias Web.Components.ReportTable
 
   # cspell:ignore Tremblay exsss
   # Made-up rows for the style guide, shaped like the app's pages.
@@ -213,6 +214,25 @@ defmodule Web.StyleGuideHTML.SampleData do
       Phoenix.Component.to_form(
         %{"q" => "", "kind" => "all", "when" => "2025", "hours" => "all", "status" => "all"},
         as: :demo
+      )
+
+  @sample_dates "2025-12-01..2026-11-30"
+
+  def sample_period_filters,
+    do: Phoenix.Component.to_form(%{"when" => @sample_dates}, as: :demo)
+
+  def sample_periods,
+    do:
+      @sample_dates
+      |> Service.Period.report_menu([2024], [], ~U[2026-12-03 22:00:00Z], "America/Vancouver")
+      |> ReportTable.period_lines()
+
+  def sample_period_boxes,
+    do:
+      ReportTable.date_boxes(
+        "demo[when]",
+        "filter-bar-period-when",
+        Service.Period.parse_dates(@sample_dates)
       )
 
   def sample_filter_page,

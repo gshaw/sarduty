@@ -67,4 +67,83 @@ defmodule Service.PeriodTest do
       assert Period.valid?("90d")
     end
   end
+
+  describe "a report's period (#1137)" do
+    # December 3, 2026, mid-afternoon in Vancouver.
+    @report_now ~U[2026-12-03 22:00:00Z]
+
+    test "reads each form to its first and last day, and its UTC bounds" do
+      assert Period.days("12mo", @report_now, @tz) == {~D[2026-01-01], ~D[2026-12-31]}
+      assert Period.days("30d", @report_now, @tz) == {~D[2026-11-03], ~D[2026-12-03]}
+      assert Period.days("1mo", @report_now, @tz) == {~D[2026-12-01], ~D[2026-12-31]}
+      assert Period.days("2025", @report_now, @tz) == {~D[2025-01-01], ~D[2025-12-31]}
+
+      assert Period.days("2025-12-01..2026-11-30", @report_now, @tz) ==
+               {~D[2025-12-01], ~D[2026-11-30]}
+
+      assert Period.bounds("2025-12-01..2026-11-30", @tz, @report_now) ==
+               {~U[2025-12-01 08:00:00Z], ~U[2026-12-01 07:00:00Z]}
+
+      assert Period.bounds("12mo", @tz, @report_now) ==
+               {~U[2026-01-01 08:00:00Z], ~U[2027-01-01 07:00:00Z]}
+
+      assert Period.bounds("30d", @tz, @report_now) == Service.DayRange.last(@report_now, @tz, 30)
+    end
+
+    test "takes in both days, one day twice, and never All or a last day before the first" do
+      assert Period.report?("2026-12-01..2026-12-01")
+
+      assert Period.days("2026-12-01..2026-12-01", @report_now, @tz) ==
+               {~D[2026-12-01], ~D[2026-12-01]}
+
+      for value <- ["2026-11-30..2025-12-01", "2026-13-01..2026-12-01", "soon", "all", "45d", nil] do
+        refute Period.report?(value), inspect(value)
+      end
+
+      assert Period.days("all", @report_now, @tz) == nil
+    end
+
+    test "its menu: Pick dates, the last 30 and 90 days and 12 months, then every year" do
+      assert Period.report_menu("12mo", [2022, 2019], [], @report_now, @tz) == [
+               {"Pick dates…", "2026-01-01..2026-12-31"},
+               {"Last 30 days", "30d"},
+               {"Last 90 days", "90d"},
+               {"Last 12 months", "12mo"},
+               {"2026", "2026"},
+               {"2025", "2025"},
+               {"2024", "2024"},
+               {"2023", "2023"},
+               {"2022", "2022"},
+               {"2021", "2021"},
+               {"2020", "2020"},
+               {"2019", "2019"}
+             ]
+    end
+
+    test "on dates, Pick dates holds them; an extra joins its kind; a later year leads" do
+      menu =
+        Period.report_menu(
+          "2025-12-01..2026-11-30",
+          [2027],
+          ["6mo", "60d", "1mo"],
+          @report_now,
+          @tz
+        )
+
+      assert menu == [
+               {"Pick dates", "2025-12-01..2026-11-30"},
+               {"Last 30 days", "30d"},
+               {"Last 60 days", "60d"},
+               {"Last 90 days", "90d"},
+               {"This month", "1mo"},
+               {"Last 6 months", "6mo"},
+               {"Last 12 months", "12mo"},
+               {"2027", "2027"},
+               {"2026", "2026"}
+             ]
+
+      assert Period.report_menu("2015", [], ["2015"], @report_now, @tz) |> Enum.map(&elem(&1, 1)) ==
+               ["2015-01-01..2015-12-31", "30d", "90d", "12mo", "2026", "2015"]
+    end
+  end
 end

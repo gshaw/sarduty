@@ -14,6 +14,8 @@ defmodule Service.FormatTest do
     assert Format.number(12.6) == "13"
     assert Format.hours(72_299) == "1,204"
     assert Format.date_short(~D[2025-09-28]) == "Sep 28, 2025"
+    assert Format.date_span(~D[2025-12-01], ~D[2026-11-30]) == "Dec 1, 2025 to Nov 30, 2026"
+    assert Format.date_span(~D[2025-12-01], ~D[2025-12-01]) == "Dec 1, 2025"
     assert Format.date_long(~D[2025-09-28]) == "September 28, 2025"
     assert Format.month_short(~D[2025-09-01]) == "Sep"
     assert Format.month_year_long(~D[2025-09-01]) == "September 2025"

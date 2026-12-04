@@ -174,7 +174,8 @@ page 50
 - `filter` is a menu, All first. `required` drops All, `default` picks where it starts (a
   value, or `THIS_YEAR`), and `more` puts it behind More filters. A filter with neither
   options nor `each` shows the menu of the value its name gives a field: `filter when
-'Period'` with `on_team(:when)` lists All, the last 30 to 365 days, and the years.
+'Period'` with `on_team(:when)` lists All, the last 30 to 365 days, and the years. A
+  period's menu has no All (see [A period](#a-period)).
 - `option` is a value for the URL, a label, the `where` it adds, and the sort it picks,
   if any. `each` makes an option for each value of a field: each year, a choice's
   values, a list's titles, or an activity by its id, such as attendance's `activity`:
@@ -196,7 +197,8 @@ A value no menu has starts the control where it starts, its default or All. `App
 so the catalog checks every name and the limits hold. Before anything runs, every
 option, each, search, and sort is checked as the query's own is, and a mistake names its
 part: `Line 5, option draft: activities has no field publshed.` A filter whose value the
-query reads, as in `where year(started_at) = :year`, must be `required`. A report with
+query reads, as in `where year(started_at) = :year`, must be `required`, unless the value
+is a period. A report with
 `pivot` has no tiles, pages, or sorts.
 
 <!-- cspell:ignore publshed -->
@@ -279,6 +281,34 @@ same rows and reads 3,559 activities in a quarter of the time (#784).
 `LAST_N_DAYS:n` is today and the n days before it, whole days in the team's time zone:
 `Service.DayRange.last/3`, the app's one rule for "the last n days" (#784). Activities'
 Last 30 days, Members' Period, and the attendance check mean the same.
+
+### A period
+
+A value compared with a date using `=`, as in `started_at = :when`, is a period
+(#1137): Members' period value (`Service.Period`) plus the last n months and two days,
+`2025-12-01..2026-11-30`, both included. Never `all`. `<`, `>`, and `!=` still take one
+date. Every form becomes a first and last day when the report runs, in the team's time
+zone, so a relative pick moves with the calendar: the last n months are whole months,
+this one included, as Chores counts them.
+
+`filter when 'Period' default '12mo'` is its picker. It needs no `required`, starts on
+this year without a `default`, and a `default` that isn't a period is a mistake on its
+line. Without a `filter` line the picker is one of the report's values, named after it.
+The menu is Pick dates…, the last 30 and 90 days and 12 months, then every year from this
+year, or the newest activity's when later, back to the first. A pick or `default` the menu
+lacks joins its kind. Over 12 choices the menu is a combobox. Pick dates…'s value is the
+dates on screen, so picking it freezes them; From and To then follow the menu, named
+`values[_dates][when][from]`, and `ReportTable.fold_dates/1` turns them back into one
+`when` before the URL changes. A pick that isn't a period runs the filter's `default`, on
+the page and in Download CSV alike, since `App.Report.Picks` checks it before either.
+
+The line over the rows ends with the days it ran over, "3 rows, Dec 1, 2025 to Nov 30,
+2026" (`View.period`), unless the report has two periods. `compare year` moves a year or
+dates back a year, and counts the last n days from a year ago.
+
+A saved report's picks are where it starts, so `App.Report.start_on/2` keeps any other
+pick in the URL, even the query's own `default`: a report saved on its AGM dates with
+`default '12mo'` keeps `when=12mo` in its sort links and Download CSV.
 
 A D4H date field holds a day, not a moment. `LocalTime.day_start/2` reads it as the
 start of that day in the team's zone, with that midnight's own offset, so Jan 1 never
