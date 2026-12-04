@@ -59,23 +59,21 @@ defmodule Web.EquipmentItemFormLive do
       <.error_summary form={@form} />
       <%= if @records? do %>
         <.input field={@form[:title]} label="Name" />
-        <div class="grid grid-cols-2 gap-x-6">
-          <.input
-            field={@form[:item_type]}
-            type="select"
-            label="Type"
-            options={EquipmentItemFormViewModel.types()}
-          >
-            Activities take hours for equipment only.
-          </.input>
-          <.input
-            field={@form[:status]}
-            type="select"
-            label="Status"
-            options={EquipmentItemFormViewModel.statuses()}
-          />
-        </div>
-        <div class="grid grid-cols-2 gap-x-6">
+        <.input
+          field={@form[:item_type]}
+          type="select"
+          label="Type"
+          options={EquipmentItemFormViewModel.types()}
+        >
+          Activities take hours for equipment only.
+        </.input>
+        <.input
+          field={@form[:status]}
+          type="select"
+          label="Status"
+          options={EquipmentItemFormViewModel.statuses()}
+        />
+        <div class="grid md:grid-cols-2 gap-x-6">
           <.input
             field={@form[:brand]}
             type="combobox"
@@ -95,7 +93,7 @@ defmodule Web.EquipmentItemFormLive do
         <.input :if={@form[:place].value == "new"} field={@form[:new_place]} label="New place">
           Such as the hall or the yard.
         </.input>
-        <div class="grid grid-cols-2 gap-x-6">
+        <div class="grid md:grid-cols-2 gap-x-6">
           <.input field={@form[:barcode]} label="Barcode (optional)" />
           <.input field={@form[:serial]} label="Serial number (optional)" />
         </div>
