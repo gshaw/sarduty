@@ -659,8 +659,14 @@ defmodule App.Adapter.D4H do
   # Returns rather than raises, so an error in a task reaches the caller as D4H.Error.
   defp fetch_page(request, page_number, size \\ @page_size) do
     params = [page: page_number, size: size] ++ request.params
-    response = Req.get!(request.context, url: request.url, params: params)
 
+    case Req.get(request.context, url: request.url, params: params) do
+      {:ok, response} -> page_result(response)
+      error -> {:error, write_error(error)}
+    end
+  end
+
+  defp page_result(response) do
     with 200 <- response.status,
          {:ok, page} <- D4H.Page.build(response.body) do
       {:ok, page}
@@ -1500,7 +1506,6 @@ defmodule App.Adapter.D4H do
     end
   rescue
     error in D4H.Error -> {:error, error}
-    error in Req.TransportError -> {:error, write_error({:error, error})}
   end
 
   defp activity_json(attrs) do
