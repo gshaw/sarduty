@@ -99,6 +99,34 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     [{"The team", "Team"} | groups] ++ [{"A new place…", "new"}]
   end
 
+  @doc """
+  The brands on the team's items, most used first, for Brand's suggestions. Spellings
+  that differ only in case count as one, so the list never offers both.
+  """
+  def brands(items), do: most_used(items, & &1.brand)
+
+  @doc """
+  The models on the team's items, most used first, for Model's suggestions: those of
+  `brand` once one is typed, otherwise every model.
+  """
+  def models(items, brand) do
+    items
+    |> Enum.filter(&(blank?(brand) or EquipmentItem.same_name?(&1.brand, String.trim(brand))))
+    |> most_used(& &1.model)
+  end
+
+  defp most_used(items, name) do
+    items
+    |> Enum.map(name)
+    |> Enum.reject(&blank?/1)
+    |> Enum.group_by(&String.downcase/1)
+    |> Enum.map(fn {_key, [first | _] = names} -> {-length(names), first} end)
+    |> Enum.sort()
+    |> Enum.map(&elem(&1, 1))
+  end
+
+  defp blank?(text), do: not is_binary(text) or String.trim(text) == ""
+
   defp locations(items) do
     items
     |> Enum.filter(& &1.d4h_location_id)

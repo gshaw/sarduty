@@ -158,7 +158,8 @@ one Model column after Item, "Motorola APX 900", the item page as Brand and Mode
 reports as `brand` and `model`. A brand or model the refresh sees change adds no History
 line, so the first refresh after they shipped didn't touch every item's History. On a
 Records team, Change item sets both, found or added by name ignoring case; D4H's item
-change takes neither.
+change takes neither. Both boxes suggest the names already on the team's items, most
+used first, and Model only the typed brand's; a new name can still be typed.
 
 ## Scanning barcodes
 

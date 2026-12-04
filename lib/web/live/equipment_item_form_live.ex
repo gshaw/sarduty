@@ -28,7 +28,7 @@ defmodule Web.EquipmentItemFormLive do
     socket =
       socket
       |> assign(page_title: page_title(item, socket.assigns.live_action))
-      |> assign(item: item, form_data: form, places: places)
+      |> assign(item: item, items: items, form_data: form, places: places)
       |> assign(records?: D4H.records?(team), service: D4H.service(team))
       |> assign(service_name: D4H.service_name(team))
       |> assign_form(EquipmentItemFormViewModel.changeset(form, %{}, D4H.service(team)))
@@ -76,8 +76,20 @@ defmodule Web.EquipmentItemFormLive do
           />
         </div>
         <div class="grid grid-cols-2 gap-x-6">
-          <.input field={@form[:brand]} label="Brand (optional)" />
-          <.input field={@form[:model]} label="Model (optional)" />
+          <.input
+            field={@form[:brand]}
+            type="combobox"
+            label="Brand (optional)"
+            options={EquipmentItemFormViewModel.brands(@items)}
+            free_text
+          />
+          <.input
+            field={@form[:model]}
+            type="combobox"
+            label="Model (optional)"
+            options={EquipmentItemFormViewModel.models(@items, @form[:brand].value)}
+            free_text
+          />
         </div>
         <.input field={@form[:place]} type="select" label="Where it is" options={@places} />
         <.input :if={@form[:place].value == "new"} field={@form[:new_place]} label="New place">
