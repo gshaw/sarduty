@@ -31,17 +31,20 @@ defmodule Web.EquipmentLiveTest do
 
     lv |> element("#equipment-places-yard a") |> render_click()
     assert_patch(lv, ~p"/teams/#{ctx.team}/equipment?place=Yard")
-    assert has_element?(lv, "#place-yard #item-#{ctx.radio.id}", "Radio 7")
-    assert has_element?(lv, "#place-yard #item-#{ctx.radio.id}", "SOUTH FRASER 2")
+    assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "Radio 7")
+    assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "SOUTH FRASER 2")
     refute has_element?(lv, "#item-#{ctx.phone.id}")
   end
 
   test "the equipment page searches every place", ctx do
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment?show=all")
 
-    assert has_element?(lv, "#place-yard #item-#{ctx.radio.id}", "Radio 7")
-    assert has_element?(lv, "#place-yard #item-#{ctx.radio.id}", "SOUTH FRASER 2")
-    assert has_element?(lv, "#place-costing #item-#{ctx.phone.id}")
+    assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "Radio 7")
+    assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "SOUTH FRASER 2")
+    assert has_element?(lv, "#equipment-items-place-costing #item-#{ctx.phone.id}")
+    # One table, a title row per place, so the columns line up.
+    assert has_element?(lv, "#equipment-items-place-yard th", "Yard · 2")
+    assert has_element?(lv, "#equipment-items-place-costing th", "Costing · 1")
 
     lv |> form("#equipment-filter", form: %{q: "radio 7"}) |> render_change()
     assert has_element?(lv, "#item-#{ctx.radio.id}")
@@ -56,7 +59,10 @@ defmodule Web.EquipmentLiveTest do
     {:ok, lv, html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment?show=all")
 
     headers =
-      html |> Floki.parse_document!() |> Floki.find("#place-yard th") |> Enum.map(&Floki.text/1)
+      html
+      |> Floki.parse_document!()
+      |> Floki.find("thead th")
+      |> Enum.map(&Floki.text/1)
 
     assert headers |> Enum.map(&String.trim/1) |> Enum.take(3) == ["Item", "Model", "Where"]
     assert has_element?(lv, "#item-#{ctx.radio.id} td", "Motorola APX 900")
