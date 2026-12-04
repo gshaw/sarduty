@@ -342,7 +342,6 @@ defmodule Web.Components.ReportTable do
 
   def fold_dates(values), do: values
 
-  # The boxes' dates while the menu is still on Pick dates, or nil.
   defp boxes_dates(picked, %{"from" => from, "to" => to}) do
     dates = "#{from}..#{to}"
     if Service.Period.kind(picked) == :dates and Service.Period.kind(dates) == :dates, do: dates

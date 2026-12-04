@@ -1003,7 +1003,6 @@ defmodule Web.ReportFormLive do
     switch ++ sort
   end
 
-  # A period's From and To, folded into its pick (#1137).
   defp fold_values(%{"values" => values} = params) when is_map(values),
     do: %{params | "values" => fold_dates(values)}
 

@@ -291,7 +291,6 @@ defmodule Web.Components.ReportPage do
       else: Map.put(filter, :type, "select")
   end
 
-  # The editor draws each filter as a plain select, but a period as its page does.
   defp editor_menu(%{period: true} = filter), do: menu(filter, [])
   defp editor_menu(filter), do: Map.put(filter, :type, "select")
 

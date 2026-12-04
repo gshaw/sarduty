@@ -325,7 +325,6 @@ defmodule App.Report do
   defp start?("page", 1, _defaults), do: true
   defp start?(name, value, defaults), do: Map.get(defaults, name) == value
 
-  # The first and last day of the report's one period (#1137): none for two.
   defp period(result, context) do
     case result.values |> Enum.filter(&(&1.kind == :period)) |> Enum.uniq_by(& &1.name) do
       [value] -> Service.Period.days(value.value, context.now, context.timezone)

@@ -172,7 +172,6 @@ defmodule Service.Period do
     [{pick_dates, dates(first, last)} | presets] ++ years
   end
 
-  # The last 30 and 90 days and 12 months, and any extra, the days before the months.
   defp presets(extras) do
     (@report_kinds ++ Enum.filter(extras, &(kind(&1) in [:days, :months])))
     |> Enum.uniq()
@@ -184,7 +183,6 @@ defmodule Service.Period do
     {if(unit == "d", do: 0, else: 1), n}
   end
 
-  # Every year from the newest back to the oldest, none left out, newest first.
   defp menu_years(this_year, years, extras) do
     {oldest, newest} = Enum.min_max([this_year | years])
     extra_years = for e <- extras, kind(e) == :year, do: String.to_integer(e)

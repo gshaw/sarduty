@@ -216,7 +216,6 @@ defmodule Web.StyleGuideHTML.SampleData do
         as: :demo
       )
 
-  # A report's Period on Pick dates (#1137): the menu, its From and To, and the days.
   @sample_dates "2025-12-01..2026-11-30"
 
   def sample_period_filters,
