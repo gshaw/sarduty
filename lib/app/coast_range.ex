@@ -284,6 +284,7 @@ defmodule App.CoastRange do
   @areas 9_400_010
   @birth_year 9_400_011
   @found_at 9_400_012
+  @stood_down 9_400_013
 
   # Each incident's people helped, and a team admin's notes (RESTRICTED).
   @helped %{
@@ -676,6 +677,9 @@ defmodule App.CoastRange do
       ),
       custom_field(@found_at, "incident", "Time subject found", "time",
         hint: "The time the subject was found, if the search found them."
+      ),
+      custom_field(@stood_down, "incident", "Stood down", "datetime",
+        hint: "When the requesting agency stood the team down."
       )
     ] ++ organization_fields()
   end
@@ -1100,6 +1104,8 @@ defmodule App.CoastRange do
   defp incidents(today) do
     for {{days, hour, hours, title, description}, n} <- Enum.with_index(@incidents) do
       start = today |> Date.add(-days) |> local(hour)
+      finished = DateTime.add(start, hours, :hour)
+      stood_down = %{"#{@stood_down}" => DateTime.to_iso8601(finished)}
 
       %Activity{
         activity_kind: "incident",
@@ -1107,9 +1113,9 @@ defmodule App.CoastRange do
         description: description,
         tracking_number: "CR-#{4113 - n}",
         started_at: start,
-        finished_at: DateTime.add(start, hours, :hour),
+        finished_at: finished,
         tags: incident_tags(title),
-        custom_values: incident_values(title, days, n, today),
+        custom_values: title |> incident_values(days, n, today) |> Map.merge(stood_down),
         coordinate: incident_place(n),
         address: "Cedar Creek forest road, spur #{rem(n * 4, 9) + 1}"
       }

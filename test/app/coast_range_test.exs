@@ -75,8 +75,12 @@ defmodule App.CoastRangeTest do
     assert :group |> rows() |> Enum.any?(&(&1.title == "Retiring"))
   end
 
-  test "a TIME field on the team, Time subject found, and WESARA's fields stay BCSARA's" do
+  test "the team's fields cover every D4H type, and WESARA's fields stay BCSARA's" do
     fields = rows(:custom_field)
+    types = fields |> Enum.map(& &1.field_type) |> Enum.uniq() |> Enum.sort()
+
+    assert types ==
+             ~w(date datetime multiple_choice number single_choice text text_area time)
 
     assert [found] = Enum.filter(fields, &(&1.field_type == "time"))
 
