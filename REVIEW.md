@@ -23,15 +23,20 @@ CI, the finding is that its test has a gap.
 - A number and its unit written by hand: `test/service/format_usage_test.exs`.
 - A file store key built by hand, and a job queued outside its worker's `enqueue`.
 - A team page with no search kind or `not_searched/0` reason.
-- MCP tools that read records, inline scripts, and the CSP.
+- AI writing that writes or runs a query on a team's records, inline scripts, and the
+  CSP.
+- A team page for one record that opens another team's id: `Web.TeamScopingTest`.
 - "D4H" written into text, Actions order and names, a form with no Cancel or no
   `phx-submit`, a heading row built by hand, and a link ending in a space.
 - `String.to_atom/1`, deprecated LiveView calls, and HEEx syntax: Credo and the compiler.
 
 ## Look hard at these
 
-AGENTS.md rules that no test checks. A miss here only a reviewer catches.
+AGENTS.md rules that no test checks, or checks only in part. A miss here only a reviewer
+catches.
 
+- **Modules and adapters.** One module per file. Only an adapter knows D4H's JSON, and
+  HTTP goes through `Req`.
 - **Team scoping.** Every table in a team query filters `team_id`, joins and deletes
   included, and a record is fetched through the current team before it changes.
 - **Retiring and not-a-person members.** A new query that counts, contacts, or lets
@@ -51,8 +56,8 @@ AGENTS.md rules that no test checks. A miss here only a reviewer catches.
   stays plain with `redact: true`.
 - **Times.** Stored in UTC, shown in the team's zone through `Service.Format`.
 - **Components first.** Utilities where a component or class exists, a `.card` that
-  isn't a tile or a set-apart result, and an email or phone number people use that isn't
-  `<.email>` or `<.phone>`.
+  isn't a tile or a set-apart result, an email or phone number people use that isn't
+  `<.email>` or `<.phone>`, and a button or badge class written by hand.
 - **A confirm for many records** follows `/styles/confirm-dialog#many`.
 - **Tests.** An operation's tests call its pure function, LiveView tests target ids, and
   a test file mirrors its `lib/` path.
@@ -62,8 +67,9 @@ AGENTS.md rules that no test checks. A miss here only a reviewer catches.
 ## Text
 
 Any changed text a person reads goes through the checklist in
-[docs/writing.md](docs/writing.md#checklist). Only naming D4H and writing units have
-tests; the rest is judgment. Read it in the reader's place: a tired volunteer on a
+[docs/writing.md](docs/writing.md#checklist). Only naming D4H, writing units, a slow
+button with no waiting text, and a bare Change, Rename, or Delete in Actions have tests;
+the rest is judgment. Read it in the reader's place: a tired volunteer on a
 phone. Glossary terms, words to avoid, sentence length, sentence case, and buttons that
 name a verb and an object are the usual misses.
 

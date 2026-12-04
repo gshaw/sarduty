@@ -325,8 +325,6 @@ fi
   - Preload associations a template will read. Never cast fields set in code (`team_id`,
     `member_id`); put them on the struct.
   - Never call `String.to_atom/1` on user input.
-  - Use `<.link navigate>` / `<.link patch>` and `push_navigate` / `push_patch`, not the
-    deprecated `live_redirect` / `live_patch`.
 
 ## Suppressions
 
