@@ -242,6 +242,24 @@ defmodule Web.SafetyReportLiveTest do
     refute has_element?(lv, "#safety-report-steps-left")
   end
 
+  # A file the store lost can't come back, so the report goes without it; one it can't
+  # read just now fails, for Send again.
+  test "a file the store lost doesn't hold up the accept", %{conn: conn, team: team} do
+    team = keyed(team)
+    report = waiting_fixture(team, member_fixture(team))
+    [file] = Repo.preload(report, :files).files
+    :ok = report |> SafetyReportFile.key(file) |> FileStore.delete()
+    stub_d4h()
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
+    lv |> form("#accept-form") |> render_submit()
+
+    assert_received {:d4h, "POST", "/health-safety-reports"}
+    refute_received {:d4h, "POST", "/documents"}
+    assert_received {:d4h, "POST", "/health-safety-reports/700/approval"}
+    assert %{status: :accepted} = Repo.reload!(report)
+  end
+
   test "a create D4H refuses sends nothing after it", %{conn: conn, team: team} do
     team = keyed(team)
     report = waiting_fixture(team, member_fixture(team))

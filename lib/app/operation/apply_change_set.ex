@@ -285,8 +285,12 @@ defmodule App.Operation.ApplyChangeSet do
          opts
        ) do
     case opts[:documents][new_value["file_id"]] do
+      # The store lost it, so no send brings it back: the report goes on without it.
+      :gone ->
+        {:applied, nil}
+
       nil ->
-        {:failed, "The file is gone. Send the report again without it."}
+        {:failed, "SAR Duty couldn't read the file just now. Send again."}
 
       document ->
         file = Map.put(document, :title, document.filename)

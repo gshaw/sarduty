@@ -260,6 +260,9 @@ defmodule App.Operation.SendSafetyReport do
         {:ok, bytes} ->
           {file.id, %{bytes: bytes, filename: file.file_name, content_type: file.content_type}}
 
+        {:error, :not_found} ->
+          {file.id, :gone}
+
         {:error, _reason} ->
           {file.id, nil}
       end
