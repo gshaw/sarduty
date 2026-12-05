@@ -5,6 +5,7 @@ defmodule App.Model.SafetyReport do
   alias App.Field.TrimmedString
   alias App.Model.Activity
   alias App.Model.ChangeSet
+  alias App.Model.Coordinate
   alias App.Model.Member
   alias App.Model.SafetyReport
   alias App.Model.SafetyReportCategory
@@ -71,6 +72,7 @@ defmodule App.Model.SafetyReport do
     ])
     |> update_change(:address, &blank_to_nil/1)
     |> update_change(:coordinate, &blank_to_nil/1)
+    |> Coordinate.put_pin(:address)
     |> texts()
     |> validate_required([:starts_at_local], message: "Enter when it happened")
     |> validate_required([:d4h_category_id], message: "Select a category")
@@ -101,20 +103,22 @@ defmodule App.Model.SafetyReport do
     end)
   end
 
+  # The form shows the minute, so the minute it opened on keeps the time as it was.
   defp put_starts_at(changeset, timezone) do
+    opened = starts_at_local(changeset.data, timezone)
+
     case get_field(changeset, :starts_at_local) do
-      %NaiveDateTime{} = local ->
-        at =
-          local
-          |> NaiveDateTime.to_date()
-          |> Service.Convert.local_to_utc(local_time(local), timezone)
-          |> DateTime.truncate(:second)
-
-        put_change(changeset, :starts_at, at)
-
-      nil ->
-        changeset
+      nil -> changeset
+      ^opened -> changeset
+      local -> put_change(changeset, :starts_at, to_utc(local, timezone))
     end
+  end
+
+  defp to_utc(local, timezone) do
+    local
+    |> NaiveDateTime.to_date()
+    |> Service.Convert.local_to_utc(local_time(local), timezone)
+    |> DateTime.truncate(:second)
   end
 
   defp local_time(naive), do: %{NaiveDateTime.to_time(naive) | second: 0, microsecond: {0, 0}}
