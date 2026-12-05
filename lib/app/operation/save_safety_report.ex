@@ -116,22 +116,8 @@ defmodule App.Operation.SaveSafetyReport do
 
     with {:ok, prepared} <- prepare(files, 0, changeset) do
       readers = if changeset.valid?, do: readers(member), else: []
-      save(changeset, prepared, &insert_and_tell(&1, readers))
+      save(changeset, prepared, fn cs, stored -> rows(cs, stored, &Repo.insert/1, readers) end)
     end
-  end
-
-  defp insert_and_tell(changeset, readers) do
-    Repo.transaction(fn ->
-      case Repo.insert(changeset) do
-        {:ok, report} -> tell(report, readers)
-        {:error, changeset} -> Repo.rollback(changeset)
-      end
-    end)
-  end
-
-  defp tell(report, readers) do
-    Enum.each(readers, &SendSafetyReportEmailWorker.enqueue(report, &1))
-    report
   end
 
   defp readers(member) do
@@ -227,7 +213,8 @@ defmodule App.Operation.SaveSafetyReport do
     changeset = changeset(current, params, choices)
 
     with {:ok, prepared} <- prepare(files, length(kept), changeset),
-         {:ok, saved} <- save(changeset, prepared, &Repo.update/1) do
+         {:ok, saved} <-
+           save(changeset, prepared, &update_rows/2) do
       delete_files(saved, removed)
       {:ok, saved}
     end
@@ -333,7 +320,7 @@ defmodule App.Operation.SaveSafetyReport do
 
   # The files go to the store first, then the rows say they're there (docs/files.md). A
   # row that doesn't save takes its files away again.
-  defp save(changeset, [], write), do: write.(changeset)
+  defp save(changeset, [], write), do: write.(changeset, [])
 
   defp save(changeset, prepared, write) do
     if changeset.valid? do
@@ -348,15 +335,32 @@ defmodule App.Operation.SaveSafetyReport do
   end
 
   defp write_stored(changeset, report, stored, write) do
-    case write.(changeset) do
+    case write.(changeset, stored) do
       {:ok, saved} ->
-        insert_rows(saved, stored)
         {:ok, saved}
 
       error ->
         delete_files(report, stored)
         error
     end
+  end
+
+  defp update_rows(changeset, stored), do: rows(changeset, stored, &Repo.update/1, [])
+
+  # The report, its file rows, and the jobs that email about it commit together, so an
+  # email never tells of a report whose files aren't there yet.
+  defp rows(changeset, stored, write, readers) do
+    Repo.transaction(fn ->
+      case write.(changeset) do
+        {:ok, saved} ->
+          insert_rows(saved, stored)
+          Enum.each(readers, &SendSafetyReportEmailWorker.enqueue(saved, &1))
+          saved
+
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
+    end)
   end
 
   defp put_token(changeset) do
