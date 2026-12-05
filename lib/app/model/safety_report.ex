@@ -276,7 +276,6 @@ defmodule App.Model.SafetyReport do
   The steps its last change set has left, after a send that didn't finish: `[]` when
   there are none. A report D4H never took has none: accepting it again sends it as it is
   now.
-  One written in D4H waits on D4H's own approval, not a member, so it isn't counted.
   """
   def steps_left(%SafetyReport{
         d4h_safety_report_id: id,
