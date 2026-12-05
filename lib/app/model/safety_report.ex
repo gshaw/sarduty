@@ -209,12 +209,11 @@ defmodule App.Model.SafetyReport do
   defp order_by_status(query, _status),
     do: order_by(query, [r], desc_nulls_last: r.starts_at, desc: r.id)
 
-  @doc "The reports on `activity`, newest first by when they happened, with their members."
+  @doc "The reports on `activity`, newest first by when they happened."
   def get_all_for_activity(%Activity{} = activity) do
     SafetyReport
     |> where([r], r.team_id == ^activity.team_id and r.activity_id == ^activity.id)
     |> order_by([r], desc_nulls_last: r.starts_at, desc: r.id)
-    |> preload(:member)
     |> Repo.all()
   end
 
