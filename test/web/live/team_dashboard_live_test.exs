@@ -244,6 +244,23 @@ defmodule Web.TeamDashboardLiveTest do
     refute has_element?(lv, "#attention-safety_reports")
   end
 
+  test "a team admin without a member login sees their own declined safety report",
+       %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
+    me = Repo.get_by!(App.Model.Member, team_id: team.id, email: user.email)
+
+    safety_report_fixture(team, %{
+      status: :declined,
+      d4h_safety_report_id: nil,
+      member_id: me.id,
+      decline_reason: "Sent twice."
+    })
+
+    {:ok, lv, _html} = open(conn, user, team)
+    assert has_element?(lv, "#to-do-declined-safety-reports", "Your safety report was declined")
+  end
+
   test "a team admin's own chores need another team admin, unless there is none (#698)",
        %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()

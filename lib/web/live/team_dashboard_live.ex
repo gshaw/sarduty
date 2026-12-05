@@ -120,8 +120,8 @@ defmodule Web.TeamDashboardLive do
   end
 
   # What a member has to do, from Your membership's records. A team admin who doesn't
-  # log in as a member still gets the forms they're asked to sign (#993), as their own
-  # member by email.
+  # log in as a member still gets the forms they're asked to sign (#993) and their own
+  # declined safety reports, as their own member by email.
   defp assign_member(%{assigns: %{current_member: nil, team_admin?: true}} = socket, now) do
     %{current_team: team, current_user: user} = socket.assigns
 
@@ -130,7 +130,12 @@ defmodule Web.TeamDashboardLive do
         assign(socket, to_do: [])
 
       member ->
-        assign(socket, to_do: MemberToDo.items(nil, false, [], sign: sign(member, team, now)))
+        items = [
+          safety_reports: declined_safety_reports(team, member),
+          sign: sign(member, team, now)
+        ]
+
+        assign(socket, to_do: MemberToDo.items(nil, false, [], items))
     end
   end
 
@@ -163,9 +168,12 @@ defmodule Web.TeamDashboardLive do
         if(Team.chores?(team), do: Chore.get_all_for_member(member, status: :declined), else: []),
       certificates:
         if(Team.certificates?(team), do: Certificate.get_open_for_member(member), else: []),
-      safety_reports:
-        if(Team.safety_reports?(team), do: SafetyReport.get_declined_for_member(member), else: [])
+      safety_reports: declined_safety_reports(team, member)
     ]
+  end
+
+  defp declined_safety_reports(team, member) do
+    if Team.safety_reports?(team), do: SafetyReport.get_declined_for_member(member), else: []
   end
 
   # The forms a team admin asked the member to sign that still ask them (#993).
