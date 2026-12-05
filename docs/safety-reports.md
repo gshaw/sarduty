@@ -69,9 +69,9 @@ field values. How fresh it is: [d4h-sync.md](d4h-sync.md#safety-reports).
 - When D4H took the report but a later step didn't go, the page says what's left and
   offers Send again, which sends only those rows. When D4H never took it, nothing is
   left and Accept sends it again as it is now.
-- A file the store lost before it was sent can't come back, so its row applies without
-  it and the report goes on. The page names the lost files after. One the store can't
-  read just now fails its row, for Send again.
+- A file the store lost before it was sent can't come back, so the send stops before
+  approving and names it. Accept without it sends the rest, and the page names the lost
+  files after. One the store can't read just now fails its row, for Send again.
 - A team admin's own report takes a box to accept it, and Needs attention leaves it
   out unless no other team admin can accept it, as for chores (#697).
 - A report written in D4H and not approved is Waiting too. Accepting it only approves

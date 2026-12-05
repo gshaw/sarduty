@@ -288,6 +288,19 @@ defmodule App.Model.SafetyReport do
 
   def steps_left(%SafetyReport{}), do: []
 
+  @doc "What a step says when the store lost its file before it reached D4H."
+  def lost_text(file_name), do: "SAR Duty did not keep #{file_name}, so it was not sent."
+
+  @doc """
+  The steps left that wait on a team admin to go on without a file the store lost.
+  """
+  def paused_files(%SafetyReport{} = report) do
+    for %ChangeSetRow{action: :attach_safety_report_document, status: :failed} = row <-
+          steps_left(report),
+        row.error == lost_text(row.new_value["file_name"]),
+        do: row
+  end
+
   @doc """
   The names of the files its last change set went on without, because the store lost
   them before they reached D4H.

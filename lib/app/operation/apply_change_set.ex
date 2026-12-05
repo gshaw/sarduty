@@ -3,6 +3,7 @@ defmodule App.Operation.ApplyChangeSet do
   alias App.Adapter.D4H
   alias App.Model.ChangeSet
   alias App.Model.ChangeSetRow
+  alias App.Model.SafetyReport
   alias App.Model.Team
   alias App.Repo
 
@@ -284,9 +285,12 @@ defmodule App.Operation.ApplyChangeSet do
          opts
        ) do
     case opts[:documents][new_value["file_id"]] do
-      # The store lost it, so no send brings it back: the report goes on without it.
+      # The store lost it, so no send brings it back. The set waits until the team admin
+      # says to go on without it.
       :gone ->
-        {:applied, nil}
+        if new_value["file_id"] in List.wrap(opts[:without]),
+          do: {:applied, nil},
+          else: {:failed, SafetyReport.lost_text(new_value["file_name"])}
 
       nil ->
         {:failed, "SAR Duty couldn't read the file just now. Send again."}

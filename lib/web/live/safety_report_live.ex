@@ -55,6 +55,7 @@ defmodule Web.SafetyReportLive do
       own_report?: SafetyReport.own?(report, writer),
       steps_left: SafetyReport.steps_left(report),
       lost_files: SafetyReport.lost_files(report),
+      paused_files: SafetyReport.paused_files(report),
       category: SafetyReport.category(report, titles),
       severity: SafetyReport.severity(report, titles),
       field_rows:
@@ -81,22 +82,33 @@ defmodule Web.SafetyReportLive do
       kind={:warning}
       title={"Not all of it reached #{@service}"}
     >
-      <p>{steps_left_text(@report, @service)}</p>
-      <p :if={error = first_error(@steps_left)} class="hint">{error}</p>
-      <form id="safety-report-send-again" phx-submit="send-again" class="mt-2">
-        <.button id="safety-report-send-again-button" phx-disable-with="Sending…">
-          Send again
-        </.button>
-      </form>
+      <%= if @paused_files == [] do %>
+        <p>{steps_left_text(@report, @service)}</p>
+        <p :if={error = first_error(@steps_left)} class="hint">{error}</p>
+        <form id="safety-report-send-again" phx-submit="send-again" class="mt-2">
+          <.button id="safety-report-send-again-button" phx-disable-with="Sending…">
+            Send again
+          </.button>
+        </form>
+      <% else %>
+        <p>
+          SAR Duty did not keep {file_names(@paused_files)}, so the report is not approved in {@service} yet. Accept it without the file?
+        </p>
+        <form id="safety-report-send-without" phx-submit="send-without" class="mt-2">
+          <.button id="safety-report-send-without-button" phx-disable-with="Sending…">
+            Accept without it
+          </.button>
+        </form>
+      <% end %>
     </.banner>
 
     <.banner
       :if={@lost_files != [] and @team_admin?}
       id="safety-report-lost-files"
       kind={:warning}
-      title={"Some files didn't reach #{@service}"}
+      title={"Some files did not reach #{@service}"}
     >
-      <p>SAR Duty lost them before they were sent: {Enum.join(@lost_files, ", ")}.</p>
+      <p>SAR Duty did not keep them, so they were not sent: {Enum.join(@lost_files, ", ")}.</p>
     </.banner>
 
     <div class="content-wrapper">
@@ -298,6 +310,8 @@ defmodule Web.SafetyReportLive do
 
   defp first_error(rows), do: Enum.find_value(rows, & &1.error)
 
+  defp file_names(rows), do: Enum.map_join(rows, ", ", & &1.new_value["file_name"])
+
   # A team admin changes any but a declined report; a member their own while it waits.
   defp can_change?(%{team_admin?: true, report: report}), do: report.status != :declined
   defp can_change?(%{report: report}), do: SafetyReport.member_can_change?(report)
@@ -324,6 +338,15 @@ defmodule Web.SafetyReportLive do
     %{current_team: team, current_user: user, report: report} = socket.assigns
     result = SendSafetyReport.send_again(team, report, user, DateTime.utc_now())
     {:noreply, after_send(socket, result, "Sent the safety report.")}
+  end
+
+  def handle_event("send-without", _params, socket) do
+    %{current_team: team, current_user: user, report: report, paused_files: paused} =
+      socket.assigns
+
+    without = Enum.map(paused, & &1.new_value["file_id"])
+    result = SendSafetyReport.send_again(team, report, user, DateTime.utc_now(), without: without)
+    {:noreply, after_send(socket, result, "Accepted the safety report.")}
   end
 
   def handle_event("decline", %{"decline" => %{"reason" => reason}}, socket) do

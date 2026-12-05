@@ -100,13 +100,14 @@ defmodule App.Operation.SendSafetyReport do
 
   @doc """
   Sends the steps left from the report's last set. `{:ok, report}`, `{:error, :decided}`
-  when none are left, or `{:error, text}`.
+  when none are left, or `{:error, text}`. `without:` lists the ids of files the store
+  lost that the team admin agreed to go on without.
   """
-  def send_again(%Team{} = team, %SafetyReport{team_id: team_id} = report, user, now)
+  def send_again(%Team{} = team, %SafetyReport{team_id: team_id} = report, user, now, opts \\ [])
       when team_id == team.id and is_struct(user, User) do
     SaveSafetyReport.locked(report, fn ->
       with {:ok, current} <- current(team, report, &(SafetyReport.steps_left(&1) != [])) do
-        send_set(team, current, current.change_set, user, now)
+        send_set(team, current, current.change_set, user, now, opts[:without])
       end
     end)
   end
@@ -244,11 +245,16 @@ defmodule App.Operation.SendSafetyReport do
     }
   end
 
-  defp send_set(team, current, set, user, now),
-    do: SaveSafetyReport.team_locked(team, fn -> apply_set(team, current, set, user, now) end)
+  defp send_set(team, current, set, user, now, without \\ []) do
+    SaveSafetyReport.team_locked(team, fn ->
+      apply_set(team, current, set, user, now, without)
+    end)
+  end
 
-  defp apply_set(team, current, set, user, now) do
-    case ApplyChangeSet.call(team, set, user, now, documents: documents(current, set)) do
+  defp apply_set(team, current, set, user, now, without) do
+    opts = [documents: documents(current, set), without: without]
+
+    case ApplyChangeSet.call(team, set, user, now, opts) do
       {:ok, _rows} ->
         rows = set |> Repo.preload(:rows, force: true) |> Map.fetch!(:rows)
         finish(current, rows, user, now)

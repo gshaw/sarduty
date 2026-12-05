@@ -242,9 +242,10 @@ defmodule Web.SafetyReportLiveTest do
     refute has_element?(lv, "#safety-report-steps-left")
   end
 
-  # A file the store lost can't come back, so the report goes without it; one it can't
-  # read just now fails, for Send again.
-  test "a file the store lost doesn't hold up the accept", %{conn: conn, team: team} do
+  # A file the store lost can't come back, so the accept pauses before approving until
+  # the team admin says to go on without it.
+  test "a file the store lost pauses the accept until the admin goes on without it",
+       %{conn: conn, team: team} do
     team = keyed(team)
     report = waiting_fixture(team, member_fixture(team))
     [file] = Repo.preload(report, :files).files
@@ -256,6 +257,14 @@ defmodule Web.SafetyReportLiveTest do
 
     assert_received {:d4h, "POST", "/health-safety-reports"}
     refute_received {:d4h, "POST", "/documents"}
+    refute_received {:d4h, "POST", "/health-safety-reports/700/approval"}
+    assert %{status: :waiting} = Repo.reload!(report)
+    assert has_element?(lv, "#safety-report-steps-left", "SAR Duty did not keep slope.pdf")
+    refute has_element?(lv, "#safety-report-send-again")
+
+    lv |> form("#safety-report-send-without") |> render_submit()
+
+    refute_received {:d4h, "POST", "/health-safety-reports"}
     assert_received {:d4h, "POST", "/health-safety-reports/700/approval"}
     assert %{status: :accepted} = Repo.reload!(report)
     assert has_element?(lv, "#safety-report-lost-files", "slope.pdf")
