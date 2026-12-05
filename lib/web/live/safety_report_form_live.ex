@@ -30,7 +30,7 @@ defmodule Web.SafetyReportFormLive do
     report = params["id"] && find!(team, writer, team_admin?, params["id"])
     if !report and !writer, do: raise(Web.Status.NotFound)
 
-    choices = choices(socket.assigns, report)
+    choices = choices(socket.assigns, report, params["activity"])
 
     socket
     |> assign(writer: writer)
@@ -44,8 +44,12 @@ defmodule Web.SafetyReportFormLive do
     |> then(&{:ok, &1})
   end
 
-  defp choices(%{current_team: team, team_admin?: team_admin?}, report),
-    do: SaveSafetyReport.choices(team, report, team_admin?: team_admin? and report != nil)
+  defp choices(%{current_team: team, team_admin?: team_admin?}, report, activity_id) do
+    SaveSafetyReport.choices(team, report,
+      team_admin?: team_admin? and report != nil,
+      activity_id: activity_id
+    )
+  end
 
   defp writer(%{current_team: team, current_member: member, team_admin?: admin?} = assigns),
     do: SaveSafetyReport.writer(team, member, admin?, assigns.current_user)
@@ -81,7 +85,7 @@ defmodule Web.SafetyReportFormLive do
       %Activity{} = activity ->
         %{
           "activity_id" => to_string(activity.id),
-          "starts_at_local" => local(activity.started_at, team.timezone),
+          "starts_at_local" => started_local(activity, team.timezone),
           "address" => activity.address,
           "coordinate" => activity.coordinate
         }
@@ -113,7 +117,11 @@ defmodule Web.SafetyReportFormLive do
     end)
   end
 
-  defp local(nil, _timezone), do: nil
+  # A coming activity's start isn't when anything happened, so When starts empty.
+  defp started_local(activity, timezone) do
+    if Activity.started?(activity, DateTime.utc_now()),
+      do: local(activity.started_at, timezone)
+  end
 
   defp local(at, timezone),
     do: %SafetyReport{starts_at: at} |> SafetyReport.starts_at_local(timezone) |> input_time()

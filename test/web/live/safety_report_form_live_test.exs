@@ -98,6 +98,17 @@ defmodule Web.SafetyReportFormLiveTest do
     assert has_element?(lv, "#safety-report-#{report.id}", "Waiting")
   end
 
+  test "an activity older than 60 days fills in when opened from its page", ctx do
+    old = activity_fixture(ctx.team, %{started_at: DateTime.add(DateTime.utc_now(), -90, :day)})
+    other = activity_fixture(ctx.team, %{started_at: DateTime.add(DateTime.utc_now(), -80, :day)})
+
+    {:ok, lv, _html} =
+      live(ctx.conn, ~p"/teams/#{ctx.team}/safety-reports/new?activity=#{old.id}")
+
+    assert has_element?(lv, "#report_activity_id-select option[value='#{old.id}'][selected]")
+    refute has_element?(lv, "#report_activity_id-select option[value='#{other.id}']")
+  end
+
   test "asks the fields set to The person reporting, and keeps the answers", ctx do
     position =
       custom_field_fixture(ctx.team, %{
