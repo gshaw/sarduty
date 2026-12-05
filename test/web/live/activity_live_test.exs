@@ -902,15 +902,16 @@ defmodule Web.ActivityLiveTest do
       refute has_element?(lv, "#activity-write-safety-report")
     end
 
-    test "a coming activity has no Write a safety report", c do
+    test "a coming activity has Write a safety report too, with When left empty", c do
       coming = activity_fixture(c.team, %{started_at: hours_from_now(30)})
+      conn = log_in_user(build_conn(), c.user)
 
-      {:ok, lv, _html} =
-        build_conn()
-        |> log_in_user(c.user)
-        |> live(~p"/teams/#{c.team}/activities/#{coming.id}")
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{c.team}/activities/#{coming.id}")
+      assert has_element?(lv, "#activity-write-safety-report")
 
-      refute has_element?(lv, "#activity-write-safety-report")
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{c.team}/safety-reports/new?activity=#{coming.id}")
+      assert has_element?(lv, "#report_activity_id-select option[value='#{coming.id}'][selected]")
+      refute has_element?(lv, "input[name='report[starts_at_local]'][value]")
     end
   end
 end

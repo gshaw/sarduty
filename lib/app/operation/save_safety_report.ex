@@ -32,8 +32,8 @@ defmodule App.Operation.SaveSafetyReport do
 
   @doc """
   What the form may pick for `team`: the activities of the last #{@activity_days} days,
-  the one the report has, and `activity_id:`, the one it was opened from, once it has
-  started, the categories and severities, the team's clock, and the
+  the one the report has, and `activity_id:`, the one it was opened from, whenever it
+  is, the categories and severities, the team's clock, and the
   report fields it asks (#841 step 3): the reporter's, and a team admin's too with
   `team_admin?: true`. `asks` names who those are, so a save asks only the fields that
   are still theirs.
@@ -64,7 +64,7 @@ defmodule App.Operation.SaveSafetyReport do
     |> Enum.filter(&(SafetyReportField.filled_by(&1) in asks))
   end
 
-  # Newest first. A coming activity isn't one a report is about.
+  # Newest first. A coming activity is one only when the report is opened from it.
   defp activities(team, report, from_id, now) do
     since = DateTime.add(now, -@activity_days, :day)
     current = report && report.activity_id
@@ -75,7 +75,7 @@ defmodule App.Operation.SaveSafetyReport do
     |> Activity.not_deleted()
     |> where(
       [a],
-      (a.started_at <= ^now and (a.started_at >= ^since or a.id == ^from_id)) or
+      (a.started_at >= ^since and a.started_at <= ^now) or a.id == ^from_id or
         a.id == ^(current || -1)
     )
     |> order_by([a], desc: a.started_at, desc: a.id)

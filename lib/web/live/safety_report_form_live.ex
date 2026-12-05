@@ -85,7 +85,7 @@ defmodule Web.SafetyReportFormLive do
       %Activity{} = activity ->
         %{
           "activity_id" => to_string(activity.id),
-          "starts_at_local" => local(activity.started_at, team.timezone),
+          "starts_at_local" => started_local(activity, team.timezone),
           "address" => activity.address,
           "coordinate" => activity.coordinate
         }
@@ -117,7 +117,11 @@ defmodule Web.SafetyReportFormLive do
     end)
   end
 
-  defp local(nil, _timezone), do: nil
+  # A coming activity's start isn't when anything happened, so When starts empty.
+  defp started_local(activity, timezone) do
+    if Activity.started?(activity, DateTime.utc_now()),
+      do: local(activity.started_at, timezone)
+  end
 
   defp local(at, timezone),
     do: %SafetyReport{starts_at: at} |> SafetyReport.starts_at_local(timezone) |> input_time()

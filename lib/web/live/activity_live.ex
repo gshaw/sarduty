@@ -123,8 +123,7 @@ defmodule Web.ActivityLive do
     assign(socket,
       safety_reports: reports,
       safety_titles: if(reports != [], do: SafetyReport.titles(team), else: nil),
-      write_safety_report?:
-        writer not in [nil, false] and !socket.assigns.coming? and is_nil(activity.deleted_at)
+      write_safety_report?: writer not in [nil, false] and is_nil(activity.deleted_at)
     )
   end
 
