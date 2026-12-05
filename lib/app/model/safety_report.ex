@@ -249,6 +249,7 @@ defmodule App.Model.SafetyReport do
   def count_to_accept(%Team{} = team, member, now) do
     SafetyReport
     |> where([r], r.team_id == ^team.id and r.status == :waiting and not is_nil(r.member_id))
+    |> where([r], is_nil(r.d4h_safety_report_id))
     |> without_own(member, Member.other_managers?(team, member, now))
     |> Repo.aggregate(:count)
   end

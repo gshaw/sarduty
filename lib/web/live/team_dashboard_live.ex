@@ -21,6 +21,7 @@ defmodule Web.TeamDashboardLive do
   alias App.Model.Trip
   alias App.Model.WhiteboardNote
   alias App.Operation.AskToSign
+  alias App.Operation.SaveSafetyReport
   alias App.Operation.SnoozeAttentionItem
   alias App.ViewData.ActivityTravel
   alias App.ViewData.MemberRecords
@@ -80,7 +81,7 @@ defmodule Web.TeamDashboardLive do
       view_data:
         TeamDashboardViewData.build(team, now,
           attention?: socket.assigns.team_admin?,
-          member: socket.assigns.current_member
+          member: writer(socket.assigns, team)
         )
     )
     |> assign(has_logo: Team.logo_file(team.subdomain) != nil)
@@ -89,6 +90,16 @@ defmodule Web.TeamDashboardLive do
     |> assign_replies()
     |> assign_member(now)
   end
+
+  # A team admin who doesn't log in as a member writes as their member by email.
+  defp writer(assigns, team),
+    do:
+      SaveSafetyReport.writer(
+        team,
+        assigns.current_member,
+        assigns.team_admin?,
+        assigns.current_user
+      )
 
   defp assign_notes(socket, team, now) do
     notes = if Team.whiteboard?(team), do: WhiteboardNote.live(team, now), else: []
