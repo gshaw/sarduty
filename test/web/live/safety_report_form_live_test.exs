@@ -234,4 +234,32 @@ defmodule Web.SafetyReportFormLiveTest do
     assert %{activity_id: activity_id, coordinate: "49.36520,-123.03710"} = Repo.reload!(report)
     assert activity_id == activity.id
   end
+
+  test "a team admin writes one with member logins off, as their own member (#841 pick 11)",
+       ctx do
+    %{user: user, team: team} = user_with_team_fixture()
+    team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
+    me = Repo.get_by!(App.Model.Member, team_id: team.id, email: user.email)
+
+    ctx = %{
+      ctx
+      | category: safety_report_category_fixture(team),
+        severity: safety_report_severity_fixture(team)
+    }
+
+    conn = log_in_user(build_conn(), user)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports")
+    assert has_element?(lv, "#safety-report-write")
+    assert has_element?(lv, "#safety-reports-view-yours")
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/new")
+
+    lv
+    |> form("#safety-report-form", report: values(ctx, %{}))
+    |> render_submit()
+
+    assert [%{member_id: member_id}] = Repo.all(SafetyReport)
+    assert member_id == me.id
+  end
 end

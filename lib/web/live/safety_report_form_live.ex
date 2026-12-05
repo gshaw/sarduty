@@ -22,14 +22,16 @@ defmodule Web.SafetyReportFormLive do
   # changes any but a declined one. A report D4H has changes there at once
   # (App.Operation.SendSafetyReport), with no photos: they went with it.
   def mount(params, _session, socket) do
-    %{current_team: team, current_member: member, team_admin?: team_admin?} = socket.assigns
+    %{current_team: team, team_admin?: team_admin?} = socket.assigns
     if !Team.safety_reports?(team), do: raise(Web.Status.NotFound)
-    report = params["id"] && find!(team, member, team_admin?, params["id"])
-    if !report and !member, do: raise(Web.Status.NotFound)
+    writer = writer(socket.assigns)
+    report = params["id"] && find!(team, writer, team_admin?, params["id"])
+    if !report and !writer, do: raise(Web.Status.NotFound)
 
     choices = SaveSafetyReport.choices(team, report)
 
     socket
+    |> assign(writer: writer)
     |> assign_report(report, choices)
     |> allow_upload(:files,
       accept: ~w(image/* application/pdf),
@@ -39,6 +41,9 @@ defmodule Web.SafetyReportFormLive do
     |> assign_form(start_params(report, params["activity"], choices, team), nil)
     |> then(&{:ok, &1})
   end
+
+  defp writer(%{current_team: team, current_member: member, team_admin?: admin?} = assigns),
+    do: SaveSafetyReport.writer(team, member, admin?, assigns.current_user)
 
   defp assign_report(socket, report, choices) do
     assign(socket,
@@ -275,7 +280,7 @@ defmodule Web.SafetyReportFormLive do
       report: report,
       choices: choices,
       current_team: team,
-      current_member: member,
+      writer: member,
       current_user: user,
       removed: removed
     } = socket.assigns

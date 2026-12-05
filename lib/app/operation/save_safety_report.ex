@@ -60,6 +60,18 @@ defmodule App.Operation.SaveSafetyReport do
   end
 
   @doc """
+  Who writes reports on the page: the member logged in, or a team admin's own member, by
+  email, so a team admin writes them with member logins off (#841 pick 11). Nil for
+  anyone else.
+  """
+  def writer(%Team{}, %Member{} = member, _team_admin?, _user), do: member
+
+  def writer(%Team{} = team, nil, true = _team_admin?, %User{} = user),
+    do: Member.find_by_email(team, user.email, DateTime.utc_now())
+
+  def writer(%Team{}, nil, _team_admin?, _user), do: nil
+
+  @doc """
   A member writes a report. `files` are `%{bytes:, file_name:}` from the upload. `{:ok,
   report}`, or `{:error, changeset}` with a file's problem on `:files`.
   """

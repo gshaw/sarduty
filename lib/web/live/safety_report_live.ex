@@ -34,6 +34,7 @@ defmodule Web.SafetyReportLive do
 
   defp load(socket, id) do
     %{current_team: team, current_member: member, team_admin?: team_admin?} = socket.assigns
+    writer = SaveSafetyReport.writer(team, member, team_admin?, socket.assigns.current_user)
 
     report =
       cond do
@@ -50,7 +51,8 @@ defmodule Web.SafetyReportLive do
       page_title: title,
       title: title,
       report: report,
-      own_report?: SafetyReport.own?(report, member),
+      writer: writer,
+      own_report?: SafetyReport.own?(report, writer),
       steps_left: SafetyReport.steps_left(report),
       category: SafetyReport.category(report, titles),
       severity: SafetyReport.severity(report, titles),
@@ -302,10 +304,8 @@ defmodule Web.SafetyReportLive do
     do: {:noreply, assign(socket, :own, params["own"] == "true")}
 
   def handle_event("accept", params, socket) do
-    %{current_team: team, current_user: user, current_member: member, report: report} =
-      socket.assigns
-
-    opts = [member: member, own: params["own"] == "true"]
+    %{current_team: team, current_user: user, writer: writer, report: report} = socket.assigns
+    opts = [member: writer, own: params["own"] == "true"]
     result = SendSafetyReport.accept(team, report, user, DateTime.utc_now(), opts)
     {:noreply, after_send(socket, result, "Accepted the safety report.")}
   end
@@ -336,13 +336,13 @@ defmodule Web.SafetyReportLive do
   end
 
   def handle_event("delete", _params, socket) do
-    %{current_team: team, current_member: member, team_admin?: team_admin?, report: report} =
+    %{current_team: team, writer: writer, team_admin?: team_admin?, report: report} =
       socket.assigns
 
     result =
-      if team_admin? and !SafetyReport.own?(report, member),
+      if team_admin? and !SafetyReport.own?(report, writer),
         do: SaveSafetyReport.delete(team, report),
-        else: SaveSafetyReport.delete_own(member, report)
+        else: SaveSafetyReport.delete_own(writer, report)
 
     case result do
       :ok ->

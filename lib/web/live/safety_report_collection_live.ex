@@ -19,12 +19,13 @@ defmodule Web.SafetyReportCollectionLive do
   def mount(_params, _session, socket) do
     %{current_team: team, current_member: member, team_admin?: team_admin?} = socket.assigns
     if !Team.safety_reports?(team), do: raise(Web.Status.NotFound)
+    writer = SaveSafetyReport.writer(team, member, team_admin?, socket.assigns.current_user)
 
     views =
       if(team_admin?, do: @team_views, else: []) ++
-        if member, do: [yours: "Yours"], else: []
+        if writer, do: [yours: "Yours"], else: []
 
-    {:ok, assign(socket, page_title: "Safety reports", views: views)}
+    {:ok, assign(socket, page_title: "Safety reports", views: views, writer: writer)}
   end
 
   # A team admin opens on Waiting, a member on Yours.
@@ -41,7 +42,7 @@ defmodule Web.SafetyReportCollectionLive do
   end
 
   defp load(socket) do
-    %{current_team: team, current_member: member, view: view} = socket.assigns
+    %{current_team: team, writer: member, view: view} = socket.assigns
 
     reports =
       if view == :yours,
@@ -81,7 +82,7 @@ defmodule Web.SafetyReportCollectionLive do
     ~H"""
     <.heading_row>
       <h1 class="title">Safety reports</h1>
-      <:action :if={@current_member}>
+      <:action :if={@writer}>
         <.button
           id="safety-report-write"
           variant={:success}
@@ -136,7 +137,7 @@ defmodule Web.SafetyReportCollectionLive do
           team={@current_team}
           standing={@standings[report.member.id]}
           id={"safety-report-#{report.id}-member"}
-          you={SafetyReport.own?(report, @current_member)}
+          you={SafetyReport.own?(report, @writer)}
         />
         <span :if={!report.member} class="hint">Written in {@service}</span>
       </:col>
@@ -233,7 +234,7 @@ defmodule Web.SafetyReportCollectionLive do
       "Write a report when someone is hurt or ill, something is lost or damaged, or something nearly goes wrong."
 
   def handle_event("delete", %{"id" => id}, socket) do
-    member = socket.assigns.current_member
+    member = socket.assigns.writer
     report = SafetyReport.find_for_member!(member, id)
 
     socket =
