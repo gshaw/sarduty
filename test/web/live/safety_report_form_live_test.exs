@@ -40,7 +40,15 @@ defmodule Web.SafetyReportFormLiveTest do
 
   test "a member writes a report from an activity, with a photo or PDF", ctx do
     started = DateTime.utc_now() |> DateTime.add(-2, :day) |> DateTime.truncate(:second)
-    activity = activity_fixture(ctx.team, %{title: "Missing hiker", started_at: started})
+
+    activity =
+      activity_fixture(ctx.team, %{
+        title: "Missing hiker",
+        started_at: started,
+        address: "Ridge trail, Mount Seymour",
+        coordinate: "49.36520,-123.03710"
+      })
+
     old = activity_fixture(ctx.team, %{started_at: DateTime.add(started, -90, :day)})
 
     {:ok, lv, _html} =
@@ -49,6 +57,8 @@ defmodule Web.SafetyReportFormLiveTest do
     assert has_element?(lv, "h1", "Write a safety report")
     assert has_element?(lv, "#report_activity_id-select option[value='#{activity.id}'][selected]")
     refute has_element?(lv, "#report_activity_id-select option[value='#{old.id}']")
+    assert has_element?(lv, "input[name='report[address]'][value='Ridge trail, Mount Seymour']")
+    assert has_element?(lv, "input[name='report[coordinate]'][value='49.36520,-123.03710']")
 
     assert lv |> form("#safety-report-form", report: %{description: ""}) |> render_submit() =~
              "Enter what happened"

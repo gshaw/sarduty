@@ -73,7 +73,9 @@ defmodule Web.SafetyReportFormLive do
       %Activity{} = activity ->
         %{
           "activity_id" => to_string(activity.id),
-          "starts_at_local" => local(activity.started_at, team.timezone)
+          "starts_at_local" => local(activity.started_at, team.timezone),
+          "address" => activity.address,
+          "coordinate" => activity.coordinate
         }
 
       nil ->
