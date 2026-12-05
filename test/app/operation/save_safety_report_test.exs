@@ -94,6 +94,16 @@ defmodule App.Operation.SaveSafetyReportTest do
     assert [%{to: [{"Sam Lee", "sam@example.com"}]}] = emails()
   end
 
+  test "a report missing what happened, with a PDF, returns its errors and sends nothing", c do
+    files = [%{bytes: "%PDF-1.7 slope", file_name: "slope.pdf"}]
+    params = %{"d4h_category_id" => to_string(c.category.d4h_category_id)}
+
+    assert {:error, %Ecto.Changeset{valid?: false}} =
+             SaveSafetyReport.write(c.writer, params, files, SaveSafetyReport.choices(c.team))
+
+    assert emails() == []
+  end
+
   test "email_to/2 leaves out anyone with the writer's email" do
     writer = %Member{id: 1, email: "Cameron@example.com "}
     twin = %Member{id: 2, email: "cameron@example.com"}

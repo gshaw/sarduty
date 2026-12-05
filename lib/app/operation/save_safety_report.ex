@@ -330,7 +330,7 @@ defmodule App.Operation.SaveSafetyReport do
       with {:ok, stored} <- put_files(report, prepared),
            do: write_stored(changeset, report, stored, write)
     else
-      write.(changeset)
+      write.(changeset, [])
     end
   end
 
