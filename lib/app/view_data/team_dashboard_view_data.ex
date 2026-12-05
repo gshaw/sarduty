@@ -19,6 +19,7 @@ defmodule App.ViewData.TeamDashboardViewData do
   alias App.Model.Member
   alias App.Model.MemberQualificationAward
   alias App.Model.NoShow
+  alias App.Model.SafetyReport
   alias App.Model.Standing
   alias App.Model.Tag
   alias App.Model.TaxCreditLetter
@@ -119,6 +120,11 @@ defmodule App.ViewData.TeamDashboardViewData do
       certificate_count:
         if(Team.certificates?(team),
           do: Certificate.count_to_accept(team, member, now),
+          else: 0
+        ),
+      safety_report_count:
+        if(Team.safety_reports?(team),
+          do: SafetyReport.count_to_accept(team, member, now),
           else: 0
         ),
       chores_to_send: chores_to_send(team),

@@ -103,6 +103,7 @@ defmodule App.ViewData.TeamAttentionTest do
           group_change_count: 1,
           chore_count: 1,
           certificate_count: 1,
+          safety_report_count: 1,
           chores_to_send: 1,
           attendance_to_send: [%{id: 1, title: "Training"}],
           no_shows: [%{id: 2, title: "Rope", count: 1}],
@@ -126,7 +127,7 @@ defmodule App.ViewData.TeamAttentionTest do
 
       assert cannot_snooze |> keys() |> Enum.sort() ==
                Enum.sort(~w(refresh retiring_access group_changes chores certificates
-                            chores_to_send attendance_to_send no_shows untagged_last_year
+                            safety_reports chores_to_send attendance_to_send no_shows untagged_last_year
                             two_hours_tags_last_year letters letter_settings
                             long_abbreviated_name team_contacts)a)
 
@@ -171,6 +172,13 @@ defmodule App.ViewData.TeamAttentionTest do
   test "waiting chores ask a team admin to accept them" do
     assert [item] = items(%{chore_count: 3}, @october)
     assert %{key: :chores, level: :info, title: "3 chores to accept"} = item
+  end
+
+  test "waiting safety reports are a warning for a team admin to accept" do
+    assert [item] = items(%{safety_report_count: 2}, @october)
+
+    assert %{key: :safety_reports, level: :warning, title: "2 safety reports to accept"} =
+             item
   end
 
   test "waiting certificates ask a team admin to accept them" do

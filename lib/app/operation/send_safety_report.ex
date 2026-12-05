@@ -1,0 +1,378 @@
+defmodule App.Operation.SendSafetyReport do
+  @moduledoc """
+  A team admin accepts a safety report into D4H, or changes one D4H has (#841). Each is
+  one change set, source `safety_reports`, applied at once:
+
+  - **Accept** a member's report: write it, attach each photo or PDF, and approve it.
+    Then SAR Duty keeps D4H's id, says who accepted it and when, and deletes its copy of
+    the files. A report written in D4H and not approved yet is only approved.
+  - **Change** one D4H has: D4H refuses a change to an approved report (live test 6), so
+    an accepted one is unapproved, changed, and approved again. A waiting one D4H has is
+    only changed. The copy takes the change once D4H has it.
+
+  A step that doesn't go stops the steps after it (ApplyChangeSet). The report says so,
+  and Send again applies the same set: only the steps left go. Another team admin should
+  accept a team admin's own report, but they may when they say so, `own: true` (#697).
+  """
+
+  alias App.Accounts.User
+  alias App.Adapter.D4H
+  alias App.Model.ChangeSet
+  alias App.Model.ChangeSetRow
+  alias App.Model.SafetyReport
+  alias App.Model.SafetyReportFile
+  alias App.Model.Team
+  alias App.Operation.ApplyChangeSet
+  alias App.Operation.SaveSafetyReport
+  alias App.Repo
+
+  @doc """
+  Accepts a waiting report. `{:ok, report}` once it is approved in D4H. Otherwise
+  `{:error, :decided}`, `{:error, :own}` for the `member:`'s own without `own: true`, or
+  `{:error, text}` saying what didn't go.
+  """
+  def accept(%Team{} = team, %SafetyReport{team_id: team_id} = report, user, now, opts)
+      when team_id == team.id and is_struct(user, User) do
+    if SafetyReport.own?(report, Keyword.fetch!(opts, :member)) and opts[:own] != true,
+      do: {:error, :own},
+      else: SaveSafetyReport.locked(report, fn -> accept_now(team, report, user, now) end)
+  end
+
+  defp accept_now(team, report, user, now) do
+    with {:ok, current} <- current(team, report, &(&1.status == :waiting)) do
+      set = SafetyReport.steps_left(current) != [] && current.change_set
+      set = set || propose(team, current, accept_rows(current), user)
+      send_set(team, current, set, user, now)
+    end
+  end
+
+  @doc """
+  Changes a report D4H has with the form's `params`: an accepted one, or a waiting one
+  written in D4H. `{:ok, report}`, `{:error, changeset}` for the form, `{:error,
+  :decided}`, or `{:error, text}`.
+  """
+  def change(%Team{} = team, %SafetyReport{team_id: team_id} = report, params, user, now, choices)
+      when team_id == team.id and is_struct(user, User) do
+    SaveSafetyReport.locked(report, fn ->
+      with {:ok, current} <- current(team, report, &SafetyReport.in_d4h?/1),
+           changeset =
+             current
+             |> SafetyReport.changeset(params, choices)
+             |> keep_in_d4h(current, D4H.service_name(team)),
+           {:ok, changed} <- Ecto.Changeset.apply_action(changeset, :update) do
+        send_change(team, current, Repo.preload(changed, :activity, force: true), user, now)
+      end
+    end)
+  end
+
+  # A null location or activity on a D4H report is untried (D4H.safety_report_json/1), so
+  # neither is taken off there: the change would go and D4H would keep the old one.
+  defp keep_in_d4h(changeset, current, service) do
+    changeset
+    |> refuse_clear(
+      current.activity_id,
+      :activity_id,
+      :activity_id,
+      "#{service} can't take the activity off a report."
+    )
+    |> refuse_clear(
+      current.coordinate,
+      :coordinate,
+      :address,
+      "#{service} can't take the place off a report."
+    )
+  end
+
+  defp refuse_clear(changeset, nil, _field, _error_field, _text), do: changeset
+
+  defp refuse_clear(changeset, _old, field, error_field, text) do
+    if Ecto.Changeset.get_field(changeset, field),
+      do: changeset,
+      else: Ecto.Changeset.add_error(changeset, error_field, text)
+  end
+
+  defp send_change(team, current, changed, user, now) do
+    case change_rows(current, changed) do
+      [] -> {:ok, current}
+      rows -> send_set(team, current, propose(team, current, rows, user), user, now)
+    end
+  end
+
+  @doc """
+  Sends the steps left from the report's last set. `{:ok, report}`, `{:error, :decided}`
+  when none are left, or `{:error, text}`. `without:` lists the ids of files the store
+  lost that the team admin agreed to go on without.
+  """
+  def send_again(%Team{} = team, %SafetyReport{team_id: team_id} = report, user, now, opts \\ [])
+      when team_id == team.id and is_struct(user, User) do
+    SaveSafetyReport.locked(report, fn ->
+      with {:ok, current} <- current(team, report, &(SafetyReport.steps_left(&1) != [])) do
+        send_set(team, current, current.change_set, user, now, opts[:without])
+      end
+    end)
+  end
+
+  defp current(team, report, allowed?) do
+    case Repo.get_by(SafetyReport, id: report.id, team_id: team.id) do
+      %SafetyReport{} = current ->
+        current = Repo.preload(current, [:activity, :files, change_set: :rows])
+        if allowed?.(current), do: {:ok, current}, else: {:error, :decided}
+
+      nil ->
+        {:error, :decided}
+    end
+  end
+
+  defp propose(team, current, rows, user) do
+    if current.change_set, do: ChangeSet.discard!(current.change_set, DateTime.utc_now())
+
+    set =
+      ChangeSet.propose!(
+        %ChangeSet{team_id: team.id, source: :safety_reports, proposed_by_user_id: user.id},
+        rows
+      )
+
+    current |> Ecto.Changeset.change(change_set_id: set.id) |> Repo.update!()
+    set
+  end
+
+  @doc """
+  Pure. Accept's rows: for a report D4H doesn't have, write it, attach each file, and
+  approve it, the last two on the report the first writes. For one D4H has, approve it,
+  after any file it doesn't have yet.
+  """
+  def accept_rows(%SafetyReport{} = report) do
+    id = report.d4h_safety_report_id
+
+    create =
+      if SafetyReport.in_d4h?(report),
+        do: [],
+        else: [
+          %ChangeSetRow{action: :create_safety_report, old_value: %{}, new_value: values(report)}
+        ]
+
+    attach = for file <- report.files, is_nil(file.d4h_document_id), do: attach_row(file, id)
+    Enum.concat([create, attach, [approve_row(:approve_safety_report, id)]])
+  end
+
+  @doc """
+  Pure. Change's rows, from the report as it is and `changed`, the form's: only what
+  changed, with an accepted report unapproved first and approved again after.
+  """
+  def change_rows(%SafetyReport{} = report, %SafetyReport{} = changed) do
+    id = report.d4h_safety_report_id
+    old = values(report)
+    new = changed_values(old, values(changed))
+
+    update = %ChangeSetRow{
+      action: :update_safety_report,
+      d4h_record_id: id,
+      old_value: Map.take(old, Map.keys(new)),
+      new_value: new
+    }
+
+    case {new, report.status} do
+      {empty, _status} when empty == %{} ->
+        []
+
+      {_new, :accepted} ->
+        [
+          approve_row(:unapprove_safety_report, id),
+          update,
+          approve_row(:approve_safety_report, id)
+        ]
+
+      {_new, _waiting} ->
+        [update]
+    end
+  end
+
+  @target ["target_kind", "d4h_activity_id"]
+
+  # D4H takes the activity's type and id together.
+  defp changed_values(old, new) do
+    changed = for {key, value} <- new, old[key] != value, into: %{}, do: {key, value}
+
+    if Enum.any?(@target, &Map.has_key?(changed, &1)),
+      do: Map.merge(changed, Map.take(new, @target)),
+      else: changed
+  end
+
+  defp attach_row(%SafetyReportFile{} = file, id) do
+    %ChangeSetRow{
+      action: :attach_safety_report_document,
+      d4h_record_id: id,
+      old_value: %{},
+      new_value:
+        in_set(
+          %{"file_id" => file.id, "file_name" => file.file_name, "d4h_safety_report_id" => id},
+          id
+        )
+    }
+  end
+
+  defp approve_row(action, id) do
+    %ChangeSetRow{
+      action: action,
+      d4h_record_id: id,
+      old_value: %{},
+      new_value: in_set(%{"approved" => action == :approve_safety_report}, id)
+    }
+  end
+
+  defp in_set(value, nil), do: Map.put(value, "created_in_set", true)
+  defp in_set(value, _id), do: value
+
+  @doc """
+  Pure. What D4H gets for a report, as D4H's create takes it, with the
+  report's own activity id beside D4H's, for the copy. `activity` must be loaded.
+  """
+  def values(%SafetyReport{} = report) do
+    activity = report.activity && report.activity_id && report.activity
+
+    %{
+      "d4h_category_id" => report.d4h_category_id,
+      "d4h_severity_id" => report.d4h_severity_id,
+      "starts_at" => ApplyChangeSet.iso(report.starts_at),
+      "description" => report.description,
+      "cause" => report.cause,
+      "measures" => report.measures,
+      "place" => report.address,
+      "location" => report.coordinate,
+      "activity_id" => activity && activity.id,
+      "target_kind" => activity && activity.activity_kind,
+      "d4h_activity_id" => activity && activity.d4h_activity_id
+    }
+  end
+
+  defp send_set(team, current, set, user, now, without \\ []) do
+    SaveSafetyReport.team_locked(team, fn ->
+      apply_set(team, current, set, user, now, without)
+    end)
+  end
+
+  defp apply_set(team, current, set, user, now, without) do
+    opts = [documents: documents(current, set), without: without]
+
+    case ApplyChangeSet.call(team, set, user, now, opts) do
+      {:ok, _rows} ->
+        rows = set |> Repo.preload(:rows, force: true) |> Map.fetch!(:rows)
+        finish(current, rows, user, now)
+
+      {:error, :no_team_key} ->
+        {:error, "Save your team's access key in team settings first."}
+
+      {:error, error} ->
+        {:error, D4H.error_text(team, error)}
+    end
+  end
+
+  defp documents(current, set) do
+    set = Repo.preload(set, :rows, force: true)
+
+    wanted =
+      for %ChangeSetRow{action: :attach_safety_report_document, status: status} = row <- set.rows,
+          status != :applied,
+          do: row.new_value["file_id"]
+
+    for file <- current.files, file.id in wanted, into: %{} do
+      case SaveSafetyReport.bytes(current, file) do
+        {:ok, bytes} ->
+          {file.id, %{bytes: bytes, filename: file.file_name, content_type: file.content_type}}
+
+        {:error, :not_found} ->
+          {file.id, :gone}
+
+        {:error, _reason} ->
+          {file.id, nil}
+      end
+    end
+  end
+
+  @doc """
+  Pure. How the set went, from all its rows: `:done`, or `{:stopped, error}` with the
+  first step that didn't go.
+  """
+  def outcome(rows) do
+    case Enum.find(rows, &(&1.status in [:failed, :skipped, :proposed])) do
+      nil -> :done
+      row -> {:stopped, row.error || "It was not sent."}
+    end
+  end
+
+  defp finish(current, rows, user, now) do
+    current = keep_progress(current, rows)
+
+    case outcome(rows) do
+      :done -> {:ok, done(current, rows, user, now)}
+      {:stopped, error} -> {:error, error}
+    end
+  end
+
+  # What D4H took, kept even when a later step didn't go: the report's id, each file's
+  # document, and the change.
+  defp keep_progress(current, rows) do
+    applied = Enum.filter(rows, &(&1.status == :applied))
+    Enum.each(applied, &keep_document(current.files, &1))
+    changes = Enum.flat_map(applied, &kept_fields/1)
+
+    if changes == [],
+      do: current,
+      else: current |> Ecto.Changeset.change(changes) |> Repo.update!()
+  end
+
+  defp keep_document(files, %ChangeSetRow{action: :attach_safety_report_document} = row) do
+    case Enum.find(files, &(&1.id == row.new_value["file_id"])) do
+      nil -> :gone
+      file -> file |> Ecto.Changeset.change(d4h_document_id: row.d4h_record_id) |> Repo.update!()
+    end
+  end
+
+  defp keep_document(_files, _row), do: :ok
+
+  defp kept_fields(%ChangeSetRow{action: :create_safety_report, d4h_record_id: id}),
+    do: [d4h_safety_report_id: id]
+
+  defp kept_fields(%ChangeSetRow{action: :update_safety_report, new_value: new_value}),
+    do: copy_fields(new_value)
+
+  defp kept_fields(_row), do: []
+
+  defp copy_fields(new_value) do
+    Enum.flat_map(new_value, fn
+      {"d4h_category_id", id} -> [d4h_category_id: id]
+      {"d4h_severity_id", id} -> [d4h_severity_id: id]
+      {"starts_at", at} -> [starts_at: time(at)]
+      {"description", text} -> [description: text]
+      {"cause", text} -> [cause: text]
+      {"measures", text} -> [measures: text]
+      {"place", place} -> [address: place]
+      {"location", location} -> [coordinate: location]
+      {"activity_id", id} -> [activity_id: id]
+      _other -> []
+    end)
+  end
+
+  # Approved: accepted, with who accepted it and when the first time, and its files gone.
+  defp done(current, rows, user, now) do
+    if Enum.any?(rows, &(&1.action == :approve_safety_report)) do
+      decided =
+        if current.status == :accepted,
+          do: [],
+          else: [status: :accepted, decided_by_user_id: user.id, decided_at: now]
+
+      accepted = current |> Ecto.Changeset.change(decided) |> Repo.update!()
+      SaveSafetyReport.delete_all_files(accepted)
+      accepted
+    else
+      current
+    end
+  end
+
+  defp time(nil), do: nil
+
+  defp time(iso) do
+    {:ok, datetime, 0} = DateTime.from_iso8601(iso)
+    DateTime.truncate(datetime, :second)
+  end
+end

@@ -78,6 +78,12 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/chores",
     "/teams/:subdomain/chores/:id/edit",
     "/teams/:subdomain/chores/new",
+    # Safety reports (#841): a member writes one and opens only their own.
+    "/teams/:subdomain/safety-reports",
+    "/teams/:subdomain/safety-reports/:id",
+    "/teams/:subdomain/safety-reports/:id/edit",
+    "/teams/:subdomain/safety-reports/:id/files/:file_id",
+    "/teams/:subdomain/safety-reports/new",
     "/teams/:subdomain/take-attendance",
     "/teams/:subdomain/whiteboard",
     "/teams/:subdomain/help",
@@ -122,6 +128,8 @@ defmodule Web.RouterTest do
     do: action in [:image, :original_image]
 
   defp member_route?(%{plug: Web.CertificateController, plug_opts: action}), do: action == :file
+
+  defp member_route?(%{plug: Web.SafetyReportController, plug_opts: action}), do: action == :file
 
   defp member_route?(%{plug: plug}),
     do: plug in [Web.MeController, Web.ActivityCalendarController]

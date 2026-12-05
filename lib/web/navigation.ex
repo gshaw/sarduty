@@ -69,12 +69,7 @@ defmodule Web.Navigation do
           team_admin_sections(team)
 
         member? ->
-          [
-            dashboard_links(team),
-            [activities_link(team), take_attendance_link(team)],
-            member_links(team),
-            chore_links(team)
-          ]
+          member_sections(team)
 
         true ->
           []
@@ -124,6 +119,15 @@ defmodule Web.Navigation do
 
   def sections(_area, _path, _opts), do: []
 
+  defp member_sections(team) do
+    [
+      dashboard_links(team),
+      [activities_link(team), take_attendance_link(team)],
+      member_links(team),
+      chore_links(team) ++ safety_report_links(team)
+    ]
+  end
+
   defp team_admin_sections(team) do
     [
       dashboard_links(team),
@@ -172,8 +176,8 @@ defmodule Web.Navigation do
       else: []
   end
 
-  # Safety reports follow Chores (#841), and are for team admins only: reports hold
-  # injuries and illness.
+  # Safety reports follow Chores (#841), one page for everyone: a member writes reports
+  # there and sees only their own, since reports hold injuries and illness.
   defp safety_report_links(team) do
     if Team.safety_reports?(team),
       do: [link("safety-reports", "Safety reports", ~p"/teams/#{team}/safety-reports")],

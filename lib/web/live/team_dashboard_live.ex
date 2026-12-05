@@ -15,11 +15,13 @@ defmodule Web.TeamDashboardLive do
   alias App.Model.Chore
   alias App.Model.Member
   alias App.Model.MemberCard
+  alias App.Model.SafetyReport
   alias App.Model.SignRequest
   alias App.Model.Team
   alias App.Model.Trip
   alias App.Model.WhiteboardNote
   alias App.Operation.AskToSign
+  alias App.Operation.SaveSafetyReport
   alias App.Operation.SnoozeAttentionItem
   alias App.ViewData.ActivityTravel
   alias App.ViewData.MemberRecords
@@ -79,7 +81,7 @@ defmodule Web.TeamDashboardLive do
       view_data:
         TeamDashboardViewData.build(team, now,
           attention?: socket.assigns.team_admin?,
-          member: socket.assigns.current_member
+          member: writer(socket.assigns, team)
         )
     )
     |> assign(has_logo: Team.logo_file(team.subdomain) != nil)
@@ -88,6 +90,16 @@ defmodule Web.TeamDashboardLive do
     |> assign_replies()
     |> assign_member(now)
   end
+
+  # A team admin who doesn't log in as a member writes as their member by email.
+  defp writer(assigns, team),
+    do:
+      SaveSafetyReport.writer(
+        team,
+        assigns.current_member,
+        assigns.team_admin?,
+        assigns.current_user
+      )
 
   defp assign_notes(socket, team, now) do
     notes = if Team.whiteboard?(team), do: WhiteboardNote.live(team, now), else: []
@@ -108,8 +120,8 @@ defmodule Web.TeamDashboardLive do
   end
 
   # What a member has to do, from Your membership's records. A team admin who doesn't
-  # log in as a member still gets the forms they're asked to sign (#993), as their own
-  # member by email.
+  # log in as a member still gets the forms they're asked to sign (#993) and their own
+  # declined safety reports, as their own member by email.
   defp assign_member(%{assigns: %{current_member: nil, team_admin?: true}} = socket, now) do
     %{current_team: team, current_user: user} = socket.assigns
 
@@ -118,7 +130,12 @@ defmodule Web.TeamDashboardLive do
         assign(socket, to_do: [])
 
       member ->
-        assign(socket, to_do: MemberToDo.items(nil, false, [], sign: sign(member, team, now)))
+        items = [
+          safety_reports: declined_safety_reports(team, member),
+          sign: sign(member, team, now)
+        ]
+
+        assign(socket, to_do: MemberToDo.items(nil, false, [], items))
     end
   end
 
@@ -131,26 +148,32 @@ defmodule Web.TeamDashboardLive do
     in_wallet? = card != nil and MemberCard.in_wallet?(card)
     qualifications = MemberRecords.qualifications(member, now)
 
-    chores =
-      if Team.chores?(member.team),
-        do: Chore.get_all_for_member(member, status: :declined),
-        else: []
-
-    certificates =
-      if Team.certificates?(member.team),
-        do: Certificate.get_open_for_member(member),
-        else: []
-
     assign(socket,
       to_do:
         MemberToDo.items(
           card,
           in_wallet?,
           qualifications,
-          [chores: chores, certificates: certificates, sign: sign(member, member.team, now)] ++
-            travel(member, now)
+          waiting_on_member(member) ++
+            [sign: sign(member, member.team, now)] ++ travel(member, now)
         )
     )
+  end
+
+  defp waiting_on_member(member) do
+    team = member.team
+
+    [
+      chores:
+        if(Team.chores?(team), do: Chore.get_all_for_member(member, status: :declined), else: []),
+      certificates:
+        if(Team.certificates?(team), do: Certificate.get_open_for_member(member), else: []),
+      safety_reports: declined_safety_reports(team, member)
+    ]
+  end
+
+  defp declined_safety_reports(team, member) do
+    if Team.safety_reports?(team), do: SafetyReport.get_declined_for_member(member), else: []
   end
 
   # The forms a team admin asked the member to sign that still ask them (#993).
@@ -613,6 +636,7 @@ defmodule Web.TeamDashboardLive do
   defp attention_path(team, %{key: :group_changes}), do: ~p"/teams/#{team}/groups"
 
   defp attention_path(team, %{key: :certificates}), do: ~p"/teams/#{team}/certificates"
+  defp attention_path(team, %{key: :safety_reports}), do: ~p"/teams/#{team}/safety-reports"
 
   defp attention_path(team, %{key: key}) when key in [:chores, :chores_to_send],
     do: ~p"/teams/#{team}/chores"
@@ -756,6 +780,25 @@ defmodule Web.TeamDashboardLive do
         many: "%d of your certificates were declined"
       )}</.a>
       <span class="hint block">{declined_certificate_hint(@item.certificates)}</span>
+    </li>
+    """
+  end
+
+  defp to_do_item(%{item: %{key: :declined_safety_reports}} = assigns) do
+    ~H"""
+    <li id="to-do-declined-safety-reports" class="py-3">
+      <.a
+        navigate={Web.SafetyReportCollectionLive.view_path(@team, :yours)}
+        class="font-semibold"
+      >{Format.count(length(@item.safety_reports),
+        one: "Your safety report was declined",
+        many: "%d of your safety reports were declined"
+      )}</.a>
+      <span class="hint block">
+        {if length(@item.safety_reports) == 1,
+          do: "Read why, then delete it.",
+          else: "Read why, then delete them."}
+      </span>
     </li>
     """
   end

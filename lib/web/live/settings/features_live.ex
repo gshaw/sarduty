@@ -250,7 +250,7 @@ defmodule Web.Settings.FeaturesLive do
           phx-click="set"
           phx-value-feature="safety_reports"
         >
-          Your {@service} safety reports, on their own page. Only team admins see them.
+          Members report injuries, illness, damage, and near misses. Team admins answer your organization's questions and accept each report into {@service}. Members write them while member logins are on.
           <.spinner :if={@reading_safety_reports?} id="safety-reports-reading" class="block">
             Reading safety reports from {@service}…
           </.spinner>

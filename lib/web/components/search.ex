@@ -26,6 +26,7 @@ defmodule Web.Components.Search do
     template: "Templates",
     chore: "Chores",
     certificate: "Certificates",
+    safety_report: "Safety reports",
     document: "Documents",
     page: "Pages",
     recent: "Recent"
@@ -325,6 +326,14 @@ defmodule Web.Components.Search do
     do:
       join([
         hit.member_name,
+        if(hit.status != :accepted, do: hit.status |> Atom.to_string() |> String.capitalize())
+      ])
+
+  defp line(:safety_report, hit),
+    do:
+      join([
+        hit.member_name,
+        hit.starts_at && Format.date_short(hit.starts_at, hit.timezone),
         if(hit.status != :accepted, do: hit.status |> Atom.to_string() |> String.capitalize())
       ])
 
