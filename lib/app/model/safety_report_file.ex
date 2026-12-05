@@ -22,10 +22,8 @@ defmodule App.Model.SafetyReportFile do
 
   @max 5
 
-  @doc "The most a report takes."
   def max, do: @max
 
-  @doc "Where its bytes are in the file store."
   def key(%SafetyReport{team_id: team_id, files_token: token}, %SafetyReportFile{file: file}),
     do: FileStore.key(:teams, team_id, :safety_report, token, file)
 
@@ -33,6 +31,5 @@ defmodule App.Model.SafetyReportFile do
   def new_file(content_type),
     do: "#{FileStore.new_token()}.#{if content_type == "application/pdf", do: "pdf", else: "jpg"}"
 
-  @doc "Whether it is a photo, which shows as an image, rather than a PDF."
   def photo?(%SafetyReportFile{content_type: type}), do: type != "application/pdf"
 end

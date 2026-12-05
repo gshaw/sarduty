@@ -45,7 +45,6 @@ defmodule App.Model.SafetyReport do
     # The file store's token for its photos and PDFs while it waits (docs/files.md).
     field :files_token, :string
     has_many :files, SafetyReportFile, preload_order: [asc: :id]
-    # The form's When, on the team's clock.
     field :starts_at_local, :naive_datetime, virtual: true
     timestamps(type: :utc_datetime_usec)
   end
@@ -142,7 +141,6 @@ defmodule App.Model.SafetyReport do
 
   defp trim(value), do: value
 
-  @doc "A team admin's decline, with a reason the member sees."
   def decline_changeset(%SafetyReport{} = report, reason, user, now) do
     report
     |> cast(%{decline_reason: reason}, [:decline_reason])

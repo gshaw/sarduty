@@ -144,7 +144,6 @@ defmodule Web.TeamDashboardLive do
     )
   end
 
-  # What a team admin sent back or the member still owes, on each feature the team has on.
   defp waiting_on_member(member) do
     team = member.team
 

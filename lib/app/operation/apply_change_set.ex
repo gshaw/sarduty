@@ -180,7 +180,6 @@ defmodule App.Operation.ApplyChangeSet do
   # for conflicts: the set read the event's attendance as it was planned, for ids.
   defp read_current(_d4h, %ChangeSet{source: :chores}), do: {:ok, :owned}
 
-  # A safety report's set writes the report its page showed (#841).
   defp read_current(_d4h, %ChangeSet{source: :safety_reports}), do: {:ok, :safety_report}
 
   # A certificate's set reads the member's awards now: D4H can't remove an award, so one

@@ -1,8 +1,6 @@
 defmodule App.Repo.Migrations.WriteSafetyReports do
   use Ecto.Migration
 
-  # Members write safety reports, and team admins accept or decline them (#841 step 2).
-  # A report's photos and PDFs wait in the file store, one row each here.
   def change do
     alter table(:safety_reports) do
       add :member_id, references(:members, on_delete: :nilify_all)

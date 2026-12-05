@@ -55,7 +55,6 @@ defmodule Web.SafetyReportFormLive do
     )
   end
 
-  # A member's own while it waits. A team admin's: any but a declined one.
   defp find!(team, _member, true = _team_admin?, id) do
     report = SafetyReport.find!(team, id)
     if report.status == :declined, do: raise(Web.Status.NotFound)
@@ -260,7 +259,6 @@ defmodule Web.SafetyReportFormLive do
       else: {:noreply, socket}
   end
 
-  # A place picked, or its pin removed (#610).
   def handle_info({PlaceBox, values}, socket) do
     params =
       Map.merge(socket.assigns.params, %{

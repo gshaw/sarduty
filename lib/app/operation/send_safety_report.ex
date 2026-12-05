@@ -203,7 +203,6 @@ defmodule App.Operation.SendSafetyReport do
     }
   end
 
-  # A row on the report its set writes first gets the report's id as that row applies.
   defp in_set(value, nil), do: Map.put(value, "created_in_set", true)
   defp in_set(value, _id), do: value
 
@@ -246,7 +245,6 @@ defmodule App.Operation.SendSafetyReport do
     end
   end
 
-  # Only the files the set still has to send are read from the store.
   defp documents(current, set) do
     set = Repo.preload(set, :rows, force: true)
 
@@ -318,7 +316,6 @@ defmodule App.Operation.SendSafetyReport do
 
   defp kept_fields(_row), do: []
 
-  # The copy's fields from what D4H took.
   defp copy_fields(new_value) do
     Enum.flat_map(new_value, fn
       {"d4h_category_id", id} -> [d4h_category_id: id]

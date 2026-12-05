@@ -191,7 +191,6 @@ defmodule App.Operation.SaveSafetyReport do
     delete_files(report, report.files)
   end
 
-  @doc "A file's bytes from the store: `{:ok, bytes}` or `{:error, reason}`."
   def bytes(%SafetyReport{} = report, %SafetyReportFile{} = file),
     do: report |> SafetyReportFile.key(file) |> FileStore.get()
 

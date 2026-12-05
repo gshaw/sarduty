@@ -30,7 +30,6 @@ defmodule Web.SafetyReportCollectionLive do
     {:ok, assign(socket, page_title: "Safety reports", views: views, writer: writer)}
   end
 
-  # A team admin opens on Waiting, a member on Yours.
   def handle_params(params, _uri, socket) do
     view = view!(socket.assigns.views, params["view"])
     {:noreply, socket |> assign(view: view) |> load()}
