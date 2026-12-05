@@ -25,9 +25,7 @@ defmodule App.FeatureReachTest do
       "lib/app/worker/send_notification_worker.ex" => "the morning email's certificates (#847)",
       "lib/web/controllers/me_controller.ex" => "a member downloads their own certificate",
       "lib/web/controllers/member_controller.ex" => "a team admin downloads a certificate",
-      "lib/web/controllers/style_guide_html/sample_data.ex" => "the style guide's sample file",
       "lib/web/live/me_live.ex" => "Your membership's certificates section",
-      "lib/web/live/member_qualifications_live.ex" => "a qualification's certificate file",
       "lib/web/live/team_dashboard_live.ex" => "the Dashboard's certificates tile"
     }
   }

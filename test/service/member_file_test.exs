@@ -1,9 +1,9 @@
-defmodule Service.CertificateFileTest do
+defmodule Service.MemberFileTest do
   use ExUnit.Case, async: true
 
   import App.DataFixtures, only: [png_fixture: 2]
 
-  alias Service.CertificateFile
+  alias Service.MemberFile
   alias Vix.Vips.MutableImage
 
   # cspell:ignore gchararray ftypheic -- libvips's string type, and a HEIC file's first bytes
@@ -32,14 +32,14 @@ defmodule Service.CertificateFileTest do
   end
 
   test "the type comes from the first bytes, not the name" do
-    assert CertificateFile.type("%PDF-1.7\n") == :pdf
-    assert 4 |> png_fixture(4) |> CertificateFile.type() == :image
-    assert CertificateFile.type(<<0, 0, 0, 24, "ftypheic", 0, 0>>) == :heic
-    assert CertificateFile.type("<html><script>") == :unknown
+    assert MemberFile.type("%PDF-1.7\n") == :pdf
+    assert 4 |> png_fixture(4) |> MemberFile.type() == :image
+    assert MemberFile.type(<<0, 0, 0, 24, "ftypheic", 0, 0>>) == :heic
+    assert MemberFile.type("<html><script>") == :unknown
   end
 
   test "a PDF is kept as it came" do
-    assert CertificateFile.prepare("%PDF-1.7 bytes", "first-aid.pdf") ==
+    assert MemberFile.prepare("%PDF-1.7 bytes", "first-aid.pdf") ==
              {:ok,
               %{
                 bytes: "%PDF-1.7 bytes",
@@ -49,7 +49,7 @@ defmodule Service.CertificateFileTest do
   end
 
   test "a photo becomes a JPEG up to 2000 px, without its metadata" do
-    assert {:ok, file} = 3000 |> jpeg_with_exif(1500) |> CertificateFile.prepare("IMG_2041.HEIC")
+    assert {:ok, file} = 3000 |> jpeg_with_exif(1500) |> MemberFile.prepare("IMG_2041.HEIC")
     assert %{content_type: "image/jpeg", file_name: "IMG_2041.jpg"} = file
 
     image = file.bytes |> Image.from_binary!()
@@ -59,7 +59,7 @@ defmodule Service.CertificateFileTest do
 
   test "a PNG is flattened to a JPEG" do
     assert {:ok, %{content_type: "image/jpeg", bytes: <<0xFF, 0xD8, _rest::binary>>}} =
-             40 |> png_fixture(30) |> CertificateFile.prepare("scan.png")
+             40 |> png_fixture(30) |> MemberFile.prepare("scan.png")
   end
 
   test "a photo turns a quarter left or right" do
@@ -71,8 +71,8 @@ defmodule Service.CertificateFileTest do
       |> Image.Draw.rect!(0, 0, 10, 10, color: :white)
       |> Image.write(:memory, suffix: ".jpg")
 
-    {:ok, right} = CertificateFile.rotate(jpeg, :right)
-    {:ok, left} = CertificateFile.rotate(jpeg, :left)
+    {:ok, right} = MemberFile.rotate(jpeg, :right)
+    {:ok, left} = MemberFile.rotate(jpeg, :left)
 
     assert white_corner(right) == {20, 40, :top_right}
     assert white_corner(left) == {20, 40, :bottom_left}
@@ -91,20 +91,20 @@ defmodule Service.CertificateFileTest do
   end
 
   test "anything else, or too big, is refused" do
-    assert {:error, "Select a photo or a PDF."} = CertificateFile.prepare("<svg/>", "x.pdf")
+    assert {:error, "Select a photo or a PDF."} = MemberFile.prepare("<svg/>", "x.pdf")
 
     assert {:error, "SAR Duty cannot read this photo. Send it as a JPEG."} =
-             CertificateFile.prepare(<<0, 0, 0, 24, "ftypheic", 0::size(64)>>, "IMG.HEIC")
+             MemberFile.prepare(<<0, 0, 0, 24, "ftypheic", 0::size(64)>>, "IMG.HEIC")
 
-    big = "%PDF-" <> :binary.copy("x", CertificateFile.max_bytes())
-    assert {:error, "Select a file under 10 MB."} = CertificateFile.prepare(big, "big.pdf")
+    big = "%PDF-" <> :binary.copy("x", MemberFile.max_bytes())
+    assert {:error, "Select a file under 10 MB."} = MemberFile.prepare(big, "big.pdf")
   end
 
   test "a photo claiming more pixels than any phone takes is refused before it is decoded" do
     bomb = png_claiming(40_000, 40_000)
     assert byte_size(bomb) < 1000
 
-    assert CertificateFile.prepare(bomb, "scan.png") ==
+    assert MemberFile.prepare(bomb, "scan.png") ==
              {:error, "SAR Duty cannot read a photo this large. Select a smaller photo or a PDF."}
   end
 end

@@ -148,7 +148,7 @@ defmodule Web.StyleGuideHTML.SampleData do
       |> Phoenix.LiveView.allow_upload(:certificate,
         accept: ~w(image/* application/pdf),
         max_entries: 1,
-        max_file_size: Service.CertificateFile.max_bytes()
+        max_file_size: Service.MemberFile.max_bytes()
       )
       |> then(& &1.assigns.uploads.certificate)
 
