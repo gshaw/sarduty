@@ -242,8 +242,6 @@ defmodule Web.SafetyReportLiveTest do
     refute has_element?(lv, "#safety-report-steps-left")
   end
 
-  # A file the store lost can't come back, so the accept pauses before approving until
-  # the team admin says to go on without it.
   test "a file the store lost pauses the accept until the admin goes on without it",
        %{conn: conn, team: team} do
     team = keyed(team)

@@ -285,8 +285,7 @@ defmodule App.Operation.ApplyChangeSet do
          opts
        ) do
     case opts[:documents][new_value["file_id"]] do
-      # The store lost it, so no send brings it back. The set waits until the team admin
-      # says to go on without it.
+      # The store lost it, so no send brings it back.
       :gone ->
         if new_value["file_id"] in List.wrap(opts[:without]),
           do: {:applied, nil},
