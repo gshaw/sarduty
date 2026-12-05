@@ -328,13 +328,30 @@ defmodule Web.SafetyReportLiveTest do
     %{team: team, member: member, user: user} = member_with_login_fixture()
     team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
     conn = log_in_user(build_conn(), user)
-    mine = waiting_fixture(team, member)
+
+    secret =
+      custom_field_fixture(team, %{
+        target: "safety_report",
+        title: "Form 7 sent",
+        restricted: true
+      })
+
+    open = custom_field_fixture(team, %{target: "safety_report", title: "Position"})
+
+    values = %{
+      to_string(secret.d4h_custom_field_id) => "Yes",
+      to_string(open.d4h_custom_field_id) => "Lead"
+    }
+
+    mine = waiting_fixture(team, member, %{custom_values: values})
     theirs = waiting_fixture(team, member_fixture(team))
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{mine.id}")
     refute has_element?(lv, "#safety-report-accept")
     refute has_element?(lv, "#safety-report-decline")
     assert has_element?(lv, "#safety-report-change")
+    assert has_element?(lv, "#safety-report-field-values", "Position")
+    refute has_element?(lv, "#safety-report-field-values", "Form 7 sent")
 
     {:ok, _lv, html} =
       lv |> element("#safety-report-delete") |> render_click() |> follow_redirect(conn)

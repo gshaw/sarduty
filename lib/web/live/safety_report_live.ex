@@ -54,7 +54,10 @@ defmodule Web.SafetyReportLive do
       steps_left: SafetyReport.steps_left(report),
       category: SafetyReport.category(report, titles),
       severity: SafetyReport.severity(report, titles),
-      field_rows: CustomField.rows(fields, report.custom_values, team.timezone, restricted: true)
+      field_rows:
+        CustomField.rows(fields, report.custom_values, team.timezone,
+          restricted: socket.assigns.team_admin?
+        )
     )
   end
 
