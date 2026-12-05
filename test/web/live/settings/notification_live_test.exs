@@ -99,7 +99,7 @@ defmodule Web.Settings.NotificationLiveTest do
       })
 
       assert has_element?(lv, "#notification-who", "Select only team admins in the list.")
-      assert TeamNotification.get_setting(team, :chores) == %{who: nil, pick_ids: []}
+      assert TeamNotification.get_setting(team, :chores) == %{who: :nobody, pick_ids: []}
     end
   end
 

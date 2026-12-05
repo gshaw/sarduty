@@ -851,4 +851,67 @@ defmodule Web.ActivityLiveTest do
       refute has_element?(lv, "nav.tabs a[href$='/fields']")
     end
   end
+
+  describe "safety reports (#1154)" do
+    setup do
+      %{team: team, member: member, user: user} = member_with_login_fixture()
+      team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
+      activity = activity_fixture(team, %{started_at: hours_from_now(-30)})
+      category = safety_report_category_fixture(team, %{title: "Near Miss"})
+
+      report =
+        safety_report_fixture(team, %{
+          status: :waiting,
+          d4h_safety_report_id: nil,
+          member_id: member.id,
+          activity_id: activity.id,
+          d4h_category_id: category.d4h_category_id,
+          starts_at: ~U[2026-10-30 23:20:00Z]
+        })
+
+      %{team: team, member: member, user: user, activity: activity, report: report}
+    end
+
+    test "a member gets Write a safety report, with the activity, and not its reports", c do
+      {:ok, lv, _html} =
+        build_conn()
+        |> log_in_user(c.user)
+        |> live(~p"/teams/#{c.team}/activities/#{c.activity.id}")
+
+      assert has_element?(
+               lv,
+               "#activity-write-safety-report[href='/teams/#{c.team.subdomain}/safety-reports/new?activity=#{c.activity.id}']",
+               "Write a safety report"
+             )
+
+      refute has_element?(lv, "#activity-safety-reports")
+    end
+
+    test "a team admin sees its reports, and nothing shows with the feature off", c do
+      admin = logged_in_manager_fixture(c.team)
+      conn = log_in_user(build_conn(), Repo.get_by!(App.Accounts.User, email: admin.email))
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{c.team}/activities/#{c.activity.id}")
+      assert has_element?(lv, "#activity-safety-report-#{c.report.id}", "Near Miss, Oct 30, 2026")
+      assert has_element?(lv, "#activity-safety-report-#{c.report.id}", "Waiting")
+      assert has_element?(lv, "#activity-write-safety-report")
+
+      c.team |> Ecto.Changeset.change(safety_reports_enabled: false) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{c.team}/activities/#{c.activity.id}")
+      refute has_element?(lv, "#activity-safety-reports")
+      refute has_element?(lv, "#activity-write-safety-report")
+    end
+
+    test "a coming activity has Write a safety report too, with When left empty", c do
+      coming = activity_fixture(c.team, %{started_at: hours_from_now(30)})
+      conn = log_in_user(build_conn(), c.user)
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{c.team}/activities/#{coming.id}")
+      assert has_element?(lv, "#activity-write-safety-report")
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{c.team}/safety-reports/new?activity=#{coming.id}")
+      assert has_element?(lv, "#report_activity_id-select option[value='#{coming.id}'][selected]")
+      refute has_element?(lv, "input[name='report[starts_at_local]'][value]")
+    end
+  end
 end

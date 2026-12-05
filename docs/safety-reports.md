@@ -48,8 +48,10 @@ field values. How fresh it is: [d4h-sync.md](d4h-sync.md#safety-reports).
 
 ## Writing one
 
-- A member writes one from Safety reports' Write a report, or with `?activity=` from an
-  activity. They pick an activity from the last 60 days, or none, when it happened,
+- A member writes one from Safety reports' Write a report, or from an activity's Write a
+  safety report, which opens it with `?activity=` and the activity filled in, once it
+  has started, however old. They pick an activity from the last 60 days, or none, when
+  it happened,
   where, the category and severity, and D4H's three texts. Only what happened is asked
   for besides the date, category, and severity. Nobody writes one anonymously.
 - The fields set to The person reporting are asked after the three texts, and a team
@@ -133,14 +135,21 @@ Features to copy them.
 
 Team admins see every report. A member sees only their own, under Yours, and a team
 admin viewing as a member sees only that member's. Reports hold injuries and illness,
-so nothing about a report reaches an activity's page, an organization's space, an
-email, Reports, MCP, or AI writing. Every report column that holds what someone wrote,
+so what a report says never reaches an organization's space, an email, Reports, MCP, or
+AI writing. Every report column that holds what someone wrote,
 where, or a field's answer is `redact: true`, and a list read that fails never puts
 D4H's answer in its error.
 
 - The Dashboard's Needs attention counts the reports to accept, and a member's For you
   to do lists their declined ones until they delete them.
 - Search finds a report by its texts, for team admins only ([search.md](search.md)).
+- An activity's page lists its reports, by category and day with their status, for
+  team admins only. Everyone who writes reports gets Write a safety report in its
+  Actions.
+- The team admins on Notifications' Safety reports row, every team admin until a team
+  picks fewer, get one email per report the moment a member sends it, never their own
+  ([notifications.md](notifications.md)). It says who, the category, severity, and
+  when, with a link, never what happened (`App.Mailer.SafetyReportMailer`).
 
 ## The pages
 
@@ -160,4 +169,4 @@ D4H's answer in its error.
 2. Members write reports, and team admins accept or decline them into D4H, with photos.
    Built.
 3. Team settings' Safety reports tab: who answers each field. Built.
-4. The activity page's reports, and the email to team admins.
+4. The activity page's reports, and the email to team admins. Built.
