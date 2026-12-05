@@ -243,13 +243,14 @@ defmodule App.Model.SafetyReport do
   end
 
   @doc """
-  How many of the team's waiting reports ask for `member`, a team admin: all but their
-  own, which another team admin should accept (#697). With no other team admin, their own
+  How many members' waiting reports ask for `member`, a team admin: all but their own,
+  which another team admin should accept (#697). With no other team admin, their own
   count too. A nil member, a SAR Duty admin who isn't on the team, has none of their own.
+  One written in D4H waits on D4H's own approval, not a member, so it isn't counted.
   """
   def count_to_accept(%Team{} = team, member, now) do
     SafetyReport
-    |> where([r], r.team_id == ^team.id and r.status == :waiting)
+    |> where([r], r.team_id == ^team.id and r.status == :waiting and not is_nil(r.member_id))
     |> without_own(member, Member.other_managers?(team, member, now))
     |> Repo.aggregate(:count)
   end
@@ -277,6 +278,7 @@ defmodule App.Model.SafetyReport do
   The steps its last change set has left, after a send that didn't finish: `[]` when
   there are none. A report D4H never took has none: accepting it again sends it as it is
   now.
+  One written in D4H waits on D4H's own approval, not a member, so it isn't counted.
   """
   def steps_left(%SafetyReport{
         d4h_safety_report_id: id,

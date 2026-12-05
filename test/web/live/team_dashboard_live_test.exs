@@ -214,7 +214,16 @@ defmodule Web.TeamDashboardLiveTest do
   test "waiting safety reports need attention (#841)", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
-    safety_report_fixture(team, %{status: :waiting, d4h_safety_report_id: nil})
+    member = member_fixture(team)
+
+    safety_report_fixture(team, %{
+      status: :waiting,
+      d4h_safety_report_id: nil,
+      member_id: member.id
+    })
+
+    # One written in D4H waits on D4H's own approval, not a member.
+    safety_report_fixture(team, %{status: :waiting})
 
     {:ok, lv, _html} = open(conn, user, team)
     assert has_element?(lv, "#attention-safety_reports", "1 safety report to accept")
