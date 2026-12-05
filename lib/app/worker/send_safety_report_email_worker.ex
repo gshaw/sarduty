@@ -31,14 +31,14 @@ defmodule App.Worker.SendSafetyReportEmailWorker do
     now = DateTime.utc_now()
 
     with %SafetyReport{} = report <- report(id),
-         %Member{} = reader <- Repo.get_by(Member, id: member_id, team_id: report.team_id),
-         true <- still_gets?(report.team, reader, now) do
+         %Member{} <- Repo.get_by(Member, id: member_id, team_id: report.team_id),
+         %Member{} = reader <- current(report.team, member_id, now) do
       report.team
       |> SafetyReportMailer.build(reader, report, SafetyReport.titles(report.team))
       |> SafetyReportMailer.deliver()
     else
       nil -> {:cancel, "the report or its reader is gone"}
-      false -> :ok
+      :not_now -> :ok
     end
   end
 
@@ -49,10 +49,14 @@ defmodule App.Worker.SendSafetyReportEmailWorker do
     end
   end
 
-  defp still_gets?(%Team{} = team, reader, now) do
-    Notification.on?(team, :safety_reports) and
-      team
-      |> TeamNotification.get_recipients(:safety_reports, now)
-      |> Enum.any?(&(&1.id == reader.id))
+  # The reader as Notifications has them now, with their email trimmed, or :not_now when
+  # they no longer get safety reports.
+  defp current(%Team{} = team, member_id, now) do
+    recipients =
+      if Notification.on?(team, :safety_reports),
+        do: TeamNotification.get_recipients(team, :safety_reports, now),
+        else: []
+
+    Enum.find(recipients, :not_now, &(&1.id == member_id))
   end
 end

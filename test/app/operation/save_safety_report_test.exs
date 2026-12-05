@@ -62,6 +62,15 @@ defmodule App.Operation.SaveSafetyReportTest do
     assert email.text_body =~ "Near Miss · Nil\nFri Oct 30, 2026, 16:20"
     assert email.text_body =~ "/teams/#{c.team.subdomain}/safety-reports/#{report.id}"
     refute email.text_body =~ "ankle"
+    assert email.reply_to == {"Cameron Ruiz", "cameron@example.com"}
+  end
+
+  test "a team admin whose D4H email ends in a space gets it, trimmed", c do
+    alex = logged_in_manager_fixture(c.team, %{name: "Alex Chen", email: "alex@example.com"})
+    alex |> Ecto.Changeset.change(email: "alex@example.com ") |> Repo.update!()
+
+    write(c)
+    assert [%{to: [{"Alex Chen", "alex@example.com"}]}] = emails()
   end
 
   test "the team admins picked get it, and Nobody sends none", c do
