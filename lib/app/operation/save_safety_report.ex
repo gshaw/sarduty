@@ -20,8 +20,11 @@ defmodule App.Operation.SaveSafetyReport do
   alias App.Model.SafetyReportField
   alias App.Model.SafetyReportFile
   alias App.Model.Team
+  alias App.Model.TeamNotification
+  alias App.Notification
   alias App.Operation.SaveCustomFields
   alias App.Repo
+  alias App.Worker.SendSafetyReportEmailWorker
 
   require Logger
 
@@ -29,13 +32,14 @@ defmodule App.Operation.SaveSafetyReport do
 
   @doc """
   What the form may pick for `team`: the activities of the last #{@activity_days} days,
-  and the one the report has, the categories and severities, the team's clock, and the
+  the one the report has, and `activity_id:`, the one it was opened from, once it has
+  started, the categories and severities, the team's clock, and the
   report fields it asks (#841 step 3): the reporter's, and a team admin's too with
   `team_admin?: true`. `asks` names who those are, so a save asks only the fields that
   are still theirs.
   """
   def choices(%Team{} = team, report \\ nil, opts \\ []) do
-    activities = activities(team, report, opts[:now] || DateTime.utc_now())
+    activities = activities(team, report, opts[:activity_id], opts[:now] || DateTime.utc_now())
     categories = SafetyReport.category_options(team)
     severities = SafetyReport.severity_options(team)
 
@@ -61,20 +65,33 @@ defmodule App.Operation.SaveSafetyReport do
   end
 
   # Newest first. A coming activity isn't one a report is about.
-  defp activities(team, report, now) do
+  defp activities(team, report, from_id, now) do
     since = DateTime.add(now, -@activity_days, :day)
     current = report && report.activity_id
+    from_id = to_id(from_id)
 
     Activity
     |> where([a], a.team_id == ^team.id)
     |> Activity.not_deleted()
     |> where(
       [a],
-      (a.started_at >= ^since and a.started_at <= ^now) or a.id == ^(current || -1)
+      (a.started_at <= ^now and (a.started_at >= ^since or a.id == ^from_id)) or
+        a.id == ^(current || -1)
     )
     |> order_by([a], desc: a.started_at, desc: a.id)
     |> Repo.all()
   end
+
+  defp to_id(id) when is_integer(id), do: id
+
+  defp to_id(id) when is_binary(id) do
+    case Integer.parse(id) do
+      {n, ""} -> n
+      _other -> -1
+    end
+  end
+
+  defp to_id(_id), do: -1
 
   @doc """
   Who writes reports on the page: the member logged in, or a team admin's own member, by
@@ -90,15 +107,49 @@ defmodule App.Operation.SaveSafetyReport do
 
   @doc """
   A member writes a report. `files` are `%{bytes:, file_name:}` from the upload. `{:ok,
-  report}`, or `{:error, changeset}` with a file's problem on `:files`.
+  report}`, or `{:error, changeset}` with a file's problem on `:files`. Notifications'
+  Safety reports row gets an email each at once (#847), queued with the report.
   """
   def write(%Member{} = member, params, files, choices) do
     report = %SafetyReport{team_id: member.team_id, member_id: member.id}
     changeset = changeset(report, params, choices)
 
     with {:ok, prepared} <- prepare(files, 0, changeset) do
-      save(changeset, prepared, &Repo.insert/1)
+      readers = if changeset.valid?, do: readers(member), else: []
+      save(changeset, prepared, &insert_and_tell(&1, readers))
     end
+  end
+
+  defp insert_and_tell(changeset, readers) do
+    Repo.transaction(fn ->
+      case Repo.insert(changeset) do
+        {:ok, report} -> tell(report, readers)
+        {:error, changeset} -> Repo.rollback(changeset)
+      end
+    end)
+  end
+
+  defp tell(report, readers) do
+    Enum.each(readers, &SendSafetyReportEmailWorker.enqueue(report, &1))
+    report
+  end
+
+  defp readers(member) do
+    now = DateTime.utc_now()
+    team = Repo.get!(Team, member.team_id)
+
+    if Notification.on?(team, :safety_reports),
+      do: team |> TeamNotification.get_recipients(:safety_reports, now) |> email_to(member),
+      else: []
+  end
+
+  @doc """
+  Pure. Who of `recipients` gets the email about `writer`'s report: all but anyone with
+  the writer's email, who knows already.
+  """
+  def email_to(recipients, %Member{} = writer) do
+    own = Member.normalize_email(writer.email)
+    Enum.reject(recipients, &(own != "" and Member.normalize_email(&1.email) == own))
   end
 
   @doc """

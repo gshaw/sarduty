@@ -17,9 +17,12 @@ defmodule Web.ActivityLive do
   alias App.Model.EquipmentUsage
   alias App.Model.Member
   alias App.Model.Reminder
+  alias App.Model.SafetyReport
   alias App.Model.Standing
+  alias App.Model.Team
   alias App.Model.Trip
   alias App.Operation.DeleteActivity
+  alias App.Operation.SaveSafetyReport
   alias App.Operation.SendReminders
   alias App.Repo
   alias App.ViewData.ActivityForms
@@ -32,6 +35,7 @@ defmodule Web.ActivityLive do
   alias Web.Components.ReplyControl
   alias Web.Components.TravelCheck
   alias Web.Components.TravelTab
+  alias Web.SafetyReportText
 
   # A reminder's job tells the page when it's sent or failed.
   def mount(_params, _session, socket) do
@@ -83,6 +87,7 @@ defmodule Web.ActivityLive do
       )
       |> assign_fields()
       |> assign_forms()
+      |> assign_safety_reports()
       |> assign_people()
 
     {:noreply, socket}
@@ -97,6 +102,30 @@ defmodule Web.ActivityLive do
     %{current_team: team, activity: activity, now: now} = socket.assigns
     rows = ActivityForms.list(team, activity, ActivityForms.on(team, activity, now), now)
     assign(socket, form_rows: rows, forms_out_of_date: ActivityForms.out_of_date(rows))
+  end
+
+  # Safety reports (#841 pick 12): Write a safety report, for anyone who writes them, once
+  # it has started; and its reports, for team admins only, since they hold health details.
+  defp assign_safety_reports(socket) do
+    %{current_team: team, team_admin?: team_admin?, activity: activity} = socket.assigns
+    on? = Team.safety_reports?(team)
+    reports = if on? and team_admin?, do: SafetyReport.get_all_for_activity(activity), else: []
+
+    writer =
+      on? &&
+        SaveSafetyReport.writer(
+          team,
+          socket.assigns.current_member,
+          team_admin?,
+          socket.assigns.current_user
+        )
+
+    assign(socket,
+      safety_reports: reports,
+      safety_titles: if(reports != [], do: SafetyReport.titles(team), else: nil),
+      write_safety_report?:
+        writer not in [nil, false] and !socket.assigns.coming? and is_nil(activity.deleted_at)
+    )
   end
 
   # A member never gets a deleted activity. Travel is a feature, on incidents only.
@@ -507,6 +536,9 @@ defmodule Web.ActivityLive do
           change_fields?={@change_fields?}
           send_attendance?={@send_attendance?}
           delete_confirm={@delete_confirm}
+          safety_reports={@safety_reports}
+          safety_titles={@safety_titles}
+          write_safety_report?={@write_safety_report?}
         />
       </aside>
     </div>
@@ -612,6 +644,9 @@ defmodule Web.ActivityLive do
   attr :change_fields?, :boolean, default: false, doc: "whether its kind has custom fields"
   attr :send_attendance?, :boolean, default: false, doc: "whether anyone has scanned"
   attr :delete_confirm, :any, default: false, doc: "Delete's confirm dialog, or false for none"
+  attr :safety_reports, :list, default: [], doc: "its safety reports, for team admins"
+  attr :safety_titles, :map, default: nil, doc: "SafetyReport.titles/1, with reports"
+  attr :write_safety_report?, :boolean, default: false
 
   # Every record's sidebar ends the same way: Actions. Custom fields (#705) and an
   # organization's forms (#1018) are tabs.
@@ -626,8 +661,25 @@ defmodule Web.ActivityLive do
 
     ~H"""
     <dl>
-      <dt :if={@admin_actions? or @d4h?}>Actions</dt>
-      <dd :if={@admin_actions? or @d4h?}>
+      <div :if={@safety_reports != []}>
+        <dt>Safety reports</dt>
+        <dd>
+          <ul id="activity-safety-reports">
+            <li :for={report <- @safety_reports} id={"activity-safety-report-#{report.id}"}>
+              <span class="with-badge">
+                <.a navigate={~p"/teams/#{@activity.team}/safety-reports/#{report.id}"}>{SafetyReport.title(
+                  report,
+                  @safety_titles,
+                  @activity.team.timezone
+                )}</.a>
+                <SafetyReportText.status_badge report={report} />
+              </span>
+            </li>
+          </ul>
+        </dd>
+      </div>
+      <dt :if={@admin_actions? or @d4h? or @write_safety_report?}>Actions</dt>
+      <dd :if={@admin_actions? or @d4h? or @write_safety_report?}>
         <ul id="activity-actions" class="action-list">
           <li :if={@admin_actions?}>
             <.a
@@ -665,6 +717,12 @@ defmodule Web.ActivityLive do
               id="activity-send-attendance"
               navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/attendance"}
             >Send attendance</.a>
+          </li>
+          <li :if={@write_safety_report?}>
+            <.a
+              id="activity-write-safety-report"
+              navigate={~p"/teams/#{@activity.team}/safety-reports/new?#{[activity: @activity.id]}"}
+            >Write a safety report</.a>
           </li>
           <li :if={@d4h?}>
             <.a

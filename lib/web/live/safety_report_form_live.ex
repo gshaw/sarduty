@@ -30,7 +30,7 @@ defmodule Web.SafetyReportFormLive do
     report = params["id"] && find!(team, writer, team_admin?, params["id"])
     if !report and !writer, do: raise(Web.Status.NotFound)
 
-    choices = choices(socket.assigns, report)
+    choices = choices(socket.assigns, report, params["activity"])
 
     socket
     |> assign(writer: writer)
@@ -44,8 +44,12 @@ defmodule Web.SafetyReportFormLive do
     |> then(&{:ok, &1})
   end
 
-  defp choices(%{current_team: team, team_admin?: team_admin?}, report),
-    do: SaveSafetyReport.choices(team, report, team_admin?: team_admin? and report != nil)
+  defp choices(%{current_team: team, team_admin?: team_admin?}, report, activity_id) do
+    SaveSafetyReport.choices(team, report,
+      team_admin?: team_admin? and report != nil,
+      activity_id: activity_id
+    )
+  end
 
   defp writer(%{current_team: team, current_member: member, team_admin?: admin?} = assigns),
     do: SaveSafetyReport.writer(team, member, admin?, assigns.current_user)
