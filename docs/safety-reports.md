@@ -3,8 +3,9 @@
 A team's D4H health and safety reports (#841): a report of an injury, an illness, loss,
 damage, or a near miss. The design is on #841; it's built in four steps. Step 1 copies
 the reports from D4H. Step 2 (#1152) lets members write them and team admins accept or
-decline them into D4H. Steps 2 and 3 ship together, so until step 3 nobody answers
-D4H's mandatory report fields, and D4H refuses to approve a report that leaves one out.
+decline them into D4H. Step 3 (#1153) sets who answers each of D4H's report fields, so
+an accepted report has the answers D4H needs to approve it. Steps 2 and 3 ship
+together.
 
 ## Turning it on
 
@@ -51,6 +52,8 @@ field values. How fresh it is: [d4h-sync.md](d4h-sync.md#safety-reports).
   activity. They pick an activity from the last 60 days, or none, when it happened,
   where, the category and severity, and D4H's three texts. Only what happened is asked
   for besides the date, category, and severity. Nobody writes one anonymously.
+- The fields set to The person reporting are asked after the three texts, and a team
+  admin changing a report gets the team admin's too.
 - Up to 5 photos or PDFs, each prepared as a certificate's is (`Service.MemberFile`): a
   photo becomes a JPEG with its metadata gone. They're in the file store (kind `safety-report`, [files.md](files.md)), never SQLite, and only while the report
   waits: accepting sends them to D4H as documents, and accepting or declining deletes
@@ -58,12 +61,42 @@ field values. How fresh it is: [d4h-sync.md](d4h-sync.md#safety-reports).
 - The member changes or deletes their report while it waits, and deletes a declined
   one. A team admin changes or deletes any waiting one written in SAR Duty.
 
+## Who answers each field
+
+Team settings' Safety reports tab, a tab while safety reports are on, sets each report
+field's Filled in by (`custom_fields.filled_by`,
+[SafetyReportField](../lib/app/model/safety_report_field.ex)). It's SAR Duty's own: D4H
+has no such setting, and the copy keeps it.
+
+- **The person reporting** answers it on Write a safety report. Never a restricted
+  field, which D4H keeps for team admins.
+- **A team admin** answers it on the report, before accepting it. Save answers keeps it
+  waiting, for an answer that takes days. A field starts here.
+- **SAR Duty** fills in the name, mobile phone, or email of the member who wrote the
+  report, or of the team admin who accepts it: their member details, or their email
+  when they aren't one of the team's members. They're filled in as it's accepted, and
+  a detail nobody has is left as it was.
+- **Nobody** leaves it out of SAR Duty. Never a mandatory field.
+- BCSARA's six reporter and approver fields ("Report compiled by", its phone and email,
+  and the three for "Report approved by") start on their SAR Duty answer, matched by
+  title on any team the first time the reports are copied after the field arrives,
+  and only while nobody has set them. NB's are like them with other titles, set by
+  hand.
+- D4H won't approve a report with a mandatory field empty (#841 live test 3). Those
+  fields say Needed to accept, Missing in amber while empty, and Accept report waits
+  until every one has an answer, SAR Duty's included.
+- BCSARA's three "If NO, what action is required?" share one title, so only D4H's order
+  and hints tell them apart.
+- A report written in D4H names who wrote it from the field set to the reporter's name,
+  as text, on Safety reports and its page.
+
 ## Accepting and declining
 
 - Any team admin accepts a report, one at a time. There's no Accept all: each report
   is read before it goes to D4H.
 - Accepting is one change set (source `safety_reports`,
-  [change-sets.md](change-sets.md)): create the report, attach each file, approve it.
+  [change-sets.md](change-sets.md)): create the report with every field's answer,
+  attach each file, approve it.
   The rows after create say `created_in_set` and get the new report's id as they apply.
   A row that fails stops the rest, which fail saying a step before them didn't go.
 - When D4H took the report but a later step didn't go, the page says what's left and
@@ -74,8 +107,8 @@ field values. How fresh it is: [d4h-sync.md](d4h-sync.md#safety-reports).
   files after. One the store can't read just now fails its row, for Send again.
 - A team admin's own report takes a box to accept it, and Needs attention leaves it
   out unless no other team admin can accept it, as for chores (#697).
-- A report written in D4H and not approved is Waiting too. Accepting it only approves
-  it; it's never declined or deleted in SAR Duty.
+- A report written in D4H and not approved is Waiting too. Accepting it sends the
+  answers that changed, then approves it; it's never declined or deleted in SAR Duty.
 - Declining takes a reason, which the member sees.
 - Change report on an accepted report unapproves it in D4H, changes only what changed,
   and approves it again. An accepted report is never declined or deleted in SAR Duty.
@@ -119,5 +152,5 @@ D4H's answer in its error.
 1. Copy, and read the accepted reports. Built.
 2. Members write reports, and team admins accept or decline them into D4H, with photos.
    Built.
-3. Team settings' Safety reports tab: who answers each field.
+3. Team settings' Safety reports tab: who answers each field. Built.
 4. The activity page's reports, and the email to team admins.

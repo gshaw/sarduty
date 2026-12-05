@@ -8,7 +8,8 @@ defmodule Web.Components.TeamSettingsTabs do
   # and what it has turned on, then its members, who signs its letters and forms, and its
   # activities. Fields, after Members, is what each custom
   # field on its records means (#872), then Forms with team forms on (#1083). Chore
-  # categories shows with chores on, and Agents with Agents on. The key, rarely needed,
+  # categories shows with chores on, Safety reports, who answers each report field
+  # (#841), with safety reports on, and Agents with Agents on. The key, rarely needed,
   # is Change access key from General (#727).
 
   attr :team, :map, required: true
@@ -26,7 +27,8 @@ defmodule Web.Components.TeamSettingsTabs do
       :signer,
       :hours_tags,
       :places,
-      :chore_categories
+      :chore_categories,
+      :safety_reports
     ]
 
   def team_settings_tabs(assigns) do
@@ -76,11 +78,23 @@ defmodule Web.Components.TeamSettingsTabs do
 
   # The tabs a feature turns on.
   defp optional(team) do
-    if Team.chores?(team),
-      do: [
-        tab(:chore_categories, "Chore categories", ~p"/teams/#{team}/settings/chore-categories")
-      ],
-      else: []
+    chores =
+      if Team.chores?(team),
+        do: [
+          tab(:chore_categories, "Chore categories", ~p"/teams/#{team}/settings/chore-categories")
+        ],
+        else: []
+
+    safety_reports =
+      if Team.safety_reports?(team),
+        do: [
+          tab(:safety_reports, "Safety reports", ~p"/teams/#{team}/settings/safety-reports",
+            words: ~w(fields filled reporter)
+          )
+        ],
+        else: []
+
+    chores ++ safety_reports
   end
 
   defp tab(key, label, path, opts \\ []),

@@ -83,7 +83,7 @@ defmodule Web.CustomFieldsFormLive do
         <.custom_field_inputs
           fields={@fields}
           values={@values}
-          publish?={match?(%Activity{}, @record)}
+          needed={if match?(%Activity{}, @record), do: "Needed to publish"}
           flag_missing?={@flag_missing?}
         />
       </fieldset>

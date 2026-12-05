@@ -24,7 +24,9 @@ ones, edit them, and fill them from templates (#307).
   reports switch says, and shown only on a report's page. They aren't one of
   `CustomField.targets/0`, so they're off team settings' Fields tab, the organization's
   Fields page, and the new-field form, and a report field's own page is not found:
-  they're changed in D4H. See [safety-reports.md](safety-reports.md).
+  they're changed in D4H. Who answers each one is SAR Duty's own, `filled_by`, set on
+  team settings' Safety reports tab and kept through the copy. See
+  [safety-reports.md](safety-reports.md#who-answers-each-field).
 - **Bundles** are D4H's resource bundles, named groups of one kind's fields, such as
   BCSARA's KMS Data on incidents (#872). A field is in one bundle or none, and a
   bundle holds one kind's. They're copied to `custom_field_bundles` with the fields,
