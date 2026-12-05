@@ -179,4 +179,59 @@ defmodule Web.SafetyReportFormLiveTest do
 
     assert %{status: :accepted, description: "Now with more detail."} = Repo.reload!(report)
   end
+
+  # A null location or activity on a D4H report is untried, so neither is taken off there.
+  test "a change to a report in D4H can't take its activity or pin away", _ctx do
+    %{user: user, team: team} = user_with_team_fixture()
+
+    team =
+      team
+      |> Ecto.Changeset.change(safety_reports_enabled: true, d4h_access_key: "team-key")
+      |> Repo.update!()
+
+    category = safety_report_category_fixture(team, %{title: "Near Miss"})
+    severity = safety_report_severity_fixture(team, %{title: "Nil"})
+    activity = activity_fixture(team, %{title: "Missing hiker"})
+
+    report =
+      safety_report_fixture(team, %{
+        d4h_safety_report_id: 700,
+        d4h_category_id: category.d4h_category_id,
+        d4h_severity_id: severity.d4h_severity_id,
+        activity_id: activity.id,
+        address: "Ridge trail",
+        coordinate: "49.36520,-123.03710"
+      })
+
+    test = self()
+
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      send(test, :d4h)
+      Req.Test.json(conn, %{})
+    end)
+
+    conn = log_in_user(build_conn(), user)
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}/edit")
+
+    html =
+      lv
+      |> form("#safety-report-form")
+      |> render_submit(%{
+        report: %{
+          activity_id: "",
+          starts_at_local: "2026-10-30T16:20",
+          address: "",
+          coordinate: "",
+          d4h_category_id: category.d4h_category_id,
+          d4h_severity_id: severity.d4h_severity_id,
+          description: "Slipped on wet rock on the descent."
+        }
+      })
+
+    assert html =~ "D4H can&#39;t take the activity off a report."
+    assert html =~ "D4H can&#39;t take the place off a report."
+    refute_received :d4h
+    assert %{activity_id: activity_id, coordinate: "49.36520,-123.03710"} = Repo.reload!(report)
+    assert activity_id == activity.id
+  end
 end

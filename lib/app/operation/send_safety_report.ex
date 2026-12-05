@@ -55,11 +55,28 @@ defmodule App.Operation.SendSafetyReport do
       when team_id == team.id and is_struct(user, User) do
     SaveSafetyReport.locked(report, fn ->
       with {:ok, current} <- current(team, report, &SafetyReport.in_d4h?/1),
-           changeset = SafetyReport.changeset(current, params, choices),
+           changeset = current |> SafetyReport.changeset(params, choices) |> keep_in_d4h(current),
            {:ok, changed} <- Ecto.Changeset.apply_action(changeset, :update) do
         send_change(team, current, Repo.preload(changed, :activity, force: true), user, now)
       end
     end)
+  end
+
+  # A null location or activity on a D4H report is untried (D4H.safety_report_json/1), so
+  # neither is taken off there: the change would go and D4H would keep the old one.
+  defp keep_in_d4h(changeset, current) do
+    changeset
+    |> refuse_clear(current.activity_id, :activity_id, :activity_id, "the activity")
+    |> refuse_clear(current.coordinate, :coordinate, :address, "the place")
+  end
+
+  defp refuse_clear(changeset, nil, _field, _error_field, _text), do: changeset
+
+  defp refuse_clear(changeset, _old, field, error_field, what) do
+    if Ecto.Changeset.get_field(changeset, field),
+      do: changeset,
+      else:
+        Ecto.Changeset.add_error(changeset, error_field, "D4H can't take #{what} off a report.")
   end
 
   defp send_change(team, current, changed, user, now) do
