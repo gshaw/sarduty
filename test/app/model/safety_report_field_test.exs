@@ -11,7 +11,6 @@ defmodule App.Model.SafetyReportFieldTest do
   defp field(attrs \\ %{}),
     do: struct!(CustomField, Map.merge(%{d4h_custom_field_id: 1, title: "Field"}, attrs))
 
-  # Every value Filled in by offers, SAR Duty's group flattened.
   defp offered(attrs) do
     attrs
     |> field()
@@ -27,6 +26,14 @@ defmodule App.Model.SafetyReportFieldTest do
   test "a field starts on a team admin" do
     assert SafetyReportField.filled_by(field()) == :team_admin
     assert %{filled_by: :reporter} |> field() |> SafetyReportField.filled_by() == :reporter
+  end
+
+  test "D4H making a field restricted or mandatory moves it to a team admin" do
+    restricted = %{filled_by: :reporter, restricted: true}
+    mandatory = %{filled_by: :nobody, required: true}
+    assert restricted |> field() |> SafetyReportField.filled_by() == :team_admin
+    assert mandatory |> field() |> SafetyReportField.filled_by() == :team_admin
+    assert SafetyReportField.reporter_fields([field(restricted)]) == []
   end
 
   test "never offers The person reporting on a restricted field, or Nobody on a mandatory one" do

@@ -264,6 +264,67 @@ defmodule Web.SafetyReportFormLiveTest do
     assert %{status: :accepted, description: "Now with more detail."} = Repo.reload!(report)
   end
 
+  test "Change report won't clear an answer D4H needs on an accepted report", _ctx do
+    %{user: user, team: team} = user_with_team_fixture()
+
+    team =
+      team
+      |> Ecto.Changeset.change(safety_reports_enabled: true, d4h_access_key: "team-key")
+      |> Repo.update!()
+
+    category = safety_report_category_fixture(team, %{title: "Near Miss"})
+    severity = safety_report_severity_fixture(team, %{title: "Nil"})
+
+    form7 =
+      custom_field_fixture(team, %{target: "safety_report", title: "Form 7", required: true})
+
+    report =
+      safety_report_fixture(team, %{
+        d4h_safety_report_id: 700,
+        d4h_category_id: category.d4h_category_id,
+        d4h_severity_id: severity.d4h_severity_id,
+        description: "What happened.",
+        custom_values: %{"#{form7.d4h_custom_field_id}" => "Yes"}
+      })
+
+    test = self()
+
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      send(test, {:d4h, conn.method})
+      Req.Test.json(conn, %{"id" => 700})
+    end)
+
+    conn = log_in_user(build_conn(), user)
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}/edit")
+
+    html =
+      lv
+      |> form("#safety-report-form",
+        report: %{description: "What happened."},
+        fields: %{"#{form7.d4h_custom_field_id}" => ""}
+      )
+      |> render_submit()
+
+    assert html =~ "Answer the fields needed to accept first: Form 7."
+    refute_received {:d4h, _method}
+    assert Repo.reload!(report).custom_values == %{"#{form7.d4h_custom_field_id}" => "Yes"}
+  end
+
+  test "a team admin's own new report asks only the reporter's fields", _ctx do
+    %{user: user, team: team} = user_with_team_fixture()
+    team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
+    form7 = custom_field_fixture(team, %{target: "safety_report", title: "Form 7"})
+
+    note =
+      custom_field_fixture(team, %{target: "safety_report", title: "Note", filled_by: :reporter})
+
+    {:ok, lv, _html} =
+      live(log_in_user(build_conn(), user), ~p"/teams/#{team}/safety-reports/new")
+
+    assert has_element?(lv, "#custom-field-#{note.d4h_custom_field_id}")
+    refute has_element?(lv, "#custom-field-#{form7.d4h_custom_field_id}")
+  end
+
   test "a team admin changes an accepted report's answers, and only those go", _ctx do
     %{user: user, team: team} = user_with_team_fixture()
 

@@ -19,7 +19,6 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
   alias App.Model.Coordinate
   alias App.Model.SafetyReport
   alias App.Model.SafetyReportCategory
-  alias App.Model.SafetyReportField
   alias App.Model.SafetyReportSeverity
   alias App.Model.Team
   alias App.Operation.SaveSafetyReport
@@ -43,10 +42,7 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
     end
   end
 
-  @doc """
-  Replaces the team's copy with what D4H listed, and presets BCSARA's reporter and
-  approver fields no one has set yet (App.Model.SafetyReportField.preset/1). `:ok`.
-  """
+  @doc "Replaces the team's copy with what D4H listed. `:ok`."
   def save(team_id, categories, severities, reports, now \\ DateTime.utc_now()) do
     replace(
       SafetyReportCategory,
@@ -74,7 +70,7 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
       now
     )
 
-    SafetyReportField.preset(team_id)
+    :ok
   end
 
   defp fields(%D4H.SafetyReport{} = report, activity_ids) do

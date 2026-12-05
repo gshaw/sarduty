@@ -16,8 +16,7 @@ defmodule Web.SafetyReportCollectionLive do
   # team. Anyone who is a member writes reports here and sees their own, Yours, with what
   # a team admin decided. Team admins also get the team's by status: Waiting, oldest
   # first, each accepted on its own page since each has its own questions, so no boxes and
-  # no Accept all. A member sees only their own: reports hold injuries and illness. One
-  # written in D4H names who wrote it from the field set to the reporter's name.
+  # no Accept all. A member sees only their own: reports hold injuries and illness.
   @team_views [waiting: "Waiting", accepted: "Accepted", declined: "Declined"]
 
   def mount(_params, _session, socket) do

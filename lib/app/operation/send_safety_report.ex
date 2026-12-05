@@ -75,17 +75,39 @@ defmodule App.Operation.SendSafetyReport do
   values it has, the team admin's `answers:`, and what SAR Duty fills in.
   """
   def accept_values(%SafetyReport{} = report, fields, user, opts) do
+    fills = fills(report, fields, user, opts)
+
     answers =
       fields
-      |> SafetyReportField.team_admin_fields()
+      |> asks(fills)
       |> SaveCustomFields.custom_values(opts[:answers] || %{})
-
-    fills = SafetyReportField.fills(fields, report.member, opts[:member], user.email)
 
     (report.custom_values || %{})
     |> Map.merge(answers)
     |> Map.merge(fills)
     |> Map.reject(fn {_id, value} -> is_nil(value) end)
+  end
+
+  @doc """
+  Pure. The fields a team admin answers on the report, in D4H's order: theirs, and one
+  D4H needs that SAR Duty can't fill in, such as the reporter's name on a report written
+  in D4H, or the mobile phone of a member with none. `member:` is the team admin's own.
+  """
+  def team_admin_asks(%SafetyReport{} = report, fields, user, opts),
+    do: asks(fields, fills(report, fields, user, opts))
+
+  defp fills(report, fields, user, opts),
+    do: SafetyReportField.fills(fields, report.member, opts[:member], user.email)
+
+  defp asks(fields, fills) do
+    unfilled =
+      for field <- SafetyReportField.filled_fields(fields),
+          field.required,
+          not Map.has_key?(fills, Integer.to_string(field.d4h_custom_field_id)),
+          do: field
+
+    asked = SafetyReportField.team_admin_fields(fields) ++ unfilled
+    Enum.filter(fields, &(&1 in asked))
   end
 
   # One D4H doesn't have takes the answers with it when it's written. One D4H has gets
@@ -107,11 +129,20 @@ defmodule App.Operation.SendSafetyReport do
   @doc """
   A team admin saves their answers to a waiting report's fields from its page, and it
   keeps waiting: in SAR Duty for one D4H doesn't have, and in D4H at once for one it
-  has. `{:ok, report}`, `{:error, :decided}`, or `{:error, text}`.
+  has. `{:ok, report}`, `{:error, :decided}`, or `{:error, text}`. `member:` is the team
+  admin's own, as for team_admin_asks/4.
   """
-  def save_answers(%Team{} = team, %SafetyReport{team_id: team_id} = report, answers, user, now)
+  def save_answers(
+        %Team{} = team,
+        %SafetyReport{team_id: team_id} = report,
+        answers,
+        user,
+        now,
+        opts \\ []
+      )
       when team_id == team.id and is_struct(user, User) do
-    fields = team.id |> SafetyReportField.get_all() |> SafetyReportField.team_admin_fields()
+    report = Repo.preload(report, :member)
+    fields = team_admin_asks(report, SafetyReportField.get_all(team.id), user, opts)
 
     if SafetyReport.in_d4h?(report),
       do: save_answers_in_d4h(team, report, fields, answers, user, now),
@@ -120,7 +151,7 @@ defmodule App.Operation.SendSafetyReport do
 
   defp save_answers_in_d4h(team, report, fields, answers, user, now) do
     SaveSafetyReport.locked(report, fn ->
-      with {:ok, current} <- current(team, report, &(&1.status == :waiting)),
+      with {:ok, current} <- current(team, report, &answerable?/1),
            do:
              send_answers(
                team,
@@ -131,6 +162,10 @@ defmodule App.Operation.SendSafetyReport do
              )
     end)
   end
+
+  # A send with steps left finishes first, or this change would discard it.
+  defp answerable?(report),
+    do: report.status == :waiting and SafetyReport.steps_left(report) == []
 
   defp send_answers(team, current, answers, user, now) do
     values =
@@ -186,14 +221,18 @@ defmodule App.Operation.SendSafetyReport do
       when team_id == team.id and is_struct(user, User) do
     SaveSafetyReport.locked(report, fn ->
       with {:ok, current} <- current(team, report, &SafetyReport.in_d4h?/1),
-           changeset =
-             current
-             |> SaveSafetyReport.changeset(params, choices)
-             |> keep_in_d4h(current, D4H.service_name(team)),
-           {:ok, changed} <- Ecto.Changeset.apply_action(changeset, :update) do
+           {:ok, changed} <- changed(team, current, params, choices) do
         send_change(team, current, Repo.preload(changed, :activity, force: true), user, now)
       end
     end)
+  end
+
+  defp changed(team, current, params, choices) do
+    current
+    |> SaveSafetyReport.changeset(params, choices)
+    |> keep_in_d4h(current, D4H.service_name(team))
+    |> keep_answered(current, team)
+    |> Ecto.Changeset.apply_action(:update)
   end
 
   # A null location or activity on a D4H report is untried (D4H.safety_report_json/1), so
@@ -213,6 +252,21 @@ defmodule App.Operation.SendSafetyReport do
       "#{service} can't take the place off a report."
     )
   end
+
+  # D4H won't approve it again with a field it needs empty (live test 3), and the change
+  # unapproves it first, so it would stay unapproved.
+  defp keep_answered(changeset, %SafetyReport{status: :accepted}, team) do
+    values = Ecto.Changeset.get_field(changeset, :custom_values)
+
+    missing = team.id |> SafetyReportField.get_all() |> SafetyReportField.missing(values)
+
+    case missing do
+      [] -> changeset
+      missing -> Ecto.Changeset.add_error(changeset, :custom_values, missing_text(missing))
+    end
+  end
+
+  defp keep_answered(changeset, _report, _team), do: changeset
 
   defp refuse_clear(changeset, nil, _field, _error_field, _text), do: changeset
 
@@ -410,7 +464,7 @@ defmodule App.Operation.SendSafetyReport do
     case ApplyChangeSet.call(team, set, user, now, opts) do
       {:ok, _rows} ->
         rows = set |> Repo.preload(:rows, force: true) |> Map.fetch!(:rows)
-        finish(current, rows, user, now)
+        finish(current, rows, set.proposed_by_user_id, now)
 
       {:error, :no_team_key} ->
         {:error, "Save your team's access key in team settings first."}
@@ -453,11 +507,11 @@ defmodule App.Operation.SendSafetyReport do
     end
   end
 
-  defp finish(current, rows, user, now) do
+  defp finish(current, rows, accepter_id, now) do
     current = keep_progress(current, rows)
 
     case outcome(rows) do
-      :done -> {:ok, done(current, rows, user, now)}
+      :done -> {:ok, done(current, rows, accepter_id, now)}
       {:stopped, error} -> {:error, error}
     end
   end
@@ -528,12 +582,14 @@ defmodule App.Operation.SendSafetyReport do
   end
 
   # Approved: accepted, with who accepted it and when the first time, and its files gone.
-  defp done(current, rows, user, now) do
+  # Who accepted it is who started the send, whose details SAR Duty filled in, even when
+  # another team admin sends the steps left.
+  defp done(current, rows, accepter_id, now) do
     if Enum.any?(rows, &(&1.action == :approve_safety_report)) do
       decided =
         if current.status == :accepted,
           do: [],
-          else: [status: :accepted, decided_by_user_id: user.id, decided_at: now]
+          else: [status: :accepted, decided_by_user_id: accepter_id, decided_at: now]
 
       accepted = current |> Ecto.Changeset.change(decided) |> Repo.update!()
       SaveSafetyReport.delete_all_files(accepted)

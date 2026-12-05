@@ -45,17 +45,20 @@ defmodule App.Model.SafetyReportField do
   @doc "The team's report fields, in D4H's order. Archived ones are left out."
   def get_all(team_id), do: CustomField.get_all(team_id, @target)
 
-  @doc "Who answers `field`: nil is a team admin."
+  @doc """
+  Who answers `field`: nil is a team admin. So is a field D4H made restricted after it
+  was set to The person reporting, or mandatory after it was set to Nobody: the copy
+  keeps what was set, and D4H's change wins.
+  """
   def filled_by(%CustomField{filled_by: nil}), do: :team_admin
+  def filled_by(%CustomField{filled_by: :reporter, restricted: true}), do: :team_admin
+  def filled_by(%CustomField{filled_by: :nobody, required: true}), do: :team_admin
   def filled_by(%CustomField{filled_by: filled_by}), do: filled_by
 
-  @doc "The fields the person reporting answers on the form."
   def reporter_fields(fields), do: Enum.filter(fields, &(filled_by(&1) == :reporter))
 
-  @doc "The fields a team admin answers on the report."
   def team_admin_fields(fields), do: Enum.filter(fields, &(filled_by(&1) == :team_admin))
 
-  @doc "The fields SAR Duty fills in."
   def filled_fields(fields), do: Enum.filter(fields, &(filled_by(&1) in @fills))
 
   @doc """
@@ -71,7 +74,6 @@ defmodule App.Model.SafetyReportField do
       nobody
   end
 
-  @doc "What a Filled in by says, in words."
   def label(:reporter), do: "The person reporting"
   def label(:team_admin), do: "A team admin"
   def label(:nobody), do: "Nobody"

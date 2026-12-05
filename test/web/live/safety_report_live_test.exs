@@ -7,6 +7,7 @@ defmodule Web.SafetyReportLiveTest do
   alias App.Adapter.FileStore
   alias App.Model.SafetyReport
   alias App.Model.SafetyReportFile
+  alias App.Operation.SendSafetyReport
   alias App.Repo
 
   setup %{conn: conn} do
@@ -217,7 +218,8 @@ defmodule Web.SafetyReportLiveTest do
     assert has_element?(lv, "#safety-report-change")
   end
 
-  test "an approval D4H refuses waits, and Send again sends only that", %{conn: conn, team: team} do
+  test "an approval D4H refuses waits, and Send again sends only that",
+       %{conn: conn, team: team, user: user} do
     team = keyed(team)
     report = waiting_fixture(team, member_fixture(team))
     {:ok, refuse} = Agent.start_link(fn -> true end)
@@ -234,12 +236,35 @@ defmodule Web.SafetyReportLiveTest do
     refute has_element?(lv, "#safety-report-decline")
     assert [%{d4h_document_id: 901}] = Repo.all(SafetyReportFile)
 
+    # Saving answers now would discard the steps left.
+    assert SendSafetyReport.save_answers(team, report, %{}, user, DateTime.utc_now()) ==
+             {:error, :decided}
+
     Agent.update(refuse, fn _refuse -> false end)
     lv |> form("#safety-report-send-again") |> render_submit()
 
     refute_received {:d4h, "POST", "/documents"}
-    assert %{status: :accepted} = Repo.reload!(report)
+    assert %{status: :accepted, decided_by_user_id: decided_by} = Repo.reload!(report)
+    assert decided_by == user.id
     refute has_element?(lv, "#safety-report-steps-left")
+  end
+
+  test "another team admin's Send again leaves who accepted it as the first",
+       %{conn: conn, team: team, user: user} do
+    team = keyed(team)
+    report = waiting_fixture(team, member_fixture(team))
+    {:ok, refuse} = Agent.start_link(fn -> true end)
+    stub_d4h(refuse)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
+    lv |> form("#accept-form") |> render_submit()
+    Agent.update(refuse, fn _refuse -> false end)
+
+    other = App.AccountsFixtures.user_fixture()
+    {:ok, _report} = SendSafetyReport.send_again(team, report, other, DateTime.utc_now())
+
+    assert %{status: :accepted, decided_by_user_id: decided_by} = Repo.reload!(report)
+    assert decided_by == user.id
   end
 
   test "a file the store lost pauses the accept until the admin goes on without it",
@@ -474,7 +499,7 @@ defmodule Web.SafetyReportLiveTest do
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
     assert has_element?(lv, "#safety-report-reporter", "Jordan Lee")
-    assert has_element?(lv, "#safety-report-filled-#{id.(compiled)}", "Jordan Lee")
+    assert has_element?(lv, "#custom-field-#{id.(compiled)}[value='Jordan Lee']")
 
     lv |> form("#accept-form", fields: %{id.(action) => "Rope retired"}) |> render_submit()
 
