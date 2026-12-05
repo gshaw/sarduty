@@ -31,15 +31,19 @@ defmodule App.Operation.SaveSafetyReport do
   What the form may pick for `team`: the activities of the last #{@activity_days} days,
   and the one the report has, the categories and severities, the team's clock, and the
   report fields it asks (#841 step 3): the reporter's, and a team admin's too with
-  `team_admin?: true`.
+  `team_admin?: true`. `asks` names who those are, so a save asks only the fields that
+  are still theirs.
   """
   def choices(%Team{} = team, report \\ nil, opts \\ []) do
     activities = activities(team, report, opts[:now] || DateTime.utc_now())
     categories = SafetyReport.category_options(team)
     severities = SafetyReport.severity_options(team)
 
+    asks = if opts[:team_admin?] == true, do: [:reporter, :team_admin], else: [:reporter]
+
     %{
-      fields: asked_fields(team, opts[:team_admin?] == true),
+      asks: asks,
+      fields: asked_fields(team.id, asks),
       activities: activities,
       activity_ids: Enum.map(activities, & &1.id),
       categories: categories,
@@ -50,10 +54,10 @@ defmodule App.Operation.SaveSafetyReport do
     }
   end
 
-  defp asked_fields(team, team_admin?) do
-    fields = SafetyReportField.get_all(team.id)
-    asked = if team_admin?, do: [:reporter, :team_admin], else: [:reporter]
-    Enum.filter(fields, &(SafetyReportField.filled_by(&1) in asked))
+  defp asked_fields(team_id, asks) do
+    team_id
+    |> SafetyReportField.get_all()
+    |> Enum.filter(&(SafetyReportField.filled_by(&1) in asks))
   end
 
   # Newest first. A coming activity isn't one a report is about.
@@ -98,11 +102,13 @@ defmodule App.Operation.SaveSafetyReport do
   end
 
   @doc """
-  The form's changeset: the report's own fields, and its answers to `choices.fields`
-  from `params["fields"]`, by D4H field id.
+  The form's changeset: the report's own fields, and its answers from
+  `params["fields"]`, by D4H field id, to the fields `choices.asks` answer now. A field
+  made restricted or given to someone else after the form opened isn't saved.
   """
   def changeset(%SafetyReport{} = report, params, choices) do
-    answers = SaveCustomFields.custom_values(choices.fields, params["fields"] || %{})
+    fields = asked_fields(report.team_id, choices.asks)
+    answers = SaveCustomFields.custom_values(fields, params["fields"] || %{})
 
     report
     |> SafetyReport.changeset(params, choices)

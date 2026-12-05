@@ -44,8 +44,6 @@ defmodule Web.SafetyReportFormLive do
     |> then(&{:ok, &1})
   end
 
-  # A team admin answers their own questions on a report someone wrote, never on the one
-  # they write.
   defp choices(%{current_team: team, team_admin?: team_admin?}, report),
     do: SaveSafetyReport.choices(team, report, team_admin?: team_admin? and report != nil)
 

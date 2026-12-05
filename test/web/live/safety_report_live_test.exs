@@ -221,6 +221,7 @@ defmodule Web.SafetyReportLiveTest do
   test "an approval D4H refuses waits, and Send again sends only that",
        %{conn: conn, team: team, user: user} do
     team = keyed(team)
+    witnesses = custom_field_fixture(team, %{title: "Witnesses", target: "safety_report"})
     report = waiting_fixture(team, member_fixture(team))
     {:ok, refuse} = Agent.start_link(fn -> true end)
     stub_d4h(refuse)
@@ -237,8 +238,15 @@ defmodule Web.SafetyReportLiveTest do
     assert [%{d4h_document_id: 901}] = Repo.all(SafetyReportFile)
 
     # Saving answers now would discard the steps left.
-    assert SendSafetyReport.save_answers(team, report, %{}, user, DateTime.utc_now()) ==
+    pending = Repo.reload!(report)
+    answers = %{Integer.to_string(witnesses.d4h_custom_field_id) => "Sam Ortiz"}
+
+    assert SendSafetyReport.save_answers(team, pending, answers, user, DateTime.utc_now()) ==
              {:error, :decided}
+
+    assert %{change_set_id: change_set_id, custom_values: values} = Repo.reload!(report)
+    assert change_set_id == pending.change_set_id and change_set_id != nil
+    refute Map.has_key?(values || %{}, Integer.to_string(witnesses.d4h_custom_field_id))
 
     Agent.update(refuse, fn _refuse -> false end)
     lv |> form("#safety-report-send-again") |> render_submit()

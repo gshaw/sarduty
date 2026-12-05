@@ -172,6 +172,32 @@ defmodule Web.SafetyReportFormLiveTest do
     assert Repo.reload!(report).custom_values == %{"#{position.d4h_custom_field_id}" => [12]}
   end
 
+  test "an answer to a field made restricted after the form opened isn't saved", ctx do
+    note =
+      custom_field_fixture(ctx.team, %{
+        target: "safety_report",
+        title: "Note",
+        filled_by: :reporter
+      })
+
+    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/safety-reports/new")
+    assert has_element?(lv, "#custom-field-#{note.d4h_custom_field_id}")
+
+    note |> Ecto.Changeset.change(restricted: true) |> Repo.update!()
+
+    {:ok, _lv, _html} =
+      lv
+      |> form("#safety-report-form",
+        report: values(ctx, %{}),
+        fields: %{"#{note.d4h_custom_field_id}" => "Was on belay"}
+      )
+      |> render_submit()
+      |> follow_redirect(ctx.conn)
+
+    assert [%{custom_values: values}] = Repo.all(SafetyReport)
+    assert values in [nil, %{}]
+  end
+
   test "a member changes their waiting report and takes a file away", ctx do
     report =
       safety_report_fixture(ctx.team, %{
