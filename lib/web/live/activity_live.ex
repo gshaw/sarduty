@@ -104,8 +104,7 @@ defmodule Web.ActivityLive do
     assign(socket, form_rows: rows, forms_out_of_date: ActivityForms.out_of_date(rows))
   end
 
-  # Safety reports (#841 pick 12): Write a safety report, for anyone who writes them, once
-  # it has started; and its reports, for team admins only, since they hold health details.
+  # Reports hold injuries and illness, so only team admins see the activity's (#841 pick 6).
   defp assign_safety_reports(socket) do
     %{current_team: team, team_admin?: team_admin?, activity: activity} = socket.assigns
     on? = Team.safety_reports?(team)
