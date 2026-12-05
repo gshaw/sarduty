@@ -35,7 +35,7 @@ their own. They were under `/me` until 2026-10-28, gone with no redirects.
 
 ## The file
 
-[Service.CertificateFile](../lib/service/certificate_file.ex) decides the type from the
+[Service.MemberFile](../lib/service/member_file.ex) decides the type from the
 file's first bytes, never its name. A PDF is kept as it came. A photo is turned the way
 the camera held it, shrunk to 2000 px, and saved as a JPEG without its metadata (GPS,
 camera). HEIC goes the same way when the bundled libvips reads it, and is refused

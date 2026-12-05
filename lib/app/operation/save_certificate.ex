@@ -102,7 +102,7 @@ defmodule App.Operation.SaveCertificate do
   defp rotate_now(team, certificate, direction) do
     with {:ok, current} <- waiting_photo(team, certificate),
          bytes = CertificateFile.bytes(current),
-         {:ok, turned} <- Service.CertificateFile.rotate(bytes, direction),
+         {:ok, turned} <- Service.MemberFile.rotate(bytes, direction),
          do: transaction(fn -> put_turned(current, turned) end)
   end
 
@@ -145,7 +145,7 @@ defmodule App.Operation.SaveCertificate do
   defp prepare(:keep), do: {:ok, nil}
 
   defp prepare(%{bytes: bytes, file_name: file_name}),
-    do: Service.CertificateFile.prepare(bytes, file_name)
+    do: Service.MemberFile.prepare(bytes, file_name)
 
   @doc """
   The form's changeset with the missing file's error, so a new certificate sent with no
