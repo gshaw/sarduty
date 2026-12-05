@@ -202,7 +202,11 @@ defmodule App.Operation.SendSafetyReport do
       action: :attach_safety_report_document,
       d4h_record_id: id,
       old_value: %{},
-      new_value: in_set(%{"file_id" => file.id, "d4h_safety_report_id" => id}, id)
+      new_value:
+        in_set(
+          %{"file_id" => file.id, "file_name" => file.file_name, "d4h_safety_report_id" => id},
+          id
+        )
     }
   end
 

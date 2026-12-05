@@ -5,6 +5,7 @@ defmodule App.Model.SafetyReport do
   alias App.Field.TrimmedString
   alias App.Model.Activity
   alias App.Model.ChangeSet
+  alias App.Model.ChangeSetRow
   alias App.Model.Coordinate
   alias App.Model.Member
   alias App.Model.SafetyReport
@@ -286,6 +287,18 @@ defmodule App.Model.SafetyReport do
       do: Enum.filter(rows, &(&1.status in [:proposed, :failed]))
 
   def steps_left(%SafetyReport{}), do: []
+
+  @doc """
+  The names of the files its last change set went on without, because the store lost
+  them before they reached D4H.
+  """
+  def lost_files(%SafetyReport{change_set: %ChangeSet{rows: rows}}) when is_list(rows) do
+    for %ChangeSetRow{action: :attach_safety_report_document, status: :applied} = row <- rows,
+        is_nil(row.d4h_record_id),
+        do: row.new_value["file_name"]
+  end
+
+  def lost_files(%SafetyReport{}), do: []
 
   @doc """
   The team's category and severity titles, as `%{categories: %{d4h_id => title},

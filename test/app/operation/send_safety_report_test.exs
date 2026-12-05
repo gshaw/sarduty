@@ -25,7 +25,7 @@ defmodule App.Operation.SendSafetyReportTest do
   defp actions(rows), do: Enum.map(rows, & &1.action)
 
   test "accepting a new report creates it, attaches each file, then approves it" do
-    files = [%SafetyReportFile{id: 1}, %SafetyReportFile{id: 2}]
+    files = [%SafetyReportFile{id: 1}, %SafetyReportFile{id: 2, file_name: "slope.pdf"}]
     rows = %{files: files} |> report() |> SendSafetyReport.accept_rows()
 
     assert actions(rows) == [
@@ -37,6 +37,7 @@ defmodule App.Operation.SendSafetyReportTest do
 
     assert rows |> tl() |> Enum.all?(& &1.new_value["created_in_set"])
     assert rows |> Enum.slice(1, 2) |> Enum.map(& &1.new_value["file_id"]) == [1, 2]
+    assert Enum.at(rows, 2).new_value["file_name"] == "slope.pdf"
     assert List.last(rows).new_value["approved"] == true
   end
 
@@ -78,6 +79,19 @@ defmodule App.Operation.SendSafetyReportTest do
 
     assert hd(rows).new_value == %{"approved" => false}
     assert SendSafetyReport.change_rows(old, old) == []
+  end
+
+  test "a file D4H never got, because the store lost it, is named" do
+    attach = %ChangeSetRow{
+      action: :attach_safety_report_document,
+      status: :applied,
+      new_value: %{"file_id" => 1, "file_name" => "slope.pdf"}
+    }
+
+    sent = %{attach | d4h_record_id: 90, new_value: %{"file_name" => "map.png"}}
+    report = report(%{change_set: %App.Model.ChangeSet{rows: [attach, sent]}})
+    assert SafetyReport.lost_files(report) == ["slope.pdf"]
+    assert %{change_set: nil} |> report() |> SafetyReport.lost_files() == []
   end
 
   test "it's done only when every row went" do

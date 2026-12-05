@@ -54,6 +54,7 @@ defmodule Web.SafetyReportLive do
       writer: writer,
       own_report?: SafetyReport.own?(report, writer),
       steps_left: SafetyReport.steps_left(report),
+      lost_files: SafetyReport.lost_files(report),
       category: SafetyReport.category(report, titles),
       severity: SafetyReport.severity(report, titles),
       field_rows:
@@ -87,6 +88,15 @@ defmodule Web.SafetyReportLive do
           Send again
         </.button>
       </form>
+    </.banner>
+
+    <.banner
+      :if={@lost_files != [] and @team_admin?}
+      id="safety-report-lost-files"
+      kind={:warning}
+      title={"Some files didn't reach #{@service}"}
+    >
+      <p>SAR Duty lost them before they were sent: {Enum.join(@lost_files, ", ")}.</p>
     </.banner>
 
     <div class="content-wrapper">

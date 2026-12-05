@@ -258,6 +258,10 @@ defmodule Web.SafetyReportLiveTest do
     refute_received {:d4h, "POST", "/documents"}
     assert_received {:d4h, "POST", "/health-safety-reports/700/approval"}
     assert %{status: :accepted} = Repo.reload!(report)
+    assert has_element?(lv, "#safety-report-lost-files", "slope.pdf")
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
+    assert has_element?(lv, "#safety-report-lost-files", "slope.pdf")
   end
 
   test "a create D4H refuses sends nothing after it", %{conn: conn, team: team} do
