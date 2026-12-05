@@ -247,8 +247,8 @@ defmodule Web.SafetyReportFormLive do
         </:current>
       </.file_drop>
 
-      <p :if={!@report and @filled != []} id="safety-report-filled" class="hint measure">
-        SAR Duty fills in {Enum.map_join(@filled, ", ", & &1.title)} from your member details and the accepting team admin's.
+      <p :if={!@report and yours(@filled) != []} id="safety-report-filled" class="hint measure">
+        SAR Duty adds your {Format.and_list(yours(@filled))} from your member details.
       </p>
 
       <.form_actions>
@@ -264,6 +264,15 @@ defmodule Web.SafetyReportFormLive do
       </.form_actions>
     </.form>
     """
+  end
+
+  # What SAR Duty fills in from the writer's own details, in words.
+  defp yours(filled) do
+    words = %{reporter_name: "name", reporter_phone: "mobile phone", reporter_email: "email"}
+
+    for key <- [:reporter_name, :reporter_phone, :reporter_email],
+        Enum.any?(filled, &(&1.filled_by == key)),
+        do: words[key]
   end
 
   defp kept(report, removed), do: Enum.reject(report.files, &MapSet.member?(removed, &1.id))

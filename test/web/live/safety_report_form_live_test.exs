@@ -133,7 +133,12 @@ defmodule Web.SafetyReportFormLiveTest do
     assert has_element?(lv, "#custom-field-#{position.d4h_custom_field_id}", "Needed to accept")
     assert has_element?(lv, "#custom-field-#{note.d4h_custom_field_id}")
     refute has_element?(lv, "#custom-field-#{form7.d4h_custom_field_id}")
-    assert has_element?(lv, "#safety-report-filled", "SAR Duty fills in Report compiled by")
+
+    assert has_element?(
+             lv,
+             "#safety-report-filled",
+             "SAR Duty adds your name from your member details."
+           )
 
     {:ok, _lv, _html} =
       lv
