@@ -103,6 +103,25 @@ defmodule Web.SafetyReportCollectionLiveTest do
     assert has_element?(lv, "#safety-report-#{newer.id}-link", cut)
   end
 
+  test "one written in D4H names who wrote it from the reporter's name field (shot J1)",
+       %{conn: conn, team: team} do
+    field =
+      custom_field_fixture(team, %{
+        target: "safety_report",
+        title: "Report compiled by",
+        filled_by: :reporter_name
+      })
+
+    report =
+      safety_report_fixture(team, %{
+        custom_values: %{Integer.to_string(field.d4h_custom_field_id) => "Jordan Lee"}
+      })
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports?view=accepted")
+    assert has_element?(lv, "#safety-report-#{report.id}-reporter", "Jordan Lee")
+    assert has_element?(lv, "#safety-report-#{report.id}-reporter", "Written in D4H")
+  end
+
   test "says so when there are none", %{conn: conn, team: team} do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports?view=accepted")
     assert has_element?(lv, "#no-accepted-safety-reports", "No accepted safety reports")

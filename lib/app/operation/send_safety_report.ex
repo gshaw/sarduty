@@ -20,30 +20,161 @@ defmodule App.Operation.SendSafetyReport do
   alias App.Model.ChangeSet
   alias App.Model.ChangeSetRow
   alias App.Model.SafetyReport
+  alias App.Model.SafetyReportField
   alias App.Model.SafetyReportFile
   alias App.Model.Team
   alias App.Operation.ApplyChangeSet
+  alias App.Operation.SaveCustomFields
   alias App.Operation.SaveSafetyReport
   alias App.Repo
 
   @doc """
   Accepts a waiting report. `{:ok, report}` once it is approved in D4H. Otherwise
   `{:error, :decided}`, `{:error, :own}` for the `member:`'s own without `own: true`, or
-  `{:error, text}` saying what didn't go.
+  `{:error, text}` saying what didn't go, or which field D4H needs that is empty.
+
+  `answers:` are the team admin's answers to the report's fields from its page, by D4H
+  field id. SAR Duty fills in the reporter's details from the member who wrote it and the
+  accepter's from `member:`, the team admin's own member, or their email (#841 step 3).
   """
   def accept(%Team{} = team, %SafetyReport{team_id: team_id} = report, user, now, opts)
       when team_id == team.id and is_struct(user, User) do
     if SafetyReport.own?(report, Keyword.fetch!(opts, :member)) and opts[:own] != true,
       do: {:error, :own},
-      else: SaveSafetyReport.locked(report, fn -> accept_now(team, report, user, now) end)
+      else: SaveSafetyReport.locked(report, fn -> accept_now(team, report, user, now, opts) end)
   end
 
-  defp accept_now(team, report, user, now) do
+  defp accept_now(team, report, user, now, opts) do
     with {:ok, current} <- current(team, report, &(&1.status == :waiting)) do
-      set = SafetyReport.steps_left(current) != [] && current.change_set
-      set = set || propose(team, current, accept_rows(current), user)
-      send_set(team, current, set, user, now)
+      if SafetyReport.steps_left(current) != [],
+        do: send_set(team, current, current.change_set, user, now),
+        else: accept_answered(team, current, user, now, opts)
     end
+  end
+
+  defp accept_answered(team, current, user, now, opts) do
+    fields = SafetyReportField.get_all(team.id)
+    values = accept_values(current, fields, user, opts)
+
+    case SafetyReportField.missing(fields, values) do
+      [] ->
+        {current, rows} = answered_rows(current, values)
+        send_set(team, current, propose(team, current, rows, user), user, now)
+
+      missing ->
+        {:error, missing_text(missing)}
+    end
+  end
+
+  @doc "Pure. What Accept says when fields D4H needs are empty."
+  def missing_text(missing),
+    do: "Answer the fields needed to accept first: #{Enum.map_join(missing, ", ", & &1.title)}."
+
+  @doc """
+  Pure. The report's field answers as Accept sends them, from `fields`, the team's: the
+  values it has, the team admin's `answers:`, and what SAR Duty fills in.
+  """
+  def accept_values(%SafetyReport{} = report, fields, user, opts) do
+    answers =
+      fields
+      |> SafetyReportField.team_admin_fields()
+      |> SaveCustomFields.custom_values(opts[:answers] || %{})
+
+    fills = SafetyReportField.fills(fields, report.member, opts[:member], user.email)
+
+    (report.custom_values || %{})
+    |> Map.merge(answers)
+    |> Map.merge(fills)
+    |> Map.reject(fn {_id, value} -> is_nil(value) end)
+  end
+
+  # One D4H doesn't have takes the answers with it when it's written. One D4H has gets
+  # them first, as a change.
+  defp answered_rows(current, values) do
+    if SafetyReport.in_d4h?(current) do
+      changed = changed_answers(current.custom_values, values)
+
+      update =
+        if changed == %{}, do: [], else: [update_row(current, %{"custom_values" => changed})]
+
+      {current, update ++ accept_rows(current)}
+    else
+      current = current |> Ecto.Changeset.change(custom_values: values) |> Repo.update!()
+      {current, accept_rows(current)}
+    end
+  end
+
+  @doc """
+  A team admin saves their answers to a waiting report's fields from its page, and it
+  keeps waiting: in SAR Duty for one D4H doesn't have, and in D4H at once for one it
+  has. `{:ok, report}`, `{:error, :decided}`, or `{:error, text}`.
+  """
+  def save_answers(%Team{} = team, %SafetyReport{team_id: team_id} = report, answers, user, now)
+      when team_id == team.id and is_struct(user, User) do
+    fields = team.id |> SafetyReportField.get_all() |> SafetyReportField.team_admin_fields()
+
+    if SafetyReport.in_d4h?(report),
+      do: save_answers_in_d4h(team, report, fields, answers, user, now),
+      else: SaveSafetyReport.save_answers(team, report, fields, answers)
+  end
+
+  defp save_answers_in_d4h(team, report, fields, answers, user, now) do
+    SaveSafetyReport.locked(report, fn ->
+      with {:ok, current} <- current(team, report, &(&1.status == :waiting)),
+           do:
+             send_answers(
+               team,
+               current,
+               SaveCustomFields.custom_values(fields, answers),
+               user,
+               now
+             )
+    end)
+  end
+
+  defp send_answers(team, current, answers, user, now) do
+    values =
+      (current.custom_values || %{})
+      |> Map.merge(answers)
+      |> Map.reject(fn {_id, value} -> is_nil(value) end)
+
+    case changed_answers(current.custom_values, values) do
+      empty when empty == %{} ->
+        {:ok, current}
+
+      changed ->
+        row = update_row(current, %{"custom_values" => changed})
+        send_set(team, current, propose(team, current, [row], user), user, now)
+    end
+  end
+
+  # The answers that differ, nil for one taken away, as D4H's change takes them.
+  defp changed_answers(old, new) do
+    old = old || %{}
+    new = new || %{}
+    keys = Enum.uniq(Map.keys(old) ++ Map.keys(new))
+    for key <- keys, old[key] != new[key], into: %{}, do: {key, new[key]}
+  end
+
+  defp update_row(current, new_value) do
+    old =
+      case new_value do
+        %{"custom_values" => changed} ->
+          %{
+            "custom_values" =>
+              Map.new(changed, fn {id, _value} -> {id, (current.custom_values || %{})[id]} end)
+          }
+
+        _other ->
+          %{}
+      end
+
+    %ChangeSetRow{
+      action: :update_safety_report,
+      d4h_record_id: current.d4h_safety_report_id,
+      old_value: old,
+      new_value: new_value
+    }
   end
 
   @doc """
@@ -57,7 +188,7 @@ defmodule App.Operation.SendSafetyReport do
       with {:ok, current} <- current(team, report, &SafetyReport.in_d4h?/1),
            changeset =
              current
-             |> SafetyReport.changeset(params, choices)
+             |> SaveSafetyReport.changeset(params, choices)
              |> keep_in_d4h(current, D4H.service_name(team)),
            {:ok, changed} <- Ecto.Changeset.apply_action(changeset, :update) do
         send_change(team, current, Repo.preload(changed, :activity, force: true), user, now)
@@ -115,7 +246,7 @@ defmodule App.Operation.SendSafetyReport do
   defp current(team, report, allowed?) do
     case Repo.get_by(SafetyReport, id: report.id, team_id: team.id) do
       %SafetyReport{} = current ->
-        current = Repo.preload(current, [:activity, :files, change_set: :rows])
+        current = Repo.preload(current, [:activity, :member, :files, change_set: :rows])
         if allowed?.(current), do: {:ok, current}, else: {:error, :decided}
 
       nil ->
@@ -167,7 +298,7 @@ defmodule App.Operation.SendSafetyReport do
     update = %ChangeSetRow{
       action: :update_safety_report,
       d4h_record_id: id,
-      old_value: Map.take(old, Map.keys(new)),
+      old_value: old_values(old, new),
       new_value: new
     }
 
@@ -187,11 +318,32 @@ defmodule App.Operation.SendSafetyReport do
     end
   end
 
+  defp old_values(old, new) do
+    taken = Map.take(old, Map.keys(new))
+
+    case new do
+      %{"custom_values" => answers} ->
+        was = old["custom_values"] || %{}
+        Map.put(taken, "custom_values", Map.new(answers, fn {id, _value} -> {id, was[id]} end))
+
+      _other ->
+        taken
+    end
+  end
+
   @target ["target_kind", "d4h_activity_id"]
 
   # D4H takes the activity's type and id together.
   defp changed_values(old, new) do
-    changed = for {key, value} <- new, old[key] != value, into: %{}, do: {key, value}
+    changed =
+      for {key, value} <- new,
+          key != "custom_values",
+          old[key] != value,
+          into: %{},
+          do: {key, value}
+
+    answers = changed_answers(old["custom_values"], new["custom_values"])
+    changed = if answers == %{}, do: changed, else: Map.put(changed, "custom_values", answers)
 
     if Enum.any?(@target, &Map.has_key?(changed, &1)),
       do: Map.merge(changed, Map.take(new, @target)),
@@ -241,7 +393,8 @@ defmodule App.Operation.SendSafetyReport do
       "location" => report.coordinate,
       "activity_id" => activity && activity.id,
       "target_kind" => activity && activity.activity_kind,
-      "d4h_activity_id" => activity && activity.d4h_activity_id
+      "d4h_activity_id" => activity && activity.d4h_activity_id,
+      "custom_values" => report.custom_values || %{}
     }
   end
 
@@ -315,10 +468,31 @@ defmodule App.Operation.SendSafetyReport do
     applied = Enum.filter(rows, &(&1.status == :applied))
     Enum.each(applied, &keep_document(current.files, &1))
     changes = Enum.flat_map(applied, &kept_fields/1)
+    changes = kept_answers(current, applied, changes)
 
     if changes == [],
       do: current,
       else: current |> Ecto.Changeset.change(changes) |> Repo.update!()
+  end
+
+  # Answers D4H took, over what the report has: nil took one away.
+  defp kept_answers(current, applied, changes) do
+    sent =
+      for %ChangeSetRow{action: :update_safety_report, new_value: %{"custom_values" => answers}} <-
+            applied,
+          reduce: %{},
+          do: (acc -> Map.merge(acc, answers))
+
+    if sent == %{} do
+      changes
+    else
+      values =
+        (current.custom_values || %{})
+        |> Map.merge(sent)
+        |> Map.reject(fn {_id, value} -> is_nil(value) end)
+
+      Keyword.put(changes, :custom_values, values)
+    end
   end
 
   defp keep_document(files, %ChangeSetRow{action: :attach_safety_report_document} = row) do

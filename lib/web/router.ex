@@ -458,6 +458,7 @@ defmodule Web.Router do
            Settings.ChoreCategoryFormLive,
            :edit
 
+      live "/teams/:subdomain/settings/safety-reports", Settings.SafetyReportsLive
       live "/teams/:subdomain/help", HelpLive
       # A Try a demo team's Outbox (#857): the email it kept instead of sending.
       live "/teams/:subdomain/outbox", OutboxLive
