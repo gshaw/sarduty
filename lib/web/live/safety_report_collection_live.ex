@@ -3,6 +3,8 @@ defmodule Web.SafetyReportCollectionLive do
 
   import Web.Components.StatSwitch
 
+  alias App.Accounts.User
+  alias App.Model.Member
   alias App.Model.SafetyReport
   alias App.Model.Standing
   alias App.Model.Team
@@ -53,6 +55,7 @@ defmodule Web.SafetyReportCollectionLive do
 
     assign(socket,
       reports: reports,
+      deciders: deciders(team, reports),
       counts: SafetyReport.count_by_status(team, member),
       titles: SafetyReport.titles(team),
       standings:
@@ -157,6 +160,14 @@ defmodule Web.SafetyReportCollectionLive do
       <:col :let={report} label="Activity" class="w-1/4">
         <.activity_cell :if={report.activity} activity={report.activity} team={@current_team} />
       </:col>
+      <:col :let={report} :if={@view == :accepted} label="Accepted" class="w-1/6">
+        <div :if={report.decided_at} id={"safety-report-#{report.id}-accepted"}>
+          <.date_cell value={report.decided_at} timezone={@current_team.timezone} />
+          <div :if={@deciders[report.decided_by_user_id]} class="hint">
+            {@deciders[report.decided_by_user_id]}
+          </div>
+        </div>
+      </:col>
     </.table>
 
     <.table
@@ -203,6 +214,13 @@ defmodule Web.SafetyReportCollectionLive do
       </:col>
     </.table>
     """
+  end
+
+  # Who accepted each, by the name the team knows them by; D4H keeps nobody for its own.
+  defp deciders(team, reports) do
+    now = DateTime.utc_now()
+    users = for %{decided_by_user: %User{} = user} <- reports, uniq: true, do: user
+    Map.new(users, &{&1.id, Member.name_for_user(team, &1, now)})
   end
 
   attr :report, :map, required: true

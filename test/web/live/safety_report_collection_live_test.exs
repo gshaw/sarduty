@@ -155,4 +155,23 @@ defmodule Web.SafetyReportCollectionLiveTest do
     team |> Ecto.Changeset.change(safety_reports_enabled: false) |> Repo.update!()
     assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/safety-reports") end
   end
+
+  test "Accepted says when each was accepted in SAR Duty, and by whom (shot J2)",
+       %{conn: conn, team: team, user: user} do
+    me = Repo.get_by!(App.Model.Member, team_id: team.id, email: user.email)
+
+    ours =
+      safety_report_fixture(team, %{
+        decided_by_user_id: user.id,
+        decided_at: ~U[2026-10-31 18:00:00.000000Z]
+      })
+
+    theirs = safety_report_fixture(team)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports?view=accepted")
+    assert has_element?(lv, "#safety-report-#{ours.id}-accepted", "Oct 31, 2026")
+    assert has_element?(lv, "#safety-report-#{ours.id}-accepted", me.name)
+    refute has_element?(lv, "#safety-report-#{theirs.id}-accepted")
+    refute has_element?(lv, "#waiting-safety-reports")
+  end
 end

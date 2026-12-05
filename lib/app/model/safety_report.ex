@@ -183,7 +183,7 @@ defmodule App.Model.SafetyReport do
     SafetyReport
     |> where([r], r.team_id == ^team.id and r.status == ^status)
     |> order_by_status(status)
-    |> preload([:member, :activity])
+    |> preload([:member, :activity, :decided_by_user])
     |> Repo.all()
   end
 
