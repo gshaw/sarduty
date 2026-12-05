@@ -56,6 +56,16 @@ defmodule App.Operation.ApplyChangeSet do
     :create_resource_bundle
   ]
 
+  # A safety report (#841), with its photos and approval, from the report's own page;
+  # nothing is read first.
+  @safety_report_writes [
+    :create_safety_report,
+    :update_safety_report,
+    :attach_safety_report_document,
+    :approve_safety_report,
+    :unapprove_safety_report
+  ]
+
   # A whiteboard note (#515) is changed as it was on the page; nothing is read first.
   @whiteboard [:create_whiteboard_note, :update_whiteboard_note, :delete_whiteboard_note]
 
@@ -71,6 +81,8 @@ defmodule App.Operation.ApplyChangeSet do
   it, so a photo is never kept in SAR Duty. `logo:` is the PNG a `:set_team_logo` row
   sends (#1075). `document:` is the certificate an
   `:attach_award_document` row sends, `%{bytes:, filename:, content_type:}` (#493).
+  `documents:` are a safety report's photos and PDFs (#841), the same maps keyed by the
+  `file_id` each `:attach_safety_report_document` row names.
   """
   def call(team, change_set, user, now, opts \\ [])
 
@@ -93,32 +105,47 @@ defmodule App.Operation.ApplyChangeSet do
     {rows, _created} =
       change_set.rows
       |> Enum.filter(&(&1.status in [:proposed, :failed]))
-      |> Enum.map_reduce(created(change_set.rows), fn row, created ->
+      |> Enum.map_reduce(created_before(change_set.rows), fn row, created ->
         row = with_created(row, created)
 
         result =
-          d4h |> apply_row(row, change_set.source, current, opts) |> failure_text(row, team)
+          if created[:stopped],
+            do: {:failed, "A step before this one did not go, so this was not sent."},
+            else:
+              d4h |> apply_row(row, change_set.source, current, opts) |> failure_text(row, team)
 
         recorded = ChangeSetRow.record!(row, result, now)
-        {recorded, created(recorded, created)}
+        {recorded, created |> created(recorded) |> stopped(change_set.source, recorded)}
       end)
 
     rows
   end
 
   # What the set created on an earlier apply, for its rows that failed then.
-  defp created(rows), do: Enum.reduce(rows, %{}, &created/2)
+  defp created_before(rows), do: Enum.reduce(rows, %{}, &created(&2, &1))
 
-  defp created(%ChangeSetRow{action: :create_activity, status: :applied} = row, created),
+  # A safety report's steps go in order and each needs the one before (#841): approving
+  # one whose photos didn't go would lock them out, and changing one D4H didn't unapprove
+  # is refused. So the first that doesn't go stops the rest.
+  defp stopped(created, :safety_reports, %ChangeSetRow{status: status})
+       when status in [:failed, :skipped],
+       do: Map.put(created, :stopped, true)
+
+  defp stopped(created, _source, _row), do: created
+
+  defp created(created, %ChangeSetRow{action: :create_safety_report, status: :applied} = row),
+    do: Map.put(created, :safety_report, row.d4h_record_id)
+
+  defp created(created, %ChangeSetRow{action: :create_activity, status: :applied} = row),
     do: Map.put(created, :activity, row.d4h_record_id)
 
-  defp created(%ChangeSetRow{action: :award_qualification, status: :applied} = row, created),
+  defp created(created, %ChangeSetRow{action: :award_qualification, status: :applied} = row),
     do: Map.put(created, :award, row.d4h_record_id)
 
-  defp created(%ChangeSetRow{action: :create_resource_bundle, status: :applied} = row, created),
+  defp created(created, %ChangeSetRow{action: :create_resource_bundle, status: :applied} = row),
     do: Map.put(created, :bundle, row.d4h_record_id)
 
-  defp created(_row, created), do: created
+  defp created(created, _row), do: created
 
   defp with_created(%ChangeSetRow{action: :attach_award_document} = row, created) do
     if ChangeSetRow.created_in_set?(row) and created[:award],
@@ -130,6 +157,13 @@ defmodule App.Operation.ApplyChangeSet do
        when action in [:create_custom_field, :update_custom_field] do
     if ChangeSetRow.created_in_set?(row) and created[:bundle],
       do: ChangeSetRow.fill_bundle!(row, created[:bundle]),
+      else: row
+  end
+
+  defp with_created(%ChangeSetRow{action: action} = row, created)
+       when action in @safety_report_writes do
+    if ChangeSetRow.created_in_set?(row) and created[:safety_report],
+      do: ChangeSetRow.fill_safety_report!(row, created[:safety_report]),
       else: row
   end
 
@@ -145,6 +179,9 @@ defmodule App.Operation.ApplyChangeSet do
   # SAR Duty owns a chore event and rebuilds it on each send (#341), so D4H is not read
   # for conflicts: the set read the event's attendance as it was planned, for ids.
   defp read_current(_d4h, %ChangeSet{source: :chores}), do: {:ok, :owned}
+
+  # A safety report's set writes the report its page showed (#841).
+  defp read_current(_d4h, %ChangeSet{source: :safety_reports}), do: {:ok, :safety_report}
 
   # A certificate's set reads the member's awards now: D4H can't remove an award, so one
   # it has already is never sent twice (#493).
@@ -242,6 +279,24 @@ defmodule App.Operation.ApplyChangeSet do
     end
   end
 
+  defp write(
+         d4h,
+         %ChangeSetRow{action: :attach_safety_report_document, new_value: new_value},
+         opts
+       ) do
+    case opts[:documents][new_value["file_id"]] do
+      nil ->
+        {:failed, "The file is gone. Send the report again without it."}
+
+      document ->
+        file = Map.put(document, :title, document.filename)
+
+        d4h
+        |> D4H.upload_safety_report_document(new_value["d4h_safety_report_id"], file)
+        |> record_result(& &1.d4h_document_id)
+    end
+  end
+
   defp write(d4h, row, _opts), do: write(d4h, row)
 
   @doc """
@@ -325,6 +380,14 @@ defmodule App.Operation.ApplyChangeSet do
   end
 
   def check(%ChangeSetRow{action: action}, nil) when action in @whiteboard, do: :ok
+
+  # A photo or the approval goes on the report its set writes first, or not at all (#841).
+  def check(%ChangeSetRow{action: action, new_value: new_value} = row, :safety_report)
+      when action in @safety_report_writes do
+    if ChangeSetRow.created_in_set?(row) and is_nil(new_value["d4h_safety_report_id"]),
+      do: {:failed, "The report was not written, so this was not sent."},
+      else: :ok
+  end
 
   # The same qualification from the same day: D4H can't remove an award, so a second
   # would stay (#493). The row starts at midnight on the team's clock, which falls on the
@@ -569,6 +632,25 @@ defmodule App.Operation.ApplyChangeSet do
 
   defp write(d4h, %ChangeSetRow{action: :delete_location_bookmark} = row),
     do: d4h |> D4H.delete_location_bookmark(row.d4h_record_id) |> record_result(& &1)
+
+  defp write(d4h, %ChangeSetRow{action: :create_safety_report, new_value: new_value}),
+    do:
+      d4h
+      |> D4H.create_safety_report(new_value)
+      |> record_result(& &1.d4h_safety_report_id)
+
+  defp write(d4h, %ChangeSetRow{action: :update_safety_report} = row) do
+    d4h
+    |> D4H.update_safety_report(row.d4h_record_id, Map.delete(row.new_value, "created_in_set"))
+    |> record_result(fn _report -> row.d4h_record_id end)
+  end
+
+  defp write(d4h, %ChangeSetRow{action: action} = row)
+       when action in [:approve_safety_report, :unapprove_safety_report] do
+    d4h
+    |> D4H.approve_safety_report(row.d4h_record_id, action == :approve_safety_report)
+    |> record_result(fn _report -> row.d4h_record_id end)
+  end
 
   # A field write keeps D4H's answer on the row, so the caller updates its copy from it.
   defp write(d4h, %ChangeSetRow{action: :create_custom_field, new_value: new_value}),

@@ -60,6 +60,8 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/whiteboard/:id/edit",
     # Safety reports (#841): this team has them on, so the 404 is the scoping's.
     "/teams/:subdomain/safety-reports/:id",
+    "/teams/:subdomain/safety-reports/:id/edit",
+    "/teams/:subdomain/safety-reports/:id/files/:file_id",
     # Places change here only on a SAR Duty Records team, which this team isn't.
     # Web.Settings.PlaceLiveTest covers another Records team's place.
     "/teams/:subdomain/settings/places/:id",
@@ -446,6 +448,12 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/safety-reports/:id", s, o),
     do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}"
+
+  defp path_for("/teams/:subdomain/safety-reports/:id/edit", s, o),
+    do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}/edit"
+
+  defp path_for("/teams/:subdomain/safety-reports/:id/files/:file_id", s, o),
+    do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}/files/1"
 
   defp path_for("/teams/:subdomain/outbox/:id/attachments/:attachment_id", s, o),
     do: "/teams/#{s}/outbox/#{o.outbox.id}/attachments/1"

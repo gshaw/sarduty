@@ -67,6 +67,7 @@ defmodule App.Operation.DeleteTeam do
     {"template_tags", "tag_id", "tags"},
     {"template_tags", "template_id", "templates"},
     {"certificate_files", "certificate_id", "certificates"},
+    {"safety_report_files", "safety_report_id", "safety_reports"},
     {"pass_registrations", "member_card_id", "member_cards"},
     {"report_versions", "report_id", "reports"},
     {"outbox_attachments", "outbox_message_id", "outbox_messages"}

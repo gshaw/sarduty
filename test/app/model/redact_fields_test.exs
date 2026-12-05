@@ -21,6 +21,9 @@ defmodule App.Model.RedactFieldsTest do
     {App.Model.AIAsk, :cache_read_tokens} => "how many tokens an AI ask read from cache",
     {App.Model.AIAsk, :output_tokens} => "how many tokens an AI ask got back, a count",
     {App.Model.Certificate, :content_type} => "a file's MIME type",
+    {App.Model.SafetyReportFile, :content_type} => "a file's MIME type",
+    {App.Model.SafetyReport, :files_token} =>
+      "the file store's random folder for a report's files, reached only through the app",
     {App.Model.OutboxAttachment, :content_type} => "a file's MIME type",
     {App.Model.ChoreCategory, :description} => "what a team's chore category is for",
     {App.Model.DemoTeam, :code_misses} => "how many wrong codes were tried",

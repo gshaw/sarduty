@@ -10,6 +10,8 @@ defmodule App.ViewData.MemberToDo do
     certificate for it waits (#493).
   - `:declined_chores`: their declined chores (#341), until they delete them.
   - `:declined_certificates`: their declined certificates (#493), until they delete them.
+  - `:declined_safety_reports`: their declined safety reports (#841), until they delete
+    them.
   - `:travel`: each activity whose travel a team admin set for them (#230), until they
     check it, or that they attended with no travel set, until they set it. Either way
     only until the activity is published.
@@ -19,7 +21,7 @@ defmodule App.ViewData.MemberToDo do
   Items in that order. `card` is the member's current card or nil, and `rows` their
   qualifications from `MemberRecords.qualification_rows/2`.
   `extras` may hold `chores:` their chores, `certificates:` the certificates they sent and
-  haven't deleted, `trips:` their unchecked trips on open activities, each with its
+  haven't deleted, `safety_reports:` their declined safety reports, `trips:` their unchecked trips on open activities, each with its
   activity (`Trip.unchecked_for_member/1`), `unset:` their attended rows with no trip
   (`Trip.unset_for_member/2`), and `sign:` their open requests to sign, oldest first,
   each `%{request, asked_by}`: the request with its activity, and who asked's name.
@@ -30,12 +32,14 @@ defmodule App.ViewData.MemberToDo do
     trips = Keyword.get(extras, :trips, [])
     unset = Keyword.get(extras, :unset, [])
     sign = Keyword.get(extras, :sign, [])
+    safety_reports = Keyword.get(extras, :safety_reports, [])
 
     Enum.map(sign, &Map.put(&1, :key, :sign)) ++
       card_items(card, in_wallet?) ++
       qualification_items(rows, certificates) ++
       declined_items(chores) ++
       declined_certificate_items(certificates) ++
+      declined_safety_report_items(safety_reports) ++
       travel_items(trips, unset)
   end
 
@@ -63,6 +67,13 @@ defmodule App.ViewData.MemberToDo do
     case Enum.filter(certificates, &(&1.status == :declined)) do
       [] -> []
       declined -> [%{key: :declined_certificates, certificates: declined}]
+    end
+  end
+
+  defp declined_safety_report_items(reports) do
+    case Enum.filter(reports, &(&1.status == :declined)) do
+      [] -> []
+      declined -> [%{key: :declined_safety_reports, safety_reports: declined}]
     end
   end
 

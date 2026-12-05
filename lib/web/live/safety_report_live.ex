@@ -1,34 +1,65 @@
 defmodule Web.SafetyReportLive do
-  use Web, :live_view_app_layout
+  use Web, {:live_view_app_layout, access: :team, view_events: ["own"], member_events: ["delete"]}
 
   import Web.Components.CustomFields, only: [custom_fields_table: 1]
   import Web.Components.OpenInMaps
 
   alias App.Model.CustomField
+  alias App.Model.Member
   alias App.Model.SafetyReport
+  alias App.Model.SafetyReportFile
   alias App.Model.Team
+  alias App.Operation.SaveSafetyReport
+  alias App.Operation.SendSafetyReport
+  alias Service.Format
+  alias Web.SafetyReportText
 
-  # One accepted safety report (#841), /teams/:subdomain/safety-reports/:id, for team
-  # admins, on the record layout: its facts beside what happened.
+  # One safety report (#841), /teams/:subdomain/safety-reports/:id, on the record layout:
+  # its facts beside what happened and its photos. A team admin sees any of the team's,
+  # and accepts a waiting one into D4H or declines it with a reason the member sees; a
+  # member sees only their own. A report D4H has can be changed, never declined or
+  # deleted in SAR Duty (#841 pick 9). A send that didn't finish says so, and Send again
+  # sends the steps left. A team admin's own report takes a box that says they meant it
+  # (#697): another team admin should accept it.
   def mount(%{"id" => id}, _session, socket) do
     team = socket.assigns.current_team
     if !Team.safety_reports?(team), do: raise(Web.Status.NotFound)
 
-    report = SafetyReport.get_accepted!(team, id)
+    socket
+    |> assign(own: false)
+    |> load(id)
+    |> assign_decline_form(%{})
+    |> then(&{:ok, &1})
+  end
+
+  defp load(socket, id) do
+    %{current_team: team, current_member: member, team_admin?: team_admin?} = socket.assigns
+
+    report =
+      cond do
+        team_admin? -> SafetyReport.find!(team, id)
+        member -> SafetyReport.find_for_member!(member, id)
+        true -> raise Web.Status.NotFound
+      end
+
     titles = SafetyReport.titles(team)
     fields = CustomField.get_all(team.id, "safety_report")
     title = SafetyReport.title(report, titles, team.timezone)
 
-    {:ok,
-     assign(socket,
-       page_title: title,
-       title: title,
-       report: report,
-       category: SafetyReport.category(report, titles),
-       severity: SafetyReport.severity(report, titles),
-       field_rows: CustomField.rows(fields, report.custom_values, team.timezone, restricted: true)
-     )}
+    assign(socket,
+      page_title: title,
+      title: title,
+      report: report,
+      own_report?: SafetyReport.own?(report, member),
+      steps_left: SafetyReport.steps_left(report),
+      category: SafetyReport.category(report, titles),
+      severity: SafetyReport.severity(report, titles),
+      field_rows: CustomField.rows(fields, report.custom_values, team.timezone, restricted: true)
+    )
   end
+
+  defp assign_decline_form(socket, params, errors \\ []),
+    do: assign(socket, :decline_form, to_form(params, as: "decline", errors: errors))
 
   def render(assigns) do
     ~H"""
@@ -38,15 +69,47 @@ defmodule Web.SafetyReportLive do
     </.breadcrumbs>
     <h1 class="title">{@title}</h1>
 
+    <.banner
+      :if={@steps_left != [] and @team_admin?}
+      id="safety-report-steps-left"
+      kind={:warning}
+      title={"Not all of it reached #{@service}"}
+    >
+      <p>{steps_left_text(@report, @service)}</p>
+      <p :if={error = first_error(@steps_left)} class="hint">{error}</p>
+      <form id="safety-report-send-again" phx-submit="send-again" class="mt-2">
+        <.button id="safety-report-send-again-button" phx-disable-with="Sending…">
+          Send again
+        </.button>
+      </form>
+    </.banner>
+
     <div class="content-wrapper">
       <aside class="content-1/3">
         <dl id="safety-report-details">
           <dt>Status</dt>
-          <dd id="safety-report-status">Accepted</dd>
+          <dd id="safety-report-status">
+            <SafetyReportText.status_badge report={@report} />
+            <span :if={@report.status == :accepted}>Accepted</span>
+            <span :if={@report.decided_at} class="hint block">
+              {Format.datetime_short(@report.decided_at, @current_team.timezone)}{if @report.decided_by_user,
+                do: ", #{@report.decided_by_user.email}"}
+            </span>
+          </dd>
+          <div :if={@report.status == :declined}>
+            <dt>Why not</dt>
+            <dd id="safety-report-decline-reason">{@report.decline_reason}</dd>
+          </div>
+          <div :if={@report.member}>
+            <dt>Member</dt>
+            <dd id="safety-report-member">
+              <.a navigate={~p"/teams/#{@current_team}/members/#{@report.member_id}"}>{@report.member.name}</.a>
+            </dd>
+          </div>
           <div :if={@report.starts_at}>
             <dt>When</dt>
             <dd id="safety-report-when">
-              {Service.Format.datetime_medium(@report.starts_at, @current_team.timezone)}
+              {Format.datetime_medium(@report.starts_at, @current_team.timezone)}
             </dd>
           </div>
           <div :if={@category}>
@@ -78,7 +141,32 @@ defmodule Web.SafetyReportLive do
               />
             </dd>
           </div>
+          <div :if={@report.member}>
+            <dt>Sent</dt>
+            <dd id="safety-report-sent">
+              {Format.datetime_medium(@report.inserted_at, @current_team.timezone)}
+            </dd>
+          </div>
         </dl>
+
+        <section :if={actions?(assigns)} id="safety-report-actions" class="mt-8">
+          <h2 class="subheading">Actions</h2>
+          <p :if={can_change?(assigns)} class="action">
+            <.a
+              id="safety-report-change"
+              navigate={~p"/teams/#{@current_team}/safety-reports/#{@report.id}/edit"}
+            >Change report</.a>
+          </p>
+          <p :if={can_delete?(assigns)} class="action">
+            <.a
+              id="safety-report-delete"
+              href="#"
+              phx-click="delete"
+              phx-disable-with="Deleting…"
+              data-confirm="Delete this safety report? It can't be undone."
+            >Delete report</.a>
+          </p>
+        </section>
       </aside>
       <main class="content-2/3">
         <section
@@ -90,9 +178,73 @@ defmodule Web.SafetyReportLive do
           <p class="measure whitespace-pre-line">{text}</p>
         </section>
 
-        <section :if={@field_rows != []} id="safety-report-fields">
+        <section :if={@report.files != []} id="safety-report-photos" class="mb-8">
+          <h2 class="heading">Photos</h2>
+          <ul class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-2">
+            <li :for={file <- @report.files} id={"safety-report-photo-#{file.id}"}>
+              <a href={file_path(@current_team, @report, file)} target="_blank">
+                <img
+                  :if={SafetyReportFile.photo?(file)}
+                  src={file_path(@current_team, @report, file)}
+                  alt={file.file_name}
+                />
+                <span :if={!SafetyReportFile.photo?(file)}>{file.file_name}</span>
+              </a>
+              <span :if={SafetyReportFile.photo?(file)} class="hint block">{file.file_name}</span>
+            </li>
+          </ul>
+          <p class="hint">Kept until a team admin decides. Accepting sends them with the report.</p>
+        </section>
+
+        <section :if={@field_rows != []} id="safety-report-fields" class="mb-8">
           <h2 class="heading">Fields</h2>
           <.custom_fields_table id="safety-report-field-values" rows={@field_rows} />
+        </section>
+
+        <section
+          :if={@team_admin? and @report.status == :waiting and @steps_left == []}
+          id="safety-report-accept"
+          class="mb-8"
+        >
+          <h2 class="heading">Accept</h2>
+          <p class="hint">
+            {accept_hint(@report, @service)}
+          </p>
+          <.form for={%{}} id="accept-form" phx-change="own" phx-submit="accept">
+            <SafetyReportText.own_box :if={@own_report?} checked={@own} />
+            <.form_actions>
+              <.button
+                id="safety-report-accept-button"
+                variant={:success}
+                disabled={@own_report? and !@own}
+                phx-disable-with="Sending…"
+              >
+                Accept report
+              </.button>
+            </.form_actions>
+          </.form>
+        </section>
+
+        <section
+          :if={@team_admin? and SafetyReport.can_decline?(@report)}
+          id="safety-report-decline"
+          class="mb-8"
+        >
+          <h2 class="heading">Decline</h2>
+          <.form for={@decline_form} id="decline-form" phx-submit="decline" class="measure">
+            <.input field={@decline_form[:reason]} type="textarea" rows="3" label="Why not">
+              {who(@report)} sees this on Safety reports. A declined report is not sent.
+            </.input>
+            <.form_actions>
+              <.button
+                id="safety-report-decline-button"
+                variant={:danger}
+                phx-disable-with="Declining…"
+              >
+                Decline report
+              </.button>
+            </.form_actions>
+          </.form>
         </section>
       </main>
     </div>
@@ -108,5 +260,119 @@ defmodule Web.SafetyReportLive do
       {"measures", "What was done", report.measures}
     ]
     |> Enum.reject(fn {_key, _heading, text} -> text in [nil, ""] end)
+  end
+
+  defp file_path(team, report, file),
+    do: ~p"/teams/#{team}/safety-reports/#{report.id}/files/#{file.id}"
+
+  defp who(%SafetyReport{member: %Member{} = member}), do: Member.first_name(member)
+  defp who(_report), do: "The member"
+
+  defp accept_hint(report, service) do
+    if SafetyReport.in_d4h?(report),
+      do: "Accepting approves the report in #{service}.",
+      else: "Accepting sends the report to #{service} with its photos, and approves it."
+  end
+
+  defp steps_left_text(%SafetyReport{status: :accepted}, service),
+    do:
+      "The change didn't finish, so the report may not be approved in #{service}. Send again to finish it."
+
+  defp steps_left_text(_report, service),
+    do: "The report isn't approved in #{service} yet. Send again to send the steps left."
+
+  defp first_error(rows), do: Enum.find_value(rows, & &1.error)
+
+  # A team admin changes any but a declined report; a member their own while it waits.
+  defp can_change?(%{team_admin?: true, report: report}), do: report.status != :declined
+  defp can_change?(%{report: report}), do: SafetyReport.member_can_change?(report)
+
+  # Never one D4H has (#841 pick 9).
+  defp can_delete?(%{team_admin?: true, report: report, own_report?: false}),
+    do: SafetyReport.can_decline?(report)
+
+  defp can_delete?(%{report: report}), do: SafetyReport.member_can_delete?(report)
+
+  defp actions?(assigns), do: can_change?(assigns) or can_delete?(assigns)
+
+  def handle_event("own", params, socket),
+    do: {:noreply, assign(socket, :own, params["own"] == "true")}
+
+  def handle_event("accept", params, socket) do
+    %{current_team: team, current_user: user, current_member: member, report: report} =
+      socket.assigns
+
+    opts = [member: member, own: params["own"] == "true"]
+    result = SendSafetyReport.accept(team, report, user, DateTime.utc_now(), opts)
+    {:noreply, after_send(socket, result, "Accepted the safety report.")}
+  end
+
+  def handle_event("send-again", _params, socket) do
+    %{current_team: team, current_user: user, report: report} = socket.assigns
+    result = SendSafetyReport.send_again(team, report, user, DateTime.utc_now())
+    {:noreply, after_send(socket, result, "Sent the safety report.")}
+  end
+
+  def handle_event("decline", %{"decline" => %{"reason" => reason}}, socket) do
+    %{current_team: team, current_user: user, report: report} = socket.assigns
+
+    case SaveSafetyReport.decline(team, report, reason, user, DateTime.utc_now()) do
+      {:ok, _declined} ->
+        socket
+        |> put_flash(:info, "Declined the safety report.")
+        |> push_navigate(to: ~p"/teams/#{team}/safety-reports")
+        |> then(&{:noreply, &1})
+
+      {:error, :decided} ->
+        {:noreply, decided(socket)}
+
+      {:error, changeset} ->
+        errors = for {:decline_reason, error} <- changeset.errors, do: {:reason, error}
+        {:noreply, assign_decline_form(socket, %{"reason" => reason}, errors)}
+    end
+  end
+
+  def handle_event("delete", _params, socket) do
+    %{current_team: team, current_member: member, team_admin?: team_admin?, report: report} =
+      socket.assigns
+
+    result =
+      if team_admin? and !SafetyReport.own?(report, member),
+        do: SaveSafetyReport.delete(team, report),
+        else: SaveSafetyReport.delete_own(member, report)
+
+    case result do
+      :ok ->
+        socket
+        |> put_flash(:info, "Deleted the safety report.")
+        |> push_navigate(to: ~p"/teams/#{team}/safety-reports")
+        |> then(&{:noreply, &1})
+
+      {:error, :decided} ->
+        {:noreply, decided(socket)}
+    end
+  end
+
+  defp after_send(socket, {:ok, _report}, text) do
+    socket
+    |> put_flash(:info, text)
+    |> load(socket.assigns.report.id)
+  end
+
+  defp after_send(socket, {:error, :decided}, _text), do: decided(socket)
+
+  defp after_send(socket, {:error, :own}, _text),
+    do: put_flash(socket, :error, SafetyReportText.own_refused())
+
+  defp after_send(socket, {:error, text}, _text) do
+    socket
+    |> put_flash(:error, text)
+    |> load(socket.assigns.report.id)
+  end
+
+  defp decided(socket) do
+    socket
+    |> put_flash(:error, "Another team admin has decided this report.")
+    |> load(socket.assigns.report.id)
   end
 end
