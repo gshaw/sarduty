@@ -212,7 +212,10 @@ defmodule App.Operation.SendSafetyReport do
     }
   end
 
-  defp send_set(team, current, set, user, now) do
+  defp send_set(team, current, set, user, now),
+    do: SaveSafetyReport.team_locked(team, fn -> apply_set(team, current, set, user, now) end)
+
+  defp apply_set(team, current, set, user, now) do
     case ApplyChangeSet.call(team, set, user, now, documents: documents(current, set)) do
       {:ok, _rows} ->
         rows = set |> Repo.preload(:rows, force: true) |> Map.fetch!(:rows)

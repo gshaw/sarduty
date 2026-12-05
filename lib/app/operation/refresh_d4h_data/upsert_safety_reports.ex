@@ -21,12 +21,16 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
   alias App.Model.SafetyReportCategory
   alias App.Model.SafetyReportSeverity
   alias App.Model.Team
+  alias App.Operation.SaveSafetyReport
   alias App.Repo
 
   require Logger
 
   @doc "Returns the team, with `d4h_safety_reports` as the read found it."
-  def call(d4h, %Team{} = team) do
+  def call(d4h, %Team{} = team),
+    do: SaveSafetyReport.team_locked(team, fn -> copy(d4h, team) end)
+
+  defp copy(d4h, team) do
     with {:ok, categories} <- D4H.fetch_safety_report_categories(d4h),
          {:ok, severities} <- D4H.fetch_safety_report_severities(d4h),
          {:ok, reports} <- D4H.fetch_safety_reports(d4h) do

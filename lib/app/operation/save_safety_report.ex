@@ -190,6 +190,13 @@ defmodule App.Operation.SaveSafetyReport do
   """
   def locked(%SafetyReport{id: id}, fun), do: :global.trans({{SafetyReport, id}, self()}, fun)
 
+  @doc """
+  Runs `fun` while nothing else writes the team's reports to D4H or copies them from it.
+  An accept writes the report, then its files, then the approval; a copy saved between
+  those would add the report twice or delete the one being accepted.
+  """
+  def team_locked(%Team{id: id}, fun), do: :global.trans({{:safety_reports, id}, self()}, fun)
+
   # Each file ready to keep, before any transaction: a photo's resize would hold SQLite's
   # write lock (#385). Up to 5 with those it keeps.
   defp prepare(files, kept, changeset) do

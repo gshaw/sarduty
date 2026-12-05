@@ -8,6 +8,7 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReportsTest do
   alias App.Model.SafetyReportCategory
   alias App.Model.SafetyReportSeverity
   alias App.Operation.RefreshD4HData.UpsertSafetyReports
+  alias App.Operation.SaveSafetyReport
   alias App.SafetyReportStub
 
   defp stub(lists), do: Req.Test.stub(D4H, &SafetyReportStub.answer(&1, lists))
@@ -96,5 +97,34 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReportsTest do
       refute Repo.reload!(team).d4h_safety_reports
       assert Repo.reload(kept)
     end
+  end
+
+  # An accept writes the report, then its files, then the approval; the copy saved in
+  # between would duplicate or delete the report being accepted (#1152).
+  test "waits while a send holds the team's safety reports", %{team: team} do
+    stub(%{
+      "health-safety-categories" => [],
+      "health-safety-severities" => [],
+      "health-safety-reports" => [SafetyReportStub.report(1)]
+    })
+
+    test = self()
+
+    holder =
+      spawn(fn ->
+        SaveSafetyReport.team_locked(team, fn ->
+          send(test, :held)
+          receive do: (:go -> :ok)
+        end)
+      end)
+
+    assert_receive :held
+    copy = Task.async(fn -> run(team) end)
+    refute Task.yield(copy, 200)
+    assert reports(team) == []
+
+    send(holder, :go)
+    Task.await(copy)
+    assert [_report] = reports(team)
   end
 end
