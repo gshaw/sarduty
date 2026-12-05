@@ -343,6 +343,10 @@ defmodule App.Operation.SaveSafetyReport do
         delete_files(report, stored)
         error
     end
+  rescue
+    exception ->
+      delete_files(report, stored)
+      reraise exception, __STACKTRACE__
   end
 
   defp update_rows(changeset, stored), do: rows(changeset, stored, &Repo.update/1, [])
