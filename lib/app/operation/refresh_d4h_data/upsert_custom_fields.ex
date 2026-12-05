@@ -5,10 +5,14 @@ defmodule App.Operation.RefreshD4HData.UpsertCustomFields do
   alias App.Model.ChangeSetRow
   alias App.Model.CustomField
   alias App.Model.CustomFieldBundle
+  alias App.Model.SafetyReportField
   alias App.Operation.RefreshD4HData.StaleRows
   alias App.Repo
 
   require Logger
+
+  # Who answers a safety report field (#841) is SAR Duty's own, never D4H's.
+  @kept [:id, :team_id, :d4h_custom_field_id, :inserted_at, :filled_by]
 
   @doc """
   Fetches the team's custom fields and its organisation's (#681), and the resource
@@ -42,10 +46,12 @@ defmodule App.Operation.RefreshD4HData.UpsertCustomFields do
         })
       end)
 
-    upsert(CustomField, rows, [:id, :team_id, :d4h_custom_field_id, :inserted_at], [
+    upsert(CustomField, rows, @kept, [
       :team_id,
       :d4h_custom_field_id
     ])
+
+    SafetyReportField.preset(team_id)
 
     delete_stale(
       CustomField,
@@ -105,7 +111,7 @@ defmodule App.Operation.RefreshD4HData.UpsertCustomFields do
       |> Map.delete(:d4h_bundle_id)
       |> Map.merge(%{team_id: team_id, bundle_id: bundle_id, inserted_at: now, updated_at: now})
 
-    upsert(CustomField, [row], [:id, :team_id, :d4h_custom_field_id, :inserted_at], [
+    upsert(CustomField, [row], @kept, [
       :team_id,
       :d4h_custom_field_id
     ])

@@ -1308,8 +1308,9 @@ defmodule App.Adapter.D4H do
   `d4h_category_id` and `d4h_severity_id` (both required), `starts_at` (ISO 8601),
   `description`, `cause`, `measures`, `place` (the address as one line), `location`
   ("lat,lng" or nil), and the activity as `target_kind` ("incident", "exercise", or
-  "event") with `d4h_activity_id`. D4H keeps the texts as sent, so they go as plain
-  text. `{:ok, %D4H.SafetyReport{}}`.
+  "event") with `d4h_activity_id`, and `custom_values`, the report fields' answers by
+  D4H field id. D4H keeps the texts as sent, so they go as plain text. `{:ok,
+  %D4H.SafetyReport{}}`.
   """
   def create_safety_report(context, attrs),
     do:
@@ -1389,6 +1390,8 @@ defmodule App.Adapter.D4H do
         {lat, lng} -> Map.put(json, :location, %{lat: lat, lng: lng})
         nil -> json
       end
+
+    json = put_custom_values(json, attrs)
 
     case attrs do
       %{"target_kind" => kind, "d4h_activity_id" => id} when is_integer(id) ->

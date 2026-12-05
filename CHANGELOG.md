@@ -4,6 +4,10 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
 ## Nov 30–Dec 6
 
+- ⭐ Safety reports: members write them in SAR Duty, with photos, and a team admin
+  answers the team's questions and accepts each one into D4H. SAR Duty fills in who
+  wrote it and who approved it. Turn it on in Team settings › Features.
+
 - ⭐ Team settings has a Notifications tab: pick which team admins get Get help
   messages, and who gets one email each morning about certificates and chores waiting
   to accept. Team contacts moved there, and must be team admins who use SAR Duty.
