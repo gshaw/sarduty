@@ -5,11 +5,12 @@ defmodule Web.Settings.SafetyReportsLiveTest do
   import Phoenix.LiveViewTest
 
   alias App.Model.SafetyReportField
+  alias App.Operation.SetTeamFeature
   alias App.Repo
 
   setup %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
-    %{conn: log_in_user(conn, user), team: team}
+    %{conn: log_in_user(conn, user), team: team, user: user}
   end
 
   defp report_field(team, attrs),
@@ -26,6 +27,13 @@ defmodule Web.Settings.SafetyReportsLiveTest do
     team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings")
     assert has_element?(lv, "a[href='/teams/#{team.subdomain}/settings/safety-reports']")
+  end
+
+  test "turning reports on presets the fields already copied", %{team: team, user: user} do
+    compiled = report_field(team, %{title: "Report compiled by", required: true})
+    {:ok, team} = SetTeamFeature.call(team, :safety_reports, true, user)
+    assert Repo.reload!(compiled).filled_by == :reporter_name
+    assert team.safety_reports_enabled
   end
 
   test "sets who fills in each field, with BCSARA's six preset", %{conn: conn, team: team} do

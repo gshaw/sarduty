@@ -8,10 +8,8 @@ defmodule Web.Settings.SafetyReportsLive do
   alias App.Model.Team
   alias App.Operation.SaveSafetyReportFields
 
-  # Who answers each safety report field (#841 step 3),
-  # /teams/:subdomain/settings/safety-reports, a Team settings tab while safety reports
-  # are on. The fields are D4H's, in its order; three of BCSARA's share one title, so
-  # only their order and hints tell them apart.
+  # Three of BCSARA's fields share one title, so only D4H's order and their hints tell
+  # them apart (#841 step 3).
   def mount(_params, _session, socket) do
     team = socket.assigns.current_team
     if !Team.safety_reports?(team), do: raise(Web.Status.NotFound)

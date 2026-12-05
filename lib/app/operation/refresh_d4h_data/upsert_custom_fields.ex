@@ -5,6 +5,7 @@ defmodule App.Operation.RefreshD4HData.UpsertCustomFields do
   alias App.Model.ChangeSetRow
   alias App.Model.CustomField
   alias App.Model.CustomFieldBundle
+  alias App.Model.SafetyReportField
   alias App.Operation.RefreshD4HData.StaleRows
   alias App.Repo
 
@@ -49,6 +50,8 @@ defmodule App.Operation.RefreshD4HData.UpsertCustomFields do
       :team_id,
       :d4h_custom_field_id
     ])
+
+    SafetyReportField.preset(team_id)
 
     delete_stale(
       CustomField,

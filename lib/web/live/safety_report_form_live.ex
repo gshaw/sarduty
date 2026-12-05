@@ -22,9 +22,7 @@ defmodule Web.SafetyReportFormLive do
   # `?activity=<id>` to start on one, and Change report, /safety-reports/:id/edit. Anyone
   # who is a member writes one. A member changes their own while it waits; a team admin
   # changes any but a declined one. A report D4H has changes there at once
-  # (App.Operation.SendSafetyReport), with no photos: they went with it. The report fields
-  # set to The person reporting are asked here, and a team admin's too for a team admin
-  # (#841 step 3).
+  # (App.Operation.SendSafetyReport), with no photos: they went with it.
   def mount(params, _session, socket) do
     %{current_team: team, team_admin?: team_admin?} = socket.assigns
     if !Team.safety_reports?(team), do: raise(Web.Status.NotFound)
@@ -47,7 +45,7 @@ defmodule Web.SafetyReportFormLive do
   end
 
   defp choices(%{current_team: team, team_admin?: team_admin?}, report),
-    do: SaveSafetyReport.choices(team, report, team_admin?: team_admin?)
+    do: SaveSafetyReport.choices(team, report, team_admin?: team_admin? and report != nil)
 
   defp writer(%{current_team: team, current_member: member, team_admin?: admin?} = assigns),
     do: SaveSafetyReport.writer(team, member, admin?, assigns.current_user)
@@ -108,7 +106,6 @@ defmodule Web.SafetyReportFormLive do
     }
   end
 
-  # Option ids as the inputs send them back, as strings.
   defp form_values(values) do
     Map.new(values, fn
       {id, list} when is_list(list) -> {id, Enum.map(list, &to_string/1)}
@@ -217,6 +214,9 @@ defmodule Web.SafetyReportFormLive do
       </.input>
 
       <section :if={@choices.fields != []} id="safety-report-questions" class="mt-8">
+        <div :if={@form[:custom_values].errors != []} id={@form[:custom_values].id}>
+          <.error :for={error <- @form[:custom_values].errors}>{translate_error(error)}</.error>
+        </div>
         <.custom_field_inputs
           fields={@choices.fields}
           values={@answers}
@@ -247,8 +247,8 @@ defmodule Web.SafetyReportFormLive do
         </:current>
       </.file_drop>
 
-      <p :if={!@report and @filled != []} id="safety-report-filled" class="hint measure">
-        SAR Duty fills in {Enum.map_join(@filled, ", ", & &1.title)} from your member details and the accepting team admin's.
+      <p :if={!@report and yours(@filled) != []} id="safety-report-filled" class="hint measure">
+        SAR Duty adds your {Format.and_list(yours(@filled))} from your member details.
       </p>
 
       <.form_actions>
@@ -264,6 +264,14 @@ defmodule Web.SafetyReportFormLive do
       </.form_actions>
     </.form>
     """
+  end
+
+  defp yours(filled) do
+    words = %{reporter_name: "name", reporter_phone: "mobile phone", reporter_email: "email"}
+
+    for key <- [:reporter_name, :reporter_phone, :reporter_email],
+        Enum.any?(filled, &(&1.filled_by == key)),
+        do: words[key]
   end
 
   defp kept(report, removed), do: Enum.reject(report.files, &MapSet.member?(removed, &1.id))
@@ -300,7 +308,6 @@ defmodule Web.SafetyReportFormLive do
       else: {:noreply, socket}
   end
 
-  # The fields' inputs are named fields[<D4H id>], beside the report's own.
   defp with_answers(params, event), do: Map.put(params, "fields", event["fields"] || %{})
 
   def handle_info({PlaceBox, values}, socket) do

@@ -8,8 +8,7 @@ defmodule Web.Components.TeamSettingsTabs do
   # and what it has turned on, then its members, who signs its letters and forms, and its
   # activities. Fields, after Members, is what each custom
   # field on its records means (#872), then Forms with team forms on (#1083). Chore
-  # categories shows with chores on, Safety reports, who answers each report field
-  # (#841), with safety reports on, and Agents with Agents on. The key, rarely needed,
+  # categories shows with chores on, and Agents with Agents on. The key, rarely needed,
   # is Change access key from General (#727).
 
   attr :team, :map, required: true

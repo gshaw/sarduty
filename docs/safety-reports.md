@@ -71,16 +71,19 @@ has no such setting, and the copy keeps it.
 - **The person reporting** answers it on Write a safety report. Never a restricted
   field, which D4H keeps for team admins.
 - **A team admin** answers it on the report, before accepting it. Save answers keeps it
-  waiting, for an answer that takes days. A field starts here.
+  waiting, for an answer that takes days, but not while a send has steps left. A field
+  starts here.
 - **SAR Duty** fills in the name, mobile phone, or email of the member who wrote the
   report, or of the team admin who accepts it: their member details, or their email
-  when they aren't one of the team's members. They're filled in as it's accepted, and
-  a detail nobody has is left as it was.
+  when they aren't one of the team's members. They're filled in as it's accepted. A
+  mandatory one SAR Duty has no detail for, such as the reporter's name on a report
+  written in D4H, is asked of the team admin instead.
 - **Nobody** leaves it out of SAR Duty. Never a mandatory field.
+- When D4H makes a field restricted after it was set to The person reporting, or
+  mandatory after it was set to Nobody, a team admin answers it.
 - BCSARA's six reporter and approver fields ("Report compiled by", its phone and email,
   and the three for "Report approved by") start on their SAR Duty answer, matched by
-  title on any team the first time the reports are copied after the field arrives,
-  and only while nobody has set them. NB's are like them with other titles, set by
+  title on any team when the fields are copied, and only while nobody has set them. NB's are like them with other titles, set by
   hand.
 - D4H won't approve a report with a mandatory field empty (#841 live test 3). Those
   fields say Needed to accept, Missing in amber while empty, and Accept report waits
@@ -105,6 +108,10 @@ has no such setting, and the copy keeps it.
 - A file the store lost before it was sent can't come back, so the send stops before
   approving and names it. Accept without it sends the rest, and the page names the lost
   files after. One the store can't read just now fails its row, for Send again.
+- Who accepted it is the team admin who started the send, even when another sends the
+  steps left: SAR Duty filled in the first one's details.
+- An accepted report's change can't empty a field D4H needs: D4H would refuse to
+  approve it again.
 - A team admin's own report takes a box to accept it, and Needs attention leaves it
   out unless no other team admin can accept it, as for chores (#697).
 - A report written in D4H and not approved is Waiting too. Accepting it sends the

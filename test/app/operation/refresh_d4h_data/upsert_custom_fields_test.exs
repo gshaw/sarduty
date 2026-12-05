@@ -31,6 +31,23 @@ defmodule App.Operation.RefreshD4HData.UpsertCustomFieldsTest do
       owner_id: 7
     }
 
+  test "a report field keeps who answers it, and BCSARA's arrive preset (#841)" do
+    team = team_fixture()
+    report = %{target: "safety_report"}
+    compiled = field(1, "Report compiled by", report)
+    other = field(2, "Was a WorkSafe BC form 7 completed?", report)
+
+    UpsertCustomFields.save(team.id, [], [compiled, other], @now)
+
+    assert %{filled_by: :reporter_name} = Repo.get_by!(CustomField, d4h_custom_field_id: 1)
+    set = Repo.get_by!(CustomField, d4h_custom_field_id: 2)
+    set |> Ecto.Changeset.change(filled_by: :reporter) |> Repo.update!()
+
+    UpsertCustomFields.save(team.id, [], [compiled, other], @now)
+
+    assert Repo.reload!(set).filled_by == :reporter
+  end
+
   test "keeps a copy of the fields, updates them, and deletes the ones D4H dropped" do
     team = team_fixture()
     other_team = team_fixture()

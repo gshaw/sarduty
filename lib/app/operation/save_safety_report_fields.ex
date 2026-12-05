@@ -25,7 +25,6 @@ defmodule App.Operation.SaveSafetyReportFields do
     end
   end
 
-  # A field the form didn't send keeps what it has.
   defp check(field, nil), do: {:ok, SafetyReportField.filled_by(field)}
   defp check(field, value), do: SafetyReportField.check(field, value)
 

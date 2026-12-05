@@ -22,9 +22,7 @@ defmodule Web.SafetyReportLive do
   # member sees only their own. A report D4H has can be changed, never declined or
   # deleted in SAR Duty (#841 pick 9). A send that didn't finish says so, and Send again
   # sends the steps left. A team admin's own report takes a box that says they meant it
-  # (#697): another team admin should accept it. Before it's accepted, a team admin
-  # answers the report fields set to A team admin, and sees what SAR Duty fills in; Accept
-  # waits until every field D4H needs has an answer (#841 step 3).
+  # (#697): another team admin should accept it.
   def mount(%{"id" => id}, _session, socket) do
     team = socket.assigns.current_team
     if !Team.safety_reports?(team), do: raise(Web.Status.NotFound)
@@ -68,33 +66,30 @@ defmodule Web.SafetyReportLive do
     |> assign_answers(form_values(report.custom_values || %{}))
   end
 
-  # A team admin answers a waiting report's fields in the Accept section, and the Fields
-  # table shows the rest.
   defp assign_fields(socket) do
     %{current_team: team, report: report, team_admin?: team_admin?} = socket.assigns
     answering? = team_admin? and report.status == :waiting and socket.assigns.steps_left == []
     fields = SafetyReportField.get_all(team.id)
-    asked = if answering?, do: asked(fields), else: []
+    asks = if answering?, do: asks(socket.assigns, fields), else: []
+    filled = if answering?, do: SafetyReportField.filled_fields(fields) -- asks, else: []
 
     assign(socket,
       fields: fields,
       answering?: answering?,
-      admin_fields: SafetyReportField.team_admin_fields(asked),
-      filled_fields: SafetyReportField.filled_fields(asked),
+      admin_fields: asks,
+      filled_fields: filled,
       reporter_name: report.member == nil && SafetyReportField.reporter_name(report, fields),
       field_rows:
-        CustomField.rows(fields -- asked, report.custom_values, team.timezone,
+        CustomField.rows(fields -- (asks ++ filled), report.custom_values, team.timezone,
           restricted: team_admin?,
           missing: answering?
         )
     )
   end
 
-  # The fields the Accept section asks or fills in, so the Fields table leaves them out.
-  defp asked(fields),
-    do: SafetyReportField.team_admin_fields(fields) ++ SafetyReportField.filled_fields(fields)
+  defp asks(%{report: report, current_user: user, writer: writer}, fields),
+    do: SendSafetyReport.team_admin_asks(report, fields, user, member: writer)
 
-  # What Accept would send with the answers the form holds now, and what it still needs.
   defp assign_answers(socket, answers) do
     %{report: report, fields: fields, writer: writer, current_user: user} = socket.assigns
 
@@ -108,7 +103,6 @@ defmodule Web.SafetyReportLive do
     )
   end
 
-  # Option ids as the inputs send them back, as strings.
   defp form_values(values) do
     Map.new(values, fn
       {id, list} when is_list(list) -> {id, Enum.map(list, &to_string/1)}
@@ -441,7 +435,8 @@ defmodule Web.SafetyReportLive do
   def handle_event("accept", %{"do" => "save"} = params, socket) do
     %{current_team: team, current_user: user, report: report} = socket.assigns
     answers = params["fields"] || %{}
-    result = SendSafetyReport.save_answers(team, report, answers, user, DateTime.utc_now())
+    opts = [member: socket.assigns.writer]
+    result = SendSafetyReport.save_answers(team, report, answers, user, DateTime.utc_now(), opts)
     {:noreply, after_send(socket, result, "Saved your answers.")}
   end
 
