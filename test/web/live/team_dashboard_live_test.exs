@@ -211,6 +211,56 @@ defmodule Web.TeamDashboardLiveTest do
     assert has_element?(lv, ~s{#attention-chores a[href="/teams/#{team.subdomain}/chores"]})
   end
 
+  test "waiting safety reports need attention (#841)", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
+    member = member_fixture(team)
+
+    safety_report_fixture(team, %{
+      status: :waiting,
+      d4h_safety_report_id: nil,
+      member_id: member.id
+    })
+
+    # One written in D4H waits on D4H's own approval, not a member.
+    safety_report_fixture(team, %{status: :waiting})
+
+    {:ok, lv, _html} = open(conn, user, team)
+    assert has_element?(lv, "#attention-safety_reports", "1 safety report to accept")
+  end
+
+  test "a team admin's own safety report needs another team admin, with member logins off",
+       %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
+    me = Repo.get_by!(App.Model.Member, team_id: team.id, email: user.email)
+    manager_fixture(team)
+    safety_report_fixture(team, %{status: :waiting, d4h_safety_report_id: nil, member_id: me.id})
+
+    # D4H matched it to a member, but it still waits on D4H's own approval.
+    safety_report_fixture(team, %{status: :waiting, member_id: member_fixture(team).id})
+
+    {:ok, lv, _html} = open(conn, user, team)
+    refute has_element?(lv, "#attention-safety_reports")
+  end
+
+  test "a team admin without a member login sees their own declined safety report",
+       %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
+    me = Repo.get_by!(App.Model.Member, team_id: team.id, email: user.email)
+
+    safety_report_fixture(team, %{
+      status: :declined,
+      d4h_safety_report_id: nil,
+      member_id: me.id,
+      decline_reason: "Sent twice."
+    })
+
+    {:ok, lv, _html} = open(conn, user, team)
+    assert has_element?(lv, "#to-do-declined-safety-reports", "Your safety report was declined")
+  end
+
   test "a team admin's own chores need another team admin, unless there is none (#698)",
        %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
@@ -754,6 +804,21 @@ defmodule Web.TeamDashboardLiveTest do
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
       assert has_element?(lv, "#to-do-declined-chores", "Your chore was declined")
       assert has_element?(lv, "#to-do-declined-chores", "Slept at the hall")
+    end
+
+    test "For you to do: a declined safety report, while safety reports are on (#841)",
+         %{conn: conn, team: team, member: member} do
+      team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
+
+      safety_report_fixture(team, %{
+        status: :declined,
+        d4h_safety_report_id: nil,
+        member_id: member.id,
+        decline_reason: "Sent twice."
+      })
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      assert has_element?(lv, "#to-do-declined-safety-reports", "Your safety report was declined")
     end
 
     test "For you to do: a qualification expiring within 60 days",

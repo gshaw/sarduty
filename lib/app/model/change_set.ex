@@ -33,6 +33,8 @@ defmodule App.Model.ChangeSet do
     # :remove takes members off an activity before the start (#704).
     # :change_attendance marks members attended or absent, or removes them, from an
     # activity's Members tab after the start (#766).
+    # :safety_reports writes a member's safety report into D4H with its photos and
+    # approves it, or changes an accepted one: unapprove, change, approve again (#841).
     field :source, Ecto.Enum,
       values: [
         :door,
@@ -49,7 +51,8 @@ defmodule App.Model.ChangeSet do
         :certificates,
         :whiteboard,
         :remove,
-        :change_attendance
+        :change_attendance,
+        :safety_reports
       ]
 
     field :summary, :string

@@ -1,8 +1,8 @@
-defmodule Service.CertificateFile do
+defmodule Service.MemberFile do
   @moduledoc """
-  A member's certificate file (#493), ready to keep: a PDF as it came, or a photo
-  re-encoded as a JPEG up to 2000 px with its metadata gone (GPS, camera). The type
-  comes from the file's first bytes, never its name.
+  A file a member sends, a certificate (#493) or a safety report's photo (#841), ready
+  to keep: a PDF as it came, or a photo re-encoded as a JPEG up to 2000 px with its
+  metadata gone (GPS, camera). The type comes from the file's first bytes, never its name.
   """
 
   @max_bytes 10_000_000

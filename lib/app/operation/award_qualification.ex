@@ -20,7 +20,7 @@ defmodule App.Operation.AwardQualification do
 
   @doc """
   `:ok`, `{:error, changeset}` for the form, or `{:error, text}`. `certificate` is a file
-  from `Service.CertificateFile.prepare/2`, or nil. `{:award_only, text}` when the award
+  from `Service.MemberFile.prepare/2`, or nil. `{:award_only, text}` when the award
   went in but its certificate did not upload.
   """
   def award(

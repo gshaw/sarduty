@@ -14,7 +14,8 @@ defmodule App.Model.ChangeSetRow do
   # A row on an activity the same set creates (#341) has `"created_in_set" => true` in
   # `new_value` and no activity id until the create applies. So does a certificate's
   # row on the award its set makes (#493), with no award id until the award applies, and
-  # a custom field's row in the bundle its set adds (#1056).
+  # a custom field's row in the bundle its set adds (#1056), and a safety report's photo
+  # and approval on the report its set writes (#841).
   schema "change_set_rows" do
     belongs_to :change_set, ChangeSet
     belongs_to :team, Team
@@ -67,7 +68,12 @@ defmodule App.Model.ChangeSetRow do
         :create_custom_field_option,
         :update_custom_field_option,
         :create_resource_bundle,
-        :update_team
+        :update_team,
+        :create_safety_report,
+        :update_safety_report,
+        :attach_safety_report_document,
+        :approve_safety_report,
+        :unapprove_safety_report
       ]
 
     field :d4h_record_id, :integer
@@ -130,6 +136,15 @@ defmodule App.Model.ChangeSetRow do
   def fill_award!(%ChangeSetRow{} = row, d4h_award_id) do
     new_value = Map.put(row.new_value, "d4h_award_id", d4h_award_id)
     row |> change(new_value: new_value) |> Repo.update!()
+  end
+
+  @doc "Fills in the report a `created_in_set` safety report row goes on (#841)."
+  def fill_safety_report!(%ChangeSetRow{} = row, d4h_safety_report_id) do
+    new_value = Map.put(row.new_value, "d4h_safety_report_id", d4h_safety_report_id)
+
+    row
+    |> change(new_value: new_value, d4h_record_id: d4h_safety_report_id)
+    |> Repo.update!()
   end
 
   @doc "Fills in the bundle a `created_in_set` field row goes in (#1056)."

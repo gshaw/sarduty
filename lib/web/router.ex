@@ -416,7 +416,9 @@ defmodule Web.Router do
       live "/teams/:subdomain/whiteboard/new", WhiteboardNoteFormLive, :new
       live "/teams/:subdomain/whiteboard/:id/edit", WhiteboardNoteFormLive, :edit
       live "/teams/:subdomain/safety-reports", SafetyReportCollectionLive
+      live "/teams/:subdomain/safety-reports/new", SafetyReportFormLive, :new
       live "/teams/:subdomain/safety-reports/:id", SafetyReportLive
+      live "/teams/:subdomain/safety-reports/:id/edit", SafetyReportFormLive, :edit
       live "/teams/:subdomain/chores/:id", ChoreLive
       live "/teams/:subdomain/chores/:id/edit", ChoreFormLive, :edit
       live "/teams/:subdomain/tax-credit-letters", TaxCreditLetterCollectionLive
@@ -487,6 +489,7 @@ defmodule Web.Router do
       get "/members/:id/image", MemberController, :image
       get "/members/:id/image/original", MemberController, :original_image
       get "/certificates/:id/file", CertificateController, :file
+      get "/safety-reports/:id/files/:file_id", SafetyReportController, :file
     end
 
     scope "/teams/:subdomain" do
