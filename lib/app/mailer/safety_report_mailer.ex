@@ -3,7 +3,7 @@ defmodule App.Mailer.SafetyReportMailer do
   The email a team admin on Notifications' Safety reports row gets the moment a member
   sends a report (#841, #847): who sent it, its category, severity, and when, with a
   link. Never what happened, the cause, or what was done: reports hold health details.
-  Plain text, Reply-To SAR Duty. Sent from App.Worker.SendSafetyReportEmailWorker.
+  Plain text, Reply-To the member who sent it. Sent from App.Worker.SendSafetyReportEmailWorker.
   """
   import Swoosh.Email
 
@@ -20,7 +20,7 @@ defmodule App.Mailer.SafetyReportMailer do
     new()
     |> Mailer.to_member(reader)
     |> from({"SAR Duty", "noreply@sarduty.com"})
-    |> reply_to(App.Support.email())
+    |> reply_to(reply_address(report.member))
     |> subject(subject_line(report, titles))
     |> text_body(text(team, report, titles))
     |> Mailer.for_team(team)
@@ -33,6 +33,12 @@ defmodule App.Mailer.SafetyReportMailer do
       {:error, reason} -> {:error, reason}
     end
   end
+
+  # #847 rule 6: an at-once email's replies go to the member who sent it.
+  defp reply_address(%Member{name: name, email: email}) when is_binary(email) and email != "",
+    do: {name, String.trim(email)}
+
+  defp reply_address(_member), do: App.Support.email()
 
   defp subject_line(report, titles) do
     name = SafetyReport.category(report, titles) || "A report"
