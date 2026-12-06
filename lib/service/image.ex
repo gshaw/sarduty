@@ -22,30 +22,26 @@ defmodule Service.Image do
   """
   # Opening reads only the header, so the size is checked before anything is decoded.
   def jpeg(bytes, max) do
-    with {:ok, image} <- open(bytes),
+    with {:ok, image} <- Image.from_binary(bytes),
          :ok <- check_pixels(image),
          {:ok, fitted} <- Image.thumbnail(image, max, resize: :down, autorotate: true),
-         {:ok, flat} <- flatten(fitted, :white) do
-      Image.write(flat, :memory, suffix: ".jpg", quality: 85, strip_metadata: true)
+         {:ok, flat} <- flatten(fitted, :white),
+         {:ok, sdr} <- remove_gainmap(flat) do
+      Image.write(sdr, :memory, suffix: ".jpg", quality: 85, strip_metadata: true)
     end
   end
 
-  # An iPhone HDR photo carries an ISO 21496-1 gain map. Once the photo is resized, libvips
-  # tries to write it again and fails on Apple's, so every shape keeps only the SDR photo.
-  defp open(bytes) do
-    with {:ok, image} <- Image.from_binary(bytes),
-         {:ok, names} <- Vips.Image.header_field_names(image) do
-      remove_fields(image, Enum.filter(names, &String.starts_with?(&1, "gainmap")))
+  # An iPhone HDR photo carries an ISO 21496-1 gain map. libvips fails to write it into a
+  # resized JPEG when its colour space isn't the photo's, as Apple's isn't, so the JPEG
+  # keeps only the SDR photo. Removing it copies the image to memory, so it runs last.
+  defp remove_gainmap(image) do
+    with {:ok, names} <- Vips.Image.header_field_names(image) do
+      case Enum.filter(names, &String.starts_with?(&1, "gainmap")) do
+        [] -> {:ok, image}
+        gainmap -> Image.remove_metadata(image, gainmap)
+      end
     end
   end
-
-  defp remove_fields(image, []), do: {:ok, image}
-
-  defp remove_fields(image, names),
-    do:
-      Image.mutate(image, fn mutable ->
-        Enum.each(names, &Vips.MutableImage.remove(mutable, &1))
-      end)
 
   defp check_pixels(image) do
     if Image.width(image) * Image.height(image) > @max_pixels,
@@ -55,7 +51,7 @@ defmodule Service.Image do
 
   @doc "Crops a photo to the centered square at its shorter side, no larger than `max`."
   def square(bytes, max \\ 660) do
-    with {:ok, image} <- open(bytes),
+    with {:ok, image} <- Image.from_binary(bytes),
          side = min(min(Image.width(image), Image.height(image)), max),
          {:ok, square} <- Image.thumbnail(image, side, crop: :center) do
       to_png(square)
@@ -64,7 +60,7 @@ defmodule Service.Image do
 
   @doc "Converts to PNG, scaled down to fit `max` on its longer side."
   def png(bytes, max) do
-    with {:ok, image} <- open(bytes),
+    with {:ok, image} <- Image.from_binary(bytes),
          {:ok, fitted} <- Image.thumbnail(image, max, resize: :down) do
       to_png(fitted)
     end
@@ -80,7 +76,7 @@ defmodule Service.Image do
     margin = Keyword.get(opts, :margin, 0.0)
     inner = round(side * (1 - 2 * margin))
 
-    with {:ok, image} <- open(bytes),
+    with {:ok, image} <- Image.from_binary(bytes),
          {:ok, fitted} <- Image.thumbnail(image, inner),
          {:ok, alpha} <- with_alpha(fitted),
          {:ok, padded} <- Image.embed(alpha, side, side, background: :transparent) do
@@ -93,7 +89,7 @@ defmodule Service.Image do
   banner of `background`. Google stretches a hero image to the card's width.
   """
   def banner(bytes, width, height, background) do
-    with {:ok, image} <- open(bytes),
+    with {:ok, image} <- Image.from_binary(bytes),
          {:ok, square} <- Image.thumbnail(image, height, crop: :center),
          {:ok, flat} <- flatten(square, background),
          {:ok, wide} <- Image.embed(flat, width, height, background: background) do
