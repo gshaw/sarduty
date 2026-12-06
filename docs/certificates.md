@@ -27,7 +27,7 @@ their own. They were under `/me` until 2026-10-28, gone with no redirects.
 - **The expiry fills in** from D4H's `expiresMonthsDefault` for the qualification, or
   else the length of the member's last award of it, until the member types their own.
 - **One file drop** (`<.file_drop>`, every upload's): drop the file, paste it, or select
-  the button. `accept="image/*,application/pdf"`, with no `capture` attribute: that
+  Add certificate. `accept="image/*,application/pdf"`, with no `capture` attribute: that
   forces the camera and blocks PDFs. Phones offer the camera themselves.
 - **Waiting, Accepted, Declined.** A waiting certificate sits at the top of the member's
   Qualifications table, with a Waiting tag, and they change or delete it until its award

@@ -264,6 +264,7 @@ defmodule Web.MemberQualificationsLive do
           upload={@upload}
           label="Certificate (optional)"
           kinds="a photo or a PDF"
+          button="Add certificate"
         >
           A photo or a PDF, up to {Service.Format.file_size(Service.MemberFile.max_bytes())}.
         </.file_drop>
