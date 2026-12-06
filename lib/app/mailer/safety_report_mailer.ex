@@ -69,7 +69,7 @@ defmodule App.Mailer.SafetyReportMailer do
     #{facts}
 
     Open the report:
-    #{base}/safety-reports/#{report.id}
+    #{base}/safety-reports/#{report.id}?#{URI.encode_query(link: SafetyReport.link_token(report))}
 
     What happened is on the report, not in this email. You get it because of #{team.name}'s team settings, under Notifications:
     #{base}/settings/notifications

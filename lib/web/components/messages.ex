@@ -116,11 +116,12 @@ defmodule Web.Components.Messages do
   end
 
   # A form's errors as {field id, message}, after a failed save. Not while typing: a
-  # :validate changeset shows its errors on the fields only.
+  # :validate changeset shows its errors on the fields only. An error whose opts name an
+  # `input_id` links there, such as one custom field among a record's `custom_values`.
   defp form_errors(%Phoenix.HTML.Form{source: %Ecto.Changeset{action: action} = changeset} = form)
        when action not in [nil, :validate, :ignore] do
-    for {field, error} <- changeset.errors,
-        do: {Phoenix.HTML.Form.input_id(form, field), translate_error(error)}
+    for {field, {_message, opts} = error} <- changeset.errors,
+        do: {opts[:input_id] || Phoenix.HTML.Form.input_id(form, field), translate_error(error)}
   end
 
   defp form_errors(_form), do: []

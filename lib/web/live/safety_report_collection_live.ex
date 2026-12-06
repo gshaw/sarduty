@@ -197,7 +197,12 @@ defmodule Web.SafetyReportCollectionLive do
         </div>
       </:col>
       <:col :let={report} label="Activity" class="w-1/4">
-        <.activity_cell :if={report.activity} activity={report.activity} team={@current_team} />
+        <.activity_cell
+          :if={report.activity}
+          activity={report.activity}
+          team={@current_team}
+          draft={@team_admin?}
+        />
       </:col>
       <:col :let={report} label="" class="stack-optional">
         <span class="with-badge">
@@ -214,7 +219,7 @@ defmodule Web.SafetyReportCollectionLive do
             phx-click="delete"
             phx-disable-with="Deleting…"
             phx-value-id={report.id}
-            data-confirm="Delete this safety report?"
+            data-confirm="Delete this safety report? It cannot be undone."
           >Delete</.a>
         </span>
       </:col>
@@ -255,7 +260,7 @@ defmodule Web.SafetyReportCollectionLive do
 
   defp empty_text(:yours, _service),
     do:
-      "Write a report when someone is hurt or ill, something is lost or damaged, or something nearly goes wrong."
+      "Select Write a report when something happens. Your reports show here after you send them."
 
   def handle_event("delete", %{"id" => id}, socket) do
     member = socket.assigns.writer
@@ -264,7 +269,7 @@ defmodule Web.SafetyReportCollectionLive do
     socket =
       case SaveSafetyReport.delete_own(member, report) do
         :ok ->
-          put_flash(socket, :info, "Deleted your safety report.")
+          put_flash(socket, :info, "Safety report deleted.")
 
         {:error, :decided} ->
           put_flash(

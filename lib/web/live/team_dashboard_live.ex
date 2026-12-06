@@ -787,17 +787,15 @@ defmodule Web.TeamDashboardLive do
   defp to_do_item(%{item: %{key: :declined_safety_reports}} = assigns) do
     ~H"""
     <li id="to-do-declined-safety-reports" class="py-3">
-      <.a
-        navigate={Web.SafetyReportCollectionLive.view_path(@team, :yours)}
-        class="font-semibold"
-      >{Format.count(length(@item.safety_reports),
+      <.a navigate={declined_safety_reports_path(@team, @item.safety_reports)} class="font-semibold">{Format.count(
+        length(@item.safety_reports),
         one: "Your safety report was declined",
         many: "%d of your safety reports were declined"
       )}</.a>
       <span class="hint block">
         {if length(@item.safety_reports) == 1,
-          do: "Read why, then delete it.",
-          else: "Read why, then delete them."}
+          do: "Read the reason on the report.",
+          else: "Read the reason on each report."}
       </span>
     </li>
     """
@@ -839,6 +837,12 @@ defmodule Web.TeamDashboardLive do
   defp travel_hint(%{trips: trips, unset: unset}),
     do:
       "#{Format.count(length(trips) + length(unset), one: "%d trip", many: "%d trips")}. Change them before the activity is published."
+
+  defp declined_safety_reports_path(team, [report]),
+    do: ~p"/teams/#{team}/safety-reports/#{report.id}"
+
+  defp declined_safety_reports_path(team, _reports),
+    do: Web.SafetyReportCollectionLive.view_path(team, :yours)
 
   defp declined_hint([chore]),
     do:

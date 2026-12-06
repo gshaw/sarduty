@@ -23,15 +23,23 @@ defmodule Web.SafetyReportLive do
   # deleted in SAR Duty (#841 pick 9). A send that didn't finish says so, and Send again
   # sends the steps left. A team admin's own report takes a box that says they meant it
   # (#697): another team admin should accept it.
-  def mount(%{"id" => id}, _session, socket) do
+  def mount(%{"id" => id} = params, _session, socket) do
     team = socket.assigns.current_team
     if !Team.safety_reports?(team), do: raise(Web.Status.NotFound)
 
-    socket
-    |> assign(own: false)
-    |> load(id)
-    |> assign_decline_form(%{})
-    |> then(&{:ok, &1})
+    if socket.assigns.team_admin? and SafetyReport.link?(team, id, params["link"]) and
+         !SafetyReport.exists?(team, id) do
+      socket
+      |> put_flash(:info, "That safety report is gone: the member or a team admin deleted it.")
+      |> push_navigate(to: ~p"/teams/#{team}/safety-reports")
+      |> then(&{:ok, &1})
+    else
+      socket
+      |> assign(own: false)
+      |> load(id)
+      |> assign_decline_form(%{})
+      |> then(&{:ok, &1})
+    end
   end
 
   defp load(socket, id) do
@@ -67,6 +75,9 @@ defmodule Web.SafetyReportLive do
     |> assign_answers(form_values(report.custom_values || %{}))
   end
 
+  defp decided_by(team, report),
+    do: Member.name_for_user(team, report.decided_by_user, DateTime.utc_now())
+
   defp assign_fields(socket) do
     %{current_team: team, report: report, team_admin?: team_admin?} = socket.assigns
     answering? = team_admin? and report.status == :waiting and socket.assigns.steps_left == []
@@ -75,6 +86,7 @@ defmodule Web.SafetyReportLive do
     filled = if answering?, do: SafetyReportField.filled_fields(fields) -- asks, else: []
 
     assign(socket,
+      decided_by: decided_by(team, report),
       fields: fields,
       answering?: answering?,
       admin_fields: asks,
@@ -165,12 +177,12 @@ defmodule Web.SafetyReportLive do
             <SafetyReportText.status_badge report={@report} />
             <span :if={@report.status == :accepted}>Accepted</span>
             <span :if={@report.decided_at} class="hint block">
-              {Format.datetime_short(@report.decided_at, @current_team.timezone)}{if @report.decided_by_user,
-                do: ", #{@report.decided_by_user.email}"}
+              {Format.datetime_short(@report.decided_at, @current_team.timezone)}{if @decided_by,
+                do: ", #{@decided_by}"}
             </span>
           </dd>
           <div :if={@report.status == :declined}>
-            <dt>Why not</dt>
+            <dt>Reason</dt>
             <dd id="safety-report-decline-reason">{@report.decline_reason}</dd>
           </div>
           <div :if={@reporter_name}>
@@ -242,7 +254,7 @@ defmodule Web.SafetyReportLive do
               href="#"
               phx-click="delete"
               phx-disable-with="Deleting…"
-              data-confirm="Delete this safety report? It can't be undone."
+              data-confirm="Delete this safety report? It cannot be undone."
             >Delete report</.a>
           </p>
         </section>
@@ -371,7 +383,7 @@ defmodule Web.SafetyReportLive do
         >
           <h2 class="heading">Decline</h2>
           <.form for={@decline_form} id="decline-form" phx-submit="decline" class="measure">
-            <.input field={@decline_form[:reason]} type="textarea" rows="3" label="Why not">
+            <.input field={@decline_form[:reason]} type="textarea" rows="3" label="Reason">
               {who(@report)} sees this on Safety reports. A declined report is not sent.
             </.input>
             <.form_actions>
@@ -429,8 +441,8 @@ defmodule Web.SafetyReportLive do
     missing
     |> length()
     |> Service.Format.count(
-      one: "%d of #{required} needed to accept is empty.",
-      many: "%d of #{required} needed to accept are empty."
+      one: "%d of #{required} answers needed to accept is empty.",
+      many: "%d of #{required} answers needed to accept are empty."
     )
   end
 
@@ -462,20 +474,20 @@ defmodule Web.SafetyReportLive do
     answers = params["fields"] || %{}
     opts = [member: socket.assigns.writer]
     result = SendSafetyReport.save_answers(team, report, answers, user, DateTime.utc_now(), opts)
-    {:noreply, after_send(socket, result, "Saved your answers.")}
+    {:noreply, after_send(socket, result, "Answers saved.")}
   end
 
   def handle_event("accept", params, socket) do
     %{current_team: team, current_user: user, writer: writer, report: report} = socket.assigns
     opts = [member: writer, own: params["own"] == "true", answers: params["fields"] || %{}]
     result = SendSafetyReport.accept(team, report, user, DateTime.utc_now(), opts)
-    {:noreply, after_send(socket, result, "Accepted the safety report.")}
+    {:noreply, after_accept(socket, result)}
   end
 
   def handle_event("send-again", _params, socket) do
     %{current_team: team, current_user: user, report: report} = socket.assigns
     result = SendSafetyReport.send_again(team, report, user, DateTime.utc_now())
-    {:noreply, after_send(socket, result, "Sent the safety report.")}
+    {:noreply, after_send(socket, result, "Safety report sent.")}
   end
 
   def handle_event("send-without", _params, socket) do
@@ -484,7 +496,7 @@ defmodule Web.SafetyReportLive do
 
     without = Enum.map(paused, & &1.new_value["file_id"])
     result = SendSafetyReport.send_again(team, report, user, DateTime.utc_now(), without: without)
-    {:noreply, after_send(socket, result, "Accepted the safety report.")}
+    {:noreply, after_accept(socket, result)}
   end
 
   def handle_event("decline", %{"decline" => %{"reason" => reason}}, socket) do
@@ -493,8 +505,8 @@ defmodule Web.SafetyReportLive do
     case SaveSafetyReport.decline(team, report, reason, user, DateTime.utc_now()) do
       {:ok, _declined} ->
         socket
-        |> put_flash(:info, "Declined the safety report.")
-        |> push_navigate(to: ~p"/teams/#{team}/safety-reports")
+        |> put_flash(:info, "Safety report declined.")
+        |> push_navigate(to: Web.SafetyReportCollectionLive.view_path(team, :waiting))
         |> then(&{:noreply, &1})
 
       {:error, :decided} ->
@@ -518,7 +530,7 @@ defmodule Web.SafetyReportLive do
     case result do
       :ok ->
         socket
-        |> put_flash(:info, "Deleted the safety report.")
+        |> put_flash(:info, "Safety report deleted.")
         |> push_navigate(to: ~p"/teams/#{team}/safety-reports")
         |> then(&{:noreply, &1})
 
@@ -526,6 +538,17 @@ defmodule Web.SafetyReportLive do
         {:noreply, decided(socket)}
     end
   end
+
+  # Accept, like Decline, goes back to Waiting, so a team admin works through the queue.
+  defp after_accept(socket, {:ok, _report}) do
+    socket
+    |> put_flash(:info, "Safety report accepted.")
+    |> push_navigate(
+      to: Web.SafetyReportCollectionLive.view_path(socket.assigns.current_team, :waiting)
+    )
+  end
+
+  defp after_accept(socket, result), do: after_send(socket, result, nil)
 
   defp after_send(socket, {:ok, _report}, text) do
     socket

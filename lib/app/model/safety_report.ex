@@ -165,7 +165,7 @@ defmodule App.Model.SafetyReport do
     report
     |> cast(%{decline_reason: reason}, [:decline_reason])
     |> change(status: :declined, decided_by_user_id: user.id, decided_at: now)
-    |> validate_required([:decline_reason], message: "Enter why, for the member")
+    |> validate_required([:decline_reason], message: "Enter a reason")
     |> validate_length(:decline_reason, max: 300, message: "Keep it under 300 characters")
   end
 
@@ -301,15 +301,14 @@ defmodule App.Model.SafetyReport do
   end
 
   @doc """
-  How many members' waiting reports ask for `member`, a team admin: all but their own,
+  How many waiting reports ask for `member`, a team admin: all but their own,
   which another team admin should accept (#697). With no other team admin, their own
   count too. A nil member, a SAR Duty admin who isn't on the team, has none of their own.
-  One written in D4H waits on D4H's own approval, not a member, so it isn't counted.
+  One written in D4H and not approved is counted too: Safety reports lists it as Waiting.
   """
   def count_to_accept(%Team{} = team, member, now) do
     SafetyReport
-    |> where([r], r.team_id == ^team.id and r.status == :waiting and not is_nil(r.member_id))
-    |> where([r], is_nil(r.d4h_safety_report_id))
+    |> where([r], r.team_id == ^team.id and r.status == :waiting)
     |> without_own(member, Member.other_managers?(team, member, now))
     |> Repo.aggregate(:count)
   end
@@ -318,6 +317,36 @@ defmodule App.Model.SafetyReport do
     do: where(query, [r], is_nil(r.member_id) or r.member_id != ^id)
 
   defp without_own(query, _member, _other_managers?), do: query
+
+  @link_salt "safety report link"
+
+  @doc """
+  The token on the email's link to a report, naming its team and id, so a link to one
+  since deleted can say so without saying whether another team has that id.
+  """
+  def link_token(%SafetyReport{team_id: team_id, id: id}),
+    do: Phoenix.Token.sign(Web.Endpoint, @link_salt, [team_id, id])
+
+  @doc "Whether `token` is the email's link to report `id` on `team`."
+  def link?(%Team{id: team_id}, id, token) when is_binary(token) do
+    case Phoenix.Token.verify(Web.Endpoint, @link_salt, token, max_age: :infinity) do
+      {:ok, [^team_id, link_id]} -> to_string(link_id) == to_string(id)
+      _other -> false
+    end
+  end
+
+  def link?(_team, _id, _token), do: false
+
+  @doc "Whether the team has a report with `id`, as a URL gives it."
+  def exists?(%Team{} = team, id) do
+    case id |> to_string() |> Integer.parse() do
+      {id, ""} ->
+        SafetyReport |> where([r], r.team_id == ^team.id and r.id == ^id) |> Repo.exists?()
+
+      _other ->
+        false
+    end
+  end
 
   @doc "One of the team's reports, with what its page shows. Raises."
   def find!(%Team{} = team, id) do
@@ -394,14 +423,32 @@ defmodule App.Model.SafetyReport do
   @doc "The team's categories, as options for a select: `[{title, d4h_id}]`, A to Z."
   def category_options(%Team{} = team), do: options(SafetyReportCategory, :d4h_category_id, team)
 
-  @doc "The team's severities, as options for a select, least severe first."
+  # D4H's six default severities as a scale, loss last. Their scores don't order them:
+  # Nil and Fatality both score 1.
+  @severity_scale [
+    "Nil",
+    "Minor First Aid Only",
+    "Medical Treatment",
+    "Severe Injuries",
+    "Fatality",
+    "Damage (Loss)"
+  ]
+
+  @doc """
+  The team's severities, as options for a select, least severe first: D4H's defaults as a
+  scale, then any others by score.
+  """
   def severity_options(%Team{} = team) do
     SafetyReportSeverity
     |> where([r], r.team_id == ^team.id)
     |> order_by([r], asc_nulls_last: r.score, asc: r.title)
-    |> select([r], {r.title, r.d4h_severity_id})
     |> Repo.all()
+    |> Enum.sort_by(&severity_rank/1)
+    |> Enum.map(&{&1.title, &1.d4h_severity_id})
   end
+
+  defp severity_rank(%SafetyReportSeverity{title: title}),
+    do: Enum.find_index(@severity_scale, &(&1 == title)) || length(@severity_scale)
 
   defp options(schema, key, team) do
     schema

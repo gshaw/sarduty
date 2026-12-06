@@ -34,14 +34,18 @@ defmodule Web.SafetyReportFormLive do
 
     socket
     |> assign(writer: writer)
-    |> assign_report(report, choices)
-    |> allow_upload(:files,
+    |> assign_report(report, choices, params["activity"])
+    |> allow_files()
+    |> assign_form(start_params(report, params["activity"], choices, team), nil)
+    |> then(&{:ok, &1})
+  end
+
+  defp allow_files(socket) do
+    allow_upload(socket, :files,
       accept: ~w(image/* application/pdf),
       max_entries: SafetyReportFile.max(),
       max_file_size: Service.MemberFile.max_bytes()
     )
-    |> assign_form(start_params(report, params["activity"], choices, team), nil)
-    |> then(&{:ok, &1})
   end
 
   defp choices(%{current_team: team, team_admin?: team_admin?}, report, activity_id) do
@@ -54,9 +58,10 @@ defmodule Web.SafetyReportFormLive do
   defp writer(%{current_team: team, current_member: member, team_admin?: admin?} = assigns),
     do: SaveSafetyReport.writer(team, member, admin?, assigns.current_user)
 
-  defp assign_report(socket, report, choices) do
+  defp assign_report(socket, report, choices, activity_id) do
     assign(socket,
       report: report,
+      from_activity: !report && activity(choices, activity_id),
       choices: choices,
       removed: MapSet.new(),
       filled:
@@ -80,8 +85,10 @@ defmodule Web.SafetyReportFormLive do
     report
   end
 
+  defp activity(choices, id), do: Enum.find(choices.activities, &(to_string(&1.id) == id))
+
   defp start_params(nil, activity_id, choices, team) do
-    case Enum.find(choices.activities, &(to_string(&1.id) == activity_id)) do
+    case activity(choices, activity_id) do
       %Activity{} = activity ->
         %{
           "activity_id" => to_string(activity.id),
@@ -142,6 +149,9 @@ defmodule Web.SafetyReportFormLive do
     )
   end
 
+  defp parent(%{report: nil, from_activity: %Activity{} = activity, current_team: team}),
+    do: ~p"/teams/#{team}/activities/#{activity.id}"
+
   defp parent(%{report: nil, current_team: team}),
     do: ~p"/teams/#{team}/safety-reports?view=yours"
 
@@ -158,7 +168,12 @@ defmodule Web.SafetyReportFormLive do
     assigns = assign(assigns, parent: parent(assigns))
 
     ~H"""
-    <.breadcrumbs>
+    <.breadcrumbs :if={@from_activity}>
+      <:item label="Activities" path={~p"/teams/#{@current_team}/activities"} />
+      <:item label={@from_activity.ref_id || @from_activity.title} path={@parent} />
+      <:item label={@page_title} />
+    </.breadcrumbs>
+    <.breadcrumbs :if={!@from_activity}>
       <:item label="Safety reports" path={~p"/teams/#{@current_team}/safety-reports"} />
       <:item label={@page_title} />
     </.breadcrumbs>
@@ -221,14 +236,20 @@ defmodule Web.SafetyReportFormLive do
         First aid, a change of plan, an item taken out of use.
       </.input>
 
-      <section :if={@choices.fields != []} id="safety-report-questions" class="mt-8">
-        <div :if={@form[:custom_values].errors != []} id={@form[:custom_values].id}>
-          <.error :for={error <- @form[:custom_values].errors}>{translate_error(error)}</.error>
+      <section
+        :if={@choices.fields != [] or loose_errors(@form) != []}
+        id="safety-report-questions"
+        class="mt-8"
+      >
+        <div :if={loose_errors(@form) != []} id={@form[:custom_values].id}>
+          <.error :for={error <- loose_errors(@form)}>{translate_error(error)}</.error>
         </div>
         <.custom_field_inputs
           fields={@choices.fields}
           values={@answers}
+          errors={field_errors(@form)}
           needed="Needed to accept"
+          flag_missing?={@report != nil and @report.status == :accepted}
           timezone={@current_team.timezone}
         />
       </section>
@@ -282,6 +303,19 @@ defmodule Web.SafetyReportFormLive do
         do: words[key]
   end
 
+  defp loose_errors(form), do: Enum.reject(form[:custom_values].errors, &field_error?/1)
+
+  defp field_errors(form) do
+    form[:custom_values].errors
+    |> Enum.filter(&field_error?/1)
+    |> Enum.group_by(
+      fn {_message, opts} -> String.replace_prefix(opts[:input_id], "custom-field-", "") end,
+      &translate_error/1
+    )
+  end
+
+  defp field_error?({_message, opts}), do: Keyword.has_key?(opts, :input_id)
+
   defp kept(report, removed), do: Enum.reject(report.files, &MapSet.member?(removed, &1.id))
 
   def handle_event("validate", %{"report" => params} = event, socket) do
@@ -289,6 +323,11 @@ defmodule Web.SafetyReportFormLive do
 
     if event["_target"] == ["report", "address"],
       do: PlaceBox.typed("safety-report-place", params["address"])
+
+    params =
+      if event["_target"] == ["report", "activity_id"] and !socket.assigns.report,
+        do: from_activity(params, socket.assigns),
+        else: params
 
     {:noreply, assign_form(socket, params, :validate)}
   end
@@ -317,6 +356,29 @@ defmodule Web.SafetyReportFormLive do
   end
 
   defp with_answers(params, event), do: Map.put(params, "fields", event["fields"] || %{})
+
+  defp from_activity(params, %{choices: choices, current_team: team}) do
+    case activity(choices, params["activity_id"]) do
+      %Activity{} = activity ->
+        params
+        |> fill_empty("starts_at_local", started_local(activity, team.timezone))
+        |> fill_place(activity)
+
+      nil ->
+        params
+    end
+  end
+
+  defp fill_empty(params, key, value) do
+    if params[key] in [nil, ""], do: Map.put(params, key, value), else: params
+  end
+
+  defp fill_place(params, activity) do
+    if params["address"] in [nil, ""] and params["coordinate"] in [nil, ""],
+      do:
+        Map.merge(params, %{"address" => activity.address, "coordinate" => activity.coordinate}),
+      else: params
+  end
 
   def handle_info({PlaceBox, values}, socket) do
     params =
@@ -369,13 +431,13 @@ defmodule Web.SafetyReportFormLive do
 
   defp after_save({socket, {:ok, _saved}}, nil, team) do
     socket
-    |> put_flash(:info, "Sent your safety report. A team admin looks at it next.")
+    |> put_flash(:info, "Safety report sent. A team admin looks at it next.")
     |> push_navigate(to: ~p"/teams/#{team}/safety-reports?view=yours")
   end
 
   defp after_save({socket, {:ok, saved}}, _report, team) do
     socket
-    |> put_flash(:info, "Saved the safety report.")
+    |> put_flash(:info, "Safety report saved.")
     |> push_navigate(to: ~p"/teams/#{team}/safety-reports/#{saved.id}")
   end
 

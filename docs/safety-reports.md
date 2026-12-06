@@ -77,10 +77,11 @@ has no such setting, and the copy keeps it.
   starts here.
 - **SAR Duty** fills in the name, mobile phone, or email of the member who wrote the
   report, or of the team admin who accepts it: their member details, or their email
-  when they aren't one of the team's members. They're filled in as it's accepted. A
+  when they aren't one of the team's members. They're filled in as it's accepted, and
+  only into a text field: a date, number, or choice is never one. A
   mandatory one SAR Duty has no detail for, such as the reporter's name on a report
   written in D4H, is asked of the team admin instead.
-- **Nobody** leaves it out of SAR Duty. Never a mandatory field.
+- **Nobody**: SAR Duty leaves it out. Never a mandatory field.
 - When D4H makes a field restricted after it was set to The person reporting, or
   mandatory after it was set to Nobody, a team admin answers it.
 - BCSARA's six reporter and approver fields ("Report compiled by", its phone and email,
@@ -118,7 +119,8 @@ has no such setting, and the copy keeps it.
   out unless no other team admin can accept it, as for chores (#697).
 - A report written in D4H and not approved is Waiting too. Accepting it sends the
   answers that changed, then approves it; it's never declined or deleted in SAR Duty.
-- Declining takes a reason, which the member sees.
+- Declining takes a reason, which the member sees. Accept and Decline both go back to
+  Waiting, so a team admin works through the queue.
 - Change report on an accepted report unapproves it in D4H, changes only what changed,
   and approves it again. An accepted report is never declined or deleted in SAR Duty.
 
@@ -140,8 +142,9 @@ AI writing. Every report column that holds what someone wrote,
 where, or a field's answer is `redact: true`, and a list read that fails never puts
 D4H's answer in its error.
 
-- The Dashboard's Needs attention counts the reports to accept, and a member's For you
-  to do lists their declined ones until they delete them.
+- The Dashboard's Needs attention counts every waiting report, written in D4H too, as
+  Waiting does, and a member's For you to do links their declined ones until they delete
+  them.
 - Search finds a report by its texts, for team admins only ([search.md](search.md)).
 - An activity's page lists its reports, by category and day with their status, for
   team admins only. Everyone who writes reports gets Write a safety report in its

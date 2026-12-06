@@ -189,7 +189,7 @@ defmodule Web.SafetyReportLiveTest do
     do: team |> Ecto.Changeset.change(d4h_access_key: "team-key") |> Repo.update!()
 
   test "a team admin accepts a waiting report: written, its photo attached, and approved",
-       %{conn: conn, team: team} do
+       %{conn: conn, team: team, user: user} do
     team = keyed(team)
     cameron = member_fixture(team, %{name: "Cameron Ruiz"})
     report = waiting_fixture(team, cameron)
@@ -206,7 +206,11 @@ defmodule Web.SafetyReportLiveTest do
     path = ~p"/teams/#{team}/safety-reports/#{report.id}/files/#{file.id}"
     assert response(get(conn, path), 200) == "%PDF-1.7"
 
-    lv |> form("#accept-form") |> render_submit()
+    {:ok, list, _html} =
+      lv |> form("#accept-form") |> render_submit() |> follow_redirect(conn)
+
+    assert has_element?(list, "#flash-info", "Safety report accepted.")
+    assert has_element?(list, "#safety-reports-view-waiting[aria-current]")
 
     assert_received {:d4h, "POST", "/health-safety-reports"}
     assert_received {:d4h, "POST", "/documents"}
@@ -217,7 +221,10 @@ defmodule Web.SafetyReportLiveTest do
 
     assert Repo.all(SafetyReportFile) == []
     assert {:error, :not_found} = report |> SafetyReportFile.key(file) |> FileStore.get()
-    assert has_element?(lv, "#safety-report-status", "Accepted")
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
+    me = Repo.get_by!(App.Model.Member, team_id: team.id, email: user.email)
+    assert has_element?(lv, "#safety-report-status", me.name)
+    refute has_element?(lv, "#safety-report-status", user.email)
     refute has_element?(lv, "#safety-report-accept")
     refute has_element?(lv, "#safety-report-delete")
     assert has_element?(lv, "#safety-report-change")
@@ -309,12 +316,12 @@ defmodule Web.SafetyReportLiveTest do
     assert has_element?(lv, "#safety-report-steps-left", "SAR Duty did not keep slope.pdf")
     refute has_element?(lv, "#safety-report-send-again")
 
-    lv |> form("#safety-report-send-without") |> render_submit()
+    {:ok, _list, _html} =
+      lv |> form("#safety-report-send-without") |> render_submit() |> follow_redirect(conn)
 
     refute_received {:d4h, "POST", "/health-safety-reports"}
     assert_received {:d4h, "POST", "/health-safety-reports/700/approval"}
     assert %{status: :accepted} = Repo.reload!(report)
-    assert has_element?(lv, "#safety-report-lost-files", "slope.pdf")
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
     assert has_element?(lv, "#safety-report-lost-files", "slope.pdf")
@@ -357,7 +364,7 @@ defmodule Web.SafetyReportLiveTest do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
 
     assert lv |> form("#decline-form", decline: %{reason: ""}) |> render_submit() =~
-             "Enter why, for the member"
+             "Enter a reason"
 
     {:ok, _lv, html} =
       lv
@@ -365,7 +372,7 @@ defmodule Web.SafetyReportLiveTest do
       |> render_submit()
       |> follow_redirect(conn)
 
-    assert html =~ "Declined the safety report."
+    assert html =~ "Safety report declined."
 
     assert %{status: :declined, decline_reason: "Jordan sent one on the same ice."} =
              Repo.reload!(report)
@@ -447,13 +454,13 @@ defmodule Web.SafetyReportLiveTest do
     refute has_element?(lv, "#safety-report-field-values-#{id.(hint)}")
     assert has_element?(lv, "#safety-report-questions #custom-field-#{id.(form7)}")
     assert has_element?(lv, "#safety-report-questions .field-missing", "Missing")
-    assert has_element?(lv, "#safety-report-missing", "1 of 2 needed to accept is empty.")
+    assert has_element?(lv, "#safety-report-missing", "1 of 2 answers needed to accept is empty.")
     assert has_element?(lv, "#safety-report-filled-#{id.(compiled)}", "Cameron Ruiz")
     assert has_element?(lv, "#safety-report-filled-#{id.(approved)}", "Alex Chen")
     assert has_element?(lv, "#safety-report-accept-button[disabled]")
 
     assert render_submit(lv, "accept", %{}) =~
-             "Answer the fields needed to accept first: Was a WorkSafe BC form 7 completed?"
+             "Answer the field needed to accept: Was a WorkSafe BC form 7 completed?"
 
     lv
     |> form("#accept-form", fields: %{id.(form7) => "2"})
@@ -461,7 +468,7 @@ defmodule Web.SafetyReportLiveTest do
 
     refute_received {:d4h, _method, _path, _body}
     assert Repo.reload!(report).custom_values[id.(form7)] == [2]
-    assert has_element?(lv, "#flash-info", "Saved your answers.")
+    assert has_element?(lv, "#flash-info", "Answers saved.")
     refute has_element?(lv, "#safety-report-missing")
     assert has_element?(lv, "#safety-report-questions", "Needed to accept")
     refute has_element?(lv, "#safety-report-accept-button[disabled]")
@@ -558,6 +565,30 @@ defmodule Web.SafetyReportLiveTest do
     assert Repo.reload!(mine).status == :accepted
   end
 
+  test "a team admin following a link to a deleted report lands on Safety reports",
+       %{conn: conn, team: team} do
+    report = safety_report_fixture(team, %{status: :waiting, d4h_safety_report_id: nil})
+    link = SafetyReport.link_token(report)
+    Repo.delete!(report)
+
+    {:ok, list, _html} =
+      conn
+      |> live(~p"/teams/#{team}/safety-reports/#{report.id}?#{[link: link]}")
+      |> follow_redirect(conn)
+
+    assert has_element?(list, "#flash-info", "That safety report is gone")
+
+    # Without the email's link, or with another team's, it's a 404 like any other.
+    assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/safety-reports/#{report.id}") end
+
+    other = team_fixture()
+    theirs = SafetyReport.link_token(%SafetyReport{team_id: other.id, id: report.id})
+
+    assert_error_sent 404, fn ->
+      get(conn, ~p"/teams/#{team}/safety-reports/#{report.id}?#{[link: theirs]}")
+    end
+  end
+
   test "a member opens only their own" do
     %{team: team, member: member, user: user} = member_with_login_fixture()
     team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
@@ -622,7 +653,7 @@ defmodule Web.SafetyReportLiveTest do
     {:ok, _lv, html} =
       lv |> element("#safety-report-delete") |> render_click() |> follow_redirect(conn)
 
-    assert html =~ "Deleted the safety report."
+    assert html =~ "Safety report deleted."
     refute Repo.get(SafetyReport, mine.id)
 
     for path <- [

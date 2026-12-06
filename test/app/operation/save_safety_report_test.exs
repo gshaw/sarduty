@@ -22,6 +22,32 @@ defmodule App.Operation.SaveSafetyReportTest do
     }
   end
 
+  test "offers D4H's severities as a scale, Nil to Fatality, with loss last", c do
+    for {title, score} <- [
+          {"Medical Treatment", 5},
+          {"Severe Injuries", 10},
+          {"Fatality", 1},
+          {"Minor First Aid Only", 1},
+          {"Damage (Loss)", 1}
+        ],
+        do: safety_report_severity_fixture(c.team, %{title: title, score: score})
+
+    titles =
+      c.team
+      |> SaveSafetyReport.choices(nil, [])
+      |> Map.fetch!(:severities)
+      |> Enum.map(&elem(&1, 0))
+
+    assert titles == [
+             "Nil",
+             "Minor First Aid Only",
+             "Medical Treatment",
+             "Severe Injuries",
+             "Fatality",
+             "Damage (Loss)"
+           ]
+  end
+
   defp write(c, member \\ nil) do
     activity = activity_fixture(c.team, %{title: "Missing hiker"})
 
@@ -61,7 +87,7 @@ defmodule App.Operation.SaveSafetyReportTest do
     assert email.subject == "Safety report: Near Miss on Missing hiker"
     assert email.text_body =~ "Cameron Ruiz sent a safety report on Missing hiker."
     assert email.text_body =~ "Near Miss · Nil\nFri Oct 30, 2026, 16:20"
-    assert email.text_body =~ "/teams/#{c.team.subdomain}/safety-reports/#{report.id}"
+    assert email.text_body =~ "/teams/#{c.team.subdomain}/safety-reports/#{report.id}?link="
     refute email.text_body =~ "ankle"
     assert email.reply_to == {"Cameron Ruiz", "cameron@example.com"}
   end

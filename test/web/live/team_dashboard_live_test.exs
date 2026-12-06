@@ -222,11 +222,11 @@ defmodule Web.TeamDashboardLiveTest do
       member_id: member.id
     })
 
-    # One written in D4H waits on D4H's own approval, not a member.
+    # One written in D4H and not approved waits too, as Safety reports lists it.
     safety_report_fixture(team, %{status: :waiting})
 
     {:ok, lv, _html} = open(conn, user, team)
-    assert has_element?(lv, "#attention-safety_reports", "1 safety report to accept")
+    assert has_element?(lv, "#attention-safety_reports", "2 safety reports to accept")
   end
 
   test "a team admin's own safety report needs another team admin, with member logins off",
@@ -236,9 +236,6 @@ defmodule Web.TeamDashboardLiveTest do
     me = Repo.get_by!(App.Model.Member, team_id: team.id, email: user.email)
     manager_fixture(team)
     safety_report_fixture(team, %{status: :waiting, d4h_safety_report_id: nil, member_id: me.id})
-
-    # D4H matched it to a member, but it still waits on D4H's own approval.
-    safety_report_fixture(team, %{status: :waiting, member_id: member_fixture(team).id})
 
     {:ok, lv, _html} = open(conn, user, team)
     refute has_element?(lv, "#attention-safety_reports")
@@ -810,15 +807,22 @@ defmodule Web.TeamDashboardLiveTest do
          %{conn: conn, team: team, member: member} do
       team = team |> Ecto.Changeset.change(safety_reports_enabled: true) |> Repo.update!()
 
-      safety_report_fixture(team, %{
-        status: :declined,
-        d4h_safety_report_id: nil,
-        member_id: member.id,
-        decline_reason: "Sent twice."
-      })
+      report =
+        safety_report_fixture(team, %{
+          status: :declined,
+          d4h_safety_report_id: nil,
+          member_id: member.id,
+          decline_reason: "Sent twice."
+        })
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
       assert has_element?(lv, "#to-do-declined-safety-reports", "Your safety report was declined")
+      assert has_element?(lv, "#to-do-declined-safety-reports", "Read the reason on the report.")
+
+      assert has_element?(
+               lv,
+               ~s{#to-do-declined-safety-reports a[href="/teams/#{team.subdomain}/safety-reports/#{report.id}"]}
+             )
     end
 
     test "For you to do: a qualification expiring within 60 days",

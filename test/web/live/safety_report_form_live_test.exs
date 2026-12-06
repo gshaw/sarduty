@@ -77,7 +77,7 @@ defmodule Web.SafetyReportFormLiveTest do
       |> render_submit()
       |> follow_redirect(ctx.conn)
 
-    assert has_element?(lv, "#flash-info", "Sent your safety report.")
+    assert has_element?(lv, "#flash-info", "Safety report sent.")
     [report] = SafetyReport |> Repo.all() |> Repo.preload(:files)
 
     assert %{
@@ -96,6 +96,43 @@ defmodule Web.SafetyReportFormLiveTest do
     assert file.file_name == "slope.pdf"
     assert report |> SafetyReportFile.key(file) |> FileStore.get() == {:ok, "%PDF-1.7 slope"}
     assert has_element?(lv, "#safety-report-#{report.id}", "Waiting")
+  end
+
+  test "picking an activity fills an empty When and Where, only on a new report", ctx do
+    started = DateTime.utc_now() |> DateTime.add(-2, :day) |> DateTime.truncate(:second)
+
+    activity =
+      activity_fixture(ctx.team, %{
+        started_at: started,
+        address: "Ridge trail, Mount Seymour",
+        coordinate: "49.36520,-123.03710"
+      })
+
+    pick = %{
+      "_target" => ["report", "activity_id"],
+      "report" => %{
+        "activity_id" => to_string(activity.id),
+        "starts_at_local" => "",
+        "address" => "",
+        "coordinate" => ""
+      }
+    }
+
+    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/safety-reports/new")
+    render_change(lv, "validate", pick)
+    assert has_element?(lv, "input[name='report[address]'][value='Ridge trail, Mount Seymour']")
+    assert has_element?(lv, "input[name='report[starts_at_local]'][value^='20']")
+
+    report =
+      safety_report_fixture(ctx.team, %{
+        status: :waiting,
+        d4h_safety_report_id: nil,
+        member_id: ctx.member.id
+      })
+
+    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/safety-reports/#{report.id}/edit")
+    render_change(lv, "validate", pick)
+    refute has_element?(lv, "input[name='report[address]'][value='Ridge trail, Mount Seymour']")
   end
 
   test "an activity older than 60 days fills in when opened from its page", ctx do
@@ -291,7 +328,7 @@ defmodule Web.SafetyReportFormLiveTest do
       |> render_submit()
       |> follow_redirect(conn)
 
-    assert html =~ "Saved the safety report."
+    assert html =~ "Safety report saved."
 
     assert_received {:d4h, "POST", "/health-safety-reports/700/approval", ~s({"approved":false})}
     assert_received {:d4h, "PATCH", "/health-safety-reports/700", patch}
@@ -314,6 +351,16 @@ defmodule Web.SafetyReportFormLiveTest do
 
     form7 =
       custom_field_fixture(team, %{target: "safety_report", title: "Form 7", required: true})
+
+    # Made mandatory in D4H after the report was accepted; SAR Duty fills it in, so Change
+    # report has no input for it.
+    _compiled =
+      custom_field_fixture(team, %{
+        target: "safety_report",
+        title: "Compiled by",
+        required: true,
+        filled_by: :reporter_name
+      })
 
     report =
       safety_report_fixture(team, %{
@@ -342,7 +389,31 @@ defmodule Web.SafetyReportFormLiveTest do
       )
       |> render_submit()
 
-    assert html =~ "Answer the fields needed to accept first: Form 7."
+    id = form7.d4h_custom_field_id
+    assert html =~ "Answer the field needed to accept: Form 7."
+
+    assert has_element?(
+             lv,
+             "#report-errors a[href='#custom-field-#{id}']",
+             "Answer the field needed to accept: Form 7."
+           )
+
+    assert has_element?(
+             lv,
+             "#safety-report-questions .field-missing",
+             "Answer the field needed to accept: Form 7."
+           )
+
+    assert has_element?(lv, "#safety-report-questions .field-missing", "Missing")
+
+    assert has_element?(
+             lv,
+             "#report-errors a[href='#report_custom_values']",
+             "Answer the field needed to accept: Compiled by."
+           )
+
+    assert has_element?(lv, "#report_custom_values", "Compiled by")
+    refute has_element?(lv, "#report_custom_values", "Form 7")
     refute_received {:d4h, _method}
     assert Repo.reload!(report).custom_values == %{"#{form7.d4h_custom_field_id}" => "Yes"}
   end
@@ -414,6 +485,51 @@ defmodule Web.SafetyReportFormLiveTest do
              "#{compiled.d4h_custom_field_id}" => "Sam Ortiz",
              "#{phone.d4h_custom_field_id}" => "604-555-0100"
            }
+  end
+
+  test "Change report shows a missing fill-in where it links when no field can be changed",
+       _ctx do
+    %{user: user, team: team} = user_with_team_fixture()
+
+    team =
+      team
+      |> Ecto.Changeset.change(safety_reports_enabled: true, d4h_access_key: "team-key")
+      |> Repo.update!()
+
+    category = safety_report_category_fixture(team, %{title: "Near Miss"})
+    severity = safety_report_severity_fixture(team, %{title: "Nil"})
+
+    custom_field_fixture(team, %{
+      target: "safety_report",
+      title: "Compiled by",
+      required: true,
+      filled_by: :reporter_name
+    })
+
+    report =
+      safety_report_fixture(team, %{
+        d4h_safety_report_id: 700,
+        d4h_category_id: category.d4h_category_id,
+        d4h_severity_id: severity.d4h_severity_id,
+        description: "What happened."
+      })
+
+    Req.Test.stub(App.Adapter.D4H, fn conn -> Req.Test.json(conn, %{"id" => 700}) end)
+
+    conn = log_in_user(build_conn(), user)
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}/edit")
+
+    lv
+    |> form("#safety-report-form", report: %{description: "What happened."})
+    |> render_submit()
+
+    assert has_element?(
+             lv,
+             "#report-errors a[href='#report_custom_values']",
+             "Answer the field needed to accept: Compiled by."
+           )
+
+    assert has_element?(lv, "#report_custom_values", "Compiled by")
   end
 
   test "a team admin's own new report asks only the reporter's fields", _ctx do
