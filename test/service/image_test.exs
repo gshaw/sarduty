@@ -64,7 +64,9 @@ defmodule Service.ImageTest do
   defp hdr_photo_fixture(width, height) do
     {:ok, hdr} = width |> Image.new!(height, color: :steelblue) |> Image.to_colorspace(:scrgb)
     {:ok, brighter} = Operation.linear(hdr, [3.0], [0.0])
-    {:ok, ultra_hdr} = Operation.uhdrsave_buffer(brighter)
+    # Older libvips has no uhdrsave, and a direct call fails the build there.
+    # credo:disable-for-next-line Credo.Check.Refactor.Apply
+    {:ok, ultra_hdr} = apply(Operation, :uhdrsave_buffer, [brighter])
 
     {:ok, apple} =
       ultra_hdr
@@ -74,6 +76,10 @@ defmodule Service.ImageTest do
     Image.write!(apple, :memory, suffix: ".jpg", strip_metadata: false)
   end
 
+  # libvips reads and writes gain maps from 8.18. CI builds against Ubuntu's older libvips,
+  # which can't make this photo.
+  @makes_hdr Code.ensure_loaded?(Operation) and function_exported?(Operation, :uhdrsave_buffer, 1)
+  @tag skip: not @makes_hdr && "libvips before 8.18"
   test "every shape takes an iPhone HDR photo" do
     photo = hdr_photo_fixture(1000, 1000)
     assert {:ok, names} = photo |> Image.from_binary!() |> Vix.Vips.Image.header_field_names()
