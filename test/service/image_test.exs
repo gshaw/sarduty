@@ -4,6 +4,7 @@ defmodule Service.ImageTest do
   import App.DataFixtures, only: [png_fixture: 2]
 
   alias Vix.Vips.MutableImage
+  alias Vix.Vips.Operation
 
   # The PNG signature, so a JPEG passed through unchanged would fail.
   @png_signature <<137, 80, 78, 71, 13, 10, 26, 10>>
@@ -55,6 +56,37 @@ defmodule Service.ImageTest do
   test "says so when the bytes aren't an image" do
     assert {:error, _} = Service.Image.square("not an image")
     assert {:error, _} = Service.Image.jpeg("not an image", 1200)
+  end
+
+  # cspell:ignore scrgb uhdrsave -- libvips names
+  # An iPhone HDR photo: a JPEG with an ISO 21496-1 gain map whose colour space isn't the
+  # photo's (gainmap-use-base-cg 0), as Apple's are. libvips failed to write it once resized.
+  defp hdr_photo_fixture(width, height) do
+    {:ok, hdr} = width |> Image.new!(height, color: :steelblue) |> Image.to_colorspace(:scrgb)
+    {:ok, brighter} = Operation.linear(hdr, [3.0], [0.0])
+    {:ok, ultra_hdr} = Operation.uhdrsave_buffer(brighter)
+
+    {:ok, apple} =
+      ultra_hdr
+      |> Image.from_binary!()
+      |> Image.mutate(&MutableImage.set(&1, "gainmap-use-base-cg", :gint, 0))
+
+    Image.write!(apple, :memory, suffix: ".jpg", strip_metadata: false)
+  end
+
+  test "every shape takes an iPhone HDR photo" do
+    photo = hdr_photo_fixture(1000, 1000)
+    assert {:ok, names} = photo |> Image.from_binary!() |> Vix.Vips.Image.header_field_names()
+    assert "gainmap-use-base-cg" in names
+
+    assert {:ok, <<0xFF, 0xD8, _rest::binary>> = jpeg} = Service.Image.jpeg(photo, 400)
+    image = Image.from_binary!(jpeg)
+    assert {Image.width(image), Image.height(image)} == {400, 400}
+
+    assert size(Service.Image.square(photo, 300)) == {300, 300}
+    assert size(Service.Image.png(photo, 480)) == {480, 480}
+    assert size(Service.Image.pad_square(photo, 180)) == {180, 180}
+    assert size(Service.Image.banner(photo, 1032, 336, "#1c2d42")) == {1032, 336}
   end
 
   describe "jpeg/2" do
