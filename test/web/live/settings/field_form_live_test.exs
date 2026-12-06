@@ -72,6 +72,12 @@ defmodule Web.Settings.FieldFormLiveTest do
            )
   end
 
+  test "never offers safety reports as a kind (#841)", %{conn: conn, team: team} do
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings/fields/new?kind=safety_report")
+    refute has_element?(lv, "option[value='safety_report']")
+    assert has_element?(lv, "option[value='incident'][selected]")
+  end
+
   test "adds a one-choice field to incidents", %{conn: conn, team: team} do
     RecordsStub.stub(fn "POST", "/custom-fields", _ -> {200, field_json(%{})} end)
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings/fields/new?kind=incident")

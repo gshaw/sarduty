@@ -99,8 +99,13 @@ defmodule App.Adapter.D4H.CustomFieldTest do
     assert CustomField.d4h_target("team") == "Team"
   end
 
+  test "a safety report's field is built (#841)" do
+    field = CustomField.build(%{@city | "targetResourceType" => "HealthSafetyReport"})
+    assert field.target == "safety_report"
+  end
+
   test "a target SAR Duty doesn't copy builds nothing" do
-    for target <- ~w(HealthSafetyReport PersonInvolved IncidentWeather) do
+    for target <- ~w(PersonInvolved IncidentWeather) do
       assert CustomField.build(%{@city | "targetResourceType" => target}) == nil
     end
   end

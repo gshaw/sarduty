@@ -4,7 +4,7 @@ defmodule App.Adapter.D4H.ResourceBundle do
   # One of D4H's resource bundles (#872): a named group of one kind's custom fields, such
   # as BCSARA's "KMS Data" on incidents. A team's list holds its organisation's too. Only
   # bundles of custom fields on the targets SAR Duty copies are built; the rest, such as
-  # health and safety reports', come back nil.
+  # people involved on an incident, come back nil.
   defstruct d4h_bundle_id: nil,
             title: nil,
             target: nil,

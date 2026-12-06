@@ -129,7 +129,8 @@ defmodule Web.Navigation do
       dashboard_links(team),
       activity_links(team),
       people_links(team),
-      [link("equipment", "Equipment", ~p"/teams/#{team}/equipment") | chore_links(team)],
+      [link("equipment", "Equipment", ~p"/teams/#{team}/equipment")] ++
+        chore_links(team) ++ safety_report_links(team),
       [link("reports", "Reports", ~p"/teams/#{team}/reports")],
       [link("settings", "Team settings", ~p"/teams/#{team}/settings")]
     ]
@@ -168,6 +169,14 @@ defmodule Web.Navigation do
   defp chore_links(team) do
     if Team.chores?(team),
       do: [link("chores", "Chores", ~p"/teams/#{team}/chores")],
+      else: []
+  end
+
+  # Safety reports follow Chores (#841), and are for team admins only: reports hold
+  # injuries and illness.
+  defp safety_report_links(team) do
+    if Team.safety_reports?(team),
+      do: [link("safety-reports", "Safety reports", ~p"/teams/#{team}/safety-reports")],
       else: []
   end
 
