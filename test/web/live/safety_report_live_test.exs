@@ -162,6 +162,11 @@ defmodule Web.SafetyReportLiveTest do
         {"POST", "/documents"} ->
           Req.Test.json(conn, %{"id" => 901, "targetResource" => %{"id" => 700}})
 
+        {"GET", "/documents/901/download"} ->
+          conn
+          |> Plug.Conn.put_resp_content_type("application/pdf")
+          |> Plug.Conn.send_resp(200, "%PDF-1.7 from D4H")
+
         {"POST", "/health-safety-reports/" <> _approval} ->
           approval(conn, refuse && Agent.get(refuse, & &1))
 
@@ -194,7 +199,7 @@ defmodule Web.SafetyReportLiveTest do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
     assert has_element?(lv, "#safety-report-status", "Waiting")
     assert has_element?(lv, "#safety-report-member", "Cameron Ruiz")
-    assert has_element?(lv, "#safety-report-photo-#{file.id}", "slope.pdf")
+    assert has_element?(lv, "#safety-report-photo-#{file.id} a.link", "slope.pdf")
     assert has_element?(lv, "#safety-report-decline")
     assert has_element?(lv, "#safety-report-delete")
 
@@ -216,6 +221,17 @@ defmodule Web.SafetyReportLiveTest do
     refute has_element?(lv, "#safety-report-accept")
     refute has_element?(lv, "#safety-report-delete")
     assert has_element?(lv, "#safety-report-change")
+
+    assert %{documents: [%{"d4h_document_id" => 901, "title" => "slope.pdf"}]} =
+             Repo.reload!(report)
+
+    assert has_element?(lv, "#safety-report-document-901 a.link", "slope.pdf")
+    refute has_element?(lv, "#safety-report-photo-#{file.id}")
+
+    response = get(conn, ~p"/teams/#{team}/safety-reports/#{report.id}/documents/901")
+    assert response(response, 200) == "%PDF-1.7 from D4H"
+    assert get_resp_header(response, "content-disposition") == [~s(inline; filename="slope.pdf")]
+    assert get_resp_header(response, "cache-control") == ["private, no-store"]
   end
 
   test "an approval D4H refuses waits, and Send again sends only that",
@@ -563,6 +579,38 @@ defmodule Web.SafetyReportLiveTest do
 
     mine = waiting_fixture(team, member, %{custom_values: values})
     theirs = waiting_fixture(team, member_fixture(team))
+    in_d4h = [%{"d4h_document_id" => 901, "title" => "slope.jpg", "file_type" => "image/jpeg"}]
+
+    accepted =
+      safety_report_fixture(team, %{
+        member_id: member.id,
+        documents: in_d4h,
+        d4h_safety_report_id: 41
+      })
+
+    others =
+      safety_report_fixture(team, %{
+        member_id: member_fixture(team).id,
+        documents: in_d4h,
+        d4h_safety_report_id: 42
+      })
+
+    team |> Ecto.Changeset.change(d4h_access_key: "team-key") |> Repo.update!()
+
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      conn |> Plug.Conn.put_resp_content_type("image/jpeg") |> Plug.Conn.send_resp(200, "JPEG")
+    end)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{accepted.id}")
+    assert has_element?(lv, "#safety-report-document-901 img")
+    own = get(conn, ~p"/teams/#{team}/safety-reports/#{accepted.id}/documents/901")
+    assert response(own, 200) == "JPEG"
+    missing = get(conn, ~p"/teams/#{team}/safety-reports/#{accepted.id}/documents/902")
+    assert response(missing, 404)
+
+    assert_error_sent 404, fn ->
+      get(conn, ~p"/teams/#{team}/safety-reports/#{others.id}/documents/901")
+    end
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{mine.id}")
     refute has_element?(lv, "#safety-report-accept")

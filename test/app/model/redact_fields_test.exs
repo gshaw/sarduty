@@ -67,10 +67,10 @@ defmodule App.Model.RedactFieldsTest do
   end
 
   # Reports hold injuries and illness (#841), and some of these names say nothing of it.
-  test "a safety report's words, place, and answers are redacted" do
+  test "a safety report's words, place, answers, and file names are redacted" do
     redacted = SafetyReport.__schema__(:redact_fields)
 
-    for field <- ~w(description cause measures address coordinate custom_values)a do
+    for field <- ~w(description cause measures address coordinate custom_values documents)a do
       assert field in redacted, "SafetyReport.#{field} isn't redacted"
     end
   end

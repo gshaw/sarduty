@@ -448,8 +448,6 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
   end
 
   describe "safety reports (#841)" do
-    # Every list unchanged but the three safety report lists, which `lists` answers, as
-    # App.SafetyReportStub.answer/2 does. Tells the test each safety report request.
     defp stub_safety_reports(lists) do
       test = self()
 
@@ -459,6 +457,9 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
         cond do
           conn.query_params["starts_after"] ->
             Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+
+          conn.query_params["target_resource_type"] == "HealthSafetyReport" ->
+            App.SafetyReportStub.answer(conn, lists)
 
           String.starts_with?(list_name(conn), "health-safety-") ->
             send(test, {:safety, list_name(conn), conn.query_params})

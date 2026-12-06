@@ -230,13 +230,18 @@ See [safety-reports.md](safety-reports.md).
   Records team is asked the same way; Records' module is always on, so it never answers 403.
 - The reports are the sync's 17th list head, asked only while the team has them on and
   D4H answers for them. A team that has neither has no head for them. A head that moved
-  reads all three lists whole and replaces the team's copy in one transaction, keyed by
-  D4H id. Reports D4H no longer lists go. The nightly refresh does the same read.
+  reads all three lists whole, with the reports' documents, and replaces the team's
+  copy in one transaction, keyed by D4H id. Reports D4H no longer lists go. The nightly
+  refresh does the same read.
+- **A report's photos and PDFs stay in D4H.** The copy keeps only their list, on
+  `safety_reports.documents`, as an award keeps its certificate's id; a file opens
+  through SAR Duty, fetched from D4H each time. A document added in D4H moves no
+  report's head, so it shows after the next moved head or the nightly refresh.
 - **D4H doesn't move a report's `updatedAt` when only a field's value changes** (live
   test 8 on #841), so a value changed in D4H shows after the nightly refresh. Text
   changes, approval, adds, and deletes show within 10 minutes.
 - **A 403 is the module off, never a rejected key.** It comes from any of the three
-  lists. The head reads it as a total of -1, which no list has, so a team with no
+  lists. A 403 on the documents alone keeps each report's files as they were. The head reads it as a total of -1, which no list has, so a team with no
   reports still sees its head move. The read then saves nothing, keeps the reports
   copied, and sets `teams.d4h_safety_reports` false, which hides the pages. The sync
   stops asking, and the nightly refresh asks every night while the switch is on, so

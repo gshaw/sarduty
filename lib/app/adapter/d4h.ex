@@ -625,6 +625,20 @@ defmodule App.Adapter.D4H do
   def fetch_safety_report_severities(context),
     do: fetch_module(context, "/health-safety-severities", &D4H.SafetyReportSeverity.build/1)
 
+  @doc """
+  Every photo and PDF on the team's health and safety reports (#841): those an accept
+  sent and those added in D4H. The team key reads RESTRICTED ones too. `{:ok,
+  documents}`, or `:off` as for fetch_safety_reports/1.
+  """
+  def fetch_safety_report_documents(context) do
+    {:ok,
+     fetch_all(context, "/documents", &D4H.Document.build/1,
+       target_resource_type: "HealthSafetyReport"
+     )}
+  rescue
+    error in D4H.Error -> if error.status == 403, do: :off, else: reraise(error, __STACKTRACE__)
+  end
+
   defp fetch_module(context, url, build) do
     {:ok, fetch_all(context, url, build)}
   rescue

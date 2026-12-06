@@ -85,6 +85,54 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReportsTest do
     assert Repo.reload(theirs)
   end
 
+  test "copies each report's photos and PDFs in D4H, and drops one gone", %{team: team} do
+    waiting = safety_report_fixture(team, %{status: :waiting, d4h_safety_report_id: nil})
+
+    lists = %{
+      "health-safety-reports" => [SafetyReportStub.report(1), SafetyReportStub.report(2)],
+      "documents" => [
+        SafetyReportStub.document(31, 1, %{
+          "title" => "notes.pdf",
+          "fileType" => "application/pdf"
+        }),
+        SafetyReportStub.document(30, 1),
+        SafetyReportStub.document(32, 99)
+      ]
+    }
+
+    stub(lists)
+    run(team)
+
+    assert [_waiting, first, second] = reports(team)
+
+    assert first.documents == [
+             %{"d4h_document_id" => 30, "title" => "slope.jpg", "file_type" => "image/jpeg"},
+             %{"d4h_document_id" => 31, "title" => "notes.pdf", "file_type" => "application/pdf"}
+           ]
+
+    assert second.documents == []
+    assert Repo.reload!(waiting).documents == []
+
+    stub(%{lists | "documents" => [SafetyReportStub.document(31, 1)]})
+    run(team)
+
+    assert [_waiting, %{documents: [%{"d4h_document_id" => 31}]}, _second] = reports(team)
+  end
+
+  test "a 403 on the documents alone copies the reports and keeps their old files",
+       %{team: team} do
+    file = %{"d4h_document_id" => 30, "title" => "slope.jpg", "file_type" => "image/jpeg"}
+    kept = safety_report_fixture(team, %{d4h_safety_report_id: 1, documents: [file]})
+
+    stub(%{
+      "health-safety-reports" => [SafetyReportStub.report(1, %{"description" => "New text"})],
+      "documents" => 403
+    })
+
+    assert run(team).d4h_safety_reports
+    assert %{description: "New text", documents: [^file]} = Repo.reload!(kept)
+  end
+
   test "a 403 from any of the three lists keeps the reports and turns D4H off",
        %{team: team} do
     kept = safety_report_fixture(team)

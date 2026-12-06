@@ -491,6 +491,7 @@ defmodule Web.Router do
       get "/members/:id/image/original", MemberController, :original_image
       get "/certificates/:id/file", CertificateController, :file
       get "/safety-reports/:id/files/:file_id", SafetyReportController, :file
+      get "/safety-reports/:id/documents/:document_id", SafetyReportController, :document
     end
 
     scope "/teams/:subdomain" do

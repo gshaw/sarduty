@@ -1,12 +1,14 @@
 defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
   @moduledoc """
   Copies the team's safety reports (#841) with its organization's categories and
-  severities: every one, in one transaction, keyed by D4H id so a report keeps its local
-  id. Reports D4H no longer lists go. Runs while the team has safety reports turned on:
+  severities, and the photos and PDFs on each: every one, in one transaction, keyed by D4H
+  id so a report keeps its local id. Reports D4H no longer lists go. A report's files
+  stay in D4H; it keeps only their list, and SAR Duty fetches one when someone opens it,
+  as for a certificate. Runs while the team has safety reports turned on:
   in the full refresh every night, in the sync when the reports' head moved, and when a
   team admin turns them on.
 
-  A 403 from any of the three reads means the team has D4H's Health and Safety module
+  A 403 from any of the three lists means the team has D4H's Health and Safety module
   off. It saves nothing, keeps the reports already copied, and turns
   `d4h_safety_reports` off, which hides the pages. It never reaches the sync's
   rejected-key rescue, which would stop every sync for the team.
@@ -34,7 +36,11 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
     with {:ok, categories} <- D4H.fetch_safety_report_categories(d4h),
          {:ok, severities} <- D4H.fetch_safety_report_severities(d4h),
          {:ok, reports} <- D4H.fetch_safety_reports(d4h) do
-      {:ok, :ok} = Repo.transaction(fn -> save(team.id, categories, severities, reports) end)
+      documents = documents(d4h)
+
+      {:ok, :ok} =
+        Repo.transaction(fn -> save(team.id, categories, severities, reports, documents) end)
+
       Logger.info("Copied #{length(reports)} safety reports for team #{team.id}")
       set_enabled(team, true)
     else
@@ -42,8 +48,20 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
     end
   end
 
-  @doc "Replaces the team's copy with what D4H listed. `:ok`."
-  def save(team_id, categories, severities, reports, now \\ DateTime.utc_now()) do
+  # A 403 on the documents alone keeps each report's files as they were, never the
+  # module off: D4H gave the reports.
+  defp documents(d4h) do
+    case D4H.fetch_safety_report_documents(d4h) do
+      {:ok, documents} -> documents
+      :off -> nil
+    end
+  end
+
+  @doc """
+  Replaces the team's copy with what D4H listed. `documents` nil keeps each report's
+  files as they were. `:ok`.
+  """
+  def save(team_id, categories, severities, reports, documents, now \\ DateTime.utc_now()) do
     replace(
       SafetyReportCategory,
       team_id,
@@ -62,18 +80,21 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
 
     activity_ids = activity_ids(team_id, reports)
 
+    documents =
+      documents && Enum.group_by(documents, & &1.d4h_target_id, &SafetyReport.document/1)
+
     replace(
       SafetyReport,
       team_id,
       :d4h_safety_report_id,
-      Enum.map(reports, &fields(&1, activity_ids)),
+      Enum.map(reports, &fields(&1, activity_ids, documents)),
       now
     )
 
     :ok
   end
 
-  defp fields(%D4H.SafetyReport{} = report, activity_ids) do
+  defp fields(%D4H.SafetyReport{} = report, activity_ids, documents) do
     %{
       d4h_safety_report_id: report.d4h_safety_report_id,
       status: if(report.approved, do: :accepted, else: :waiting),
@@ -88,7 +109,18 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
       measures: report.measures,
       custom_values: report.custom_values
     }
+    |> put_documents(documents, report.d4h_safety_report_id)
   end
+
+  defp put_documents(fields, nil, _id), do: fields
+
+  defp put_documents(fields, documents, id),
+    do:
+      Map.put(
+        fields,
+        :documents,
+        documents |> Map.get(id, []) |> Enum.sort_by(& &1["d4h_document_id"])
+      )
 
   defp activity_ids(team_id, reports) do
     ids = reports |> Enum.map(& &1.d4h_activity_id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
@@ -114,7 +146,7 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
       |> Enum.uniq_by(& &1[key])
       |> Enum.map(&Map.merge(&1, %{team_id: team_id, inserted_at: now, updated_at: now}))
 
-    # SQLite takes at most 32,766 parameters a statement, and a report has 16.
+    # SQLite takes at most 32,766 parameters a statement, and a report has 17.
     for chunk <- Enum.chunk_every(rows, 1000) do
       Repo.insert_all(schema, chunk,
         on_conflict: {:replace, replaced(rows)},
