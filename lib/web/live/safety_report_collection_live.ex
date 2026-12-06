@@ -144,10 +144,11 @@ defmodule Web.SafetyReportCollectionLive do
           you={SafetyReport.own?(report, @writer)}
         />
         <div :if={!report.member} id={"safety-report-#{report.id}-reporter"}>
-          <span :if={name = SafetyReportField.reporter_name(report, @fields)} class="block">
+          <%= if name = SafetyReportField.reporter_name(report, @fields) do %>
             {name}
-          </span>
-          <span class="hint">Written in {@service}</span>
+          <% else %>
+            <span class="hint">Written in {@service}</span>
+          <% end %>
         </div>
       </:col>
       <:col :let={report} label="When" class="w-1/6">
