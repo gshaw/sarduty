@@ -8,6 +8,8 @@ defmodule Service.Image do
   (#1028): `jpeg/2` makes the JPEG that is kept or sent.
   """
 
+  alias Vix.Vips
+
   # The most pixels a photo can claim. A real photo under 10 MB has at most about 108
   # million (12000 × 9000, from a 108 MP phone camera). A PNG of a few hundred bytes can
   # claim 40000 × 40000, 1,600 million, which would take minutes and gigabytes to decode.
@@ -23,8 +25,21 @@ defmodule Service.Image do
     with {:ok, image} <- Image.from_binary(bytes),
          :ok <- check_pixels(image),
          {:ok, fitted} <- Image.thumbnail(image, max, resize: :down, autorotate: true),
-         {:ok, flat} <- flatten(fitted, :white) do
-      Image.write(flat, :memory, suffix: ".jpg", quality: 85, strip_metadata: true)
+         {:ok, flat} <- flatten(fitted, :white),
+         {:ok, sdr} <- remove_gainmap(flat) do
+      Image.write(sdr, :memory, suffix: ".jpg", quality: 85, strip_metadata: true)
+    end
+  end
+
+  # An iPhone HDR photo carries an ISO 21496-1 gain map. libvips fails to write it into a
+  # resized JPEG when its colour space isn't the photo's, as Apple's isn't, so the JPEG
+  # keeps only the SDR photo. Removing it copies the image to memory, so it runs last.
+  defp remove_gainmap(image) do
+    with {:ok, names} <- Vips.Image.header_field_names(image) do
+      case Enum.filter(names, &String.starts_with?(&1, "gainmap")) do
+        [] -> {:ok, image}
+        gainmap -> Image.remove_metadata(image, gainmap)
+      end
     end
   end
 
