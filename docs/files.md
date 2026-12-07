@@ -84,7 +84,8 @@ which is the 30-day promise. Short-lived files are tagged, not put in a folder:
 1. A line in `FileStore`'s `@kinds`: its folder, owner, whether it has a token, and its
    `expires` tag or nil.
 2. A row in the table above. The test checks it names the owner and the tag.
-3. An operation that puts the file and saves its row, and deletes the row with its
-   files' keys queued by `FileStore.delete_later/1` in the same transaction.
+3. An operation that puts the file and saves its row, and deletes them as Rules says:
+   `FileStore.delete_later/1` in the row's transaction for a key under a token, `put`
+   over the old file for a reused key like a logo's.
 
 No bucket or IAM change: the IAM user may reach the whole bucket.
