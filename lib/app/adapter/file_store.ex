@@ -15,6 +15,8 @@ defmodule App.Adapter.FileStore do
   - Neither: no store. `store/0` is nil and every call answers `{:error, :off}`.
   """
 
+  alias App.Worker.DeleteFilesWorker
+
   # cspell:ignore enoent -- the file system's "no such file", as File's functions name it
 
   # Every kind of file: its folder name, whose it is (one owner, or a list when either
@@ -109,6 +111,15 @@ defmodule App.Adapter.FileStore do
   def delete(key) when is_binary(key) do
     with {:ok, key} <- check(key), do: delete_from_store(store(), key)
   end
+
+  @doc """
+  Queues the files at `keys` to be deleted, retried while the store refuses
+  (App.Worker.DeleteFilesWorker). Inside a transaction, the job commits with it. `:ok`.
+  Only for keys nothing puts again before the job runs (docs/files.md).
+  """
+  def delete_later([]), do: :ok
+
+  def delete_later(keys) when is_list(keys), do: DeleteFilesWorker.enqueue(keys)
 
   @doc """
   Deletes every file a team or an organization owns: `delete_all(:orgs, 4)` takes

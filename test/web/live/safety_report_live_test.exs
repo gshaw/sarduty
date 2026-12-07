@@ -1,5 +1,6 @@
 defmodule Web.SafetyReportLiveTest do
   use Web.ConnCase
+  use Oban.Testing, repo: App.Repo, engine: Oban.Engines.Lite
 
   import App.DataFixtures
   import Phoenix.LiveViewTest
@@ -9,6 +10,7 @@ defmodule Web.SafetyReportLiveTest do
   alias App.Model.SafetyReportFile
   alias App.Operation.SendSafetyReport
   alias App.Repo
+  alias App.Worker.DeleteFilesWorker
 
   setup %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
@@ -187,6 +189,27 @@ defmodule Web.SafetyReportLiveTest do
 
   defp keyed(team),
     do: team |> Ecto.Changeset.change(d4h_access_key: "team-key") |> Repo.update!()
+
+  test "accepting queues the files' delete with the accept, and leaves the file till it runs",
+       %{team: team, user: user} do
+    team = keyed(team)
+    report = waiting_fixture(team, member_fixture(team, %{name: "Cameron Ruiz"}))
+    [file] = Repo.preload(report, :files).files
+    key = SafetyReportFile.key(report, file)
+    stub_d4h()
+
+    Oban.Testing.with_testing_mode(:manual, fn ->
+      assert {:ok, %{status: :accepted}} =
+               SendSafetyReport.accept(team, report, user, DateTime.utc_now(), member: nil)
+
+      assert_enqueued(worker: DeleteFilesWorker, args: %{keys: [key]})
+    end)
+
+    assert Repo.all(SafetyReportFile) == []
+    assert {:ok, "%PDF-1.7"} = FileStore.get(key)
+    assert :ok = perform_job(DeleteFilesWorker, %{keys: [key]})
+    assert {:error, :not_found} = FileStore.get(key)
+  end
 
   test "a team admin accepts a waiting report: written, its photo attached, and approved",
        %{conn: conn, team: team, user: user} do
