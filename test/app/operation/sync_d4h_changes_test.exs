@@ -63,6 +63,11 @@ defmodule App.Operation.SyncD4HChangesTest do
     assert plan.lists == ["equipment", "equipment-usages"]
   end
 
+  test "with no saved equipment head, the equipment is read whole" do
+    plan = heads() |> Map.delete("equipment") |> SyncD4HChanges.plan(heads())
+    assert plan.lists == ["equipment", "equipment-usages"]
+  end
+
   test "lists are fetched in the order their rows depend on" do
     changed = %{"member-group-memberships" => moved(), "member-groups" => moved()}
     plan = SyncD4HChanges.plan(heads(), heads(changed))

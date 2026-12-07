@@ -572,11 +572,34 @@ defmodule App.Adapter.D4H do
   any failure.
   """
   def fetch_equipment_items(context) do
-    kinds = context |> fetch_all("/equipment-kinds", &D4H.EquipmentItem.build_kind/1) |> Map.new()
+    kinds = fetch_all(context, "/equipment-kinds", & &1)
+    places = fetch_all(context, "/equipment-locations", &D4H.EquipmentPlace.build/1)
+    fetch_items(context, kinds, places)
+  end
 
-    locations =
-      context |> fetch_all("/equipment-locations", &{&1["id"], &1["title"]}) |> Map.new()
+  @doc """
+  The items as fetch_equipment_items/1 reads them, with the team's brands, models,
+  kinds, places, and retired reasons (#1149), each with its D4H id, including those no
+  item has.
+  """
+  def fetch_equipment(context) do
+    kinds = fetch_all(context, "/equipment-kinds", & &1)
+    places = fetch_all(context, "/equipment-locations", &D4H.EquipmentPlace.build/1)
 
+    %{
+      items: fetch_items(context, kinds, places),
+      kinds: Enum.map(kinds, &D4H.EquipmentKind.build/1),
+      places: places,
+      brands: fetch_all(context, "/equipment-brands", &D4H.EquipmentBrand.build/1),
+      models: fetch_all(context, "/equipment-models", &D4H.EquipmentModel.build/1),
+      retired_reasons:
+        fetch_all(context, "/equipment-retired-reasons", &D4H.EquipmentRetiredReason.build/1)
+    }
+  end
+
+  defp fetch_items(context, kinds, places) do
+    kinds = Map.new(kinds, &D4H.EquipmentItem.build_kind/1)
+    locations = Map.new(places, &{&1.d4h_location_id, &1.title})
     fetch_all(context, "/equipment", &D4H.EquipmentItem.build(&1, kinds, locations))
   end
 

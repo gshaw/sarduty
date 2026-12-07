@@ -11,8 +11,11 @@ defmodule App.Adapter.D4H.EquipmentItem do
             title: nil,
             item_type: nil,
             kind: nil,
+            d4h_kind_id: nil,
             brand: nil,
+            d4h_brand_id: nil,
             model: nil,
+            d4h_model_id: nil,
             status: nil,
             barcode: nil,
             serial: nil,
@@ -21,6 +24,9 @@ defmodule App.Adapter.D4H.EquipmentItem do
             d4h_container_id: nil,
             d4h_member_id: nil,
             expires_at: nil,
+            notes: nil,
+            retired_at: nil,
+            d4h_retired_reason_id: nil,
             custom_values: %{},
             cost_per_km_cents: nil,
             cost_per_hour_cents: nil,
@@ -32,20 +38,41 @@ defmodule App.Adapter.D4H.EquipmentItem do
       title: title(record),
       item_type: String.downcase(record["type"] || "equipment"),
       status: String.downcase(record["status"] || "operational"),
-      barcode: blank_to_nil(record["barcode"]),
-      serial: blank_to_nil(record["serial"]),
-      expires_at: Parse.optional_datetime(record["dateExpires"]),
       custom_values: Parse.custom_values(record["customFieldValues"])
     }
+    |> struct!(details(record))
+    |> struct!(retirement(record))
     |> struct!(place_fields(place(record["location"]), locations))
     |> struct!(kind_and_costs(record, kind(record["kind"], kinds)))
     |> struct!(brand_and_model(record))
   end
 
+  defp details(record) do
+    [
+      barcode: blank_to_nil(record["barcode"]),
+      serial: blank_to_nil(record["serial"]),
+      expires_at: Parse.optional_datetime(record["dateExpires"]),
+      notes: blank_to_nil(record["notes"])
+    ]
+  end
+
+  defp retirement(record) do
+    [
+      retired_at: Parse.optional_datetime(record["dateRetired"]),
+      d4h_retired_reason_id: get_in(record, ["retiredReason", "id"])
+    ]
+  end
+
   # D4H embeds the brand and model on every item; its "none" is an object with a null id
   # and no title (#1142).
-  defp brand_and_model(record),
-    do: [brand: embedded_title(record["brand"]), model: embedded_title(record["model"])]
+  defp brand_and_model(record) do
+    [
+      brand: embedded_title(record["brand"]),
+      d4h_brand_id: get_in(record, ["brand", "id"]),
+      model: embedded_title(record["model"]),
+      d4h_model_id: get_in(record, ["model", "id"])
+    ]
+  end
 
   defp place_fields(place, locations) do
     [
@@ -88,6 +115,7 @@ defmodule App.Adapter.D4H.EquipmentItem do
   defp kind_and_costs(record, kind) do
     [
       kind: kind["title"],
+      d4h_kind_id: get_in(record, ["kind", "id"]),
       cost_per_km_cents: cost(record, kind, "costPerDistance"),
       cost_per_hour_cents: cost(record, kind, "costPerHour"),
       cost_per_use_cents: cost(record, kind, "costPerUse")
