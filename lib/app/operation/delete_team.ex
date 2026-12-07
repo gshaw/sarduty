@@ -9,9 +9,10 @@ defmodule App.Operation.DeleteTeam do
   runs in one transaction with foreign keys checked at commit, so a row missed still
   rolls the whole delete back.
 
-  The team's files in the file store go too (#1032): everything under its prefix, such
-  as its activities' photos, by a job queued with the rows' delete
-  (App.Worker.DeleteTeamFilesWorker), which tries again when the store refuses.
+  The team's files in the file store go once the team can no longer be restored
+  (#1032): everything under its prefix, such as its activities' photos, by
+  App.Worker.DeleteTeamFilesWorker. With a snapshot, it runs when the snapshot goes,
+  7 days on; with none, as for Try a demo teams, at once.
 
   Users stay: a user is only an email and may be on another team (#890 prunes logins
   that reach no team). Nothing in D4H changes. A team on SAR Duty Records goes from
@@ -83,19 +84,6 @@ defmodule App.Operation.DeleteTeam do
   @doc false
   def child_tables, do: @child_tables
 
-  # Rows that name files in the file store, and the rows that hang off them: an
-  # activity's photos (#1032) and their stars (#1033), and a form draft's PDFs (#1089).
-  # The files go with the team and no copy keeps them, so App.Operation.RestoreTeam
-  # leaves these rows out: a whole table, or the rows that match.
-  @file_rows %{
-    "activity_photos" => :all,
-    "activity_photo_stars" => :all,
-    "ai_drafts" => "files_token IS NOT NULL"
-  }
-
-  @doc false
-  def file_rows, do: @file_rows
-
   def snapshot_days, do: @snapshot_days
 
   @doc """
@@ -156,7 +144,7 @@ defmodule App.Operation.DeleteTeam do
       Repo.transaction(fn ->
         delete_rows(team)
         cancel_jobs(team)
-        DeleteTeamFilesWorker.enqueue(team)
+        DeleteTeamFilesWorker.enqueue(team, snapshot && @snapshot_days)
 
         Event.record!(event_kind(reason),
           user_id: by && by.id,

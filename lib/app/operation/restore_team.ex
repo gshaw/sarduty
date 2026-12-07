@@ -9,10 +9,9 @@ defmodule App.Operation.RestoreTeam do
   added since has no rows to restore. Keys are checked at commit, so a row that points
   at something gone since, such as a deleted login, fails the whole restore.
 
-  The team's logo comes back with its next refresh. Its files do not come back: the
-  delete took them from the file store, and the copy holds rows only. So rows that name
-  a file, an activity's photos and a form draft with its PDFs (DeleteTeam.file_rows/0),
-  are left out (#1032).
+  The team's logo comes back with its next refresh. Its files never left: the file
+  store keeps them as long as the copy (App.Worker.DeleteTeamFilesWorker), so its
+  activities' photos and form drafts come back with them (#1032).
   """
 
   alias App.Operation.DeleteTeam
@@ -79,8 +78,6 @@ defmodule App.Operation.RestoreTeam do
 
     for {table, where} <- team_id |> DeleteTeam.scopes("copy") |> Enum.reverse(),
         table in copy_tables,
-        where = restore_where(table, where),
-        where != nil,
         into: %{} do
       columns = table |> shared_columns() |> Enum.map_join(", ", &~s|"#{&1}"|)
 
@@ -92,15 +89,6 @@ defmodule App.Operation.RestoreTeam do
       {table, count}
     end
     |> Map.reject(fn {_table, count} -> count == 0 end)
-  end
-
-  @doc false
-  def restore_where(table, where) do
-    case DeleteTeam.file_rows()[table] do
-      nil -> where
-      :all -> nil
-      files -> "(#{where}) AND NOT (#{files})"
-    end
   end
 
   defp tables(schema) do

@@ -7,8 +7,7 @@ defmodule App.Worker.DeleteTeamFilesWorkerTest do
   alias App.Adapter.FileStore
   alias App.Worker.DeleteTeamFilesWorker
 
-  # A team deleted then restored before its files went keeps them: the restore left
-  # out the rows that named the old ones, and it may have added new ones since.
+  # A team restored while its snapshot was kept: its rows name these files again.
   test "a team that is back keeps its files", %{} do
     team = team_fixture()
     key = FileStore.key(:teams, team.id, :activity_photo, "kept-token", "tile.jpg")

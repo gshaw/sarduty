@@ -302,10 +302,11 @@ team's records.
 - **Waiting, in two more places.** Needs attention's "3 photos waiting" counts both
   kinds of photo. Photos on Waiting lists the members' photos, then each activity's
   under its title, which opens its Photos tab.
-- **Deleting a team deletes its files**: everything under its prefix, by a job queued
-  with its rows' delete (`DeleteTeamFilesWorker`), which tries again when the store
-  refuses and leaves a team restored since alone. The copy a delete keeps holds rows
-  only, so a restore leaves the photo rows out.
+- **Deleting a team deletes its files** once it can no longer be restored: everything
+  under its prefix, by a job queued with its rows' delete (`DeleteTeamFilesWorker`) for
+  when the snapshot goes, 7 days on, or at once with no snapshot (Try a demo teams). It
+  tries again when the store refuses and leaves a team restored since alone, so a
+  restore brings back the photos with their files.
 
 ## The team's photos
 
@@ -364,8 +365,7 @@ as activity photos are.
   that ([DeleteActivityPhoto](../lib/app/operation/delete_activity_photo.ex)): the
   files go first, then the row, and its stars with it, for good. Deleting the photos
   that wait on a tab goes through the same operation.
-- **Deleting a team** takes the stars with the photos, and a restore leaves both out
-  (`DeleteTeam.file_rows/0`).
+- **Deleting a team** takes the stars with the photos, and a restore brings both back.
 
 ## Asking everyone who attended
 
