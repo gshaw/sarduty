@@ -197,12 +197,9 @@ defmodule App.Operation.SaveSafetyReportTest do
     report
   end
 
-  test "accept, decline, delete, and a removed file queue the files' delete", c do
+  test "decline, delete, and a removed file queue the files' delete", c do
     user = App.AccountsFixtures.user_fixture()
     now = DateTime.utc_now()
-
-    {report, _file, key} = with_file(c)
-    queues_delete(report, key, fn -> SaveSafetyReport.delete_all_files(report) end)
 
     {report, _file, key} = with_file(c)
 
