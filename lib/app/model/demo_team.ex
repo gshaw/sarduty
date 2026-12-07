@@ -2,6 +2,7 @@ defmodule App.Model.DemoTeam do
   use App, :model
 
   import Ecto.Query
+  import Service.Email, only: [normalized_email: 1]
 
   alias App.Accounts.User
   alias App.Model.DemoTeam
@@ -132,7 +133,7 @@ defmodule App.Model.DemoTeam do
       left_join: u in assoc(d, :user),
       where:
         t.id == d.second_team_id or is_nil(u.id) or
-          fragment("lower(?)", u.email) != ^String.downcase(email),
+          normalized_email(u.email) != ^Service.Email.normalize(email),
       select: t.id
     )
   end

@@ -173,7 +173,5 @@ defmodule Web.LoginLimit do
   defp day_ago, do: DateTime.add(DateTime.utc_now(), -1, :day)
 
   defp request_key({:phone, phone}), do: {"login:phone:#{phone}", @phone_limit}
-  defp request_key(email), do: {"login:email:#{normalize(email)}", @email_limit}
-
-  defp normalize(email), do: email |> String.trim() |> String.downcase()
+  defp request_key(email), do: {"login:email:#{Service.Email.normalize(email)}", @email_limit}
 end

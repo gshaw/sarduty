@@ -258,7 +258,7 @@ defmodule App.Model.Event do
   comes from the app's secret.
   """
   def who({:phone, e164}), do: hash("phone:" <> e164)
-  def who(email) when is_binary(email), do: hash(email |> String.trim() |> String.downcase())
+  def who(email) when is_binary(email), do: hash(Service.Email.normalize(email))
 
   # As typed, trimmed, so a list or a typo shows. Capped like an email address.
   defp shown({:phone, e164}), do: e164

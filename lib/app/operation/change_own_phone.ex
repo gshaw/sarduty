@@ -63,7 +63,7 @@ defmodule App.Operation.ChangeOwnPhone do
   def shared?(%Member{} = member, e164, now) do
     e164
     |> Member.current_emails_with_phone(now)
-    |> Enum.reject(&(&1 == String.downcase(member.email || "")))
+    |> Enum.reject(&(&1 == Service.Email.normalize(member.email)))
     |> Enum.any?()
   end
 

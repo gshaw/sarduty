@@ -5,6 +5,7 @@ defmodule App.Support do
   """
 
   import Ecto.Query
+  import Service.Email, only: [normalized_email: 1]
 
   alias App.Accounts
   alias App.Model.Member
@@ -21,13 +22,13 @@ defmodule App.Support do
   them. With no admins, as on a new dev database, the support address stands in.
   """
   def site_admins(now \\ DateTime.utc_now()) do
-    emails = Enum.map(Accounts.admin_emails(), &String.downcase/1)
+    emails = Enum.map(Accounts.admin_emails(), &Service.Email.normalize/1)
 
     names =
       Member
-      |> where([m], fragment("lower(?)", m.email) in ^emails)
+      |> where([m], normalized_email(m.email) in ^emails)
       |> Member.current_query(now)
-      |> select([m], {fragment("lower(?)", m.email), m.name})
+      |> select([m], {normalized_email(m.email), m.name})
       |> Repo.all()
       |> Map.new()
 

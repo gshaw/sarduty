@@ -31,7 +31,7 @@ defmodule App.Accounts.User do
   def new_changeset(attrs) do
     %User{}
     |> cast(attrs, [:email])
-    |> update_change(:email, &(&1 |> String.trim() |> String.downcase()))
+    |> update_change(:email, &Service.Email.normalize/1)
     |> validate_required([:email])
     |> validate_format(:email, ~r/^[^\s]+@[^\s]+$/,
       message: "Enter an email with an @ sign and no spaces."

@@ -1,6 +1,8 @@
 defmodule App.Model.Member do
   use App, :model
 
+  import Service.Email, only: [normalized_email: 1]
+
   alias App.Model.Attendance
   alias App.Model.DemoTeam
   alias App.Model.GroupMember
@@ -437,11 +439,11 @@ defmodule App.Model.Member do
     do: email |> get_logins(now) |> Enum.find(&(&1.id == member_id))
 
   defp logins_query(email, now) do
-    email = email |> String.trim() |> String.downcase()
+    email = Service.Email.normalize(email)
 
     Member
     |> join(:inner, [m], t in assoc(m, :team))
-    |> where([m, t], t.member_logins and fragment("lower(?)", m.email) == ^email)
+    |> where([m, t], t.member_logins and normalized_email(m.email) == ^email)
     |> where([m], m.team_id not in subquery(DemoTeam.team_ids_closed_to_query(email)))
     |> good_standing_query(now)
     |> preload([m, t], team: t)
@@ -473,10 +475,10 @@ defmodule App.Model.Member do
   retired and not left. The bar an admin's email must meet to log in (#141).
   """
   def current_email?(email, now) do
-    email = email |> String.trim() |> String.downcase()
+    email = Service.Email.normalize(email)
 
     Member
-    |> where([m], fragment("lower(?)", m.email) == ^email)
+    |> where([m], normalized_email(m.email) == ^email)
     |> current_query(now)
     |> Repo.exists?()
   end
@@ -490,7 +492,7 @@ defmodule App.Model.Member do
     |> current_phones_and_emails()
     |> Repo.all()
     |> Enum.filter(fn {phone, _email} -> Service.Phone.normalize(phone) == e164 end)
-    |> Enum.map(fn {_phone, email} -> email |> String.trim() |> String.downcase() end)
+    |> Enum.map(fn {_phone, email} -> Service.Email.normalize(email) end)
     |> Enum.uniq()
   end
 
@@ -559,8 +561,14 @@ defmodule App.Model.Member do
   """
   def get_logged_in_managers(%Team{} = team, now) do
     managers = with_email(team, now)
-    used = managers |> Enum.map(&normalize_email(&1.email)) |> Enum.uniq() |> logged_in_emails()
-    Enum.filter(managers, &(normalize_email(&1.email) in used))
+
+    used =
+      managers
+      |> Enum.map(&Service.Email.normalize(&1.email))
+      |> Enum.uniq()
+      |> logged_in_emails()
+
+    Enum.filter(managers, &(Service.Email.normalize(&1.email) in used))
   end
 
   @doc """
@@ -574,7 +582,7 @@ defmodule App.Model.Member do
   defp with_email(team, now) do
     team
     |> get_managers(now)
-    |> Enum.reject(&(normalize_email(&1.email) == ""))
+    |> Enum.reject(&(Service.Email.normalize(&1.email) == ""))
     |> Enum.sort_by(&{String.downcase(&1.name), &1.id})
   end
 
@@ -582,9 +590,9 @@ defmodule App.Model.Member do
 
   defp logged_in_emails(emails) do
     App.Accounts.User
-    |> where([u], fragment("lower(?)", u.email) in ^emails)
+    |> where([u], normalized_email(u.email) in ^emails)
     |> where([u], not is_nil(u.last_seen_at) or u.is_admin)
-    |> select([u], fragment("lower(?)", u.email))
+    |> select([u], normalized_email(u.email))
     |> Repo.all()
   end
 
@@ -593,17 +601,13 @@ defmodule App.Model.Member do
   team admins or not, marked not a person or not. Who a morning email's reader is (#847).
   """
   def get_current_by_email(%Team{} = team, email, now) do
-    email = normalize_email(email)
+    email = Service.Email.normalize(email)
 
     Member
-    |> where([m], m.team_id == ^team.id and fragment("lower(trim(?))", m.email) == ^email)
+    |> where([m], m.team_id == ^team.id and normalized_email(m.email) == ^email)
     |> current_query(now)
     |> Repo.all()
   end
-
-  @doc "Pure. An email as SAR Duty compares them: trimmed and in lowercase, \"\" for nil."
-  def normalize_email(nil), do: ""
-  def normalize_email(email), do: email |> String.trim() |> String.downcase()
 
   @doc "The team's managers (managers_query/2), by name."
   def get_managers(%Team{} = team, now) do
@@ -633,11 +637,11 @@ defmodule App.Model.Member do
   logins off too.
   """
   def find_by_email(%Team{} = team, email, now) when is_binary(email) do
-    email = email |> String.trim() |> String.downcase()
+    email = Service.Email.normalize(email)
 
     members =
       Member
-      |> where([m], m.team_id == ^team.id and fragment("lower(?)", m.email) == ^email)
+      |> where([m], m.team_id == ^team.id and normalized_email(m.email) == ^email)
       |> current_query(now)
       |> people_query()
       |> Repo.all()
@@ -669,8 +673,8 @@ defmodule App.Model.Member do
   end
 
   defp with_email_query(address) do
-    address = address |> String.trim() |> String.downcase()
-    where(Member, [m], fragment("lower(?)", m.email) == ^address)
+    address = Service.Email.normalize(address)
+    where(Member, [m], normalized_email(m.email) == ^address)
   end
 
   @doc """
