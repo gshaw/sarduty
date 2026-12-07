@@ -94,7 +94,6 @@ defmodule App.Operation.RestoreTeam do
     |> Map.reject(fn {_table, count} -> count == 0 end)
   end
 
-  # The rows of `table` to put back: `where`, less the ones that name a file, or nil.
   @doc false
   def restore_where(table, where) do
     case DeleteTeam.file_rows()[table] do
