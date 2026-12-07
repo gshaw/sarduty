@@ -32,6 +32,15 @@ defmodule App.Worker.DeleteFilesWorkerTest do
     assert "/orgs/5/logo/logo.png" in Agent.get(deleted, & &1)
   end
 
+  test "a server with its store off keeps the job for a retry, 10 tries in all" do
+    App.FileStoreOff.turn_off()
+
+    assert {:error, "2 of 2 files not deleted"} =
+             perform_job(DeleteFilesWorker, %{keys: @keys})
+
+    assert %{changes: %{max_attempts: 10}} = DeleteFilesWorker.new(%{keys: @keys})
+  end
+
   test "delete_later/1 queues one job with the keys, and none for no keys" do
     Oban.Testing.with_testing_mode(:manual, fn ->
       assert FileStore.delete_later([]) == :ok

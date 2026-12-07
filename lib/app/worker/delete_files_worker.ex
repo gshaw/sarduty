@@ -25,13 +25,9 @@ defmodule App.Worker.DeleteFilesWorker do
     end
   end
 
-  # A server with no store never kept the file.
   defp deleted?(key) do
     case FileStore.delete(key) do
       :ok ->
-        true
-
-      {:error, :off} ->
         true
 
       {:error, reason} ->
