@@ -39,7 +39,7 @@ defmodule App.Operation.SaveSafetyReport do
   are still theirs.
   """
   def choices(%Team{} = team, report \\ nil, opts \\ []) do
-    activities = activities(team, report, opts[:activity_id], opts[:now] || DateTime.utc_now())
+    activities = activities(team, report, opts)
     categories = SafetyReport.category_options(team)
     severities = SafetyReport.severity_options(team)
 
@@ -75,10 +75,11 @@ defmodule App.Operation.SaveSafetyReport do
     Enum.filter(fields, &(SafetyReportField.filled_by(&1) in asks or &1 in missing))
   end
 
-  defp activities(team, report, from_id, now) do
+  defp activities(team, report, opts) do
+    now = opts[:now] || DateTime.utc_now()
     since = DateTime.add(now, -@activity_days, :day)
     current = report && report.activity_id
-    from_id = to_id(from_id)
+    from_id = to_id(opts[:activity_id])
 
     Activity
     |> where([a], a.team_id == ^team.id)
