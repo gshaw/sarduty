@@ -27,7 +27,6 @@ defmodule App.AI.Models do
 
   def all, do: @models
   def ids, do: Enum.map(@models, & &1.id)
-  def default, do: @default
 
   @doc "The model with `id`, or nil."
   def get(id), do: Enum.find(@models, &(&1.id == id))

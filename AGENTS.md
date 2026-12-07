@@ -154,7 +154,9 @@ fi
   green run over a handful of files checked nothing; if a count looks small, the checker
   is misconfigured rather than satisfied.
 - CI runs `mise run -c ci-static-analysis` and `mise run test` on every PR
-  ([.github/workflows/ci.yml](.github/workflows/ci.yml)). Don't merge on red.
+  ([.github/workflows/ci.yml](.github/workflows/ci.yml)). It skips both when it already
+  passed on the same tree, such as a rebased PR or a push to main that matches its PR's
+  green head, and still reports success. Don't merge on red.
 - **Every commit runs the pre-commit hook** in [hk.pkl](hk.pkl): stet on the staged files
   (Markdown, spelling), then `mix format --check-formatted` and `mix credo --strict`. It
   only checks. When it fails, run `mise run check`, stage the fix, and commit again.

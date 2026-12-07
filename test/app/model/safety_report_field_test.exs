@@ -37,7 +37,6 @@ defmodule App.Model.SafetyReportFieldTest do
     mandatory = %{filled_by: :nobody, required: true}
     assert restricted |> field() |> SafetyReportField.filled_by() == :team_admin
     assert mandatory |> field() |> SafetyReportField.filled_by() == :team_admin
-    assert SafetyReportField.reporter_fields([field(restricted)]) == []
   end
 
   test "never offers The person reporting on a restricted field, or Nobody on a mandatory one" do

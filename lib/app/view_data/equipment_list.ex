@@ -128,9 +128,6 @@ defmodule App.ViewData.EquipmentList do
       else: &(&1.place == place)
   end
 
-  @doc "The Where filter's value for what retiring members hold (#514)."
-  def retiring_place, do: @retiring
-
   @doc """
   Whether `place` is a member, or retiring members: items listed under who holds them,
   retired ones too, as a member's Equipment tab lists them.

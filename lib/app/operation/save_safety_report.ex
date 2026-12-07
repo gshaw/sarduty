@@ -145,8 +145,8 @@ defmodule App.Operation.SaveSafetyReport do
   the writer's email, who knows already.
   """
   def email_to(recipients, %Member{} = writer) do
-    own = Member.normalize_email(writer.email)
-    Enum.reject(recipients, &(own != "" and Member.normalize_email(&1.email) == own))
+    own = Service.Email.normalize(writer.email)
+    Enum.reject(recipients, &(own != "" and Service.Email.normalize(&1.email) == own))
   end
 
   @doc """

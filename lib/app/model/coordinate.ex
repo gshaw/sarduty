@@ -142,8 +142,6 @@ defmodule App.Model.Coordinate do
   defp checked({lat, lng}) when abs(lat) <= 90 and abs(lng) <= 180, do: build(lat, lng)
   defp checked(_coordinate), do: nil
 
-  def build_mapbox({lat, lng}), do: "#{lng},#{lat}"
-
   def to_string({lat, lng}, precision) do
     "#{format_value(lat, precision)},#{format_value(lng, precision)}"
   end

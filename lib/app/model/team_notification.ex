@@ -44,7 +44,7 @@ defmodule App.Model.TeamNotification do
   # Trimmed, as D4H may keep a space after an address and a mail service takes it as is.
   defp one_per_email(members) do
     members
-    |> Enum.uniq_by(&Member.normalize_email(&1.email))
+    |> Enum.uniq_by(&Service.Email.normalize(&1.email))
     |> Enum.map(&%{&1 | email: String.trim(&1.email)})
   end
 

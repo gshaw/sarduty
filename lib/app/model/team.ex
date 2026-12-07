@@ -1,6 +1,8 @@
 defmodule App.Model.Team do
   use App, :model
 
+  import Service.Email, only: [normalized_email: 1]
+
   alias App.Adapter.D4H
   alias App.Field.EncryptedString
   alias App.Field.TrimmedString
@@ -341,11 +343,11 @@ defmodule App.Model.Team do
   App.Model.Member.managers_query/2 lets in whose email it matches.
   """
   def get_managed_by(email, now) when is_binary(email) do
-    email = email |> String.trim() |> String.downcase()
+    email = Service.Email.normalize(email)
 
     managers =
       Member
-      |> where([m], fragment("lower(?)", m.email) == ^email)
+      |> where([m], normalized_email(m.email) == ^email)
       |> where([m], m.team_id not in subquery(DemoTeam.team_ids_closed_to_query(email)))
       |> Member.managers_query(now)
       |> select([m], m.team_id)

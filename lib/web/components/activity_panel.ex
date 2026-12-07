@@ -8,6 +8,8 @@ defmodule Web.Components.ActivityPanel do
   """
   use Web, :function_component
 
+  import Service.Convert, only: [local_date: 2]
+
   alias App.Model.Activity
   alias Service.Format
   alias Web.Components.Reply
@@ -112,9 +114,6 @@ defmodule Web.Components.ActivityPanel do
 
   defp published(%{is_published: true}), do: "published"
   defp published(_activity), do: "not published"
-
-  defp local_date(datetime, timezone),
-    do: datetime |> DateTime.shift_zone!(timezone) |> DateTime.to_date()
 
   attr :id, :string, default: nil
   attr :activity, :map, required: true, doc: "an Activity, with Enough at and Full at"

@@ -156,14 +156,7 @@ defmodule App.Model.ChoreEvent do
     |> select([e, c], %{d4h_activity_id: e.d4h_activity_id, minutes: coalesce(sum(c.minutes), 0)})
   end
 
-  @doc "One of the team's events, with its chore category and tags."
-  def find!(%Team{} = team, id) do
-    ChoreEvent
-    |> Repo.get_by!(id: id, team_id: team.id)
-    |> Repo.preload(chore_category: [chore_category_tags: :tag])
-  end
-
-  @doc "The team's events with changes to send, oldest first, as `find!/2` loads them."
+  @doc "The team's events with changes to send, oldest first, with each chore category and its tags."
   def get_to_send(team_id) do
     ChoreEvent
     |> where([e], e.team_id == ^team_id and e.needs_send)

@@ -62,8 +62,6 @@ defmodule App.Model.SafetyReportField do
   # A name, phone, or email is text: D4H refuses it in a date, number, or choice.
   defp text?(%CustomField{field_type: type}), do: type in ["text", "text_area"]
 
-  def reporter_fields(fields), do: Enum.filter(fields, &(filled_by(&1) == :reporter))
-
   def team_admin_fields(fields), do: Enum.filter(fields, &(filled_by(&1) == :team_admin))
 
   def filled_fields(fields), do: Enum.filter(fields, &(filled_by(&1) in @fills))

@@ -72,20 +72,8 @@ defmodule App.Document.Checker do
     "money" => [:money, :number]
   }
 
-  @doc "The values only printing reads, with their types."
-  def print_values, do: @print
-
-  @doc "The values a form that says `signed by` reads once it's signed, with their types (#993)."
-  def signer_values, do: @signer
-
   # A value that only prints, which no report reads, keeps, or shows.
   defp print_only?(name), do: Map.has_key?(@print, name) or Map.has_key?(@signer, name)
-
-  @doc "The formats a value takes after `as`, each with the types it shows."
-  def formats, do: @formats
-
-  @doc "The functions a document's values call."
-  def functions, do: @functions ++ @calls
 
   @doc "The names a report `people` has a row each of, and their types: `%{name => type}`."
   def row_types(types, report), do: Map.get(types, {:rows, report}, %{})

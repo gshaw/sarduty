@@ -65,7 +65,9 @@ defmodule Web.Components.TeamManagers do
   end
 
   defp has_login?(member, login_emails),
-    do: member.email != nil and MapSet.member?(login_emails, String.downcase(member.email))
+    do:
+      member.email != nil and
+        MapSet.member?(login_emails, Service.Email.normalize(member.email))
 
   # The team's most common manager email domain is its usual one.
   defp odd_domain?(member, managers) do
@@ -81,8 +83,8 @@ defmodule Web.Components.TeamManagers do
   end
 
   defp email_domain(%{email: email}) when is_binary(email) do
-    case String.split(email, "@") do
-      [_, domain] -> String.downcase(domain)
+    case email |> Service.Email.normalize() |> String.split("@") do
+      [_, domain] -> domain
       _ -> nil
     end
   end

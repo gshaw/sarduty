@@ -16,7 +16,4 @@ defmodule App.ViewModel.TitleFormViewModel do
     |> validate_required([:title], message: "Enter a title.")
     |> validate_length(:title, max: max_length)
   end
-
-  def validate(form, params, max_length),
-    do: form |> changeset(params, max_length) |> apply_action(:insert)
 end

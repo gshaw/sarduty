@@ -34,8 +34,6 @@ defmodule App.Model.Group do
     ])
   end
 
-  def scope(q, team_id: team_id), do: where(q, team_id: ^team_id)
-
   def get_all(team_id, repo \\ Repo) do
     Group
     |> where([r], r.team_id == ^team_id)

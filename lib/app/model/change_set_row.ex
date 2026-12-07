@@ -156,8 +156,4 @@ defmodule App.Model.ChangeSetRow do
   @doc "Whether the row goes on an activity, an award, or a bundle the same set creates."
   def created_in_set?(%ChangeSetRow{new_value: %{"created_in_set" => true}}), do: true
   def created_in_set?(%ChangeSetRow{}), do: false
-
-  @doc "Puts a row back to proposed."
-  def reset!(%ChangeSetRow{} = row),
-    do: row |> change(status: :proposed, error: nil) |> Repo.update!()
 end

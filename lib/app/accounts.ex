@@ -8,6 +8,7 @@ defmodule App.Accounts do
   """
 
   import Ecto.Query, warn: false
+  import Service.Email, only: [normalized_email: 1]
 
   alias App.Accounts.User
   alias App.Accounts.UserNotifier
@@ -23,10 +24,10 @@ defmodule App.Accounts do
   def get_user!(id), do: Repo.get!(User, id)
 
   def get_user_by_email(email) when is_binary(email) do
-    email = normalize(email)
+    email = Service.Email.normalize(email)
 
     User
-    |> where([u], fragment("lower(?)", u.email) == ^email)
+    |> where([u], normalized_email(u.email) == ^email)
     |> Repo.one()
   end
 
@@ -42,11 +43,11 @@ defmodule App.Accounts do
 
   @doc "Which of these emails have a user, lowercase, as a MapSet."
   def login_emails(emails) do
-    emails = for e <- emails, is_binary(e), do: normalize(e)
+    emails = for e <- emails, is_binary(e), do: Service.Email.normalize(e)
 
     User
-    |> where([u], fragment("lower(?)", u.email) in ^emails)
-    |> select([u], fragment("lower(?)", u.email))
+    |> where([u], normalized_email(u.email) in ^emails)
+    |> select([u], normalized_email(u.email))
     |> Repo.all()
     |> MapSet.new()
   end
@@ -225,6 +226,4 @@ defmodule App.Accounts do
     token |> UserToken.by_token_and_context_query("session") |> Repo.delete_all()
     :ok
   end
-
-  defp normalize(email), do: email |> String.trim() |> String.downcase()
 end
