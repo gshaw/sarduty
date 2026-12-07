@@ -34,9 +34,10 @@ export const PhotoPick = {
 }
 
 // PhotoPlace: the photo in the square the ID card shows. Drag moves it, a pinch, the
-// wheel, or the Zoom slider zooms it, Left and Right turn it a quarter, and from the
-// keyboard the arrow keys move it and plus and minus zoom it. The photo always covers
-// the square. A preview (data-preview) follows the square, small and with no oval.
+// wheel, the Zoom slider, or Export's Zoom in and Zoom out zoom it, Left and Right turn
+// it a quarter, and from the keyboard the arrow keys move it and plus and minus zoom
+// it. The photo always covers the square. A preview (data-preview) follows the
+// square, small and with no oval.
 //
 // What the server gets, in the form's hidden fields: `turns`, quarter turns clockwise,
 // and the square in the turned photo: `x` and `y`, its centre as shares of the width and
@@ -86,6 +87,8 @@ export const PhotoPlace = {
       const tool = event.target.closest("[data-photo-tool]")?.dataset.photoTool
       if (tool === "rotate-left") this.rotate(-1)
       if (tool === "rotate-right") this.rotate(1)
+      if (tool === "zoom-in") this.zoom(0.8)
+      if (tool === "zoom-out") this.zoom(1.25)
     })
   },
 
