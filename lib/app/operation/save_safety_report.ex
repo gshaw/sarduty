@@ -224,11 +224,7 @@ defmodule App.Operation.SaveSafetyReport do
     changeset = changeset(current, params, choices)
 
     with {:ok, prepared} <- prepare(files, length(kept), changeset),
-         {:ok, saved} <-
-           save(changeset, prepared, &update_rows/2) do
-      delete_files(saved, removed)
-      {:ok, saved}
-    end
+         do: save(changeset, prepared, &update_rows(&1, &2, removed))
   end
 
   @doc """
@@ -369,7 +365,18 @@ defmodule App.Operation.SaveSafetyReport do
       reraise exception, __STACKTRACE__
   end
 
-  defp update_rows(changeset, stored), do: rows(changeset, stored, &Repo.update/1, [])
+  defp update_rows(changeset, stored, removed) do
+    Repo.transaction(fn ->
+      case rows(changeset, stored, &Repo.update/1, []) do
+        {:ok, saved} ->
+          delete_files(saved, removed)
+          saved
+
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
+    end)
+  end
 
   # The report, its file rows, and the jobs that email about it commit together, so an
   # email never tells of a report whose files aren't there yet.
