@@ -44,19 +44,18 @@ defmodule Web.EquipmentItemLive do
   defp page_title(item, :fields), do: "#{item.title} · Fields"
   defp page_title(item, :history), do: "#{item.title} · History"
 
-  # A D4H team deletes its equipment in D4H, so only a Records team's page offers it.
   def handle_event("delete", _params, socket) do
     %{current_team: team, current_user: user, item: item} = socket.assigns
 
-    with true <- D4H.records?(team),
-         :ok <- SaveEquipmentItem.delete(team, item, user, DateTime.utc_now()) do
-      {:noreply,
-       socket
-       |> put_flash(:info, "Deleted #{item.title}.")
-       |> push_navigate(to: ~p"/teams/#{team}/equipment")}
-    else
-      false -> {:noreply, socket}
-      {:error, text} -> {:noreply, put_flash(socket, :error, text)}
+    case SaveEquipmentItem.delete(team, item, user, DateTime.utc_now()) do
+      :ok ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Deleted #{item.title}.")
+         |> push_navigate(to: ~p"/teams/#{team}/equipment")}
+
+      {:error, text} ->
+        {:noreply, put_flash(socket, :error, text)}
     end
   end
 
@@ -105,6 +104,10 @@ defmodule Web.EquipmentItemLive do
             <dt>Serial number</dt>
             <dd>{@item.serial}</dd>
           </div>
+          <div :if={@item.notes}>
+            <dt>Notes</dt>
+            <dd id="item-notes" class="whitespace-pre-line">{@item.notes}</dd>
+          </div>
           <div :if={@item.expires_at}>
             <dt>Expires</dt>
             <dd>{Service.Format.date_long(@item.expires_at, @current_team.timezone)}</dd>
@@ -123,7 +126,6 @@ defmodule Web.EquipmentItemLive do
         <dl>
           <dt>Actions</dt>
           <dd>
-            <%!-- Every team changes an item here, a D4H team only its status and barcode. A team on SAR Duty Records has no D4H to open, so it also deletes items here. --%>
             <ul id="item-actions" class="action-list">
               <li>
                 <.a id="item-edit" navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/edit"}>Change item</.a>
@@ -137,7 +139,7 @@ defmodule Web.EquipmentItemLive do
               <li :if={!D4H.records?(@current_team)}>
                 <.a external={true} href={D4H.equipment_url(@current_team, @item)}>Open in {@service}</.a>
               </li>
-              <li :if={D4H.records?(@current_team)}>
+              <li>
                 <.a
                   id="item-delete"
                   href="#"

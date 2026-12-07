@@ -25,4 +25,12 @@ defmodule App.ViewModel.EquipmentItemFormViewModelTest do
     assert EquipmentItemFormViewModel.models(@items, "") == ["APX 900", "APX 6000", "NX-5300"]
     assert EquipmentItemFormViewModel.models(@items, nil) == ["APX 900", "APX 6000", "NX-5300"]
   end
+
+  test "notes that aren't text are a field error" do
+    form = EquipmentItemFormViewModel.from_item(nil, "America/Vancouver")
+    params = %{"title" => "Radio", "notes" => %{"a" => "b"}}
+
+    assert {:error, changeset} = EquipmentItemFormViewModel.validate(form, params)
+    assert {"is invalid", _} = changeset.errors[:notes]
+  end
 end

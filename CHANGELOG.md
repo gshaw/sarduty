@@ -18,6 +18,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   under Features. Each gets an email with a link to add one, no login needed.
 - A new report, How long people stayed, charts how many years retired members were on
   the team. Your own reports can read Years on the team and Months on the team too.
+- D4H teams can add and delete equipment items in SAR Duty, and every team can keep
+  notes on an item.
 
 ## Nov 30–Dec 6
 

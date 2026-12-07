@@ -28,7 +28,7 @@ new kind of write is a new row action there, not a new call from a page or an op
   member's, or equipment item's custom fields on any D4H team, from its Change fields
   page ([custom-fields.md](custom-fields.md#changing-them)), a member's details on any
   D4H team, from Change member ([members.md](members.md#changing-a-members-details)), or
-  an item's status and barcode, from Change item
+  an item's status, barcode, and notes, from Change item, and adding and deleting items
   ([equipment.md](equipment.md#changing-an-item-on-a-d4h-team)). Adding or
   removing many members from the Members list (#547) is one `edit` set with a row each,
   applied by SetGroupMembers, not ApplyEdit.

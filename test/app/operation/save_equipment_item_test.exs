@@ -3,6 +3,7 @@ defmodule App.Operation.SaveEquipmentItemTest do
 
   alias App.Model.ChangeSetRow
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentKind
   alias App.Operation.SaveEquipmentItem
   alias App.ViewModel.EquipmentItemFormViewModel
 
@@ -45,6 +46,56 @@ defmodule App.Operation.SaveEquipmentItemTest do
     test "a D4H team's save never sends them" do
       assert %ChangeSetRow{new_value: new} = plan(%{brand: "Kenwood", barcode: "R2"}, :d4h)
       assert new == %{"barcode" => "R2"}
+    end
+  end
+
+  describe "plan/5 on a D4H team (#1149)" do
+    @kind %EquipmentKind{d4h_kind_id: 12, title: "Radio", d4h_category_id: 3}
+
+    test "an add has no type, status, blank field, or team place, and keeps its category" do
+      values = %{
+        EquipmentItemFormViewModel.from_item(nil, @tz)
+        | title: "Radio 1",
+          item_type: "vehicle",
+          d4h_kind_id: 12
+      }
+
+      assert %ChangeSetRow{action: :create_equipment_item, new_value: new} =
+               SaveEquipmentItem.plan(nil, values, @tz, :d4h, @kind)
+
+      assert new == %{
+               "title" => "Radio 1",
+               "kind" => "Radio",
+               "d4h_kind_id" => 12,
+               "d4h_category_id" => 3
+             }
+    end
+
+    test "an untouched note sent back with a browser's line breaks is no change" do
+      item = %{@radio | notes: "Spare battery\rin the lid\n"}
+      form = EquipmentItemFormViewModel.from_item(item, @tz)
+      params = %{"notes" => "Spare battery\r\nin the lid\r\n", "barcode" => "R2"}
+      {:ok, values} = EquipmentItemFormViewModel.validate(form, params, :d4h)
+
+      assert %ChangeSetRow{new_value: new} = SaveEquipmentItem.plan(item, values, @tz, :d4h)
+      assert new == %{"barcode" => "R2"}
+    end
+
+    test "an untouched note of only spaces and line breaks is no change" do
+      item = %{@radio | notes: "  \n "}
+      form = EquipmentItemFormViewModel.from_item(item, @tz)
+      params = %{"notes" => "  \r\n ", "barcode" => "R2"}
+      {:ok, values} = EquipmentItemFormViewModel.validate(form, params, :d4h)
+
+      assert %ChangeSetRow{new_value: new} = SaveEquipmentItem.plan(item, values, @tz, :d4h)
+      assert new == %{"barcode" => "R2"}
+    end
+
+    test "a change sends status, barcode, and notes, and nothing else" do
+      assert %ChangeSetRow{new_value: new} =
+               plan(%{notes: "Dented", serial: "9", barcode: "R2"}, :d4h)
+
+      assert new == %{"notes" => "Dented", "barcode" => "R2"}
     end
   end
 end

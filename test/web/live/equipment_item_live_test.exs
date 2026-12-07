@@ -34,6 +34,29 @@ defmodule Web.EquipmentItemLiveTest do
     assert has_element?(lv, "#item-fields-change[href$='/equipment/#{item.id}/fields/edit']")
   end
 
+  test "Notes follow Serial number with their line breaks, only when the item has some (#1149)",
+       %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    item = equipment_item_fixture(team, %{serial: "S1", notes: "Spare battery\nin the lid"})
+    plain = equipment_item_fixture(team, %{serial: "S2"})
+    conn = log_in_user(conn, user)
+
+    {:ok, lv, html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
+
+    rows =
+      html
+      |> Floki.parse_document!()
+      |> Floki.find("#item-details dt")
+      |> Enum.map(fn dt -> dt |> Floki.text() |> String.trim() end)
+
+    assert ["Serial number", "Notes" | _rest] = Enum.drop_while(rows, &(&1 != "Serial number"))
+    assert has_element?(lv, "#item-notes.whitespace-pre-line")
+    assert html =~ "Spare battery\nin the lid"
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{plain.id}")
+    refute has_element?(lv, "#item-notes")
+  end
+
   test "Brand and Model follow Category, each only when the item has one (#1142)", %{
     conn: conn
   } do

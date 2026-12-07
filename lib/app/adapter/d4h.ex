@@ -1575,13 +1575,19 @@ defmodule App.Adapter.D4H do
     "status" => "status",
     "barcode" => "barcode",
     "serial" => "serial",
-    "expires_at" => "dateExpires"
+    "expires_at" => "dateExpires",
+    "notes" => "notes",
+    # D4H's add needs the kind and the category it's filed under (#1149).
+    "d4h_kind_id" => "kindId",
+    "d4h_category_id" => "categoryId"
   }
 
   @doc """
   Adds an equipment item (#271). `item_type` and `status` are SAR Duty's lowercase
   words. `place` is `%{"type" => "EquipmentLocation" | "Equipment" | "Member" | "Team",
   "id" => id}`, or `%{"title" => title}` for a location found or added by its title.
+  D4H's add needs `d4h_kind_id` and `d4h_category_id` (#1149), and takes no null, so its
+  caller leaves a blank field out of `attrs`, `model` included.
   """
   def create_equipment_item(context, attrs) do
     with {:ok, json} <- equipment_json(context, attrs),
@@ -1589,8 +1595,8 @@ defmodule App.Adapter.D4H do
   end
 
   @doc """
-  Changes an item. Only Records takes every field: D4H's PATCH changes the status and
-  barcode, and moves items in its web app.
+  Changes an item. Only Records takes every field: D4H's PATCH changes the status,
+  barcode, and notes, and moves items in its web app. Cleared notes go as null.
   """
   def update_equipment_item(context, d4h_equipment_id, attrs) do
     url = "/equipment/#{d4h_equipment_id}"
@@ -1628,11 +1634,10 @@ defmodule App.Adapter.D4H do
     end
   end
 
-  # Records only: D4H's item writes take no brand or model (#1142).
+  # D4H's item change takes no brand or model, but its add does (#1142, #1149).
   defp put_brand_and_model(json, context, attrs) do
     if Map.has_key?(attrs, "brand") or Map.has_key?(attrs, "model") do
-      with {:ok, ids} <- brand_and_model_ids(context, attrs["brand"], attrs["model"]),
-           do: {:ok, Map.merge(json, ids)}
+      put_brand_and_model_ids(json, context, attrs)
     else
       {:ok, json}
     end
@@ -1645,6 +1650,18 @@ defmodule App.Adapter.D4H do
     with {:ok, brand_id} <- find_titled(context, "/equipment-brands", brand, %{}, title: brand),
          {:ok, model_id} <- model_id(context, brand_id, model),
          do: {:ok, %{"brandId" => brand_id, "modelId" => model_id}}
+  end
+
+  # A D4H add names no model when it has none, since D4H's add takes no null (#1149).
+  defp put_brand_and_model_ids(json, context, %{"brand" => brand} = attrs)
+       when not is_map_key(attrs, "model") do
+    with {:ok, ids} <- brand_and_model_ids(context, brand, nil),
+         do: {:ok, Map.merge(json, Map.delete(ids, "modelId"))}
+  end
+
+  defp put_brand_and_model_ids(json, context, attrs) do
+    with {:ok, ids} <- brand_and_model_ids(context, attrs["brand"], attrs["model"]),
+         do: {:ok, Map.merge(json, ids)}
   end
 
   defp model_id(_context, _brand_id, model) when model in [nil, ""], do: {:ok, nil}

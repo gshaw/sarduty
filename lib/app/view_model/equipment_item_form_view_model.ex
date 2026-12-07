@@ -6,9 +6,11 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
 
   @types [{"Equipment", "equipment"}, {"Vehicle", "vehicle"}, {"Supply", "supply"}]
 
-  # Adding or changing an equipment item of a team on SAR Duty Records (#271). `place`
-  # is where it is, as a value from places/3: "Team", "EquipmentLocation:<id>",
-  # "Equipment:<id>", "Member:<id>", or "new" for `new_place`, a location by title.
+  # Adding or changing an equipment item (#271, #1149). `place` is where it is, as a value
+  # from places/3: "Team", "EquipmentLocation:<id>", "Equipment:<id>", "Member:<id>", or
+  # "new" for `new_place`, a location by title. `d4h_kind_id` is the category a D4H team
+  # adds an item with; D4H sets its type from it. `adding` is set, never cast, for a new
+  # item.
   @primary_key false
   embedded_schema do
     field :title, Field.TrimmedString
@@ -21,6 +23,9 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     field :barcode, Field.TrimmedString
     field :serial, Field.TrimmedString
     field :expires_on, :date
+    field :notes, :string
+    field :d4h_kind_id, :integer
+    field :adding, :boolean, default: false
   end
 
   @fields [
@@ -33,7 +38,9 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     :new_place,
     :barcode,
     :serial,
-    :expires_on
+    :expires_on,
+    :notes,
+    :d4h_kind_id
   ]
 
   # D4H's PATCH sets these. It retires an item only in its web app.
@@ -51,7 +58,7 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
   def status_changes?(%EquipmentItem{status: status}, :d4h), do: status in @d4h_statuses
 
   @doc "The form for an item, in the team's time zone, or an empty one."
-  def from_item(nil, _timezone), do: %__MODULE__{}
+  def from_item(nil, _timezone), do: %__MODULE__{adding: true}
 
   def from_item(%EquipmentItem{} = item, timezone) do
     %__MODULE__{
@@ -68,7 +75,9 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
       barcode: item.barcode,
       serial: item.serial,
       expires_on:
-        item.expires_at && item.expires_at |> Service.Convert.utc_to_local(timezone) |> elem(0)
+        item.expires_at && item.expires_at |> Service.Convert.utc_to_local(timezone) |> elem(0),
+      notes: line_breaks(item.notes),
+      d4h_kind_id: item.d4h_kind_id
     }
   end
 
@@ -167,7 +176,44 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     |> validate_length(:serial, max: 100)
     |> validate_format(:place, ~r/^(Team|new|(EquipmentLocation|Equipment|Member):\d+)$/)
     |> validate_new_place()
+    |> validate_notes_and_category(service)
   end
+
+  defp validate_notes_and_category(changeset, service) do
+    changeset
+    |> untouched_notes()
+    |> validate_category(service)
+  end
+
+  # A browser sends a text box's line breaks as \r\n, so both sides take \n, and an
+  # untouched note is no change, even one of only spaces, which cast makes nil. Spaces
+  # count: only a changed box of nothing but spaces is blank.
+  defp untouched_notes(changeset) do
+    notes = changeset.params["notes"]
+
+    if is_binary(notes) and line_breaks(notes) == changeset.data.notes,
+      do: delete_change(changeset, :notes),
+      else: update_change(changeset, :notes, &blank_notes/1)
+  end
+
+  defp blank_notes(nil), do: nil
+
+  defp blank_notes(notes) do
+    notes = line_breaks(notes)
+    if String.trim(notes) == "", do: nil, else: notes
+  end
+
+  defp line_breaks(nil), do: nil
+  defp line_breaks(text), do: String.replace(text, ~r/\r\n?/, "\n")
+
+  # D4H needs a category on every item it adds (#1149).
+  defp validate_category(changeset, :d4h) do
+    if get_field(changeset, :adding),
+      do: validate_required(changeset, [:d4h_kind_id], message: "Choose a category."),
+      else: changeset
+  end
+
+  defp validate_category(changeset, _records), do: changeset
 
   defp validate_new_place(changeset) do
     if get_field(changeset, :place) == "new",
@@ -178,14 +224,14 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
       else: changeset
   end
 
-  # D4H can hold a model with no brand, so only a Records team's form is checked.
-  defp validate_model_brand(changeset, :records) do
-    if get_field(changeset, :model) && !get_field(changeset, :brand),
-      do: add_error(changeset, :brand, "Enter the model's brand."),
-      else: changeset
+  # D4H can hold a model with no brand, so a D4H team's Change item, which changes
+  # neither, isn't checked. Its Add item finds the model under the brand, as Records does.
+  defp validate_model_brand(changeset, service) do
+    if (service == :records or get_field(changeset, :adding)) && get_field(changeset, :model) &&
+         !get_field(changeset, :brand),
+       do: add_error(changeset, :brand, "Enter the model's brand."),
+       else: changeset
   end
-
-  defp validate_model_brand(changeset, _d4h), do: changeset
 
   def validate(form, params, service \\ :records),
     do: form |> changeset(params, service) |> apply_action(:insert)

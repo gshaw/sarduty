@@ -6,6 +6,8 @@ defmodule Web.EquipmentItemFormLiveTest do
   import Phoenix.LiveViewTest
 
   alias App.Model.ChangeSetRow
+  alias App.Model.EquipmentKind
+  alias App.Operation.ApplyEdit
   alias App.RecordsStub
   alias App.Repo
 
@@ -60,9 +62,37 @@ defmodule Web.EquipmentItemFormLiveTest do
              "serial" => nil,
              "brandId" => nil,
              "modelId" => nil,
+             "notes" => nil,
              "location" => %{"resourceType" => "EquipmentLocation", "id" => 5},
              "dateExpires" => "2027-01-01T07:00:00Z"
            }
+  end
+
+  test "Notes come last, keep their line breaks, and an emptied box clears them (#1149)",
+       %{conn: conn, team: team} do
+    stub()
+    item = equipment_item_fixture(team, %{d4h_equipment_id: 13, notes: "Spare battery"})
+
+    {:ok, lv, html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+    assert html |> labels() |> List.last() == "Notes (optional)"
+
+    lv
+    |> form("#equipment-item-form", form: %{notes: "Spare battery\r\nin the lid "})
+    |> render_submit()
+
+    assert_received {:records, "PATCH", "/equipment/13",
+                     %{"notes" => "Spare battery\nin the lid "}}
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+    lv |> form("#equipment-item-form", form: %{notes: ""}) |> render_submit()
+    assert_received {:records, "PATCH", "/equipment/13", %{"notes" => nil}}
+  end
+
+  defp labels(html) do
+    html
+    |> Floki.parse_document!()
+    |> Floki.find("#equipment-item-form label")
+    |> Enum.map(fn label -> label |> Floki.text() |> String.trim() end)
   end
 
   test "a name is needed, and a new place needs its name", %{conn: conn, team: team} do
@@ -119,14 +149,8 @@ defmodule Web.EquipmentItemFormLiveTest do
        %{conn: conn, team: team} do
     {:ok, lv, html} = live(conn, ~p"/teams/#{team}/equipment/new")
 
-    labels =
-      html
-      |> Floki.parse_document!()
-      |> Floki.find("#equipment-item-form label")
-      |> Enum.map(fn label -> label |> Floki.text() |> String.trim() end)
-
     assert ["Type", "Status", "Brand (optional)", "Model (optional)" | _rest] =
-             Enum.drop_while(labels, &(&1 != "Type"))
+             html |> labels() |> Enum.drop_while(&(&1 != "Type"))
 
     html =
       lv
@@ -198,18 +222,15 @@ defmodule Web.EquipmentItemFormLiveTest do
       %{conn: log_in_user(conn, user), team: team}
     end
 
-    test "adding 404s, and Change item has only status and barcode",
-         %{conn: conn, team: team} do
+    test "Change item has only status, barcode, and notes", %{conn: conn, team: team} do
       item = equipment_item_fixture(team, %{d4h_equipment_id: 20})
-      assert_raise Web.Status.NotFound, fn -> live(conn, ~p"/teams/#{team}/equipment/new") end
 
       {:ok, page, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
       assert has_element?(page, "#item-actions #item-edit", "Change item")
-      refute has_element?(page, "#item-actions #item-delete")
 
-      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+      {:ok, lv, html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
       assert has_element?(lv, "#form_status")
-      assert has_element?(lv, "#form_barcode")
+      assert labels(html) == ["Status", "Barcode (optional)", "Notes (optional)"]
       refute has_element?(lv, ~s(#form_status option[value="retired"]))
       refute has_element?(lv, "#form_title")
       refute has_element?(lv, "#form_place")
@@ -252,6 +273,180 @@ defmodule Web.EquipmentItemFormLiveTest do
 
       assert_received {:records, "PATCH", "/equipment/23", body}
       assert body == %{"barcode" => "R7"}
+    end
+
+    test "Change item with only notes changed sends only notes, and an emptied box null (#1149)",
+         %{conn: conn, team: team} do
+      stub()
+      item = equipment_item_fixture(team, %{d4h_equipment_id: 24, barcode: "R1"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+      lv |> form("#equipment-item-form", form: %{notes: "Dented"}) |> render_submit()
+
+      assert_received {:records, "PATCH", "/equipment/24", body}
+      assert body == %{"notes" => "Dented"}
+
+      [row] = Repo.all(ChangeSetRow)
+      assert row.new_value == %{"notes" => "Dented"}
+      assert ApplyEdit.d4h_takes?(row)
+
+      item |> Ecto.Changeset.change(notes: "Dented") |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+      lv |> form("#equipment-item-form", form: %{notes: ""}) |> render_submit()
+
+      assert_received {:records, "PATCH", "/equipment/24", body}
+      assert body == %{"notes" => nil}
+    end
+
+    test "Change item saves with a category the copy doesn't have (#1149)",
+         %{conn: conn, team: team} do
+      stub()
+      item = equipment_item_fixture(team, %{d4h_equipment_id: 26, d4h_kind_id: 404})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+      lv |> form("#equipment-item-form", form: %{notes: "Dented"}) |> render_submit()
+
+      assert_received {:records, "PATCH", "/equipment/26", %{"notes" => "Dented"}}
+    end
+
+    test "Delete item sends D4H's delete (#1149)", %{conn: conn, team: team} do
+      stub()
+      item = equipment_item_fixture(team, %{d4h_equipment_id: 25})
+
+      {:ok, page, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
+
+      assert page |> element("#item-delete") |> render() =~
+               "Its activities lose it too. To keep its history, retire it instead."
+
+      page |> element("#item-delete") |> render_click()
+      assert_received {:records, "DELETE", "/equipment/25", nil}
+
+      assert [%ChangeSetRow{action: :delete_equipment_item, status: :applied}] =
+               Repo.all(ChangeSetRow)
+    end
+
+    defp radio_kind(team) do
+      Repo.insert!(%EquipmentKind{
+        team_id: team.id,
+        d4h_kind_id: 12,
+        title: "Radio",
+        item_type: "equipment",
+        d4h_category_id: 3
+      })
+    end
+
+    test "Add item asks for a category and sends nothing without one (#1149)",
+         %{conn: conn, team: team} do
+      stub()
+      radio_kind(team)
+
+      {:ok, list, _html} = live(conn, ~p"/teams/#{team}/equipment")
+      assert has_element?(list, "#equipment-add", "Add item")
+
+      {:ok, lv, html} = live(conn, ~p"/teams/#{team}/equipment/new")
+
+      assert has_element?(
+               lv,
+               "#equipment-item-elsewhere",
+               "D4H takes changes to status, barcode, and notes later. Change the rest in D4H."
+             )
+
+      assert labels(html) == [
+               "Name",
+               "Category",
+               "Brand (optional)",
+               "Model (optional)",
+               "Where it is",
+               "Barcode (optional)",
+               "Serial number (optional)",
+               "Expires (optional)",
+               "Notes (optional)"
+             ]
+
+      assert html =~ "Its type and costs come from the category, as in D4H."
+      assert has_element?(lv, ~s(#form_d4h_kind_id option[value="12"]), "Radio")
+
+      html = lv |> form("#equipment-item-form", form: %{title: "Radio 1"}) |> render_submit()
+      assert html =~ "Choose a category."
+      refute_received {:records, "POST", _path, _body}
+    end
+
+    test "Add item with a name and a category sends only those (#1149)",
+         %{conn: conn, team: team} do
+      stub()
+      radio_kind(team)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+
+      lv
+      |> form("#equipment-item-form", form: %{title: "Radio 1", d4h_kind_id: "12"})
+      |> render_submit()
+
+      assert_received {:records, "POST", "/equipment", body}
+      assert body == %{"ref" => "Radio 1", "kindId" => 12, "categoryId" => 3}
+
+      [row] = Repo.all(ChangeSetRow)
+      assert {row.action, row.status} == {:create_equipment_item, :applied}
+      assert row.new_value["kind"] == "Radio"
+    end
+
+    defp add_reply("POST", "/equipment-models", body), do: {200, Map.put(body, "id", 9)}
+    defp add_reply("POST", "/equipment-brands", body), do: {200, Map.put(body, "id", 7)}
+    defp add_reply(_method, _path, body), do: {200, Map.merge(%{"id" => 99}, body)}
+
+    test "Add item with every field sends each, and never a type or status (#1149)",
+         %{conn: conn, team: team} do
+      radio_kind(team)
+
+      RecordsStub.stub(&add_reply/3, %{
+        "/equipment-locations" => [%{"id" => 875, "title" => "Hall"}]
+      })
+
+      equipment_item_fixture(team, %{d4h_location_id: 875, location_title: "Hall"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+
+      lv
+      |> form("#equipment-item-form",
+        form: %{
+          title: "Radio 1",
+          d4h_kind_id: "12",
+          brand: "Motorola",
+          model: "APX 900",
+          place: "EquipmentLocation:875",
+          barcode: "R1",
+          serial: "S1",
+          expires_on: "2027-01-01",
+          notes: "Spare battery"
+        }
+      )
+      |> render_submit()
+
+      assert_received {:records, "POST", "/equipment", body}
+
+      assert body == %{
+               "ref" => "Radio 1",
+               "kindId" => 12,
+               "categoryId" => 3,
+               "brandId" => 7,
+               "modelId" => 9,
+               "location" => %{"resourceType" => "EquipmentLocation", "id" => 875},
+               "barcode" => "R1",
+               "serial" => "S1",
+               "dateExpires" => "2027-01-01T07:00:00Z",
+               "notes" => "Spare battery"
+             }
+    end
+
+    test "Add item with a brand and no model sends no model (#1149)", %{conn: conn, team: team} do
+      radio_kind(team)
+      RecordsStub.stub(&add_reply/3)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+
+      lv
+      |> form("#equipment-item-form",
+        form: %{title: "Radio 1", d4h_kind_id: "12", brand: "Motorola"}
+      )
+      |> render_submit()
+
+      assert_received {:records, "POST", "/equipment", body}
+      assert body == %{"ref" => "Radio 1", "kindId" => 12, "categoryId" => 3, "brandId" => 7}
     end
 
     test "a retired item's status stays as D4H has it", %{conn: conn, team: team} do

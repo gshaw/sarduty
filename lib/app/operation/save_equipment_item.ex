@@ -1,15 +1,16 @@
 defmodule App.Operation.SaveEquipmentItem do
   @moduledoc """
-  A team admin adds, changes, or deletes an equipment item of a team on SAR Duty Records
-  (#271, docs/records.md), or changes an item's status and barcode on a D4H team. plan/4
-  turns the form into a change set row, applied through App.Operation.ApplyEdit; the
-  sync then copies the item back.
+  A team admin adds, changes, or deletes an equipment item (#271, docs/records.md). A
+  Records team changes every field; a D4H team adds an item with a category, and changes
+  only its status, barcode, and notes (#1149). plan/5 turns the form into a change set
+  row, applied through App.Operation.ApplyEdit; the sync then copies the item back.
   """
 
   alias App.Accounts.User
   alias App.Adapter.D4H
   alias App.Model.ChangeSetRow
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentKind
   alias App.Model.Team
   alias App.Operation.ApplyEdit
   alias App.Repo
@@ -25,10 +26,30 @@ defmodule App.Operation.SaveEquipmentItem do
 
     service = D4H.service(team)
 
-    with {:ok, values} <- EquipmentItemFormViewModel.validate(form, params, service) do
-      item |> plan(values, team.timezone, service) |> save(team, item, user, now)
+    with {:ok, values} <- EquipmentItemFormViewModel.validate(form, params, service),
+         {:ok, kind} <- kind(team, form, params, values) do
+      item |> plan(values, team.timezone, service, kind) |> save(team, item, user, now)
     end
   end
+
+  # Only a D4H add sends the category. One another team has, or one gone since the form
+  # opened, is no category.
+  defp kind(team, %{adding: true} = form, params, %{d4h_kind_id: id})
+       when is_integer(id) do
+    case EquipmentKind.get_by_d4h_id(team, id) do
+      nil ->
+        {:error,
+         form
+         |> EquipmentItemFormViewModel.changeset(params, D4H.service(team))
+         |> Ecto.Changeset.add_error(:d4h_kind_id, "Choose a category.")
+         |> Map.put(:action, :insert)}
+
+      kind ->
+        {:ok, kind}
+    end
+  end
+
+  defp kind(_team, _form, _params, _values), do: {:ok, nil}
 
   defp save(:unchanged, _team, item, _user, _now), do: {:ok, item}
 
@@ -52,12 +73,22 @@ defmodule App.Operation.SaveEquipmentItem do
 
   @doc """
   The change set row for the form's values, or `:unchanged`, on a team whose records
-  are in `service` (`:d4h` or `:records`). An update names only the fields that differ,
-  with their old values beside them. Only Records adds items, and on D4H only the
-  status and barcode change. A brand or model that differs only in case is no change,
-  and a change to either sends both, so Records finds the model under its brand.
+  are in `service` (`:d4h` or `:records`). `kind` is the category chosen, a D4H add's.
+  An update names only the fields that differ, with their old values beside them. On
+  D4H only the status, barcode, and notes change. A brand or model that differs only in
+  case is no change, and a change to either sends both, so Records finds the model under
+  its brand.
+
+  A D4H add has no type or status, since D4H takes the type from the category and adds
+  every item In service, and leaves out every blank field, since D4H's add takes no null.
+  The team is no place there: D4H adds an item to the team when it names none. The row
+  keeps the category's name as `kind` beside its ids, for History.
   """
-  def plan(nil, %EquipmentItemFormViewModel{} = values, timezone, :records) do
+  def plan(item, values, timezone, service, kind \\ nil)
+
+  @d4h_changes ["status", "barcode", "notes"]
+
+  def plan(nil, %EquipmentItemFormViewModel{} = values, timezone, :records, _kind) do
     %ChangeSetRow{
       action: :create_equipment_item,
       old_value: %{},
@@ -65,14 +96,37 @@ defmodule App.Operation.SaveEquipmentItem do
     }
   end
 
-  def plan(%EquipmentItem{} = item, %EquipmentItemFormViewModel{} = values, timezone, service) do
+  def plan(nil, %EquipmentItemFormViewModel{} = values, timezone, :d4h, %EquipmentKind{} = kind) do
+    new =
+      values
+      |> fields(timezone)
+      |> Map.drop(["item_type", "status"])
+      |> Map.reject(fn {key, value} ->
+        is_nil(value) or {key, value} == {"place", %{"type" => "Team"}}
+      end)
+      |> Map.merge(%{
+        "kind" => kind.title,
+        "d4h_kind_id" => kind.d4h_kind_id,
+        "d4h_category_id" => kind.d4h_category_id
+      })
+
+    %ChangeSetRow{action: :create_equipment_item, old_value: %{}, new_value: new}
+  end
+
+  def plan(
+        %EquipmentItem{} = item,
+        %EquipmentItemFormViewModel{} = values,
+        timezone,
+        service,
+        _kind
+      ) do
     old = item |> EquipmentItemFormViewModel.from_item(timezone) |> fields(timezone)
 
     all = fields(values, timezone)
 
     new =
       all
-      |> then(&if service == :d4h, do: Map.take(&1, ["status", "barcode"]), else: &1)
+      |> then(&if service == :d4h, do: Map.take(&1, @d4h_changes), else: &1)
       |> Map.reject(fn {key, value} -> same?(key, old[key], value) end)
       |> pair_brand_and_model(all)
 
@@ -111,6 +165,7 @@ defmodule App.Operation.SaveEquipmentItem do
       "place" => place(values),
       "barcode" => values.barcode,
       "serial" => values.serial,
+      "notes" => values.notes,
       "expires_at" =>
         values.expires_on &&
           values.expires_on
