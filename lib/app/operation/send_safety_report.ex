@@ -266,13 +266,8 @@ defmodule App.Operation.SendSafetyReport do
 
     missing = team.id |> SafetyReportField.get_all() |> SafetyReportField.missing(values)
 
-    filled = SafetyReportField.filled_fields(missing)
-
     Enum.reduce(missing, changeset, fn field, changeset ->
-      # Change report has no input for a SAR Duty fill-in, so its error stays on the form.
-      opts =
-        if field in filled, do: [], else: [input_id: "custom-field-#{field.d4h_custom_field_id}"]
-
+      opts = [input_id: "custom-field-#{field.d4h_custom_field_id}"]
       Ecto.Changeset.add_error(changeset, :custom_values, missing_text([field]), opts)
     end)
   end
