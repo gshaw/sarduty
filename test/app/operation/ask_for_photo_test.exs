@@ -169,6 +169,52 @@ defmodule App.Operation.AskForPhotoTest do
       assert_no_email_sent()
     end
 
+    test "the job sends nothing to a member who can no longer be asked", ctx do
+      leavers = group_fixture(ctx.team)
+
+      team =
+        ctx.team
+        |> Ecto.Changeset.change(retiring_d4h_group_id: leavers.d4h_group_id)
+        |> Repo.update!()
+
+      Oban.Testing.with_testing_mode(:manual, fn ->
+        {:ok, [ask]} = AskForPhoto.call(team, ctx.user, [ctx.riley.id], @now)
+
+        # Riley joins the Retiring group before the job runs.
+        group_member_fixture(leavers, ctx.riley)
+
+        assert {:cancel, _reason} = AskForPhoto.deliver(ask.id, false, @now)
+        assert_no_email_sent()
+        assert Repo.reload!(ask).email_status == :failed
+      end)
+    end
+
+    test "after a decline, only a member who can be asked is asked for another", ctx do
+      leavers = group_fixture(ctx.team)
+
+      team =
+        ctx.team
+        |> Ecto.Changeset.change(retiring_d4h_group_id: leavers.d4h_group_id)
+        |> Repo.update!()
+
+      truck = member_fixture(team, %{name: "Truck 1", not_a_person: true})
+      gone = member_fixture(team, %{name: "Robin Tse", left_at: DateTime.add(@now, -30, :day)})
+      retiring = member_fixture(team, %{name: "Sam Rivera"})
+      group_member_fixture(leavers, retiring)
+
+      for member <- [truck, gone, retiring] do
+        assert AskForPhoto.ask_after_decline(member, team, ctx.user, nil, @now) == nil
+      end
+
+      assert Repo.all(PhotoAsk) == []
+      assert_no_email_sent()
+
+      assert %PhotoAsk{declined: true} =
+               AskForPhoto.ask_after_decline(ctx.riley, team, ctx.user, nil, @now)
+
+      assert_email_sent()
+    end
+
     test "a member adding their photo closes the ask, and so does one found in the team's records",
          ctx do
       {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)

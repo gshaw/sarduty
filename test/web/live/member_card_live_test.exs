@@ -290,6 +290,29 @@ defmodule Web.MemberCardLiveTest do
       assert has_element?(lv, "#photo-asked", "declined their photo on")
     end
 
+    test "declining a retiring member's photo asks them for nothing, and the dialog says so",
+         %{conn: conn, team: team, cam: cam, photo: photo} do
+      leavers = group_fixture(team)
+      team |> Ecto.Changeset.change(retiring_d4h_group_id: leavers.d4h_group_id) |> Repo.update!()
+      group_member_fixture(leavers, cam)
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+      lv |> element("#photo-decline") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#decline-photo-dialog",
+               "Cameron is retiring, so is not asked for another."
+             )
+
+      render_hook(lv, "decline", %{"message" => ""})
+
+      assert Repo.reload!(photo).status == :declined
+      refute Repo.get_by(PhotoAsk, member_id: cam.id)
+      assert_no_email_sent()
+      refute has_element?(lv, "#photo-asked")
+    end
+
     test "a message over 300 characters declines nothing", %{
       conn: conn,
       team: team,

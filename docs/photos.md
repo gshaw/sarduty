@@ -130,7 +130,8 @@ photos, so their own waits for nobody.
   (#1028). It asks the member for another (`AskForPhoto.ask_after_decline/5`): their
   ask, marked `declined`, emails "Coast Range SAR needs another photo for your ID
   card", who checked it, the message, and Add another photo, a link with no login. So a
-  member who added it from an email's link hears too. One with no email gets no ask.
+  member who added it from an email's link hears too. One the plan cannot ask gets no
+  ask, and the confirm says so: no email, retiring, retired, or not a person.
   The member's Dashboard says "Your photo was declined" under For you to do, with the
   message as "Alex Chen: “…”", once, not beside the ask; Your membership and Change
   photo show it too. It goes when they add another, or when a team admin sets their
@@ -157,7 +158,7 @@ A team admin asks a member for a photo, or the members checked on Members at onc
   pure: a row for each member, and why one cannot be asked. A member with no email is
   not, and the page says why; nobody asks one who is retiring, retired, or not a
   person. Asking makes the plan again from the ids, and asks only who it can
-  (`call/4`).
+  (`call/4`). A decline's ask and the job that sends an email go by the same rule.
 - **Asked lately.** Asking a member asked in the last 7 days is an exception: the
   confirm says who was asked lately on its own line and waits on "I know members asked
   in the last 7 days should not be asked again. I'm making an exception."
@@ -174,7 +175,8 @@ A team admin asks a member for a photo, or the members checked on Members at onc
 - **The email** is one `SendPhotoAskWorker` job per ask, queued in the ask's
   transaction, with the ask's id as its args. It comes from SAR Duty, says who asked,
   and a reply goes to them, under the team's name. A send that fails every try marks
-  the ask, and the member's ID card tab says "The email did not send. Ask again."
+  the ask, and the member's ID card tab says "The email did not send. Ask again." So
+  does a member who can no longer be asked when the job runs, without "Ask again."
 - **The link** is `/photos/:token` ([Web.PhotoAskLinks](../lib/web/photo_ask_links.ex)),
   a signed token naming the ask. It opens Add a photo for that member with no login, on
   a team with member logins off too, and nothing else. It works for 30 days from its

@@ -316,7 +316,7 @@ defmodule Web.MemberCardLive do
       <p :if={@ask} id="photo-asked" class="hint mt-4">
         {asked_text(@ask, @current_team.timezone)}
         <span :if={@ask.ask.email_status == :failed} id="photo-ask-failed">
-          The email did not send. Ask again.
+          The email did not send.{if @ask_row.reason == nil, do: " Ask again."}
         </span>
       </p>
       <p :if={@ask_row && @ask_row.reason == :no_email} id="ask-photo-why" class="hint mt-4">
@@ -330,7 +330,7 @@ defmodule Web.MemberCardLive do
         data-confirm-event="decline"
         data-cancel-event="close-decline"
         question={"Decline #{@member.name}'s photo?"}
-        body={decline_body(@member)}
+        body={decline_body(@ask_row)}
         action="Decline photo"
         variant={:danger}
       >
@@ -364,13 +364,17 @@ defmodule Web.MemberCardLive do
   defp asked_text(%{ask: ask, asked_by: who}, timezone),
     do: "#{who} asked for a photo on #{Service.Format.date_short(ask.asked_at, timezone)}."
 
-  # Where the decline reaches the member: an email with a link, or their own pages.
-  defp decline_body(%Member{email: email} = member) when email in [nil, ""],
+  # Where the decline reaches the member: an email with a link, their own pages, or
+  # nowhere for a member nobody asks.
+  defp decline_body(%{reason: nil, member: member}),
+    do: "#{Member.first_name(member)} gets an email with a link to add another. No login needed."
+
+  defp decline_body(%{reason: :no_email, member: member}),
     do:
       "#{Member.first_name(member)} has no email, so sees it on their Dashboard and Your membership."
 
-  defp decline_body(member),
-    do: "#{Member.first_name(member)} gets an email with a link to add another. No login needed."
+  defp decline_body(%{member: member} = row),
+    do: "#{Member.first_name(member)} #{Web.PhotoAsk.why_not(row)} for another."
 
   attr :photo, :map, required: true
   attr :member, :map, required: true

@@ -8,10 +8,11 @@ defmodule App.Operation.AskForPhoto do
   plan/4 says who of `members` can be asked, pure, and who was asked in the last 7 days:
   asking them again is an exception the confirm waits on. call/4 plans again, and saves
   an ask per member it can ask (App.Model.PhotoAsk) and queues its email, in one
-  transaction each. App.Worker.SendPhotoAskWorker sends each with deliver/3. The ask is
-  open until the member's photo is added, by them or a team admin. Asking a member again
-  moves their ask's date and sends another email. SAR Duty asks nobody by itself, and
-  sends no reminders.
+  transaction each. App.Worker.SendPhotoAskWorker sends each with deliver/3. A decline's
+  ask and the job's send go by the same plan, so nobody it leaves out is emailed. The
+  ask is open until the member's photo is added, by them or a team admin. Asking a
+  member again moves their ask's date and sends another email. SAR Duty asks nobody by
+  itself, and sends no reminders.
   """
   import Ecto.Query
 
@@ -88,12 +89,15 @@ defmodule App.Operation.AskForPhoto do
   Asks `member` for another photo after `user` declined theirs (#1028), with the
   decline's `message` or none: their open ask moved, or a new one, marked `declined` so
   its email says so, and the email queued. Call it inside the decline's transaction. A
-  member with no email gets no ask, `nil`: the decline shows on their pages.
+  member the plan cannot ask gets no ask, `nil`: one with no email sees the decline on
+  their pages.
   """
   def ask_after_decline(%Member{} = member, %Team{} = team, %User{} = user, message, now) do
-    if member.email not in [nil, ""] do
-      open = PhotoAsk.open_for_member(member)
-      ask(%{member: member, ask: open}, team, user, Message.normalize(message), now, true)
+    open = PhotoAsk.open_for_member(member)
+
+    case plan([member], List.wrap(open), Standing.retiring_ids(team), now) do
+      [%{reason: nil} = row] -> ask(row, team, user, Message.normalize(message), now, true)
+      [_not_asked] -> nil
     end
   end
 
@@ -122,21 +126,27 @@ defmodule App.Operation.AskForPhoto do
   @doc """
   Emails one ask and marks it sent, for its job. A refusal is `{:error, reason}`, so the
   job tries again; on the `last?` attempt the ask's email is marked failed first. An ask
-  that closed, or whose member has no email now, is `{:cancel, reason}`. One already
-  sent sends nothing, so a job that runs twice sends one email.
+  that closed, or whose member the plan cannot ask now, is `{:cancel, reason}`. One
+  already sent sends nothing, so a job that runs twice sends one email.
   """
   def deliver(ask_id, last?, now) do
     case PhotoAsk.get_open(ask_id) do
       nil -> {:cancel, "no open ask"}
-      %PhotoAsk{email_status: :queued} = ask -> send_email(ask, last?, now)
+      %PhotoAsk{email_status: :queued} = ask -> send_if_askable(ask, last?, now)
       %PhotoAsk{} -> :ok
     end
   end
 
-  defp send_email(%PhotoAsk{member: %Member{email: email}} = ask, _last?, _now)
-       when email in [nil, ""] do
-    PhotoAsk.set_email_status!(ask, :failed)
-    {:cancel, "the member has no email"}
+  # The member may have left, started retiring, or lost their email since they were asked.
+  defp send_if_askable(%PhotoAsk{member: member, team: team} = ask, last?, now) do
+    case reason(member, Standing.retiring_ids(team), now) do
+      nil ->
+        send_email(ask, last?, now)
+
+      reason ->
+        PhotoAsk.set_email_status!(ask, :failed)
+        {:cancel, "the member cannot be asked: #{reason}"}
+    end
   end
 
   defp send_email(%PhotoAsk{member: member, team: team} = ask, last?, now) do

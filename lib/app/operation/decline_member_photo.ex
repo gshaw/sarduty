@@ -4,9 +4,10 @@ defmodule App.Operation.DeclineMemberPhoto do
   if they like (#1028). The decline asks the member for another photo by email
   (AskForPhoto.ask_after_decline/5): the email says the photo was declined, with the
   message and a link to add another with no login, so a member who added it from an
-  email's link hears too. One with no email sees it on their Dashboard and Photos. SAR
-  Duty deletes its copy of the photo; the row stays, with who declined it and when.
-  Nothing reaches the team's records.
+  email's link hears too. One with no email sees it on their Dashboard and Your
+  membership, and one nobody asks, who is retiring, retired, or not a person, is not
+  asked. SAR Duty deletes its copy of the photo; the row stays, with who declined it and
+  when. Nothing reaches the team's records.
   """
 
   alias App.Accounts.User
