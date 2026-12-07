@@ -6,7 +6,7 @@ defmodule Web.MePhotoLive do
   # email's link use. Its own module so the route is the member's: access is a
   # LiveView's (Web.RouterTest). A team admin viewing as the member sees the page and
   # saves nothing.
-  defdelegate mount(params, session, socket), to: Web.MemberPhotoFormLive
+  def mount(_params, _session, socket), do: Web.MemberPhotoFormLive.mount_own(socket)
   defdelegate handle_event(event, params, socket), to: Web.MemberPhotoFormLive
   defdelegate handle_async(name, result, socket), to: Web.MemberPhotoFormLive
   defdelegate render(assigns), to: Web.MemberPhotoFormLive

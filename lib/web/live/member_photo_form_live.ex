@@ -78,7 +78,8 @@ defmodule Web.MemberPhotoFormLive do
     @busy_background
   ]
 
-  # The ask's link. A token that was never one is not found.
+  # Each route's module says whose page this is, never the params: a query string can
+  # add an `id` to any URL. A token that was never one is not found.
   def mount(%{"token" => token}, _session, socket) do
     socket =
       case PhotoAskLinks.find_ask(token) do
@@ -95,9 +96,8 @@ defmodule Web.MemberPhotoFormLive do
     {:ok, socket, layout: {Web.Layouts, :narrow}}
   end
 
-  # A team admin's Change photo, on every team, through Web.MemberPhotoLive, whose route
-  # is a team admin's.
-  def mount(%{"id" => id} = params, _session, socket) do
+  @doc "Web.MemberPhotoLive's mount: a team admin's Change photo, on every team."
+  def mount_for_team_admin(%{"id" => id} = params, socket) do
     team = socket.assigns.current_team
     member = team |> Member.find!(id) |> Map.put(:team, team) |> CheckMemberPhoto.call()
 
@@ -109,9 +109,11 @@ defmodule Web.MemberPhotoFormLive do
     |> then(&{:ok, &1})
   end
 
-  # A member's own, through Web.MePhotoLive, whose route is theirs. A team admin who is
-  # also a member checks photos, so their own waits for nobody.
-  def mount(_params, _session, socket) do
+  @doc """
+  Web.MePhotoLive's mount: the photo of the member logged in. A team admin who is also a
+  member checks photos, so their own waits for nobody.
+  """
+  def mount_own(socket) do
     %{current_team: team, current_member: member, team_admin?: team_admin?} = socket.assigns
     if !Team.member_photos?(team), do: raise(Web.Status.NotFound)
 

@@ -396,6 +396,33 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert member_id == cam.id
     end
 
+    test "another member's id in the query string still opens their own page", %{
+      conn: conn,
+      team: team,
+      cam: cam
+    } do
+      other = member_fixture(team, %{name: "Sam Rivera", has_photo: true})
+      member_photo_fixture(other)
+
+      {:ok, lv, _html} =
+        live(conn, ~p"/teams/#{team}/me/photo?#{[id: other.id, waiting: 1, from: "card"]}")
+
+      assert has_element?(lv, "h1", "Change your photo")
+      refute has_element?(lv, "#remove-photo")
+      pick(lv, png_fixture(600, 600))
+      render_submit(lv, "save", %{})
+
+      waiting = MemberPhoto |> Repo.all() |> Enum.sort_by(& &1.id)
+
+      assert Enum.map(waiting, &{&1.member_id, &1.status}) == [
+               {other.id, :waiting},
+               {cam.id, :waiting}
+             ]
+
+      refute_received {:records, _method, _path, _body}
+      assert Repo.all(ChangeSetRow) == []
+    end
+
     test "with a photo, the page says Change your photo and shows it", %{conn: conn, team: team} do
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/photo")
 
