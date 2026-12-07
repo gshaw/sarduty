@@ -83,8 +83,8 @@ defmodule Web.Components.TeamManagers do
   end
 
   defp email_domain(%{email: email}) when is_binary(email) do
-    case String.split(email, "@") do
-      [_, domain] -> String.downcase(domain)
+    case email |> Service.Email.normalize() |> String.split("@") do
+      [_, domain] -> domain
       _ -> nil
     end
   end
