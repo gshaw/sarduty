@@ -11,8 +11,8 @@ defmodule App.Operation.DeleteTeam do
 
   The team's files in the file store go once the team can no longer be restored
   (#1032): everything under its prefix, such as its activities' photos, by
-  App.Worker.DeleteTeamFilesWorker. With a snapshot, it runs when the snapshot goes,
-  7 days on; with none, as for Try a demo teams, at once.
+  App.Worker.DeleteTeamFilesWorker. With a snapshot, it runs 7 days on and deletes the
+  snapshot first; with none, as for Try a demo teams, at once.
 
   Users stay: a user is only an email and may be on another team (#890 prunes logins
   that reach no team). Nothing in D4H changes. A team on SAR Duty Records goes from
@@ -144,7 +144,7 @@ defmodule App.Operation.DeleteTeam do
       Repo.transaction(fn ->
         delete_rows(team)
         cancel_jobs(team)
-        DeleteTeamFilesWorker.enqueue(team, snapshot && @snapshot_days)
+        DeleteTeamFilesWorker.enqueue(team, snapshot)
 
         Event.record!(event_kind(reason),
           user_id: by && by.id,

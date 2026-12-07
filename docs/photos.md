@@ -303,8 +303,9 @@ team's records.
   kinds of photo. Photos on Waiting lists the members' photos, then each activity's
   under its title, which opens its Photos tab.
 - **Deleting a team deletes its files** once it can no longer be restored: everything
-  under its prefix, by a job queued with its rows' delete (`DeleteTeamFilesWorker`) for
-  when the snapshot goes, 7 days on, or at once with no snapshot (Try a demo teams). It
+  under its prefix, by a job queued with its rows' delete (`DeleteTeamFilesWorker`) that
+  deletes the snapshot first, 7 days on, or runs at once with no snapshot (Try a demo
+  teams). It
   tries again when the store refuses and leaves a team restored since alone, so a
   restore brings back the photos with their files.
 

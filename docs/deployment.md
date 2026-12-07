@@ -124,9 +124,9 @@ through the sync's ping every 10 minutes, still alerts when the app or Oban is d
   `bin/prod fix restore-team <file> <team id> --why "…"`. It refuses when the team signed up again since. Tried on a copy of South Fraser: every
   row came back the same. A Records team is held in Records for the same 7 days: switch
   it on in Records' admin first, then restore. The team's files in the
-  [file store](files.md) stay as long as the copy and go when it does
-  (`DeleteTeamFilesWorker`), so a restore brings back its activity photos (#1032) and
-  form drafts with their files.
+  [file store](files.md) stay as long as the copy: after 7 days
+  `DeleteTeamFilesWorker` deletes the copy, then the files, so a restore brings back its
+  activity photos (#1032) and form drafts with their files.
 
 ## Changing production data
 
