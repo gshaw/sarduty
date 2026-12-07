@@ -1,5 +1,6 @@
 defmodule App.Operation.DeleteTeamTest do
   use App.DataCase, async: true
+  use Oban.Testing, repo: App.Repo, engine: Oban.Engines.Lite
 
   import App.AccountsFixtures
   import App.DataFixtures
@@ -13,6 +14,7 @@ defmodule App.Operation.DeleteTeamTest do
   alias App.Operation.DeleteTeam
   alias App.RecordsStub
   alias App.Repo
+  alias App.Worker.DeleteTeamFilesWorker
   alias App.Worker.SyncTeamChangesWorker
 
   # A team with a row in most kinds of table, reached through team_id and through
@@ -93,6 +95,14 @@ defmodule App.Operation.DeleteTeamTest do
     assert FileStore.get(stray) == {:error, :not_found}
     assert Repo.reload(theirs)
     assert theirs |> activity_photo_files() |> Enum.all?(&match?({:ok, _bytes}, &1))
+  end
+
+  # A store that refuses leaves the job to try again, so the files never stay behind.
+  test "queues the files' delete with the rows'", %{admin: admin, team: team} do
+    Oban.Testing.with_testing_mode(:manual, fn ->
+      assert {:ok, _result} = DeleteTeam.call(team, team.name, admin)
+      assert_enqueued(worker: DeleteTeamFilesWorker, args: %{team_id: team.id})
+    end)
   end
 
   test "refuses a name that doesn't match", %{admin: admin, team: team} do

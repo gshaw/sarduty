@@ -9,8 +9,9 @@ defmodule App.Operation.DeleteTeam do
   runs in one transaction with foreign keys checked at commit, so a row missed still
   rolls the whole delete back.
 
-  The team's files in the file store go too (#1032, App.Adapter.FileStore): everything
-  under its prefix, such as its activities' photos, once the rows are gone.
+  The team's files in the file store go too (#1032): everything under its prefix, such
+  as its activities' photos, by a job queued with the rows' delete
+  (App.Worker.DeleteTeamFilesWorker), which tries again when the store refuses.
 
   Users stay: a user is only an email and may be on another team (#890 prunes logins
   that reach no team). Nothing in D4H changes. A team on SAR Duty Records goes from
@@ -24,10 +25,10 @@ defmodule App.Operation.DeleteTeam do
 
   alias App.Accounts.User
   alias App.Adapter.D4H
-  alias App.Adapter.FileStore
   alias App.Model.Event
   alias App.Model.Team
   alias App.Repo
+  alias App.Worker.DeleteTeamFilesWorker
   alias App.Worker.NotifyTeamDeletedWorker
   alias Exqlite.Sqlite3
 
@@ -155,6 +156,7 @@ defmodule App.Operation.DeleteTeam do
       Repo.transaction(fn ->
         delete_rows(team)
         cancel_jobs(team)
+        DeleteTeamFilesWorker.enqueue(team)
 
         Event.record!(event_kind(reason),
           user_id: by && by.id,
@@ -170,7 +172,6 @@ defmodule App.Operation.DeleteTeam do
       end)
 
     remove_logo(team)
-    remove_files(team)
     Logger.info("Deleted team #{team.id} (#{team.subdomain}), #{reason}; snapshot #{snapshot}")
     {:ok, %{rows: rows, snapshot: snapshot}}
   end
@@ -322,20 +323,6 @@ defmodule App.Operation.DeleteTeam do
         |> Enum.map(&File.rm!/1)
         |> length()
     end
-  end
-
-  # The team's files in the file store (#1032), such as its activities' photos: every
-  # key under its prefix, once its rows are gone. The snapshot holds rows only, so a
-  # restore brings back no file (`file_rows/0`).
-  defp remove_files(%Team{id: team_id}) do
-    if FileStore.available?() do
-      case FileStore.delete_all(:teams, team_id) do
-        :ok -> :ok
-        error -> Logger.error("Team #{team_id}'s files did not delete: #{inspect(error)}")
-      end
-    end
-
-    :ok
   end
 
   defp remove_logo(%Team{subdomain: subdomain}) do

@@ -302,9 +302,10 @@ team's records.
 - **Waiting, in two more places.** Needs attention's "3 photos waiting" counts both
   kinds of photo. Photos on Waiting lists the members' photos, then each activity's
   under its title, which opens its Photos tab.
-- **Deleting a team deletes its files**: everything under its prefix, after its rows
-  (`DeleteTeam`). The copy a delete keeps holds rows only, so a restore leaves the
-  photo rows out.
+- **Deleting a team deletes its files**: everything under its prefix, by a job queued
+  with its rows' delete (`DeleteTeamFilesWorker`), which tries again when the store
+  refuses and leaves a team restored since alone. The copy a delete keeps holds rows
+  only, so a restore leaves the photo rows out.
 
 ## The team's photos
 
