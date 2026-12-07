@@ -181,6 +181,8 @@ defmodule Web.ActivityPhoto do
     default: false,
     doc: "whether its star count shows on its corner, from ActivityPhoto.put_stars/2"
 
+  attr :src, :string, default: nil, doc: "the image in place of the photo's file, for /styles"
+
   slot :inner_block, doc: "what sits on the photo's corner, such as a check box"
 
   @doc """
@@ -194,10 +196,10 @@ defmodule Web.ActivityPhoto do
     ~H"""
     <div id={@id} class="activity-photo-tile">
       <.link :if={@photo.status == :accepted} navigate={page_path(@team, @photo)}>
-        <.tile_image photo={@photo} team={@team} alt={@alt} />
+        <.tile_image photo={@photo} team={@team} alt={@alt} src={@src} />
       </.link>
       <a :if={@photo.status != :accepted} href={file_path(@team, @photo, :show)} target="_blank">
-        <.tile_image photo={@photo} team={@team} alt={@alt} />
+        <.tile_image photo={@photo} team={@team} alt={@alt} src={@src} />
       </a>
       <.star_count :if={@stars and @photo.status == :accepted} id={"#{@id}-stars"} photo={@photo} />
       {render_slot(@inner_block)}
@@ -208,11 +210,12 @@ defmodule Web.ActivityPhoto do
   attr :photo, ActivityPhoto, required: true
   attr :team, Team, required: true
   attr :alt, :string, required: true
+  attr :src, :string, required: true
 
   defp tile_image(assigns) do
     ~H"""
     <img
-      src={file_path(@team, @photo, :tile)}
+      src={@src || file_path(@team, @photo, :tile)}
       alt={@alt}
       width={elem(ActivityPhoto.shown_size(@photo), 0)}
       height={elem(ActivityPhoto.shown_size(@photo), 1)}

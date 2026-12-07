@@ -452,6 +452,25 @@ defmodule Web.StyleGuideHTML.SampleData do
     ]
   end
 
+  @doc "Activity photos for the Activity photo tile page: accepted, starred, and waiting."
+  def sample_activity_photos do
+    photo = %App.Model.ActivityPhoto{
+      team_id: 0,
+      activity_id: 2,
+      status: :accepted,
+      width: 256,
+      height: 256,
+      caption: "Sam Rivera at the river crossing",
+      updated_at: ~U[2026-11-14 18:00:00Z]
+    }
+
+    [
+      %{photo | id: 1, stars: 3},
+      %{photo | id: 2, stars: 5, starred: true},
+      %{photo | id: 3, status: :waiting}
+    ]
+  end
+
   def sample_team do
     %App.Model.Team{
       id: 0,

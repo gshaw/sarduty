@@ -85,6 +85,8 @@ defmodule Web.StyleGuideHTML do
        [
          {:action_bar, "Action bar", "The one button for a long list of checked rows."},
          {:activity_panel, "Activity panel", "An activity's day and time, counts, and reply."},
+         {:activity_photo_tile, "Activity photo tile",
+          "A photo from an activity, with its stars, in a grid."},
          {:ai_writing, "AI writing",
           "Asks in plain words, and AI's replies, beside what it changes."},
          {:band, "Band", "The result of a check, big and in colour."},
@@ -555,6 +557,7 @@ defmodule Web.StyleGuideHTML do
 
   defdelegate activities(), to: SampleData
   defdelegate sample_team(), to: SampleData
+  defdelegate sample_activity_photos(), to: SampleData
   defdelegate sample_user(), to: SampleData
   defdelegate sample_managed_teams(), to: SampleData
   defdelegate sample_member_logins(), to: SampleData
