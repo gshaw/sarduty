@@ -30,8 +30,7 @@ defmodule Service.Period do
   @rolling_months [1, 3, 6, 12]
 
   @doc "Today's date in `timezone`."
-  def today(%DateTime{} = now, timezone),
-    do: now |> DateTime.shift_zone!(timezone) |> DateTime.to_date()
+  def today(%DateTime{} = now, timezone), do: Service.Convert.local_date(now, timezone)
 
   @doc "Days back that Recent reaches."
   def recent_days, do: @recent_days
