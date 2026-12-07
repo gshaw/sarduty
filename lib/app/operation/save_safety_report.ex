@@ -255,8 +255,12 @@ defmodule App.Operation.SaveSafetyReport do
 
   defp delete_now(current) do
     current = Repo.preload(current, :files)
-    Repo.delete!(current)
-    delete_files(current, current.files)
+
+    Repo.transaction(fn ->
+      Repo.delete!(current)
+      delete_files(current, current.files)
+    end)
+
     :ok
   end
 
@@ -274,16 +278,21 @@ defmodule App.Operation.SaveSafetyReport do
   end
 
   defp decline_now(current, reason, user, now) do
-    with {:ok, declined} <-
-           current |> SafetyReport.decline_changeset(reason, user, now) |> Repo.update() do
-      delete_all_files(declined)
-      {:ok, declined}
-    end
+    Repo.transaction(fn ->
+      case current |> SafetyReport.decline_changeset(reason, user, now) |> Repo.update() do
+        {:ok, declined} ->
+          delete_all_files(declined)
+          declined
+
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
+    end)
   end
 
   @doc """
-  Deletes the report's files from the store, for a report accepted into D4H. The rows go
-  too. `:ok`.
+  Deletes the report's file rows and queues its files' delete from the store, for a report
+  accepted into D4H. `:ok`.
   """
   def delete_all_files(%SafetyReport{} = report) do
     report = Repo.preload(report, :files, force: true)
@@ -421,14 +430,12 @@ defmodule App.Operation.SaveSafetyReport do
 
   defp delete_files(report, files) do
     ids = for file <- files, file.id, do: file.id
-    SafetyReportFile |> where([f], f.id in ^ids) |> Repo.delete_all()
+    keys = for file <- files, do: SafetyReportFile.key(report, file)
 
-    for file <- files do
-      case report |> SafetyReportFile.key(file) |> FileStore.delete() do
-        :ok -> :ok
-        {:error, reason} -> Logger.warning("Safety report file not deleted: #{inspect(reason)}")
-      end
-    end
+    Repo.transaction(fn ->
+      SafetyReportFile |> where([f], f.id in ^ids) |> Repo.delete_all()
+      FileStore.delete_later(keys)
+    end)
 
     :ok
   end

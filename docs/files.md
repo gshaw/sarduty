@@ -69,6 +69,11 @@ which is the 30-day promise. Short-lived files are tagged, not put in a folder:
 - Put the file first, then save the row. A store that refuses the file leaves the row
   as it was.
 - A file people see goes through the app, never a public bucket URL.
+- Delete a file with `FileStore.delete_later(keys)`, never `FileStore.delete/1` inline.
+  It queues `App.Worker.DeleteFilesWorker`, which Oban retries while the store refuses a
+  delete, so no file stays behind after its row is gone (#1161). Queue it in the
+  transaction that deletes the rows. Form drafts are the one exception:
+  `DeleteDraftFilesWorker` keeps the row until its files are gone.
 - Deleting a team or an organization deletes its prefix.
 
 ## Adding a kind
@@ -76,6 +81,7 @@ which is the 30-day promise. Short-lived files are tagged, not put in a folder:
 1. A line in `FileStore`'s `@kinds`: its folder, owner, whether it has a token, and its
    `expires` tag or nil.
 2. A row in the table above. The test checks it names the owner and the tag.
-3. An operation that puts the file and saves its row, and deletes both together.
+3. An operation that puts the file and saves its row, and deletes the row with its
+   files' keys queued by `FileStore.delete_later/1` in the same transaction.
 
 No bucket or IAM change: the IAM user may reach the whole bucket.
