@@ -82,7 +82,5 @@ defmodule App.Model.MemberAwayPeriod do
   def get_all_for_team(team_id),
     do: MemberAwayPeriod |> where([p], p.team_id == ^team_id) |> Repo.all()
 
-  def find!(%Team{} = team, id), do: Repo.get_by!(MemberAwayPeriod, id: id, team_id: team.id)
-
   def find(%Team{} = team, id), do: Repo.get_by(MemberAwayPeriod, id: id, team_id: team.id)
 end

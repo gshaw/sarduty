@@ -269,12 +269,6 @@ defmodule Web.Components.Messages do
   @check_from 10
 
   @doc """
-  How many members a confirm reaches before it waits on a check box naming the count
-  (/styles/confirm-dialog#many).
-  """
-  def check_from, do: @check_from
-
-  @doc """
   The check box a confirm waits on once it reaches `count` records, from #{@check_from}
   up, so nobody changes them all by reflex: `%{}` below it. `text` names the count:
   "I understand 12 members lose their hours."

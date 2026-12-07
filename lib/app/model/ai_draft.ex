@@ -43,9 +43,6 @@ defmodule App.Model.AIDraft do
     timestamps(type: :utc_datetime_usec)
   end
 
-  @doc "How many days a draft is kept after its last change."
-  def days, do: @days
-
   @doc """
   The user's draft of `subject`, or nil: a `%Form{}`, or `{team, report}` for a report,
   `report` nil for a new one.

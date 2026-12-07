@@ -33,9 +33,6 @@ defmodule App.Operation.ChangeAttendance do
 
   @changes [:attended, :absent, :remove]
 
-  @doc "The changes the tab offers."
-  def changes, do: @changes
-
   @doc """
   Whether `change` changes a member the tab shows with D4H `status`: Attended passes over
   the attended, Absent the absent, and Remove takes everyone. Pure.

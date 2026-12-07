@@ -62,9 +62,6 @@ defmodule App.ViewModel.ActivityMembersFilterViewModel do
     |> Enum.find_value(fn {slug, status} -> status == d4h_status && slug end)
   end
 
-  @doc "Whether anything but the tile filters: a group or a search."
-  def narrowed?(%__MODULE__{group: group, q: q}), do: group != nil or q != nil
-
   @doc "The query params for `filter`, leaving out a filter that's off."
   def query_params(%__MODULE__{} = filter) do
     for key <- [:group, :status, :q], value = Map.get(filter, key), value != nil, do: {key, value}

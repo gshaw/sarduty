@@ -43,11 +43,6 @@ defmodule Service.ApplePass do
 
   defp sha1(data), do: :sha |> :crypto.hash(data) |> Base.encode16(case: :lower)
 
-  @doc "Clears every environment variable but PATH, so openssl sees none of the app's secrets."
-  def without_environment do
-    for {name, _value} <- System.get_env(), name != "PATH", do: {name, nil}
-  end
-
   # cspell:ignore inkey -- an openssl flag
   # Erlang has no PKCS #7 signing, so this uses the openssl CLI, which the Fly image
   # installs.
@@ -80,7 +75,7 @@ defmodule Service.ApplePass do
             "-outform",
             "DER"
           ],
-          env: without_environment()
+          env: Service.Program.without_environment()
         )
 
       signature

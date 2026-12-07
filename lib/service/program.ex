@@ -53,6 +53,7 @@ defmodule Service.Program do
     end
   end
 
-  defp without_environment,
+  @doc "Clears every environment variable but PATH, so a program sees none of the app's secrets."
+  def without_environment,
     do: for({name, _value} <- System.get_env(), name != "PATH", do: {name, nil})
 end

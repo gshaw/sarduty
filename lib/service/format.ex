@@ -3,6 +3,8 @@ defmodule Service.Format do
     Useful functions for formatting data into strings.
   """
 
+  import Service.Convert, only: [local_date: 2]
+
   @doc ~s(A count with its noun: "1 member", "1,204 members". `%d` marks the number.)
   def count(n, one: one, many: many) do
     template = if n == 1, do: one, else: many
@@ -278,9 +280,6 @@ defmodule Service.Format do
       true -> "#{months_or_years(datetime, now)} ago"
     end
   end
-
-  defp local_date(datetime, timezone),
-    do: datetime |> DateTime.shift_zone!(timezone) |> DateTime.to_date()
 
   # From 45 days back: "1 month", "18 months", then whole years.
   defp months_or_years(started_at, finished_at) do

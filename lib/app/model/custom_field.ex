@@ -213,11 +213,6 @@ defmodule App.Model.CustomField do
   def type_label("multiple_choice"), do: "Several choices"
   def type_label(type), do: type |> String.replace("_", " ") |> String.capitalize()
 
-  @doc ~s(What a member may do with their own value of a member field, in words.)
-  def member_privacy_label("viewable"), do: "See their own"
-  def member_privacy_label("editable"), do: "Change their own"
-  def member_privacy_label(_hidden), do: "Hidden"
-
   @doc "A team's fields by D4H id, archived ones too, for naming stored values."
   def index(team_id) do
     CustomField

@@ -14,7 +14,7 @@ defmodule App.Operation.RefreshD4HData.UpsertGroupMemberships do
 
   def call(d4h, team, progress) when is_map(d4h) when is_map(team) do
     context = %{
-      d4h_member_index: build_d4h_member_index(team.id),
+      d4h_member_index: Member.ids_by_d4h_id(team.id),
       d4h_group_index: build_d4h_group_index(team.id)
     }
 
@@ -41,13 +41,6 @@ defmodule App.Operation.RefreshD4HData.UpsertGroupMemberships do
     RecordD4HChanges.removed(:group_membership, Repo.all(stale))
     {count, _} = Repo.delete_all(stale)
     Logger.info("Deleted #{count} stale group memberships for team #{team_id}")
-  end
-
-  defp build_d4h_member_index(team_id) do
-    team_id
-    |> Member.get_all()
-    |> Enum.map(fn r -> {r.d4h_member_id, r.id} end)
-    |> Map.new()
   end
 
   defp build_d4h_group_index(team_id) do

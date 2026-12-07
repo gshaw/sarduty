@@ -78,11 +78,6 @@ defmodule Service.Convert do
     DateTime.diff(finished_at, started_at, :minute)
   end
 
-  def duration_to_hours(started_at, finished_at) do
-    minutes = duration_to_minutes(started_at, finished_at)
-    Float.round(minutes / 60.0, 1)
-  end
-
   @doc """
   Whole days from `now` to `datetime`, rounded up, so something ending tomorrow afternoon
   has 1 day left and something ending exactly 60 days from now has 60. Negative once past.
@@ -100,7 +95,8 @@ defmodule Service.Convert do
   def days_later(started_at, finished_at, timezone),
     do: finished_at |> local_date(timezone) |> Date.diff(local_date(started_at, timezone))
 
-  defp local_date(datetime, timezone),
+  @doc "The date `datetime` falls on in `timezone`."
+  def local_date(datetime, timezone),
     do: datetime |> DateTime.shift_zone!(timezone) |> DateTime.to_date()
 
   def duration_to_months(started_at, finished_at) do

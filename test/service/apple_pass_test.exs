@@ -36,7 +36,7 @@ defmodule Service.ApplePassTest do
           "openssl",
           ~w(smime -verify -binary -inform DER -noverify -in #{dir}/signature -content #{dir}/manifest -signer #{dir}/signer),
           stderr_to_stdout: true,
-          env: Service.ApplePass.without_environment()
+          env: Service.Program.without_environment()
         )
 
       status == 0 and dir |> Path.join("signer") |> File.read!() =~ "BEGIN CERTIFICATE"

@@ -35,7 +35,6 @@ defmodule App.MixProject do
   defp deps do
     [
       {:bandit, "~> 1.0"},
-      {:bcrypt_elixir, "~> 4.0"},
       {:cloak, "~> 1.1"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dns_cluster, "~> 0.2"},

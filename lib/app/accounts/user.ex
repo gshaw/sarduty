@@ -3,7 +3,6 @@ defmodule App.Accounts.User do
   import Ecto.Changeset
 
   alias App.Accounts.User
-  alias App.Repo
 
   # A person who logs in with an emailed code. Which teams they reach comes from D4H
   # (#57): see App.Model.Team.get_managed_by/2.
@@ -19,8 +18,6 @@ defmodule App.Accounts.User do
 
     timestamps(type: :utc_datetime)
   end
-
-  def get!(id), do: Repo.get!(User, id)
 
   def maps_apps, do: ~w(google apple)
 

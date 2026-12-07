@@ -138,7 +138,6 @@ defmodule App.Model.Organization do
   end
 
   def get(id), do: Repo.get(Organization, id)
-  def get!(id), do: Repo.get!(Organization, id)
   def get_by_slug(slug), do: Repo.get_by(Organization, slug: slug)
 
   @doc "Where its logo is in the file store."

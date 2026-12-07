@@ -274,7 +274,7 @@ defmodule Web.Components.Chart do
 
   @doc """
   When things happen in the week: a row per day, Monday first, and a count per hour in
-  each. `rows` is 7 lists of 24 counts, from `Service.TimeBuckets.week_rows/1`.
+  each. `rows` is 7 lists of 24 counts.
   """
   attr :id, :string, required: true
   attr :rows, :list, required: true

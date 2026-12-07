@@ -32,9 +32,6 @@ defmodule App.Report.Expr do
   @contact ~w(emergency_contact primary_emergency_contact secondary_emergency_contact)
   @renamed %{"phone" => "mobile", "coordinate" => "place"}
 
-  @doc "The aggregate functions."
-  def aggregates, do: @aggregates
-
   @doc "An expression for `ast`."
   def compile({:field, path, args, line}, st),
     do: field(Enum.map(path, &lower/1), args, line, st)

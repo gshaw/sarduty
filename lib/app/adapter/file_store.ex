@@ -81,9 +81,6 @@ defmodule App.Adapter.FileStore do
   @doc "The S3 bucket's name, or nil for a store on disk or none."
   def bucket, do: config()[:bucket]
 
-  @doc "Whether there is a store at all."
-  def available?, do: store() != nil
-
   @doc """
   Keeps `bytes` at `key`, in place of what was there, tagged with its kind's `expires`.
   `:ok` or `{:error, reason}`.

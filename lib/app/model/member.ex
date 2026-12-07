@@ -105,6 +105,9 @@ defmodule App.Model.Member do
     |> Repo.all()
   end
 
+  @doc "The team's members' ids by D4H id, for matching what D4H sends to a member."
+  def ids_by_d4h_id(team_id), do: team_id |> get_all() |> Map.new(&{&1.d4h_member_id, &1.id})
+
   @doc """
   The roles the team's members hold, most held first, for the Role box's suggestions. A
   role is D4H's free-text position, so these steer admins to the team's own words.

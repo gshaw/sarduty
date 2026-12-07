@@ -122,12 +122,6 @@ defmodule App.Adapter.D4H do
     build_url(team, "/team/courses/view/#{qualification.d4h_qualification_id}")
   end
 
-  def determine_region(api_host) do
-    regions()
-    |> Enum.find(fn {_key, val} -> val == api_host end)
-    |> elem(0)
-  end
-
   def build_context_from_team(%Team{} = team) do
     [access_key: team.d4h_access_key, api_host: team.d4h_api_host, d4h_team_id: team.d4h_team_id]
     |> build_context()
