@@ -488,6 +488,24 @@ defmodule Web.ActivityPhotosLiveTest do
       refute Repo.reload(first).featured_at
     end
 
+    test "featuring a photo leaves the waiting tiles as they were checked", ctx do
+      %{conn: conn, team: team, activity: activity, admin: admin, cam: cam} = ctx
+      photo = accepted(ctx)
+      [kept, cleared] = for _n <- 1..2, do: activity_photo_fixture(activity, %{member_id: cam.id})
+
+      {:ok, lv, _html} = conn |> log_in_user(admin) |> live(tab(team, activity))
+
+      lv
+      |> form("#photos-waiting-form")
+      |> render_change(%{"photo_ids" => [to_string(kept.id)]})
+
+      lv |> element("#photo-#{photo.id}-feature") |> render_click()
+
+      assert has_element?(lv, "#photo-#{kept.id}-check[checked]")
+      refute has_element?(lv, "#photo-#{cleared.id}-check[checked]")
+      assert has_element?(lv, "#photos-accept", "Accept 1")
+    end
+
     test "a waiting photo has no Feature, and a photo of another activity is never featured",
          ctx do
       waiting = activity_photo_fixture(ctx.activity, %{member_id: ctx.cam.id})

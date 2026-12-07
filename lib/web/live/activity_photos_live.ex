@@ -112,7 +112,12 @@ defmodule Web.ActivityPhotosLive do
            Enum.find(socket.assigns.photos, &(to_string(&1.id) == id)),
          {:ok, _photo} <- FeatureActivityPhoto.call(photo, featured?, DateTime.utc_now()) do
       text = if featured?, do: "Photo featured.", else: "Photo no longer featured."
-      socket |> load() |> put_flash(:info, text)
+      ticks = socket.assigns.photo_ticks
+      socket = load(socket)
+
+      socket
+      |> assign(photo_ticks: MapSet.intersection(ticks, socket.assigns.photo_ticks))
+      |> put_flash(:info, text)
     else
       nil -> socket
       {:error, reason} -> put_flash(socket, :error, FeatureActivityPhoto.error_text(reason))
