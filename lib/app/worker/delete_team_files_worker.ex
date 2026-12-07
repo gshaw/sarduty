@@ -32,11 +32,18 @@ defmodule App.Worker.DeleteTeamFilesWorker do
   def perform(%Oban.Job{args: %{"team_id" => id} = args}) do
     with :ok <- delete_snapshot(args["snapshot"]) do
       cond do
-        Repo.get(Team, id) -> {:cancel, "the team is back"}
+        back?(id) -> {:cancel, "the team is back"}
         not FileStore.available?() -> {:cancel, "no file store"}
         true -> FileStore.delete_all(:teams, id)
       end
     end
+  end
+
+  # Under the write lock, after the snapshot is gone: a restore that attached it before
+  # has committed by then, and one that has not finds no copy (App.Operation.RestoreTeam).
+  defp back?(id) do
+    {:ok, back?} = Repo.transaction(fn -> Repo.get(Team, id) != nil end)
+    back?
   end
 
   defp delete_snapshot(nil), do: :ok
