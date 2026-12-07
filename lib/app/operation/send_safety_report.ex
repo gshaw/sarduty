@@ -66,9 +66,17 @@ defmodule App.Operation.SendSafetyReport do
     end
   end
 
-  @doc "Pure. What Accept says when fields D4H needs are empty."
-  def missing_text(missing),
-    do: "Answer the fields needed to accept first: #{Enum.map_join(missing, ", ", & &1.title)}."
+  @doc """
+  Pure. What Accept, or a change to an accepted report, says when fields D4H needs are
+  empty. A title often ends in a question mark, so the full stop goes only where it
+  doesn't.
+  """
+  def missing_text(missing) do
+    titles = Enum.map_join(missing, ", ", & &1.title)
+    noun = if length(missing) == 1, do: "the field", else: "the fields"
+    text = "Answer #{noun} needed to accept: #{titles}"
+    if String.ends_with?(text, [".", "?", "!"]), do: text, else: text <> "."
+  end
 
   @doc """
   Pure. The report's field answers as Accept sends them, from `fields`, the team's: the
@@ -258,10 +266,10 @@ defmodule App.Operation.SendSafetyReport do
 
     missing = team.id |> SafetyReportField.get_all() |> SafetyReportField.missing(values)
 
-    case missing do
-      [] -> changeset
-      missing -> Ecto.Changeset.add_error(changeset, :custom_values, missing_text(missing))
-    end
+    Enum.reduce(missing, changeset, fn field, changeset ->
+      opts = [input_id: "custom-field-#{field.d4h_custom_field_id}"]
+      Ecto.Changeset.add_error(changeset, :custom_values, missing_text([field]), opts)
+    end)
   end
 
   defp keep_answered(changeset, _report, _team), do: changeset

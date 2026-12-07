@@ -53,7 +53,14 @@ defmodule App.Model.SafetyReportField do
   def filled_by(%CustomField{filled_by: nil}), do: :team_admin
   def filled_by(%CustomField{filled_by: :reporter, restricted: true}), do: :team_admin
   def filled_by(%CustomField{filled_by: :nobody, required: true}), do: :team_admin
+
+  def filled_by(%CustomField{filled_by: filled_by} = field) when filled_by in @fills,
+    do: if(text?(field), do: filled_by, else: :team_admin)
+
   def filled_by(%CustomField{filled_by: filled_by}), do: filled_by
+
+  # A name, phone, or email is text: D4H refuses it in a date, number, or choice.
+  defp text?(%CustomField{field_type: type}), do: type in ["text", "text_area"]
 
   def reporter_fields(fields), do: Enum.filter(fields, &(filled_by(&1) == :reporter))
 
@@ -63,15 +70,15 @@ defmodule App.Model.SafetyReportField do
 
   @doc """
   What Filled in by offers for `field`, as options for a select, SAR Duty's in a group:
-  never The person reporting on a restricted field, and never Nobody on a mandatory one.
+  never The person reporting on a restricted field, never SAR Duty's on one that isn't
+  text, and never Nobody on a mandatory one.
   """
   def options(%CustomField{} = field) do
     reporter = if field.restricted, do: [], else: [{label(:reporter), :reporter}]
+    fills = if text?(field), do: [{"SAR Duty", Enum.map(@fills, &{label(&1), &1})}], else: []
     nobody = if field.required, do: [], else: [{label(:nobody), :nobody}]
 
-    reporter ++
-      [{label(:team_admin), :team_admin}, {"SAR Duty", Enum.map(@fills, &{label(&1), &1})}] ++
-      nobody
+    reporter ++ [{label(:team_admin), :team_admin}] ++ fills ++ nobody
   end
 
   def label(:reporter), do: "The person reporting"

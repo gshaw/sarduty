@@ -69,7 +69,7 @@ defmodule Web.Settings.SafetyReportsLiveTest do
     )
     |> render_submit()
 
-    assert render(lv) =~ "Saved who fills in each field."
+    assert render(lv) =~ "Fields saved."
     assert Repo.reload!(position).filled_by == :reporter
     assert Repo.reload!(hint).filled_by == :nobody
     assert Repo.reload!(compiled).filled_by == :reporter_name

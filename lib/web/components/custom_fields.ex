@@ -102,6 +102,10 @@ defmodule Web.Components.CustomFields do
 
   attr :timezone, :string, default: "Etc/UTC", doc: "the team's, for a read-only date"
 
+  attr :errors, :map,
+    default: %{},
+    doc: "each field's errors after a failed save, by D4H field id as a string"
+
   @doc """
   A record's fields as inputs on its Change fields page (#705), each as its type's input,
   named `fields[<D4H field id>]`, each bundle's under its title. A required one is
@@ -136,6 +140,7 @@ defmodule Web.Components.CustomFields do
           value={form_value(@values[Integer.to_string(field.d4h_custom_field_id)])}
           mark={mark(field, @values, @needed, @flag_missing?)}
           needed={@needed}
+          errors={Map.get(@errors, Integer.to_string(field.d4h_custom_field_id), [])}
         />
       <% end %>
     <% end %>
@@ -204,6 +209,7 @@ defmodule Web.Components.CustomFields do
   attr :value, :any, default: nil
   attr :mark, :atom, values: [nil, :needed, :missing], required: true
   attr :needed, :string, default: nil
+  attr :errors, :list, default: []
 
   defp custom_input(%{field: %{field_type: "multiple_choice"}} = assigns) do
     assigns =
@@ -213,6 +219,7 @@ defmodule Web.Components.CustomFields do
     <fieldset id={@id} class={["mb-6", @mark == :missing && "field-missing"]}>
       <legend>{@field.title}<.mark mark={@mark} needed={@needed} /></legend>
       <.hint :if={@field.hint not in [nil, ""]}>{@field.hint}</.hint>
+      <.error :for={error <- @errors}>{error}</.error>
       <input type="hidden" name={@name} value="" />
       <label :for={{label, value} <- options(@field, @value)} class="choice">
         <input
@@ -244,10 +251,11 @@ defmodule Web.Components.CustomFields do
       type={if length(@options) > 10, do: "combobox", else: "select"}
       label={@field.title}
       field_class={@mark == :missing && "field-missing"}
-      prompt="None"
+      prompt={if @field.required, do: "Select an answer", else: "None"}
       clearable
       options={@options}
       value={@selected}
+      errors={@errors}
     >
       <:label_end><.mark mark={@mark} needed={@needed} /></:label_end>
       {@field.hint}
@@ -272,6 +280,7 @@ defmodule Web.Components.CustomFields do
       label={@field.title}
       field_class={@mark == :missing && "field-missing"}
       value={@shown}
+      errors={@errors}
       rows={@type == "textarea" && "3"}
       step={@type == "number" && "any"}
     >

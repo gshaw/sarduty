@@ -119,7 +119,7 @@ defmodule Web.SafetyReportCollectionLiveTest do
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports?view=accepted")
     assert has_element?(lv, "#safety-report-#{report.id}-reporter", "Jordan Lee")
-    assert has_element?(lv, "#safety-report-#{report.id}-reporter", "Written in D4H")
+    refute has_element?(lv, "#safety-report-#{report.id}-reporter", "Written in D4H")
   end
 
   test "says so when there are none", %{conn: conn, team: team} do

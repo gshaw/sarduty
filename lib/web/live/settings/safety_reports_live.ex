@@ -34,10 +34,10 @@ defmodule Web.Settings.SafetyReportsLive do
     <.team_settings_tabs team={@current_team} current={:safety_reports} />
     <div class="measure">
       <p class="lead">
-        Who answers each of {D4H.service_name(@current_team)}'s report fields. SAR Duty can fill in the name, mobile phone, and email of who wrote the report. It can do the same for the team admin who accepts it.
+        Who answers each report field. SAR Duty can fill in the name, mobile phone, and email of who wrote the report. It can do the same for the team admin who accepts it.
       </p>
       <p class="mb-6">
-        The person reporting answers on Write a safety report. A team admin answers on the report before accepting it. Nobody leaves it out of SAR Duty.
+        The person reporting answers on Write a safety report. A team admin answers on the report before accepting it. Nobody: SAR Duty leaves it out.
       </p>
 
       <p :if={@fields == []} id="safety-report-fields-none">
@@ -90,7 +90,7 @@ defmodule Web.Settings.SafetyReportsLive do
 
     case SaveSafetyReportFields.call(socket.assigns.current_team, values) do
       {:ok, _fields} ->
-        {:noreply, socket |> put_flash(:info, "Saved who fills in each field.") |> load()}
+        {:noreply, socket |> put_flash(:info, "Fields saved.") |> load()}
 
       {:error, errors} ->
         socket

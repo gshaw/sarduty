@@ -101,8 +101,8 @@ defmodule App.Operation.SendSafetyReportTest do
     fields = [
       %CustomField{d4h_custom_field_id: 1, filled_by: :reporter},
       %CustomField{d4h_custom_field_id: 2},
-      %CustomField{d4h_custom_field_id: 3, filled_by: :reporter_name},
-      %CustomField{d4h_custom_field_id: 4, filled_by: :accepter_email}
+      %CustomField{d4h_custom_field_id: 3, filled_by: :reporter_name, field_type: "text"},
+      %CustomField{d4h_custom_field_id: 4, filled_by: :accepter_email, field_type: "text"}
     ]
 
     report =

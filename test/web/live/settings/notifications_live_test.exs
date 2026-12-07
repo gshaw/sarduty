@@ -54,6 +54,7 @@ defmodule Web.Settings.NotificationsLiveTest do
 
     assert has_element?(lv, "#notification-safety-reports", "One email each, at once.")
     assert has_element?(lv, "#notification-safety-reports-who", "Every team admin")
+    assert render(lv) =~ "The Dashboard lists safety reports too, until they are done."
   end
 
   # Opening the page stamps the user's login, so Sam is the third team admin.

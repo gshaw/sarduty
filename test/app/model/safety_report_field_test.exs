@@ -9,7 +9,11 @@ defmodule App.Model.SafetyReportFieldTest do
   alias App.Model.SafetyReportField
 
   defp field(attrs \\ %{}),
-    do: struct!(CustomField, Map.merge(%{d4h_custom_field_id: 1, title: "Field"}, attrs))
+    do:
+      struct!(
+        CustomField,
+        Map.merge(%{d4h_custom_field_id: 1, title: "Field", field_type: "text"}, attrs)
+      )
 
   defp offered(attrs) do
     attrs
@@ -50,6 +54,16 @@ defmodule App.Model.SafetyReportFieldTest do
 
     assert {:error, _text} = check(%{restricted: true}, "reporter")
     assert {:error, _text} = check(%{}, "anything")
+  end
+
+  test "offers SAR Duty's fill-ins only on a text field, and refuses one elsewhere" do
+    assert :reporter_email in offered(%{field_type: "text_area"})
+    refute :reporter_email in offered(%{field_type: "date"})
+    refute :accepter_name in offered(%{field_type: "single_choice"})
+    assert {:error, _text} = check(%{field_type: "date"}, "reporter_email")
+
+    date = %{field_type: "date", filled_by: :reporter_email}
+    assert date |> field() |> SafetyReportField.filled_by() == :team_admin
   end
 
   test "fills in the reporter's and the accepter's name, mobile phone, and email" do
