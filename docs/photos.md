@@ -430,7 +430,9 @@ changed**.
   `edited_by_user` and `edited_at`. Never a new original. One edit, or none: saving
   replaces the last, and there is no history.
   [EditActivityPhoto](../lib/app/operation/edit_activity_photo.ex) makes the copies to
-  show and for tiles again from the original.
+  show and for tiles again from the original, and puts all three under a new
+  `file_token`. The row moves to it only once every file is there, then the old token's
+  files go, so a file that does not save changes nothing anyone sees.
 - **The plan** is `Service.ActivityPhoto.plan/2`, pure: the quarter turns, then the
   angle with the cut that leaves no empty corners (`cut_scale/2`, at the photo's own
   shape), then Clean up. `edit/3` does it at full size, shrinks it to the copy to show,
@@ -445,8 +447,8 @@ changed**.
   Revert clears the settings and makes the copies again as they came.
 - **Download original** still gives the original, unedited. A page holds the edited
   shape: `ActivityPhoto.shown_size/1` turns the original's size.
-- **Files' URLs** carry `updated_at`, and saving always moves it, so no browser keeps the
-  old copies.
+- **Files' URLs** carry `updated_at`, and saving always moves it with the new token, so
+  no browser keeps the old copies.
 
 ## Export for a post
 

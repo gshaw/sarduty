@@ -6,6 +6,12 @@ defmodule App.Operation.EditActivityPhoto do
   (Service.ActivityPhoto.plan/2 and edit/3). The original is never changed, so Download
   original still gives the photo as it came, and `revert/3` brings the copies back.
 
+  Every file of an edit, the original too, goes under a new `file_token`, and the row
+  moves to it only once all three are there; then the old token's files go. A file that
+  does not save leaves the row on its old token, so nothing anyone sees changes. What
+  did save, or an old file that does not delete, is only left over: deleting the team
+  takes its whole prefix.
+
   One edit, or none: saving replaces the last, and there is no history. Clean up runs
   inline, as the team admin waits for it (docs/jobs.md), through App.Adapter.CleanUp.
   When it does not answer, the photo saves without it.
@@ -45,9 +51,9 @@ defmodule App.Operation.EditActivityPhoto do
     # The row as it is now, through its team: the page may hold an older one.
     with %ActivityPhoto{} = photo <- Repo.get_by(ActivityPhoto, id: photo.id, team_id: team.id),
          :ok <- check(photo),
-         {:ok, files} <- copies(photo, settings),
-         :ok <- put(photo, files) do
-      save(photo, %{settings | clean_up: files.cleaned?}, user, now)
+         {:ok, files} <- files(photo, settings),
+         {:ok, token} <- put(photo, files) do
+      save(photo, token, %{settings | clean_up: files.cleaned?}, user, now)
     else
       nil -> {:error, :gone}
       {:error, _reason} = error -> error
@@ -59,31 +65,36 @@ defmodule App.Operation.EditActivityPhoto do
     %{settings | clean_up: settings.clean_up and clean_up_available?()}
   end
 
-  # The settings the copies were made with. Who and when only for an edit.
-  defp save(photo, settings, user, now) do
+  # The settings the copies were made with, and their token. Who and when only for an edit.
+  defp save(photo, token, settings, user, now) do
     edited? = Service.ActivityPhoto.plan(settings, {photo.width, photo.height}) != []
 
-    photo
-    |> Ecto.Changeset.change(Map.take(settings, [:turns, :angle, :clean_up]))
-    |> Ecto.Changeset.change(
-      edited_by_user_id: if(edited?, do: user && user.id),
-      edited_at: if(edited?, do: now)
-    )
-    # Always a new updated_at: the files' URLs carry it, so no browser keeps the old copies.
-    |> Repo.update(force: true)
+    changeset =
+      photo
+      |> Ecto.Changeset.change(Map.take(settings, [:turns, :angle, :clean_up]))
+      |> Ecto.Changeset.change(
+        file_token: token,
+        edited_by_user_id: if(edited?, do: user && user.id),
+        edited_at: if(edited?, do: now)
+      )
+
+    with {:ok, saved} <- Repo.update(changeset) do
+      delete_old(photo)
+      {:ok, saved}
+    end
   end
 
   @doc "Revert to original: clears the edit and makes the copies again as they came."
   def revert(%Team{} = team, %ActivityPhoto{} = photo, %DateTime{} = now),
     do: call(team, photo, %{turns: 0, angle: 0, clean_up: false}, nil, now)
 
-  # The copies for the settings, from the original.
-  defp copies(photo, settings) do
+  # The original, and the copies for the settings made from it.
+  defp files(photo, settings) do
     steps = Service.ActivityPhoto.plan(settings, {photo.width, photo.height})
 
     with {:ok, original} <- original(photo),
          {:ok, files} <- Service.ActivityPhoto.edit(original, steps, &clean_up/1) do
-      {:ok, files}
+      {:ok, Map.put(files, :original, original)}
     else
       error ->
         Logger.error("An activity photo did not edit: #{inspect(error)}")
@@ -98,30 +109,33 @@ defmodule App.Operation.EditActivityPhoto do
     end
   end
 
-  # A tile that does not save puts the show copy back, so a failed Save changes nothing.
   defp put(photo, files) do
-    show = ActivityPhoto.key(photo, :show)
+    token = FileStore.new_token()
 
-    with {:ok, before} <- FileStore.get(show),
-         :ok <- FileStore.put(show, files.show, "image/jpeg"),
-         :ok <- put_tile(photo, files.tile, show, before) do
-      :ok
-    else
+    case put_each(%{photo | file_token: token}, files) do
+      :ok ->
+        {:ok, token}
+
       error ->
         Logger.error("An activity photo's copies did not save: #{inspect(error)}")
         {:error, :files}
     end
   end
 
-  defp put_tile(photo, tile, show, before) do
-    case photo |> ActivityPhoto.key(:tile) |> FileStore.put(tile, "image/jpeg") do
-      :ok ->
-        :ok
+  defp put_each(photo, files) do
+    photo
+    |> ActivityPhoto.keys()
+    |> Enum.reduce_while(:ok, fn {size, key}, :ok ->
+      case FileStore.put(key, files[size], "image/jpeg") do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
 
-      error ->
-        _put_back = FileStore.put(show, before, "image/jpeg")
-        error
-    end
+  defp delete_old(photo) do
+    for {_size, key} <- ActivityPhoto.keys(photo), do: FileStore.delete(key)
+    :ok
   end
 
   defp original(photo), do: photo |> ActivityPhoto.key(:original) |> FileStore.get()

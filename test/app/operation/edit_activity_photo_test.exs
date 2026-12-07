@@ -51,27 +51,52 @@ defmodule App.Operation.EditActivityPhotoTest do
     # The 60 × 40 photo, turned a quarter and cut a little for the angle.
     {width, height} = size(now.show)
     assert width < height and height <= 60
+
+    assert saved.file_token != ctx.photo.file_token
+    assert ctx.photo |> ActivityPhoto.key(:show) |> FileStore.get() == {:error, :not_found}
   end
 
-  test "when the tile does not save, the photo stays as it was", ctx do
+  test "when the tile does not save, the row and its files stay as they were", ctx do
     before = files(ctx.photo)
-    # A folder with a file in it where the tile goes: the store cannot write over it.
-    tile =
-      Path.join(
-        Application.fetch_env!(:sarduty, FileStore)[:dir],
-        ActivityPhoto.key(ctx.photo, :tile)
-      )
 
-    File.rm!(tile)
-    tile |> Path.join("in-the-way") |> File.mkdir_p!()
+    {:ok, bucket} =
+      Agent.start_link(fn ->
+        Map.new(ActivityPhoto.keys(ctx.photo), fn {size, key} -> {key, before[size]} end)
+      end)
+
+    App.FileStoreOff.use_s3()
+    Req.Test.stub(FileStore, &refuse_tiles(&1, bucket))
 
     settings = %{turns: 1, angle: 0, clean_up: false}
 
     assert EditActivityPhoto.call(ctx.team, ctx.photo, settings, ctx.user, @now) ==
              {:error, :files}
 
-    assert ctx.photo |> ActivityPhoto.key(:show) |> file() == before.show
-    assert Repo.reload!(ctx.photo).turns == 0
+    photo = Repo.reload!(ctx.photo)
+    assert {photo.file_token, photo.turns} == {ctx.photo.file_token, 0}
+    stored = Agent.get(bucket, & &1)
+    assert stored[ActivityPhoto.key(photo, :show)] == before.show
+    assert stored[ActivityPhoto.key(photo, :tile)] == before.tile
+  end
+
+  # Enough of S3 for an edit, refusing to write any tile.
+  defp refuse_tiles(%{method: "PUT"} = conn, bucket) do
+    key = String.trim_leading(conn.request_path, "/")
+
+    if String.ends_with?(key, "/tile.jpg") do
+      Plug.Conn.send_resp(conn, 500, "")
+    else
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      Agent.update(bucket, &Map.put(&1, key, body))
+      Plug.Conn.send_resp(conn, 200, "")
+    end
+  end
+
+  defp refuse_tiles(%{method: "GET"} = conn, bucket) do
+    case Agent.get(bucket, & &1[String.trim_leading(conn.request_path, "/")]) do
+      nil -> Plug.Conn.send_resp(conn, 404, "")
+      bytes -> Plug.Conn.send_resp(conn, 200, bytes)
+    end
   end
 
   test "Revert to original clears the edit and brings the copies back", ctx do
