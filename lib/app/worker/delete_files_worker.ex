@@ -1,8 +1,7 @@
 defmodule App.Worker.DeleteFilesWorker do
   @moduledoc """
-  Deletes files from the file store by key, queued by `FileStore.delete_later/1` (#1161),
-  so a store that refuses a delete gets it again later and a save never waits on it. Any
-  key left fails the job, and Oban tries them all again; a key already gone is `:ok`.
+  Deletes files by key for `FileStore.delete_later/1` (#1161). The job carries the keys
+  because the rows that named them are gone by the time it runs.
   """
 
   use Oban.Worker, queue: :default, max_attempts: 10
@@ -11,7 +10,7 @@ defmodule App.Worker.DeleteFilesWorker do
 
   require Logger
 
-  @doc "Queues the keys' delete, in the caller's transaction when there is one. `:ok`."
+  @doc false
   def enqueue(keys) when is_list(keys) do
     %{keys: keys} |> new() |> Oban.insert!()
     :ok
