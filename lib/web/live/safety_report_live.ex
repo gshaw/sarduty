@@ -58,6 +58,7 @@ defmodule Web.SafetyReportLive do
       own_report?: SafetyReport.own?(report, writer),
       steps_left: steps_left,
       lost_files: SafetyReport.lost_files(report),
+      waiting_files: SafetyReport.waiting_files(report),
       paused_files: SafetyReport.paused_files(report),
       category: SafetyReport.category(report, titles),
       severity: SafetyReport.severity(report, titles)
@@ -256,22 +257,43 @@ defmodule Web.SafetyReportLive do
           <p class="measure whitespace-pre-line">{text}</p>
         </section>
 
-        <section :if={@report.files != []} id="safety-report-photos" class="mb-8">
-          <h2 class="heading">Photos</h2>
+        <section
+          :if={@report.documents != [] or @waiting_files != []}
+          id="safety-report-photos"
+          class="mb-8"
+        >
+          <h2 class="heading">Photos and PDFs</h2>
           <ul class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-2">
-            <li :for={file <- @report.files} id={"safety-report-photo-#{file.id}"}>
-              <a href={file_path(@current_team, @report, file)} target="_blank">
-                <img
-                  :if={SafetyReportFile.photo?(file)}
-                  src={file_path(@current_team, @report, file)}
-                  alt={file.file_name}
-                />
-                <span :if={!SafetyReportFile.photo?(file)}>{file.file_name}</span>
-              </a>
-              <span :if={SafetyReportFile.photo?(file)} class="hint block">{file.file_name}</span>
+            <li
+              :for={document <- @report.documents}
+              id={"safety-report-document-#{document["d4h_document_id"]}"}
+            >
+              <%= if SafetyReport.photo_document?(document) do %>
+                <a href={document_path(@current_team, @report, document)} target="_blank">
+                  <img src={document_path(@current_team, @report, document)} alt={document["title"]} />
+                </a>
+                <span class="hint block">{document["title"]}</span>
+              <% else %>
+                <.a
+                  href={document_path(@current_team, @report, document)}
+                  target="_blank"
+                >{document["title"]}</.a>
+              <% end %>
+            </li>
+            <li :for={file <- @waiting_files} id={"safety-report-photo-#{file.id}"}>
+              <%= if SafetyReportFile.photo?(file) do %>
+                <a href={file_path(@current_team, @report, file)} target="_blank">
+                  <img src={file_path(@current_team, @report, file)} alt={file.file_name} />
+                </a>
+                <span class="hint block">{file.file_name}</span>
+              <% else %>
+                <.a href={file_path(@current_team, @report, file)} target="_blank">{file.file_name}</.a>
+              <% end %>
             </li>
           </ul>
-          <p class="hint">Kept until a team admin decides. Accepting sends them with the report.</p>
+          <p :if={@waiting_files != []} class="hint">
+            Kept until a team admin decides. Accepting sends them with the report.
+          </p>
         </section>
 
         <section :if={@field_rows != []} id="safety-report-fields" class="mb-8">
@@ -381,6 +403,9 @@ defmodule Web.SafetyReportLive do
 
   defp file_path(team, report, file),
     do: ~p"/teams/#{team}/safety-reports/#{report.id}/files/#{file.id}"
+
+  defp document_path(team, report, document),
+    do: ~p"/teams/#{team}/safety-reports/#{report.id}/documents/#{document["d4h_document_id"]}"
 
   defp who(%SafetyReport{member: %Member{} = member}), do: Member.first_name(member)
   defp who(_report), do: "The member"

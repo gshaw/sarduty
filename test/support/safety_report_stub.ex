@@ -29,15 +29,30 @@ defmodule App.SafetyReportStub do
   def category(id, title), do: %{"id" => id, "title" => title, "colour" => "#ff0000"}
   def severity(id, title), do: %{"id" => id, "title" => title, "score" => id}
 
+  def document(id, report_id, attrs \\ %{}) do
+    Map.merge(
+      %{
+        "id" => id,
+        "title" => "slope.jpg",
+        "fileExt" => "jpg",
+        "fileSize" => 2048,
+        "fileType" => "image/jpeg",
+        "targetResource" => %{"id" => report_id, "resourceType" => "HealthSafetyReport"}
+      },
+      attrs
+    )
+  end
+
   @doc """
-  Answers a request to one of the three lists, or nil for any other path. `lists` maps
-  "health-safety-reports", "-categories" and "-severities" to their rows, or to a
-  status D4H answers instead, such as 403. A list left out is empty.
+  Answers a request to one of the three lists or the reports' documents, or nil for any other path. `lists` maps
+  "health-safety-reports", "-categories" and "-severities", and "documents" for the
+  reports' documents, to their rows, or to a status D4H answers instead, such as 403. A
+  list left out is empty.
   """
   def answer(conn, lists) do
     list = List.last(conn.path_info)
 
-    if String.starts_with?(list, "health-safety-") do
+    if String.starts_with?(list, "health-safety-") or report_documents?(conn) do
       case Map.get(lists, list, []) do
         status when is_integer(status) ->
           conn
@@ -51,5 +66,11 @@ defmodule App.SafetyReportStub do
           Req.Test.json(conn, %{"results" => rows, "totalSize" => length(rows), "page" => 0})
       end
     end
+  end
+
+  defp report_documents?(conn) do
+    conn.path_info |> List.last() == "documents" and
+      Plug.Conn.fetch_query_params(conn).query_params["target_resource_type"] ==
+        "HealthSafetyReport"
   end
 end

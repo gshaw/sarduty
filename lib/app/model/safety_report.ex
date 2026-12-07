@@ -2,6 +2,7 @@ defmodule App.Model.SafetyReport do
   use App, :model
 
   alias App.Accounts.User
+  alias App.Adapter.D4H
   alias App.Field.TrimmedString
   alias App.Model.Activity
   alias App.Model.ChangeSet
@@ -46,6 +47,9 @@ defmodule App.Model.SafetyReport do
     # The file store's token for its photos and PDFs while it waits (docs/files.md).
     field :files_token, :string
     has_many :files, SafetyReportFile, preload_order: [asc: :id]
+    # Its photos and PDFs in D4H, oldest first, as `document/1` keeps them: the files stay
+    # in D4H and open through SAR Duty, as a certificate does.
+    field :documents, {:array, :map}, default: [], redact: true
     field :starts_at_local, :naive_datetime, virtual: true
     timestamps(type: :utc_datetime_usec)
   end
@@ -164,6 +168,38 @@ defmodule App.Model.SafetyReport do
     |> validate_required([:decline_reason], message: "Enter why, for the member")
     |> validate_length(:decline_reason, max: 300, message: "Keep it under 300 characters")
   end
+
+  @doc """
+  What a report keeps of one of its files in D4H: `%{"d4h_document_id", "title",
+  "file_type"}`, from a `%D4H.Document{}`, or from a file an accept sent.
+  """
+  def document(%D4H.Document{} = document),
+    do: document(document.d4h_document_id, document.title, document.file_type)
+
+  def document(%SafetyReportFile{} = file),
+    do: document(file.d4h_document_id, file.file_name, file.content_type)
+
+  defp document(id, title, file_type),
+    do: %{"d4h_document_id" => id, "title" => title(title), "file_type" => file_type}
+
+  defp title(title) when title in [nil, ""], do: "File"
+  defp title(title), do: title
+
+  @doc "One of its files in D4H, by D4H id as a string, or nil."
+  def find_document(%SafetyReport{documents: documents}, d4h_document_id),
+    do: Enum.find(documents, &(to_string(&1["d4h_document_id"]) == d4h_document_id))
+
+  @doc """
+  The files it has waiting in SAR Duty that its D4H list doesn't have yet: all of them
+  until an accept sends them, and only the ones left after a send that didn't finish.
+  """
+  def waiting_files(%SafetyReport{files: files, documents: documents}) do
+    in_d4h = MapSet.new(documents, & &1["d4h_document_id"])
+    Enum.reject(files, &(&1.d4h_document_id && MapSet.member?(in_d4h, &1.d4h_document_id)))
+  end
+
+  def photo_document?(%{"file_type" => "image/" <> _subtype}), do: true
+  def photo_document?(_document), do: false
 
   @doc "Whether D4H has it: written there, or accepted into it, even with steps left."
   def in_d4h?(%SafetyReport{d4h_safety_report_id: id}), do: not is_nil(id)

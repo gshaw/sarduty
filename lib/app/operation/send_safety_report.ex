@@ -579,9 +579,10 @@ defmodule App.Operation.SendSafetyReport do
     end)
   end
 
-  # Approved: accepted, with who accepted it and when the first time, and its files gone.
-  # Who accepted it is who started the send, whose details SAR Duty filled in, even when
-  # another team admin sends the steps left.
+  # Approved: accepted, with who accepted it and when the first time, and its files gone
+  # from SAR Duty. The page lists the ones D4H took until the next copy lists them from
+  # D4H. Who accepted it is who started the send, whose details SAR Duty filled in, even
+  # when another team admin sends the steps left.
   defp done(current, rows, accepter_id, now) do
     if Enum.any?(rows, &(&1.action == :approve_safety_report)) do
       decided =
@@ -589,12 +590,26 @@ defmodule App.Operation.SendSafetyReport do
           do: [],
           else: [status: :accepted, decided_by_user_id: accepter_id, decided_at: now]
 
-      accepted = current |> Ecto.Changeset.change(decided) |> Repo.update!()
+      accepted =
+        current
+        |> Ecto.Changeset.change([{:documents, sent_documents(current)} | decided])
+        |> Repo.update!()
+
       SaveSafetyReport.delete_all_files(accepted)
       accepted
     else
       current
     end
+  end
+
+  defp sent_documents(current) do
+    sent =
+      for file <- Repo.preload(current, :files, force: true).files,
+          file.d4h_document_id,
+          do: SafetyReport.document(file)
+
+    ids = MapSet.new(current.documents, & &1["d4h_document_id"])
+    current.documents ++ Enum.reject(sent, &MapSet.member?(ids, &1["d4h_document_id"]))
   end
 
   defp time(nil), do: nil

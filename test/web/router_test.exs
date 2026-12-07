@@ -82,6 +82,7 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/safety-reports",
     "/teams/:subdomain/safety-reports/:id",
     "/teams/:subdomain/safety-reports/:id/edit",
+    "/teams/:subdomain/safety-reports/:id/documents/:document_id",
     "/teams/:subdomain/safety-reports/:id/files/:file_id",
     "/teams/:subdomain/safety-reports/new",
     "/teams/:subdomain/take-attendance",
@@ -129,7 +130,8 @@ defmodule Web.RouterTest do
 
   defp member_route?(%{plug: Web.CertificateController, plug_opts: action}), do: action == :file
 
-  defp member_route?(%{plug: Web.SafetyReportController, plug_opts: action}), do: action == :file
+  defp member_route?(%{plug: Web.SafetyReportController, plug_opts: action}),
+    do: action in [:file, :document]
 
   defp member_route?(%{plug: plug}),
     do: plug in [Web.MeController, Web.ActivityCalendarController]

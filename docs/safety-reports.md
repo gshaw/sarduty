@@ -59,7 +59,7 @@ field values. How fresh it is: [d4h-sync.md](d4h-sync.md#safety-reports).
 - Up to 5 photos or PDFs, each prepared as a certificate's is (`Service.MemberFile`): a
   photo becomes a JPEG with its metadata gone. They're in the file store (kind `safety-report`, [files.md](files.md)), never SQLite, and only while the report
   waits: accepting sends them to D4H as documents, and accepting or declining deletes
-  SAR Duty's copy.
+  SAR Duty's copy. Once in D4H they show from there, as below.
 - The member changes or deletes their report while it waits, and deletes a declined
   one. A team admin changes or deletes any waiting one written in SAR Duty.
 
@@ -157,11 +157,18 @@ D4H's answer in its error.
   navigation. Team admins get Waiting (oldest first), Accepted, and Declined (newest
   first by when it happened), and Yours; a member gets only Yours.
 - **A report**, `/teams/:subdomain/safety-reports/:id`, on the record layout: its facts
-  beside what happened, the cause, what was done, its photos while it waits, and its
+  beside what happened, the cause, what was done, its photos and PDFs, and its
   fields, then Accept and Decline.
 - **Write or change one**, `/teams/:subdomain/safety-reports/new` and `/:id/edit`.
 - **A photo or PDF**, `/teams/:subdomain/safety-reports/:id/files/:file_id`, while the
   report waits, with the same sandbox headers as a certificate (`Web.FileResponse`).
+- **A photo or PDF in D4H**, `/teams/:subdomain/safety-reports/:id/documents/:document_id`:
+  one an accept sent, or one added in D4H. The report keeps their list
+  (`safety_reports.documents`), copied with the reports, and SAR Duty fetches the file
+  from D4H with the team's key each time, as a certificate's (`App.Operation.LoadDocument`).
+  An accept lists the files it sent at once, so they stay on the page before the next
+  copy. Only who sees the report gets its files: a member their own, team admins all,
+  though D4H shows them only to team admins.
 
 ## The steps left
 
