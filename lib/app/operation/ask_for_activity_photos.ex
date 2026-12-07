@@ -132,13 +132,13 @@ defmodule App.Operation.AskForActivityPhotos do
 
   defp ask_all(team, activity, user, message, now) do
     %{send: send} = load_plan(team, activity, now)
-    before = activity |> ActivityPhotoAsk.for_activity() |> Map.new(&{&1.member_id, &1})
-    Enum.map(send, &ask(&1, before[&1.id], activity, user, message, now))
+    Enum.map(send, &ask(&1, activity, user, message, now))
   end
 
   # The ask and its job commit together, or neither does. A member asked before keeps
-  # their one ask, with this send's date and message.
-  defp ask(member, before, activity, user, message, now) do
+  # their one ask, with this send's date and message: read in the transaction, so two
+  # sends at once update it rather than both insert it.
+  defp ask(member, activity, user, message, now) do
     new = %ActivityPhotoAsk{
       team_id: activity.team_id,
       activity_id: activity.id,
@@ -147,6 +147,8 @@ defmodule App.Operation.AskForActivityPhotos do
 
     {:ok, ask} =
       Repo.transaction(fn ->
+        before = Repo.get_by(ActivityPhotoAsk, activity_id: activity.id, member_id: member.id)
+
         ask =
           (before || new)
           |> Ecto.Changeset.change(
