@@ -236,27 +236,35 @@ defmodule App.Operation.SendSafetyReport do
   defp changed(team, current, params, choices) do
     current
     |> SaveSafetyReport.changeset(params, choices)
-    |> keep_in_d4h(current, D4H.service_name(team))
+    |> keep_in_d4h(current, team)
     |> keep_answered(current, team)
     |> Ecto.Changeset.apply_action(:update)
   end
 
-  # A null location or activity on a D4H report is untried (D4H.safety_report_json/1), so
-  # neither is taken off there: the change would go and D4H would keep the old one.
-  defp keep_in_d4h(changeset, current, service) do
-    changeset
-    |> refuse_clear(
-      current.activity_id,
-      :activity_id,
-      :activity_id,
-      "#{service} can't take the activity off a report."
-    )
-    |> refuse_clear(
-      current.coordinate,
-      :coordinate,
-      :address,
-      "#{service} can't take the place off a report."
-    )
+  # D4H refuses a null activity on a report, and Records follows it. D4H refuses a null
+  # pin too, but Records takes one (#1160), so only a Records team's report loses its pin.
+  defp keep_in_d4h(changeset, current, team) do
+    service = D4H.service_name(team)
+
+    changeset =
+      refuse_clear(
+        changeset,
+        current.activity_id,
+        :activity_id,
+        :activity_id,
+        "#{service} can't take the activity off a report."
+      )
+
+    if D4H.records?(team),
+      do: changeset,
+      else:
+        refuse_clear(
+          changeset,
+          current.coordinate,
+          :coordinate,
+          :address,
+          "#{service} can't take the place off a report."
+        )
   end
 
   # D4H won't approve it again with a field it needs empty (live test 3), and the change

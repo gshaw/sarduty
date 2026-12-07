@@ -99,6 +99,27 @@ defmodule App.Adapter.D4HTest do
         assert Exception.message(error) =~ "/health-safety-reports"
       end
     end
+
+    test "a change with no pin sends a null location to Records only (#1160)" do
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:patch, conn.host, Jason.decode!(body)})
+        Req.Test.json(conn, App.SafetyReportStub.report(5))
+      end)
+
+      attrs = %{"place" => nil, "location" => nil}
+
+      for host <- ["api.ca.d4h.org", D4H.records_host()] do
+        context = D4H.build_context(access_key: "key", api_host: host, d4h_team_id: 1)
+        assert {:ok, _report} = D4H.update_safety_report(context, 5, attrs)
+      end
+
+      assert_received {:patch, "api.ca.d4h.org", d4h}
+      refute Map.has_key?(d4h, "location")
+      assert_received {:patch, _records, %{"location" => nil, "address" => %{"street" => ""}}}
+    end
   end
 
   describe "fetch_whoami (#537)" do
