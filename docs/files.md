@@ -69,11 +69,14 @@ which is the 30-day promise. Short-lived files are tagged, not put in a folder:
 - Put the file first, then save the row. A store that refuses the file leaves the row
   as it was.
 - A file people see goes through the app, never a public bucket URL.
-- Delete a file with `FileStore.delete_later(keys)`, never `FileStore.delete/1` inline.
-  It queues `App.Worker.DeleteFilesWorker`, which Oban retries while the store refuses a
-  delete, so no file stays behind after its row is gone (#1161). Queue it in the
-  transaction that deletes the rows. Form drafts are the one exception:
-  `DeleteDraftFilesWorker` keeps the row until its files are gone.
+- Delete a file with `FileStore.delete_later(keys)`, never `FileStore.delete/1` inline,
+  in the transaction that deletes its rows. It queues `App.Worker.DeleteFilesWorker`,
+  which Oban tries 10 times with backoff while the store refuses; a job that runs out
+  reaches Honeybadger (#1161). Only for a key nothing can put again before the job runs,
+  such as one under a row's token: a logo's key is reused, so a new logo replaces the
+  old with `put`. Form drafts keep their own worker, `DeleteDraftFilesWorker`, which
+  keeps the row until its files are gone, and Adminland's Files test deletes inline,
+  since the delete is what it tests.
 - Deleting a team or an organization deletes its prefix.
 
 ## Adding a kind

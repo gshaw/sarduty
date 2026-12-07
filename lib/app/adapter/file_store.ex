@@ -113,9 +113,9 @@ defmodule App.Adapter.FileStore do
   end
 
   @doc """
-  Queues the files at `keys` to be deleted, and retried until the store takes them
+  Queues the files at `keys` to be deleted, retried while the store refuses
   (App.Worker.DeleteFilesWorker). Inside a transaction, the job commits with it. `:ok`.
-  The way every kind deletes its files (docs/files.md).
+  Only for keys nothing puts again before the job runs (docs/files.md).
   """
   def delete_later([]), do: :ok
 
