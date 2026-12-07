@@ -7,7 +7,6 @@ defmodule Web.MemberPhotoFormLiveTest do
   alias App.Adapter.D4H
   alias App.Model.ChangeSetRow
   alias App.Model.MemberPhoto
-  alias App.Model.MemberPhotoFile
   alias App.Model.PhotoAsk
   alias App.Operation.AddOwnPhoto
   alias App.Operation.AskForPhoto
@@ -327,7 +326,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert {photo.turns, photo.x, photo.y, photo.side} == {1, 0.5, 0.4, 0.5}
       # The photo as taken is kept, with its size, for a team admin to place again.
       assert {photo.width, photo.height} == {800, 600}
-      assert photo |> MemberPhotoFile.bytes() |> size() == {800, 600}
+      assert photo |> AddOwnPhoto.bytes() |> size() == {800, 600}
 
       # Nothing went to the team's records: the member's photo is as it was.
       refute_received {:records, _method, _path, _body}
@@ -345,8 +344,23 @@ defmodule Web.MemberPhotoFormLiveTest do
 
       assert [%{status: :waiting, turns: 2} = second] = Repo.all(MemberPhoto)
       assert second.id != first.id
-      assert MemberPhotoFile.bytes(first) == nil
-      assert Repo.aggregate(MemberPhotoFile, :count) == 1
+      assert AddOwnPhoto.bytes(first) == nil
+      assert is_binary(AddOwnPhoto.bytes(second))
+    end
+
+    test "a store that refuses the photo keeps nothing, and the photo stays to try again", %{
+      conn: conn,
+      team: team
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/photo")
+      pick(lv, png_fixture(800, 600))
+      App.FileStoreOff.turn_off()
+
+      lv |> form("#photo-form") |> render_submit()
+
+      assert has_element?(lv, "#flash-error", "SAR Duty could not keep the photo. Try again.")
+      assert has_element?(lv, "#photo-save", "Add photo")
+      assert Repo.all(MemberPhoto) == []
     end
 
     test "a decline of their last photo shows above the examples, with its message", %{
@@ -549,7 +563,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       refute has_element?(card, "#card-tab-count")
 
       assert %{status: :accepted} = Repo.reload!(photo)
-      assert MemberPhotoFile.bytes(photo) == nil
+      assert AddOwnPhoto.bytes(photo) == nil
       assert_received {:records, "POST", "/documents", {:multipart, _body}}
       assert Repo.reload!(cam).photo_changed_at
     end
@@ -640,7 +654,7 @@ defmodule Web.MemberPhotoFormLiveTest do
 
       assert [%MemberPhoto{status: :waiting, turns: 1} = waiting] = Repo.all(MemberPhoto)
       assert waiting.member_id == riley.id
-      assert Repo.get_by(MemberPhotoFile, member_photo_id: waiting.id)
+      assert is_binary(AddOwnPhoto.bytes(waiting))
       refute Repo.reload!(riley).has_photo
       assert Repo.reload!(ask).closed_at
 
@@ -1137,8 +1151,8 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert {photo.width, photo.height} == {800, 600}
       assert {photo.cleaned_width, photo.cleaned_height} == {600, 600}
       assert {photo.x, photo.y, photo.side} == {0.5, 0.4, 0.5}
-      assert photo |> MemberPhotoFile.bytes(:taken) |> size() == {800, 600}
-      assert photo |> MemberPhotoFile.bytes(:cleaned) |> size() == {600, 600}
+      assert photo |> AddOwnPhoto.bytes(:taken) |> size() == {800, 600}
+      assert photo |> AddOwnPhoto.bytes(:cleaned) |> size() == {600, 600}
 
       # Photos shows the square they placed, cut from the cleaned-up photo.
       placed = get(conn, ~p"/teams/#{team}/members/#{photo.member_id}/photo/waiting?shape=placed")
@@ -1165,7 +1179,7 @@ defmodule Web.MemberPhotoFormLiveTest do
 
       assert [%{status: :waiting, clean_up: false} = photo] = Repo.all(MemberPhoto)
       assert {photo.cleaned_width, photo.cleaned_height} == {600, 600}
-      assert photo |> MemberPhotoFile.bytes(:cleaned) |> size() == {600, 600}
+      assert photo |> AddOwnPhoto.bytes(:cleaned) |> size() == {600, 600}
 
       # The square is cut from the photo as taken: its whole shorter side.
       placed = get(conn, ~p"/teams/#{team}/members/#{photo.member_id}/photo/waiting?shape=placed")
@@ -1202,8 +1216,8 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert [%{status: :waiting, clean_up: false, cleaned_width: nil} = photo] =
                Repo.all(MemberPhoto)
 
-      assert MemberPhotoFile.bytes(photo, :cleaned) == nil
-      assert is_binary(MemberPhotoFile.bytes(photo, :taken))
+      assert AddOwnPhoto.bytes(photo, :cleaned) == nil
+      assert is_binary(AddOwnPhoto.bytes(photo, :taken))
     end
   end
 

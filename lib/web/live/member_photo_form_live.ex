@@ -3,7 +3,6 @@ defmodule Web.MemberPhotoFormLive do
 
   alias App.Model.Member
   alias App.Model.MemberPhoto
-  alias App.Model.MemberPhotoFile
   alias App.Model.PhotoAsk
   alias App.Model.Team
   alias App.Operation.AcceptMemberPhoto
@@ -156,7 +155,7 @@ defmodule Web.MemberPhotoFormLive do
     %{member: member, back: back, clean_up_available?: available?} = socket.assigns
 
     with %MemberPhoto{} = waiting <- MemberPhoto.waiting_for_member(member),
-         taken when is_binary(taken) <- MemberPhotoFile.bytes(waiting, :taken) do
+         taken when is_binary(taken) <- AddOwnPhoto.bytes(waiting, :taken) do
       cleaned = if available?, do: waiting_side(waiting, :cleaned)
 
       socket
@@ -171,7 +170,7 @@ defmodule Web.MemberPhotoFormLive do
   # The cleaned-up copy, for a photo that has one.
   defp waiting_side(waiting, :cleaned) do
     with true <- MemberPhoto.cleaned?(waiting),
-         bytes when is_binary(bytes) <- MemberPhotoFile.bytes(waiting, :cleaned) do
+         bytes when is_binary(bytes) <- AddOwnPhoto.bytes(waiting, :cleaned) do
       waiting_side(waiting, :cleaned, bytes)
     else
       _none -> nil
@@ -192,6 +191,8 @@ defmodule Web.MemberPhotoFormLive do
   defp no_longer_waiting,
     do:
       "This photo is no longer waiting. Another team admin decided it, or the member added another."
+
+  defp not_kept, do: "SAR Duty could not keep the photo. Try again."
 
   # Nothing cleaned up: before a photo is picked, with Clean up off, or when it did not
   # answer. `cleaned` is the cleaned-up photo, `clean_up?` the switch, and `warnings`
@@ -329,6 +330,9 @@ defmodule Web.MemberPhotoFormLive do
       |> assign(page_title: "Photo added", done?: true, photo: nil)
       |> assign_no_clean_up()
     else
+      {:error, :not_kept} ->
+        put_flash(socket, :error, not_kept())
+
       _ended ->
         socket
         |> assign(page_title: "This link no longer works", ended?: true, photo: nil)
@@ -338,8 +342,15 @@ defmodule Web.MemberPhotoFormLive do
 
   # A member's own photo waits for a team admin.
   defp save(%{assigns: %{waits?: true, back: back}} = socket, member, photo, placed) do
-    {:ok, _waiting} = AddOwnPhoto.call(member, photo, placed, kept_clean_up(socket))
-    socket |> put_flash(:info, "Photo added. A team admin checks it.") |> push_navigate(to: back)
+    case AddOwnPhoto.call(member, photo, placed, kept_clean_up(socket)) do
+      {:ok, _waiting} ->
+        socket
+        |> put_flash(:info, "Photo added. A team admin checks it.")
+        |> push_navigate(to: back)
+
+      {:error, :not_kept} ->
+        put_flash(socket, :error, not_kept())
+    end
   end
 
   # The photo the member added, as the team admin placed it now (#1029): accepted. A

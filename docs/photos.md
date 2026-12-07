@@ -109,9 +109,9 @@ photos, so their own waits for nobody.
 - **It waits.** [AddOwnPhoto](../lib/app/operation/add_own_photo.ex) makes a
   `member_photos` row, [MemberPhoto](../lib/app/model/member_photo.ex): Waiting, with
   where the member placed it (`turns`, `x`, `y`, `side`). The photo as taken, the 3200 px
-  copy from step 2, is a `member_photo_files` row, kept the way a certificate's file
-  is. Nothing reaches the team's records, and the ID card keeps its photo. A new photo
-  replaces a waiting one.
+  copy from step 2, goes in the file store under the row's `files_token`, as
+  `taken.jpg` ([files.md](files.md)). Nothing reaches the team's records, and the ID
+  card keeps its photo. A new photo replaces a waiting one, files and all.
 - **A team admin checks it on the member's ID card tab.** A banner, A new photo is
   waiting, shows it as the member placed it beside the one on the card now, with who
   added it and when. Needs attention has one row: one photo names its member and opens
@@ -135,8 +135,8 @@ photos, so their own waits for nobody.
   message as "Alex Chen: “…”", once, not beside the ask; Your membership and Change
   photo show it too. It goes when they add another, or when a team admin sets their
   photo (`MemberPhoto.declined_for_member/1`).
-- **What is kept.** The file is deleted when the photo is accepted or declined. The row
-  stays, with who decided, when, and their message. While it waits,
+- **What is kept.** The files are deleted when the photo is accepted or declined, and
+  with the team. The row stays, with who decided, when, and their message. While it waits,
   `/members/:id/photo/waiting` serves it to team admins and to its own member only:
   `?shape=placed` is the square the member placed, and without it the photo as taken.
 - **One at a time.** The member adding another, an accept, and a decline take one lock
@@ -217,7 +217,7 @@ While Clean up is available:
   the face alone, so it says nothing about skin or hair.
 - **When it does not answer**, an error or 30 seconds, a toast says "Clean up did not
   answer. Place your photo yourself." and the page goes on as with Clean up off.
-- **A waiting photo keeps both**: `member_photo_files.cleaned_bytes` beside the photo as
+- **A waiting photo keeps both**: `cleaned.jpg` in the store beside the photo as
   taken, its size on the row, and `member_photos.clean_up`, whether the switch was on,
   which says which photo `x`, `y`, and `side` are on. `?shape=cleaned` serves the
   cleaned-up photo, and `?shape=placed` cuts the square from the one the switch showed.

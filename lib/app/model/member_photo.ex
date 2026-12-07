@@ -2,10 +2,10 @@ defmodule App.Model.MemberPhoto do
   use App, :model
 
   alias App.Accounts.User
+  alias App.Adapter.FileStore
   alias App.Field.TrimmedString
   alias App.Model.Member
   alias App.Model.MemberPhoto
-  alias App.Model.MemberPhotoFile
   alias App.Model.Team
   alias App.Repo
 
@@ -13,17 +13,19 @@ defmodule App.Model.MemberPhoto do
   # it, which makes it the member's photo (SetMemberPhoto), or declines it, with a
   # message the member sees if they write one. While it waits the row keeps where the
   # member placed it: `turns`, quarter turns clockwise, and the square `x`, `y`, `side`,
-  # as Service.MemberPhoto reads them. The photo as taken is a MemberPhotoFile, `width` ×
-  # `height`, kept only while the photo waits. The row stays, with who decided and when.
+  # as Service.MemberPhoto reads them. The photo as taken, `width` × `height`, is in the
+  # file store under `files_token` (docs/files.md), already a JPEG with its metadata gone
+  # (Service.MemberPhoto.prepare/1), and only while the photo waits. The row stays, with
+  # who decided and when.
   #
-  # With Clean up (#1031) the file keeps the cleaned-up photo too, `cleaned_width` ×
+  # With Clean up (#1031) the store keeps the cleaned-up photo too, `cleaned_width` ×
   # `cleaned_height`, and `clean_up` is whether the Clean up switch was on: on, the
   # square is placed on the cleaned-up photo, and off, on the photo as taken.
   schema "member_photos" do
     belongs_to :team, Team
     belongs_to :member, Member
     belongs_to :decided_by_user, User
-    has_one :file, MemberPhotoFile
+    field :files_token, :string, redact: true
     field :status, Ecto.Enum, values: [:waiting, :accepted, :declined], default: :waiting
     field :width, :integer
     field :height, :integer
@@ -53,6 +55,11 @@ defmodule App.Model.MemberPhoto do
   """
   def shape(%MemberPhoto{} = photo, clean_up?),
     do: if(clean_up? and cleaned?(photo), do: :cleaned, else: :taken)
+
+  @doc "Where one of the photo's files is in the store, `:taken` or `:cleaned`."
+  def file_key(%MemberPhoto{team_id: team_id, files_token: token}, shape)
+      when shape in [:taken, :cleaned],
+      do: FileStore.key(:teams, team_id, :member_photo, token, "#{shape}.jpg")
 
   @doc "The `{width, height}` of one of the photo's files, `:taken` or `:cleaned`."
   def size(%MemberPhoto{width: width, height: height}, :taken), do: {width, height}

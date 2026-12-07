@@ -3,8 +3,8 @@ defmodule Web.MemberPhotoController do
 
   alias App.Model.Member
   alias App.Model.MemberPhoto
-  alias App.Model.MemberPhotoFile
   alias App.Model.Team
+  alias App.Operation.AddOwnPhoto
 
   # The photo a member added that waits (#1029), while SAR Duty keeps it: one URL for
   # everyone, as a certificate's file has. A team admin gets any member's; anyone else
@@ -39,7 +39,7 @@ defmodule Web.MemberPhotoController do
 
   defp jpeg(photo, "placed") do
     with bytes when is_binary(bytes) <-
-           MemberPhotoFile.bytes(photo, MemberPhoto.shape(photo, photo.clean_up)) do
+           AddOwnPhoto.bytes(photo, MemberPhoto.shape(photo, photo.clean_up)) do
       {turns, square} = MemberPhoto.placed(photo)
       Service.MemberPhoto.place(bytes, turns, square)
     end
@@ -47,6 +47,6 @@ defmodule Web.MemberPhotoController do
 
   defp jpeg(photo, shape) do
     shape = if shape == "cleaned", do: :cleaned, else: :taken
-    with bytes when is_binary(bytes) <- MemberPhotoFile.bytes(photo, shape), do: {:ok, bytes}
+    with bytes when is_binary(bytes) <- AddOwnPhoto.bytes(photo, shape), do: {:ok, bytes}
   end
 end

@@ -12,8 +12,8 @@ defmodule App.Operation.DeclineMemberPhoto do
   alias App.Accounts.User
   alias App.Model.Member
   alias App.Model.MemberPhoto
-  alias App.Model.MemberPhotoFile
   alias App.Model.Team
+  alias App.Operation.AddOwnPhoto
   alias App.Operation.AskForPhoto
   alias App.Repo
 
@@ -24,7 +24,13 @@ defmodule App.Operation.DeclineMemberPhoto do
   def call(%Team{} = team, %MemberPhoto{team_id: team_id} = photo, message, user, now)
       when team_id == team.id and is_struct(user, User) do
     decline = fn -> decline(team, photo, message, user, now) end
-    MemberPhoto.locked(photo.member_id, fn -> Repo.transaction(decline) end)
+
+    MemberPhoto.locked(photo.member_id, fn ->
+      with {:ok, declined} <- Repo.transaction(decline) do
+        AddOwnPhoto.delete_files(declined)
+        {:ok, declined}
+      end
+    end)
   end
 
   # Inside the transaction: an error rolls it back, and is what `call/5` returns.
@@ -35,7 +41,6 @@ defmodule App.Operation.DeclineMemberPhoto do
            current
            |> MemberPhoto.decline_changeset(message, user, now)
            |> Repo.update() do
-      MemberPhotoFile.delete!(declined)
       member = Repo.get_by!(Member, id: declined.member_id, team_id: team.id)
       AskForPhoto.ask_after_decline(member, team, user, declined.decline_message, now)
       declined

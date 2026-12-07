@@ -13,8 +13,8 @@ defmodule App.Operation.AcceptMemberPhoto do
   alias App.Accounts.User
   alias App.Model.Member
   alias App.Model.MemberPhoto
-  alias App.Model.MemberPhotoFile
   alias App.Model.Team
+  alias App.Operation.AddOwnPhoto
   alias App.Operation.SetMemberPhoto
   alias App.Repo
 
@@ -57,7 +57,7 @@ defmodule App.Operation.AcceptMemberPhoto do
     with %MemberPhoto{status: :waiting} = current <-
            Repo.get_by(MemberPhoto, id: photo.id, team_id: team.id),
          shape = MemberPhoto.shape(current, clean_up?),
-         bytes when is_binary(bytes) <- MemberPhotoFile.bytes(current, shape) do
+         bytes when is_binary(bytes) <- AddOwnPhoto.bytes(current, shape) do
       {:ok, current, shape, bytes}
     else
       _decided -> {:error, :decided}
@@ -65,9 +65,7 @@ defmodule App.Operation.AcceptMemberPhoto do
   end
 
   defp accepted(current, turns, square, clean_up?, user, now) do
-    Repo.transaction(fn ->
-      MemberPhotoFile.delete!(current)
-
+    accepted =
       current
       |> Ecto.Changeset.change(
         status: :accepted,
@@ -80,6 +78,8 @@ defmodule App.Operation.AcceptMemberPhoto do
         decided_at: now
       )
       |> Repo.update!()
-    end)
+
+    AddOwnPhoto.delete_files(accepted)
+    {:ok, accepted}
   end
 end

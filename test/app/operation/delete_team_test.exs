@@ -9,6 +9,7 @@ defmodule App.Operation.DeleteTeamTest do
   alias App.Model.Event
   alias App.Model.PublishedPDF
   alias App.Model.Team
+  alias App.Operation.AddOwnPhoto
   alias App.Operation.DeleteTeam
   alias App.RecordsStub
   alias App.Repo
@@ -119,6 +120,16 @@ defmodule App.Operation.DeleteTeamTest do
 
     assert [%{args: %{"team_id" => other_id}}] = Repo.all(Oban.Job)
     assert other_id == other.id
+  end
+
+  test "deletes the team's files in the store, and leaves another team's", %{team: team} do
+    photo = member_photo_fixture(member_fixture(team))
+    kept = member_photo_fixture(member_fixture(team_fixture()))
+
+    {:ok, _deleted} = DeleteTeam.purge(team, reason: :demo)
+
+    assert AddOwnPhoto.bytes(photo) == nil
+    assert is_binary(AddOwnPhoto.bytes(kept))
   end
 
   describe "a team on SAR Duty Records" do

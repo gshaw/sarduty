@@ -21,6 +21,7 @@ defmodule App.Operation.DeleteTeam do
 
   alias App.Accounts.User
   alias App.Adapter.D4H
+  alias App.Adapter.FileStore
   alias App.Model.Event
   alias App.Model.Team
   alias App.Repo
@@ -67,7 +68,6 @@ defmodule App.Operation.DeleteTeam do
     {"template_tags", "tag_id", "tags"},
     {"template_tags", "template_id", "templates"},
     {"certificate_files", "certificate_id", "certificates"},
-    {"member_photo_files", "member_photo_id", "member_photos"},
     {"safety_report_files", "safety_report_id", "safety_reports"},
     {"pass_registrations", "member_card_id", "member_cards"},
     {"report_versions", "report_id", "reports"},
@@ -102,7 +102,8 @@ defmodule App.Operation.DeleteTeam do
   @doc """
   Deletes the team and every row SAR Duty holds for it, cancels its waiting jobs, and
   records a `team_deleted` event (`demo_deleted` for a Try a demo team, #857, kept 90
-  days, since there are many and they hold nothing real), in one transaction; then removes its logo. A team on
+  days, since there are many and they hold nothing real), in one transaction; then removes its logo
+  and its files in the store (docs/files.md). A team on
   SAR Duty Records is deleted there first, after the snapshot, so a refusal deletes
   nothing.
 
@@ -155,6 +156,7 @@ defmodule App.Operation.DeleteTeam do
       end)
 
     remove_logo(team)
+    remove_files(team)
     Logger.info("Deleted team #{team.id} (#{team.subdomain}), #{reason}; snapshot #{snapshot}")
     {:ok, %{rows: rows, snapshot: snapshot}}
   end
@@ -305,6 +307,16 @@ defmodule App.Operation.DeleteTeam do
         |> Enum.filter(fn path -> File.stat!(path, time: :posix).mtime < cutoff end)
         |> Enum.map(&File.rm!/1)
         |> length()
+    end
+  end
+
+  defp remove_files(%Team{id: team_id}) do
+    case FileStore.delete_all(:teams, team_id) do
+      {:error, reason} when reason != :off ->
+        Logger.warning("Team #{team_id}'s files not deleted: #{inspect(reason)}")
+
+      _deleted_or_no_store ->
+        :ok
     end
   end
 
