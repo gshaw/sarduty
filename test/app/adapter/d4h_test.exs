@@ -99,6 +99,53 @@ defmodule App.Adapter.D4HTest do
         assert Exception.message(error) =~ "/health-safety-reports"
       end
     end
+
+    test "a change with no pin sends 0,0 to D4H and null to Records (#1160)" do
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:patch, conn.host, Jason.decode!(body)})
+        Req.Test.json(conn, App.SafetyReportStub.report(5))
+      end)
+
+      attrs = %{"place" => nil, "location" => nil}
+
+      for host <- ["api.ca.d4h.org", D4H.records_host()] do
+        context = D4H.build_context(access_key: "key", api_host: host, d4h_team_id: 1)
+        assert {:ok, _report} = D4H.update_safety_report(context, 5, attrs)
+      end
+
+      assert_received {:patch, "api.ca.d4h.org", %{"location" => %{"lat" => 0, "lng" => 0}}}
+      assert_received {:patch, _records, %{"location" => nil, "address" => %{"street" => ""}}}
+    end
+
+    test "a change with a bad pin leaves the pin alone (#1160)" do
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:patch, Jason.decode!(body)})
+        Req.Test.json(conn, App.SafetyReportStub.report(5))
+      end)
+
+      context = D4H.build_context(access_key: "key", api_host: "api.ca.d4h.org", d4h_team_id: 1)
+      assert {:ok, _report} = D4H.update_safety_report(context, 5, %{"location" => "nowhere"})
+
+      assert_received {:patch, body}
+      refute Map.has_key?(body, "location")
+    end
+
+    test "a 0,0 pin reads as none" do
+      read = fn coordinates ->
+        location = %{"type" => "Point", "coordinates" => coordinates}
+        report = App.SafetyReportStub.report(5, %{"location" => location})
+        D4H.SafetyReport.build(report).coordinate
+      end
+
+      assert read.([0, 0]) == nil
+      assert read.([-123.0371, 49.3652]) == {49.3652, -123.0371}
+    end
   end
 
   describe "fetch_whoami (#537)" do

@@ -27,13 +27,17 @@ defmodule App.Adapter.D4H.SafetyReport do
       cause: blank_to_nil(record["cause"]),
       measures: blank_to_nil(record["measures"]),
       address: blank_to_nil(Parse.address(record["address"])),
-      coordinate: Parse.coordinate(record["location"]),
+      coordinate: pin(Parse.coordinate(record["location"])),
       d4h_activity_id: activity_id(record["targetResource"]),
       d4h_category_id: id(record["category"]),
       d4h_severity_id: id(record["severity"]),
       custom_values: Parse.custom_values(record["customFieldValues"])
     }
   end
+
+  # D4H refuses a null pin, so SAR Duty takes one off with 0,0 (#841 live test 9).
+  defp pin({lat, lng}) when lat == 0 and lng == 0, do: nil
+  defp pin(coordinate), do: coordinate
 
   defp activity_id(%{} = target) do
     case Parse.activity(target) do

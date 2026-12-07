@@ -1332,11 +1332,29 @@ defmodule App.Adapter.D4H do
 
   @doc """
   Changes a report with the fields `attrs` names, as create_safety_report/2's. D4H
-  refuses a change to an approved report (live test 6), so unapprove it first.
+  refuses a change to an approved report (live test 6), so unapprove it first. A nil
+  `location` takes the pin off: Records takes null, and D4H refuses it but takes 0,0,
+  which D4H.SafetyReport reads as no pin (live test 9).
   """
   def update_safety_report(context, d4h_safety_report_id, attrs) do
     url = "/health-safety-reports/#{d4h_safety_report_id}"
-    write(context, :patch, url, safety_report_json(attrs), &D4H.SafetyReport.build/1)
+
+    json = safety_report_json(attrs)
+
+    json =
+      case attrs do
+        %{"location" => nil} -> Map.put(json, :location, no_pin(context))
+        _attrs -> json
+      end
+
+    write(context, :patch, url, json, &D4H.SafetyReport.build/1)
+  end
+
+  defp no_pin(context) do
+    case Req.Request.get_private(context, :write_service) do
+      :records -> nil
+      :d4h -> %{lat: 0, lng: 0}
+    end
   end
 
   @doc """
@@ -1375,9 +1393,7 @@ defmodule App.Adapter.D4H do
     "measures" => :measures
   }
 
-  # The place is the whole address, as an activity's. No pin is left out: D4H's answer to
-  # a null location on a report is untried, and the activity goes only when there is one,
-  # since D4H takes its type and id together.
+  # D4H takes the activity's type and id together, and refuses null for both (live test 9).
   defp safety_report_json(attrs) do
     json = rename(attrs, @safety_report_fields)
 

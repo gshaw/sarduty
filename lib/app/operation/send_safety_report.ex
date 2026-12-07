@@ -236,27 +236,23 @@ defmodule App.Operation.SendSafetyReport do
   defp changed(team, current, params, choices) do
     current
     |> SaveSafetyReport.changeset(params, choices)
-    |> keep_in_d4h(current, D4H.service_name(team))
+    |> keep_in_d4h(current, team)
     |> keep_answered(current, team)
     |> Ecto.Changeset.apply_action(:update)
   end
 
-  # A null location or activity on a D4H report is untried (D4H.safety_report_json/1), so
-  # neither is taken off there: the change would go and D4H would keep the old one.
-  defp keep_in_d4h(changeset, current, service) do
-    changeset
-    |> refuse_clear(
-      current.activity_id,
-      :activity_id,
-      :activity_id,
-      "#{service} can't take the activity off a report."
-    )
-    |> refuse_clear(
-      current.coordinate,
-      :coordinate,
-      :address,
-      "#{service} can't take the place off a report."
-    )
+  # D4H refuses a null activity on a report, and Records follows it (#841 live test 9).
+  defp keep_in_d4h(changeset, %SafetyReport{activity_id: nil}, _team), do: changeset
+
+  defp keep_in_d4h(changeset, _current, team) do
+    if Ecto.Changeset.get_field(changeset, :activity_id),
+      do: changeset,
+      else:
+        Ecto.Changeset.add_error(
+          changeset,
+          :activity_id,
+          "#{D4H.service_name(team)} can't take the activity off a report."
+        )
   end
 
   # D4H won't approve it again with a field it needs empty (live test 3), and the change
@@ -273,14 +269,6 @@ defmodule App.Operation.SendSafetyReport do
   end
 
   defp keep_answered(changeset, _report, _team), do: changeset
-
-  defp refuse_clear(changeset, nil, _field, _error_field, _text), do: changeset
-
-  defp refuse_clear(changeset, _old, field, error_field, text) do
-    if Ecto.Changeset.get_field(changeset, field),
-      do: changeset,
-      else: Ecto.Changeset.add_error(changeset, error_field, text)
-  end
 
   defp send_change(team, current, changed, user, now) do
     case change_rows(current, changed) do

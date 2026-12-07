@@ -4,6 +4,7 @@ defmodule Web.SafetyReportFormLiveTest do
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
+  alias App.Adapter.D4H
   alias App.Adapter.FileStore
   alias App.Model.SafetyReport
   alias App.Model.SafetyReportFile
@@ -557,59 +558,72 @@ defmodule Web.SafetyReportFormLiveTest do
            }
   end
 
-  # A null location or activity on a D4H report is untried, so neither is taken off there.
-  test "a change to a report in D4H can't take its activity or pin away", _ctx do
-    %{user: user, team: team} = user_with_team_fixture()
+  for {service, host} <- [{"D4H", "api.ca.d4h.org"}, {"SAR Duty Records", D4H.records_host()}] do
+    test "a change on #{service} takes the pin away, never the activity", _ctx do
+      %{user: user, team: team} = user_with_team_fixture()
 
-    team =
-      team
-      |> Ecto.Changeset.change(safety_reports_enabled: true, d4h_access_key: "team-key")
-      |> Repo.update!()
+      team =
+        team
+        |> Ecto.Changeset.change(
+          safety_reports_enabled: true,
+          d4h_access_key: "team-key",
+          d4h_api_host: unquote(host)
+        )
+        |> Repo.update!()
 
-    category = safety_report_category_fixture(team, %{title: "Near Miss"})
-    severity = safety_report_severity_fixture(team, %{title: "Nil"})
-    activity = activity_fixture(team, %{title: "Missing hiker"})
+      category = safety_report_category_fixture(team, %{title: "Near Miss"})
+      severity = safety_report_severity_fixture(team, %{title: "Nil"})
+      activity = activity_fixture(team, %{title: "Missing hiker"})
 
-    report =
-      safety_report_fixture(team, %{
-        d4h_safety_report_id: 700,
-        d4h_category_id: category.d4h_category_id,
-        d4h_severity_id: severity.d4h_severity_id,
-        activity_id: activity.id,
-        address: "Ridge trail",
-        coordinate: "49.36520,-123.03710"
-      })
-
-    test = self()
-
-    Req.Test.stub(App.Adapter.D4H, fn conn ->
-      send(test, :d4h)
-      Req.Test.json(conn, %{})
-    end)
-
-    conn = log_in_user(build_conn(), user)
-    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}/edit")
-
-    html =
-      lv
-      |> form("#safety-report-form")
-      |> render_submit(%{
-        report: %{
-          activity_id: "",
-          starts_at_local: "2026-10-30T16:20",
-          address: "",
-          coordinate: "",
+      report =
+        safety_report_fixture(team, %{
+          d4h_safety_report_id: 700,
           d4h_category_id: category.d4h_category_id,
           d4h_severity_id: severity.d4h_severity_id,
-          description: "Slipped on wet rock on the descent."
-        }
-      })
+          starts_at: ~U[2026-10-30 23:20:00Z],
+          description: "Slipped on wet rock on the descent.",
+          activity_id: activity.id,
+          address: "Ridge trail",
+          coordinate: "49.36520,-123.03710"
+        })
 
-    assert html =~ "D4H can&#39;t take the activity off a report."
-    assert html =~ "D4H can&#39;t take the place off a report."
-    refute_received :d4h
-    assert %{activity_id: activity_id, coordinate: "49.36520,-123.03710"} = Repo.reload!(report)
-    assert activity_id == activity.id
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        send(test, {:d4h, conn.method})
+        Req.Test.json(conn, %{"id" => 700})
+      end)
+
+      conn = log_in_user(build_conn(), user)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}/edit")
+
+      submit = fn activity_id ->
+        lv
+        |> form("#safety-report-form")
+        |> render_submit(%{
+          report: %{
+            activity_id: activity_id,
+            starts_at_local: "2026-10-30T16:20",
+            address: "Ridge trail",
+            coordinate: "",
+            d4h_category_id: category.d4h_category_id,
+            d4h_severity_id: severity.d4h_severity_id,
+            description: "Slipped on wet rock on the descent."
+          }
+        })
+      end
+
+      assert submit.("") =~ "#{unquote(service)} can&#39;t take the activity off a report."
+      refute_received {:d4h, _method}
+
+      submit.(activity.id)
+      assert_received {:d4h, "PATCH"}
+
+      assert %{coordinate: nil, address: "Ridge trail", activity_id: activity_id} =
+               Repo.reload!(report)
+
+      assert activity_id == activity.id
+    end
   end
 
   test "a team admin writes one with member logins off, as their own member (#841 pick 11)",
