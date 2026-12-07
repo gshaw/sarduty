@@ -53,6 +53,27 @@ defmodule App.Operation.EditActivityPhotoTest do
     assert width < height and height <= 60
   end
 
+  test "when the tile does not save, the photo stays as it was", ctx do
+    before = files(ctx.photo)
+    # A folder with a file in it where the tile goes: the store cannot write over it.
+    tile =
+      Path.join(
+        Application.fetch_env!(:sarduty, FileStore)[:dir],
+        ActivityPhoto.key(ctx.photo, :tile)
+      )
+
+    File.rm!(tile)
+    tile |> Path.join("in-the-way") |> File.mkdir_p!()
+
+    settings = %{turns: 1, angle: 0, clean_up: false}
+
+    assert EditActivityPhoto.call(ctx.team, ctx.photo, settings, ctx.user, @now) ==
+             {:error, :files}
+
+    assert ctx.photo |> ActivityPhoto.key(:show) |> file() == before.show
+    assert Repo.reload!(ctx.photo).turns == 0
+  end
+
   test "Revert to original clears the edit and brings the copies back", ctx do
     before = files(ctx.photo)
 

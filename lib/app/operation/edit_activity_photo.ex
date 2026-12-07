@@ -98,14 +98,29 @@ defmodule App.Operation.EditActivityPhoto do
     end
   end
 
+  # A tile that does not save puts the show copy back, so a failed Save changes nothing.
   defp put(photo, files) do
-    with :ok <- photo |> ActivityPhoto.key(:show) |> FileStore.put(files.show, "image/jpeg"),
-         :ok <- photo |> ActivityPhoto.key(:tile) |> FileStore.put(files.tile, "image/jpeg") do
+    show = ActivityPhoto.key(photo, :show)
+
+    with {:ok, before} <- FileStore.get(show),
+         :ok <- FileStore.put(show, files.show, "image/jpeg"),
+         :ok <- put_tile(photo, files.tile, show, before) do
       :ok
     else
       error ->
         Logger.error("An activity photo's copies did not save: #{inspect(error)}")
         {:error, :files}
+    end
+  end
+
+  defp put_tile(photo, tile, show, before) do
+    case photo |> ActivityPhoto.key(:tile) |> FileStore.put(tile, "image/jpeg") do
+      :ok ->
+        :ok
+
+      error ->
+        _put_back = FileStore.put(show, before, "image/jpeg")
+        error
     end
   end
 
