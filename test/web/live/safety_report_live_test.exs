@@ -7,6 +7,7 @@ defmodule Web.SafetyReportLiveTest do
   alias App.Adapter.FileStore
   alias App.Model.SafetyReport
   alias App.Model.SafetyReportFile
+  alias App.Operation.SendSafetyReport
   alias App.Repo
 
   setup %{conn: conn} do
@@ -217,8 +218,10 @@ defmodule Web.SafetyReportLiveTest do
     assert has_element?(lv, "#safety-report-change")
   end
 
-  test "an approval D4H refuses waits, and Send again sends only that", %{conn: conn, team: team} do
+  test "an approval D4H refuses waits, and Send again sends only that",
+       %{conn: conn, team: team, user: user} do
     team = keyed(team)
+    witnesses = custom_field_fixture(team, %{title: "Witnesses", target: "safety_report"})
     report = waiting_fixture(team, member_fixture(team))
     {:ok, refuse} = Agent.start_link(fn -> true end)
     stub_d4h(refuse)
@@ -234,12 +237,42 @@ defmodule Web.SafetyReportLiveTest do
     refute has_element?(lv, "#safety-report-decline")
     assert [%{d4h_document_id: 901}] = Repo.all(SafetyReportFile)
 
+    # Saving answers now would discard the steps left.
+    pending = Repo.reload!(report)
+    answers = %{Integer.to_string(witnesses.d4h_custom_field_id) => "Sam Ortiz"}
+
+    assert SendSafetyReport.save_answers(team, pending, answers, user, DateTime.utc_now()) ==
+             {:error, :decided}
+
+    assert %{change_set_id: change_set_id, custom_values: values} = Repo.reload!(report)
+    assert change_set_id == pending.change_set_id and change_set_id != nil
+    refute Map.has_key?(values || %{}, Integer.to_string(witnesses.d4h_custom_field_id))
+
     Agent.update(refuse, fn _refuse -> false end)
     lv |> form("#safety-report-send-again") |> render_submit()
 
     refute_received {:d4h, "POST", "/documents"}
-    assert %{status: :accepted} = Repo.reload!(report)
+    assert %{status: :accepted, decided_by_user_id: decided_by} = Repo.reload!(report)
+    assert decided_by == user.id
     refute has_element?(lv, "#safety-report-steps-left")
+  end
+
+  test "another team admin's Send again leaves who accepted it as the first",
+       %{conn: conn, team: team, user: user} do
+    team = keyed(team)
+    report = waiting_fixture(team, member_fixture(team))
+    {:ok, refuse} = Agent.start_link(fn -> true end)
+    stub_d4h(refuse)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
+    lv |> form("#accept-form") |> render_submit()
+    Agent.update(refuse, fn _refuse -> false end)
+
+    other = App.AccountsFixtures.user_fixture()
+    {:ok, _report} = SendSafetyReport.send_again(team, report, other, DateTime.utc_now())
+
+    assert %{status: :accepted, decided_by_user_id: decided_by} = Repo.reload!(report)
+    assert decided_by == user.id
   end
 
   test "a file the store lost pauses the accept until the admin goes on without it",
@@ -333,6 +366,162 @@ defmodule Web.SafetyReportLiveTest do
     refute has_element?(lv, "#safety-report-decline")
     refute has_element?(lv, "#safety-report-delete")
     assert has_element?(lv, "#safety-report-change")
+  end
+
+  test "a team admin answers their fields, SAR Duty fills in who, and Accept waits for D4H's",
+       %{conn: conn, team: team, user: user} do
+    team = keyed(team)
+
+    App.Model.Member
+    |> Repo.get_by!(team_id: team.id, email: user.email)
+    |> Ecto.Changeset.change(name: "Alex Chen", phone: "604-555-0112")
+    |> Repo.update!()
+
+    cameron =
+      member_fixture(team, %{
+        name: "Cameron Ruiz",
+        phone: "604-555-0101",
+        email: "cameron@example.com"
+      })
+
+    report_field = fn attrs ->
+      custom_field_fixture(team, Map.put(attrs, :target, "safety_report"))
+    end
+
+    position = report_field.(%{title: "Position", filled_by: :reporter})
+
+    form7 =
+      report_field.(%{
+        title: "Was a WorkSafe BC form 7 completed?",
+        field_type: "single_choice",
+        required: true,
+        options: [
+          %{"id" => 1, "label" => "YES", "ordering" => 0, "archived" => false},
+          %{"id" => 2, "label" => "NO", "ordering" => 1, "archived" => false}
+        ]
+      })
+
+    compiled =
+      report_field.(%{title: "Report compiled by", required: true, filled_by: :reporter_name})
+
+    approved = report_field.(%{title: "Report approved by", filled_by: :accepter_name})
+    hint = report_field.(%{title: "Type of incident", filled_by: :nobody})
+    id = &Integer.to_string(&1.d4h_custom_field_id)
+
+    report =
+      waiting_fixture(team, cameron, %{custom_values: %{id.(position) => "Team Leader"}})
+
+    test = self()
+
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      path = String.replace(conn.request_path, ~r{^/v3/team/\d+}, "")
+      send(test, {:d4h, conn.method, path, body})
+
+      case path do
+        "/documents" -> Req.Test.json(conn, %{"id" => 901, "targetResource" => %{"id" => 700}})
+        _report -> Req.Test.json(conn, %{"id" => 700, "approvedAt" => nil})
+      end
+    end)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
+
+    assert has_element?(lv, "#safety-report-field-values-#{id.(position)}", "Team Leader")
+    refute has_element?(lv, "#safety-report-field-values-#{id.(form7)}")
+    refute has_element?(lv, "#safety-report-field-values-#{id.(hint)}")
+    assert has_element?(lv, "#safety-report-questions #custom-field-#{id.(form7)}")
+    assert has_element?(lv, "#safety-report-questions .field-missing", "Missing")
+    assert has_element?(lv, "#safety-report-missing", "1 of 2 needed to accept is empty.")
+    assert has_element?(lv, "#safety-report-filled-#{id.(compiled)}", "Cameron Ruiz")
+    assert has_element?(lv, "#safety-report-filled-#{id.(approved)}", "Alex Chen")
+    assert has_element?(lv, "#safety-report-accept-button[disabled]")
+
+    assert render_submit(lv, "accept", %{}) =~
+             "Answer the fields needed to accept first: Was a WorkSafe BC form 7 completed?"
+
+    lv
+    |> form("#accept-form", fields: %{id.(form7) => "2"})
+    |> render_submit(%{"do" => "save"})
+
+    refute_received {:d4h, _method, _path, _body}
+    assert Repo.reload!(report).custom_values[id.(form7)] == [2]
+    assert has_element?(lv, "#flash-info", "Saved your answers.")
+    refute has_element?(lv, "#safety-report-missing")
+    assert has_element?(lv, "#safety-report-questions", "Needed to accept")
+    refute has_element?(lv, "#safety-report-accept-button[disabled]")
+
+    lv |> form("#accept-form") |> render_submit()
+
+    assert_received {:d4h, "POST", "/health-safety-reports", create}
+
+    assert create
+           |> Jason.decode!()
+           |> Map.fetch!("customFieldValues")
+           |> Enum.sort_by(& &1["id"]) ==
+             Enum.sort_by(
+               [
+                 %{"id" => position.d4h_custom_field_id, "value" => "Team Leader"},
+                 %{"id" => form7.d4h_custom_field_id, "value" => [2]},
+                 %{"id" => compiled.d4h_custom_field_id, "value" => "Cameron Ruiz"},
+                 %{"id" => approved.d4h_custom_field_id, "value" => "Alex Chen"}
+               ],
+               & &1["id"]
+             )
+
+    assert %{status: :accepted, custom_values: values} = Repo.reload!(report)
+    assert values[id.(approved)] == "Alex Chen"
+  end
+
+  test "one written in D4H names its reporter, and Accept sends the answers before approving",
+       %{conn: conn, team: team} do
+    team = keyed(team)
+
+    compiled =
+      custom_field_fixture(team, %{
+        target: "safety_report",
+        title: "Report compiled by",
+        required: true,
+        filled_by: :reporter_name
+      })
+
+    action =
+      custom_field_fixture(team, %{target: "safety_report", title: "Action", required: true})
+
+    id = &Integer.to_string(&1.d4h_custom_field_id)
+
+    report =
+      safety_report_fixture(team, %{
+        status: :waiting,
+        d4h_safety_report_id: 700,
+        custom_values: %{id.(compiled) => "Jordan Lee"}
+      })
+
+    test = self()
+
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      path = String.replace(conn.request_path, ~r{^/v3/team/\d+}, "")
+      send(test, {:d4h, conn.method, path, body})
+      Req.Test.json(conn, %{"id" => 700, "approvedAt" => "1970-01-01T00:00:00Z"})
+    end)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports/#{report.id}")
+    assert has_element?(lv, "#safety-report-reporter", "Jordan Lee")
+    assert has_element?(lv, "#custom-field-#{id.(compiled)}[value='Jordan Lee']")
+
+    lv |> form("#accept-form", fields: %{id.(action) => "Rope retired"}) |> render_submit()
+
+    assert_received {:d4h, "PATCH", "/health-safety-reports/700", patch}
+
+    assert Jason.decode!(patch) == %{
+             "customFieldValues" => [
+               %{"id" => action.d4h_custom_field_id, "value" => "Rope retired"}
+             ]
+           }
+
+    assert_received {:d4h, "POST", "/health-safety-reports/700/approval", _approve}
+    assert %{status: :accepted, custom_values: values} = Repo.reload!(report)
+    assert values[id.(action)] == "Rope retired"
   end
 
   test "a team admin's own report takes a box to accept (#697)",

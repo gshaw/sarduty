@@ -90,7 +90,8 @@ is left out, and so is its divider.
   one topic each (2026-10-27, #514): General, Admins, Notifications (who gets the
   team's emails, and the team contacts, #847), and Features; Members (the Retiring
   group and the attendance check); Tax credit letters (address and signer) and Hours
-  tags; Places and Chore categories; then Agents (#761).
+  tags; Places, Chore categories, and Safety reports (who answers each report field,
+  #841); then Agents (#761).
   Features comes before the tabs it decides on (2026-10-28). General is the team's
   overview, like a record page (#1076): its names, address, place, and organization,
   with its records and Actions beside them. Change team, Change logo (#1075), and
@@ -104,7 +105,8 @@ is left out, and so is its divider.
   flipped. ID cards show as on or off; SAR Duty turns them on when a team asks. Every
   member gets a card sits under ID cards, a team admin's switch (#893). Agents
   isn't offered: it shows only once a SAR Duty admin turns it on. A feature's own
-  settings are a tab that shows only while it is on: Chore categories, Agents. A new feature a
+  settings are a tab that shows only while it is on: Chore categories, Safety reports,
+  Agents. A new feature a
   team can go without gets a switch here, off on a new team.
 - **Tax credit letters sits with the people pages**, after Endorsements (2026-10-22): a
   letter is about members, and a section of one link made the menu look like a table.

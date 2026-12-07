@@ -5,10 +5,12 @@ defmodule Web.SafetyReportFormLive do
        view_events: ["validate", "cancel-upload", "remove-file"],
        member_events: ["save"]}
 
+  import Web.Components.CustomFields, only: [custom_field_inputs: 1]
   import Web.Components.FileDrop
 
   alias App.Model.Activity
   alias App.Model.SafetyReport
+  alias App.Model.SafetyReportField
   alias App.Model.SafetyReportFile
   alias App.Model.Team
   alias App.Operation.SaveSafetyReport
@@ -28,7 +30,7 @@ defmodule Web.SafetyReportFormLive do
     report = params["id"] && find!(team, writer, team_admin?, params["id"])
     if !report and !writer, do: raise(Web.Status.NotFound)
 
-    choices = SaveSafetyReport.choices(team, report)
+    choices = choices(socket.assigns, report)
 
     socket
     |> assign(writer: writer)
@@ -42,6 +44,9 @@ defmodule Web.SafetyReportFormLive do
     |> then(&{:ok, &1})
   end
 
+  defp choices(%{current_team: team, team_admin?: team_admin?}, report),
+    do: SaveSafetyReport.choices(team, report, team_admin?: team_admin? and report != nil)
+
   defp writer(%{current_team: team, current_member: member, team_admin?: admin?} = assigns),
     do: SaveSafetyReport.writer(team, member, admin?, assigns.current_user)
 
@@ -50,6 +55,10 @@ defmodule Web.SafetyReportFormLive do
       report: report,
       choices: choices,
       removed: MapSet.new(),
+      filled:
+        socket.assigns.current_team.id
+        |> SafetyReportField.get_all()
+        |> SafetyReportField.filled_fields(),
       page_title: if(report, do: "Change report", else: "Write a safety report"),
       photos?: !report or !SafetyReport.in_d4h?(report)
     )
@@ -92,8 +101,16 @@ defmodule Web.SafetyReportFormLive do
       "d4h_severity_id" => report.d4h_severity_id && to_string(report.d4h_severity_id),
       "description" => report.description,
       "cause" => report.cause,
-      "measures" => report.measures
+      "measures" => report.measures,
+      "fields" => form_values(report.custom_values || %{})
     }
+  end
+
+  defp form_values(values) do
+    Map.new(values, fn
+      {id, list} when is_list(list) -> {id, Enum.map(list, &to_string/1)}
+      {id, value} -> {id, value}
+    end)
   end
 
   defp local(nil, _timezone), do: nil
@@ -110,7 +127,11 @@ defmodule Web.SafetyReportFormLive do
       |> SafetyReport.changeset(params, socket.assigns.choices)
       |> Map.put(:action, action)
 
-    assign(socket, params: params, form: to_form(changeset, as: "report"))
+    assign(socket,
+      params: params,
+      answers: params["fields"] || %{},
+      form: to_form(changeset, as: "report")
+    )
   end
 
   defp parent(%{report: nil, current_team: team}),
@@ -192,6 +213,18 @@ defmodule Web.SafetyReportFormLive do
         First aid, a change of plan, an item taken out of use.
       </.input>
 
+      <section :if={@choices.fields != []} id="safety-report-questions" class="mt-8">
+        <div :if={@form[:custom_values].errors != []} id={@form[:custom_values].id}>
+          <.error :for={error <- @form[:custom_values].errors}>{translate_error(error)}</.error>
+        </div>
+        <.custom_field_inputs
+          fields={@choices.fields}
+          values={@answers}
+          needed="Needed to accept"
+          timezone={@current_team.timezone}
+        />
+      </section>
+
       <%!-- The field's id, so the error summary's link lands on the files. --%>
       <.file_drop
         :if={@photos?}
@@ -214,6 +247,10 @@ defmodule Web.SafetyReportFormLive do
         </:current>
       </.file_drop>
 
+      <p :if={!@report and yours(@filled) != []} id="safety-report-filled" class="hint measure">
+        SAR Duty adds your {Format.and_list(yours(@filled))} from your member details.
+      </p>
+
       <.form_actions>
         <.button
           id="safety-report-save"
@@ -229,9 +266,19 @@ defmodule Web.SafetyReportFormLive do
     """
   end
 
+  defp yours(filled) do
+    words = %{reporter_name: "name", reporter_phone: "mobile phone", reporter_email: "email"}
+
+    for key <- [:reporter_name, :reporter_phone, :reporter_email],
+        Enum.any?(filled, &(&1.filled_by == key)),
+        do: words[key]
+  end
+
   defp kept(report, removed), do: Enum.reject(report.files, &MapSet.member?(removed, &1.id))
 
   def handle_event("validate", %{"report" => params} = event, socket) do
+    params = with_answers(params, event)
+
     if event["_target"] == ["report", "address"],
       do: PlaceBox.typed("safety-report-place", params["address"])
 
@@ -250,7 +297,9 @@ defmodule Web.SafetyReportFormLive do
     end
   end
 
-  def handle_event("save", %{"report" => params}, socket) do
+  def handle_event("save", %{"report" => params} = event, socket) do
+    params = with_answers(params, event)
+
     socket = assign_form(socket, params, :insert)
     changeset = socket.assigns.form.source
 
@@ -258,6 +307,8 @@ defmodule Web.SafetyReportFormLive do
       do: save(socket, params),
       else: {:noreply, socket}
   end
+
+  defp with_answers(params, event), do: Map.put(params, "fields", event["fields"] || %{})
 
   def handle_info({PlaceBox, values}, socket) do
     params =

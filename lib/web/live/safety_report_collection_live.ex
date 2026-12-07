@@ -6,6 +6,7 @@ defmodule Web.SafetyReportCollectionLive do
   alias App.Accounts.User
   alias App.Model.Member
   alias App.Model.SafetyReport
+  alias App.Model.SafetyReportField
   alias App.Model.Standing
   alias App.Model.Team
   alias App.Operation.SaveSafetyReport
@@ -57,6 +58,7 @@ defmodule Web.SafetyReportCollectionLive do
       deciders: deciders(team, reports),
       counts: SafetyReport.count_by_status(team, member),
       titles: SafetyReport.titles(team),
+      fields: SafetyReportField.get_all(team.id),
       standings:
         if(view == :yours, do: %{}, else: Standing.by_member(team, members, DateTime.utc_now()))
     )
@@ -141,7 +143,12 @@ defmodule Web.SafetyReportCollectionLive do
           id={"safety-report-#{report.id}-member"}
           you={SafetyReport.own?(report, @writer)}
         />
-        <span :if={!report.member} class="hint">Written in {@service}</span>
+        <div :if={!report.member} id={"safety-report-#{report.id}-reporter"}>
+          <span :if={name = SafetyReportField.reporter_name(report, @fields)} class="block">
+            {name}
+          </span>
+          <span class="hint">Written in {@service}</span>
+        </div>
       </:col>
       <:col :let={report} label="When" class="w-1/6">
         <.when_cell report={report} timezone={@current_team.timezone} />

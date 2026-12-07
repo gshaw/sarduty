@@ -4,6 +4,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
 ## Nov 30–Dec 6
 
+- ⭐ Safety reports: members write them in SAR Duty, with photos, and a team admin
+  answers the team's questions and accepts each one into D4H. SAR Duty fills in who
+  wrote it and who approved it. Turn it on in Team settings › Features.
 - Reports can pick their dates: one Period menu with Pick dates, the last 30 and 90
   days, the last 12 months, and every year. The line over the rows says which dates it
   ran over.

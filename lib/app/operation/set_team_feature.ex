@@ -11,12 +11,14 @@ defmodule App.Operation.SetTeamFeature do
   - `:whiteboard` (#515). Once it's on, the page calls read_whiteboard/1, so its notes
     show at once and the page can say when D4H has the module off.
   - `:safety_reports` (#841), the same way with read_safety_reports/1. Never on a SAR
-    Duty Records team, which has no reports.
+    Duty Records team, which has no reports. Turning it on presets the report fields
+    already copied, before settings can save over them.
   """
 
   alias App.Accounts.User
   alias App.Adapter.D4H
   alias App.Model.Event
+  alias App.Model.SafetyReportField
   alias App.Model.Team
   alias App.Operation.RefreshD4HData.UpsertSafetyReports
   alias App.Operation.RefreshD4HData.UpsertWhiteboardNotes
@@ -43,6 +45,7 @@ defmodule App.Operation.SetTeamFeature do
         team = team |> Ecto.Changeset.change([{@fields[feature], enabled}]) |> Repo.update!()
         {kind, data} = event(feature, enabled)
         Event.record!(kind, team_id: team.id, user_id: user.id, data: data)
+        if feature == :safety_reports and enabled, do: SafetyReportField.preset(team.id)
         team
       end)
 

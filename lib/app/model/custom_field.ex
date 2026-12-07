@@ -47,6 +47,21 @@ defmodule App.Model.CustomField do
     # change.
     field :searchable, :boolean, default: false
     field :frozen, :boolean, default: false
+    # Who answers a safety report field (#841), SAR Duty's own: nil is a team admin. See
+    # App.Model.SafetyReportField.
+    field :filled_by, Ecto.Enum,
+      values: [
+        :reporter,
+        :team_admin,
+        :reporter_name,
+        :reporter_phone,
+        :reporter_email,
+        :accepter_name,
+        :accepter_phone,
+        :accepter_email,
+        :nobody
+      ]
+
     timestamps(type: :utc_datetime_usec)
   end
 

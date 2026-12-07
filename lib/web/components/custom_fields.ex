@@ -82,9 +82,10 @@ defmodule Web.Components.CustomFields do
   attr :fields, :list, required: true
   attr :values, :map, required: true, doc: "the record's custom_values, by D4H field id"
 
-  attr :publish?, :boolean,
-    default: false,
-    doc: "an activity's fields: a required one is tagged Needed to publish"
+  attr :needed, :string,
+    default: nil,
+    doc:
+      ~s(the tag on a required field, such as "Needed to publish" on an activity's, or nil for none)
 
   attr :flag_missing?, :boolean,
     default: false,
@@ -103,10 +104,11 @@ defmodule Web.Components.CustomFields do
 
   @doc """
   A record's fields as inputs on its Change fields page (#705), each as its type's input,
-  named `fields[<D4H field id>]`, each bundle's under its title. On an activity a
-  required one is tagged Needed to publish, and on a draft incident one left empty is
+  named `fields[<D4H field id>]`, each bundle's under its title. A required one is
+  tagged `needed`, Needed to publish on an activity and Needed to accept on a safety
+  report, and with `flag_missing?`, such as on a draft incident, one left empty is
   tagged Missing, with an amber bar. Never an error: D4H saves them blank and checks them
-  only when it publishes.
+  only when it publishes or approves.
   """
   def custom_field_inputs(assigns) do
     assigns = assign(assigns, :groups, CustomField.grouped(assigns.fields))
@@ -132,7 +134,8 @@ defmodule Web.Components.CustomFields do
           :if={field.id not in @read_only}
           field={field}
           value={form_value(@values[Integer.to_string(field.d4h_custom_field_id)])}
-          mark={mark(field, @values, @publish?, @flag_missing?)}
+          mark={mark(field, @values, @needed, @flag_missing?)}
+          needed={@needed}
         />
       <% end %>
     <% end %>
@@ -159,9 +162,9 @@ defmodule Web.Components.CustomFields do
     """
   end
 
-  defp mark(field, values, publish?, flag_missing?) do
+  defp mark(field, values, needed, flag_missing?) do
     cond do
-      not (publish? and field.required) -> nil
+      not (needed != nil and field.required) -> nil
       flag_missing? and empty?(values[Integer.to_string(field.d4h_custom_field_id)]) -> :missing
       true -> :needed
     end
@@ -200,6 +203,7 @@ defmodule Web.Components.CustomFields do
   attr :field, CustomField, required: true
   attr :value, :any, default: nil
   attr :mark, :atom, values: [nil, :needed, :missing], required: true
+  attr :needed, :string, default: nil
 
   defp custom_input(%{field: %{field_type: "multiple_choice"}} = assigns) do
     assigns =
@@ -207,7 +211,7 @@ defmodule Web.Components.CustomFields do
 
     ~H"""
     <fieldset id={@id} class={["mb-6", @mark == :missing && "field-missing"]}>
-      <legend>{@field.title}<.mark mark={@mark} /></legend>
+      <legend>{@field.title}<.mark mark={@mark} needed={@needed} /></legend>
       <.hint :if={@field.hint not in [nil, ""]}>{@field.hint}</.hint>
       <input type="hidden" name={@name} value="" />
       <label :for={{label, value} <- options(@field, @value)} class="choice">
@@ -245,7 +249,7 @@ defmodule Web.Components.CustomFields do
       options={@options}
       value={@selected}
     >
-      <:label_end><.mark mark={@mark} /></:label_end>
+      <:label_end><.mark mark={@mark} needed={@needed} /></:label_end>
       {@field.hint}
     </.input>
     """
@@ -271,7 +275,7 @@ defmodule Web.Components.CustomFields do
       rows={@type == "textarea" && "3"}
       step={@type == "number" && "any"}
     >
-      <:label_end><.mark mark={@mark} /></:label_end>
+      <:label_end><.mark mark={@mark} needed={@needed} /></:label_end>
       {@field.hint}
     </.input>
     """
@@ -290,6 +294,7 @@ defmodule Web.Components.CustomFields do
   defp shown_value(_type, value), do: value
 
   attr :mark, :atom, required: true
+  attr :needed, :string, default: nil
 
   defp mark(%{mark: nil} = assigns), do: ~H""
 
@@ -297,7 +302,7 @@ defmodule Web.Components.CustomFields do
     ~H"""
     <span class="ml-2">
       <.badge :if={@mark == :missing} kind={:warning}>Missing</.badge>
-      <.badge :if={@mark == :needed}>Needed to publish</.badge>
+      <.badge :if={@mark == :needed}>{@needed}</.badge>
     </span>
     """
   end

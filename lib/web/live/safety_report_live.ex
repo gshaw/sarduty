@@ -1,12 +1,14 @@
 defmodule Web.SafetyReportLive do
-  use Web, {:live_view_app_layout, access: :team, view_events: ["own"], member_events: ["delete"]}
+  use Web,
+      {:live_view_app_layout, access: :team, view_events: ["answer"], member_events: ["delete"]}
 
-  import Web.Components.CustomFields, only: [custom_fields_table: 1]
+  import Web.Components.CustomFields, only: [custom_fields_table: 1, custom_field_inputs: 1]
   import Web.Components.OpenInMaps
 
   alias App.Model.CustomField
   alias App.Model.Member
   alias App.Model.SafetyReport
+  alias App.Model.SafetyReportField
   alias App.Model.SafetyReportFile
   alias App.Model.Team
   alias App.Operation.SaveSafetyReport
@@ -44,25 +46,68 @@ defmodule Web.SafetyReportLive do
       end
 
     titles = SafetyReport.titles(team)
-    fields = CustomField.get_all(team.id, "safety_report")
     title = SafetyReport.title(report, titles, team.timezone)
+    steps_left = SafetyReport.steps_left(report)
 
-    assign(socket,
+    socket
+    |> assign(
       page_title: title,
       title: title,
       report: report,
       writer: writer,
       own_report?: SafetyReport.own?(report, writer),
-      steps_left: SafetyReport.steps_left(report),
+      steps_left: steps_left,
       lost_files: SafetyReport.lost_files(report),
       paused_files: SafetyReport.paused_files(report),
       category: SafetyReport.category(report, titles),
-      severity: SafetyReport.severity(report, titles),
+      severity: SafetyReport.severity(report, titles)
+    )
+    |> assign_fields()
+    |> assign_answers(form_values(report.custom_values || %{}))
+  end
+
+  defp assign_fields(socket) do
+    %{current_team: team, report: report, team_admin?: team_admin?} = socket.assigns
+    answering? = team_admin? and report.status == :waiting and socket.assigns.steps_left == []
+    fields = SafetyReportField.get_all(team.id)
+    asks = if answering?, do: asks(socket.assigns, fields), else: []
+    filled = if answering?, do: SafetyReportField.filled_fields(fields) -- asks, else: []
+
+    assign(socket,
+      fields: fields,
+      answering?: answering?,
+      admin_fields: asks,
+      filled_fields: filled,
+      reporter_name: report.member == nil && SafetyReportField.reporter_name(report, fields),
       field_rows:
-        CustomField.rows(fields, report.custom_values, team.timezone,
-          restricted: socket.assigns.team_admin?
+        CustomField.rows(fields -- (asks ++ filled), report.custom_values, team.timezone,
+          restricted: team_admin?,
+          missing: answering?
         )
     )
+  end
+
+  defp asks(%{report: report, current_user: user, writer: writer}, fields),
+    do: SendSafetyReport.team_admin_asks(report, fields, user, member: writer)
+
+  defp assign_answers(socket, answers) do
+    %{report: report, fields: fields, writer: writer, current_user: user} = socket.assigns
+
+    values =
+      SendSafetyReport.accept_values(report, fields, user, answers: answers, member: writer)
+
+    assign(socket,
+      answers: answers,
+      accept_values: values,
+      missing: SafetyReportField.missing(fields, values)
+    )
+  end
+
+  defp form_values(values) do
+    Map.new(values, fn
+      {id, list} when is_list(list) -> {id, Enum.map(list, &to_string/1)}
+      {id, value} -> {id, value}
+    end)
   end
 
   defp assign_decline_form(socket, params, errors \\ []),
@@ -126,6 +171,12 @@ defmodule Web.SafetyReportLive do
           <div :if={@report.status == :declined}>
             <dt>Why not</dt>
             <dd id="safety-report-decline-reason">{@report.decline_reason}</dd>
+          </div>
+          <div :if={@reporter_name}>
+            <dt>Reporter</dt>
+            <dd id="safety-report-reporter">
+              {@reporter_name} <span class="hint block">Written in {@service}</span>
+            </dd>
           </div>
           <div :if={@report.member}>
             <dt>Member</dt>
@@ -228,25 +279,64 @@ defmodule Web.SafetyReportLive do
           <.custom_fields_table id="safety-report-field-values" rows={@field_rows} />
         </section>
 
-        <section
-          :if={@team_admin? and @report.status == :waiting and @steps_left == []}
-          id="safety-report-accept"
-          class="mb-8"
-        >
+        <section :if={@answering?} id="safety-report-accept" class="mb-8">
           <h2 class="heading">Accept</h2>
           <p class="hint">
             {accept_hint(@report, @service)}
           </p>
-          <.form for={%{}} id="accept-form" phx-change="own" phx-submit="accept">
+          <.form for={%{}} id="accept-form" phx-change="answer" phx-submit="accept" class="measure">
+            <p :if={@missing != []} id="safety-report-missing" class="field-missing mb-6">
+              <span class="label block mb-1">{missing_text(@missing, @fields)}</span>
+              <span class="hint">Accept report waits until they're answered.</span>
+            </p>
+            <div :if={@admin_fields != []} id="safety-report-questions">
+              <.custom_field_inputs
+                fields={@admin_fields}
+                values={@answers}
+                needed="Needed to accept"
+                flag_missing?={true}
+                bundle_tag="h3"
+                timezone={@current_team.timezone}
+              />
+            </div>
+            <section :if={@filled_fields != []} id="safety-report-filled" class="mb-6">
+              <h3 class="subheading">Filled in by SAR Duty</h3>
+              <dl>
+                <div
+                  :for={field <- @filled_fields}
+                  id={"safety-report-filled-#{field.d4h_custom_field_id}"}
+                >
+                  <dt>{field.title}</dt>
+                  <dd>
+                    <% value = @accept_values[Integer.to_string(field.d4h_custom_field_id)] %>
+                    <span :if={value}>{CustomField.display(field, value, @current_team.timezone)}</span>
+                    <.badge :if={!value and field.required} kind={:warning}>Missing</.badge>
+                    <span :if={!value and !field.required} class="hint">None</span>
+                    <span class="hint block">{SafetyReportField.label(field.filled_by)}</span>
+                  </dd>
+                </div>
+              </dl>
+            </section>
             <SafetyReportText.own_box :if={@own_report?} checked={@own} />
             <.form_actions>
               <.button
                 id="safety-report-accept-button"
+                name="do"
+                value="accept"
                 variant={:success}
-                disabled={@own_report? and !@own}
+                disabled={(@own_report? and !@own) or @missing != []}
                 phx-disable-with="Sending…"
               >
                 Accept report
+              </.button>
+              <.button
+                :if={@admin_fields != []}
+                id="safety-report-save-answers"
+                name="do"
+                value="save"
+                phx-disable-with="Saving…"
+              >
+                Save answers
               </.button>
             </.form_actions>
           </.form>
@@ -308,6 +398,17 @@ defmodule Web.SafetyReportLive do
   defp steps_left_text(_report, service),
     do: "The report isn't approved in #{service} yet. Send again to send the steps left."
 
+  defp missing_text(missing, fields) do
+    required = Enum.count(fields, & &1.required)
+
+    missing
+    |> length()
+    |> Service.Format.count(
+      one: "%d of #{required} needed to accept is empty.",
+      many: "%d of #{required} needed to accept are empty."
+    )
+  end
+
   defp first_error(rows), do: Enum.find_value(rows, & &1.error)
 
   defp file_names(rows), do: Enum.map_join(rows, ", ", & &1.new_value["file_name"])
@@ -324,12 +425,24 @@ defmodule Web.SafetyReportLive do
 
   defp actions?(assigns), do: can_change?(assigns) or can_delete?(assigns)
 
-  def handle_event("own", params, socket),
-    do: {:noreply, assign(socket, :own, params["own"] == "true")}
+  def handle_event("answer", params, socket) do
+    socket
+    |> assign(:own, params["own"] == "true")
+    |> assign_answers(Map.merge(socket.assigns.answers, params["fields"] || %{}))
+    |> then(&{:noreply, &1})
+  end
+
+  def handle_event("accept", %{"do" => "save"} = params, socket) do
+    %{current_team: team, current_user: user, report: report} = socket.assigns
+    answers = params["fields"] || %{}
+    opts = [member: socket.assigns.writer]
+    result = SendSafetyReport.save_answers(team, report, answers, user, DateTime.utc_now(), opts)
+    {:noreply, after_send(socket, result, "Saved your answers.")}
+  end
 
   def handle_event("accept", params, socket) do
     %{current_team: team, current_user: user, writer: writer, report: report} = socket.assigns
-    opts = [member: writer, own: params["own"] == "true"]
+    opts = [member: writer, own: params["own"] == "true", answers: params["fields"] || %{}]
     result = SendSafetyReport.accept(team, report, user, DateTime.utc_now(), opts)
     {:noreply, after_send(socket, result, "Accepted the safety report.")}
   end

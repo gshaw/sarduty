@@ -3,6 +3,8 @@ defmodule App.Operation.SendSafetyReportTest do
 
   alias App.Model.Activity
   alias App.Model.ChangeSetRow
+  alias App.Model.CustomField
+  alias App.Model.Member
   alias App.Model.SafetyReport
   alias App.Model.SafetyReportFile
   alias App.Operation.SendSafetyReport
@@ -79,6 +81,48 @@ defmodule App.Operation.SendSafetyReportTest do
 
     assert hd(rows).new_value == %{"approved" => false}
     assert SendSafetyReport.change_rows(old, old) == []
+  end
+
+  test "a change sends only the answers that changed, nil for one taken away" do
+    old =
+      report(%{
+        d4h_safety_report_id: 700,
+        custom_values: %{"1" => "a", "2" => [3], "4" => "same"}
+      })
+
+    new = %{old | custom_values: %{"1" => "b", "4" => "same", "5" => "new"}}
+
+    assert [row] = SendSafetyReport.change_rows(old, new)
+    assert row.new_value == %{"custom_values" => %{"1" => "b", "2" => nil, "5" => "new"}}
+    assert row.old_value == %{"custom_values" => %{"1" => "a", "2" => [3], "5" => nil}}
+  end
+
+  test "Accept sends the answers it has, the team admin's, and SAR Duty's" do
+    fields = [
+      %CustomField{d4h_custom_field_id: 1, filled_by: :reporter},
+      %CustomField{d4h_custom_field_id: 2},
+      %CustomField{d4h_custom_field_id: 3, filled_by: :reporter_name},
+      %CustomField{d4h_custom_field_id: 4, filled_by: :accepter_email}
+    ]
+
+    report =
+      report(%{
+        member: %Member{name: "Cameron Ruiz"},
+        custom_values: %{"1" => "Team Leader", "3" => "Old name"}
+      })
+
+    user = %App.Accounts.User{email: "alex@example.com"}
+
+    # A reporter's answer isn't the team admin's to change here.
+    answers = %{"1" => "Changed", "2" => " Yes "}
+
+    assert SendSafetyReport.accept_values(report, fields, user, answers: answers, member: nil) ==
+             %{
+               "1" => "Team Leader",
+               "2" => "Yes",
+               "3" => "Cameron Ruiz",
+               "4" => "alex@example.com"
+             }
   end
 
   test "a file D4H never got, because the store lost it, is named" do

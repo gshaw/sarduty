@@ -95,6 +95,21 @@ defmodule App.Model.SafetyReport do
     ])
   end
 
+  @doc """
+  Puts the form's `answers` to the report's fields, by D4H field id, over what it has:
+  nil takes one away.
+  """
+  def put_answers(changeset, answers) when answers == %{}, do: changeset
+
+  def put_answers(changeset, answers) do
+    values =
+      (get_field(changeset, :custom_values) || %{})
+      |> Map.merge(answers)
+      |> Map.reject(fn {_id, value} -> is_nil(value) end)
+
+    put_change(changeset, :custom_values, values)
+  end
+
   defp texts(changeset) do
     Enum.reduce([:description, :cause, :measures], changeset, fn field, changeset ->
       changeset

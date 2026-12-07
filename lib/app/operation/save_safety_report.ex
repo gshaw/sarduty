@@ -17,8 +17,10 @@ defmodule App.Operation.SaveSafetyReport do
   alias App.Model.Activity
   alias App.Model.Member
   alias App.Model.SafetyReport
+  alias App.Model.SafetyReportField
   alias App.Model.SafetyReportFile
   alias App.Model.Team
+  alias App.Operation.SaveCustomFields
   alias App.Repo
 
   require Logger
@@ -27,20 +29,46 @@ defmodule App.Operation.SaveSafetyReport do
 
   @doc """
   What the form may pick for `team`: the activities of the last #{@activity_days} days,
-  and the one the report has, the categories and severities, and the team's clock.
+  and the one the report has, the categories and severities, the team's clock, and the
+  report fields it asks (#841 step 3): the reporter's, and a team admin's too with
+  `team_admin?: true`. `asks` names who those are, so a save asks only the fields that
+  are still theirs.
   """
-  def choices(%Team{} = team, report \\ nil, now \\ DateTime.utc_now()) do
-    activities = activities(team, report, now)
+  def choices(%Team{} = team, report \\ nil, opts \\ []) do
+    activities = activities(team, report, opts[:now] || DateTime.utc_now())
+    categories = SafetyReport.category_options(team)
+    severities = SafetyReport.severity_options(team)
+
+    asks = if opts[:team_admin?] == true, do: [:reporter, :team_admin], else: [:reporter]
 
     %{
+      asks: asks,
+      fields: asked_fields(team.id, asks, report),
       activities: activities,
       activity_ids: Enum.map(activities, & &1.id),
-      categories: SafetyReport.category_options(team),
-      category_ids: team |> SafetyReport.category_options() |> Enum.map(&elem(&1, 1)),
-      severities: SafetyReport.severity_options(team),
-      severity_ids: team |> SafetyReport.severity_options() |> Enum.map(&elem(&1, 1)),
+      categories: categories,
+      category_ids: Enum.map(categories, &elem(&1, 1)),
+      severities: severities,
+      severity_ids: Enum.map(severities, &elem(&1, 1)),
       timezone: team.timezone
     }
+  end
+
+  # On an accepted report, a team admin also answers a field SAR Duty fills in that D4H
+  # needs and the report lacks: D4H won't approve the change again without it.
+  defp asked_fields(team_id, asks, report) do
+    fields = SafetyReportField.get_all(team_id)
+
+    missing =
+      if :team_admin in asks and match?(%SafetyReport{status: :accepted}, report) do
+        fields
+        |> SafetyReportField.filled_fields()
+        |> SafetyReportField.missing(report.custom_values)
+      else
+        []
+      end
+
+    Enum.filter(fields, &(SafetyReportField.filled_by(&1) in asks or &1 in missing))
   end
 
   # Newest first. A coming activity isn't one a report is about.
@@ -77,11 +105,44 @@ defmodule App.Operation.SaveSafetyReport do
   """
   def write(%Member{} = member, params, files, choices) do
     report = %SafetyReport{team_id: member.team_id, member_id: member.id}
-    changeset = SafetyReport.changeset(report, params, choices)
+    changeset = changeset(report, params, choices)
 
     with {:ok, prepared} <- prepare(files, 0, changeset) do
       save(changeset, prepared, &Repo.insert/1)
     end
+  end
+
+  @doc """
+  The form's changeset: the report's own fields, and its answers from
+  `params["fields"]`, by D4H field id, to the fields `choices.asks` answer now. A field
+  made restricted or given to someone else after the form opened isn't saved.
+  """
+  def changeset(%SafetyReport{} = report, params, choices) do
+    fields = asked_fields(report.team_id, choices.asks, report)
+    answers = SaveCustomFields.custom_values(fields, params["fields"] || %{})
+
+    report
+    |> SafetyReport.changeset(params, choices)
+    |> SafetyReport.put_answers(answers)
+  end
+
+  @doc """
+  A team admin answers a waiting report's fields that D4H doesn't have yet, from its
+  page, and it keeps waiting. `fields` are the ones a team admin answers. `{:ok,
+  report}` or `{:error, :decided}`.
+  """
+  def save_answers(%Team{} = team, %SafetyReport{team_id: team_id} = report, fields, params)
+      when team_id == team.id do
+    locked(report, fn ->
+      with {:ok, current} <- team_now(team, report, &SafetyReport.member_can_change?/1) do
+        answers = SaveCustomFields.custom_values(fields, params)
+
+        current
+        |> Ecto.Changeset.change()
+        |> SafetyReport.put_answers(answers)
+        |> Repo.update()
+      end
+    end)
   end
 
   @doc """
@@ -123,7 +184,7 @@ defmodule App.Operation.SaveSafetyReport do
     {removed, kept} =
       Enum.split_with(current.files, &MapSet.member?(remove_ids, to_string(&1.id)))
 
-    changeset = SafetyReport.changeset(current, params, choices)
+    changeset = changeset(current, params, choices)
 
     with {:ok, prepared} <- prepare(files, length(kept), changeset),
          {:ok, saved} <- save(changeset, prepared, &Repo.update/1) do
