@@ -65,7 +65,6 @@ defmodule App.Operation.EditActivityPhoto do
     %{settings | clean_up: settings.clean_up and clean_up_available?()}
   end
 
-  # The settings the copies were made with, and their token. Who and when only for an edit.
   defp save(photo, token, settings, user, now) do
     edited? = Service.ActivityPhoto.plan(settings, {photo.width, photo.height}) != []
 
@@ -88,7 +87,6 @@ defmodule App.Operation.EditActivityPhoto do
   def revert(%Team{} = team, %ActivityPhoto{} = photo, %DateTime{} = now),
     do: call(team, photo, %{turns: 0, angle: 0, clean_up: false}, nil, now)
 
-  # The original, and the copies for the settings made from it.
   defp files(photo, settings) do
     steps = Service.ActivityPhoto.plan(settings, {photo.width, photo.height})
 

@@ -79,7 +79,6 @@ defmodule App.Operation.EditActivityPhotoTest do
     assert stored[ActivityPhoto.key(photo, :tile)] == before.tile
   end
 
-  # Enough of S3 for an edit, refusing to write any tile.
   defp refuse_tiles(%{method: "PUT"} = conn, bucket) do
     key = String.trim_leading(conn.request_path, "/")
 
