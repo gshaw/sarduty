@@ -59,10 +59,17 @@ defmodule App.Operation.SaveEquipmentItem do
     end
   end
 
-  # Only a D4H add sends the category. One another team has, or one gone since the form
-  # opened, is no category.
-  defp kind(team, %{adding: true} = form, params, %{d4h_kind_id: id})
-       when is_integer(id) do
+  # A D4H add and every Records save send the category. One another team has, or one
+  # gone since the form opened, is no category.
+  defp kind(team, form, params, %{d4h_kind_id: id}) when is_integer(id) do
+    if form.adding or D4H.records?(team),
+      do: find_kind(team, form, params, id),
+      else: {:ok, nil}
+  end
+
+  defp kind(_team, _form, _params, _values), do: {:ok, nil}
+
+  defp find_kind(team, form, params, id) do
     case EquipmentKind.get_by_d4h_id(team, id) do
       nil ->
         {:error,
@@ -75,8 +82,6 @@ defmodule App.Operation.SaveEquipmentItem do
         {:ok, kind}
     end
   end
-
-  defp kind(_team, _form, _params, _values), do: {:ok, nil}
 
   defp save(:unchanged, _team, item, _user, _now), do: {:ok, item}
 
@@ -109,18 +114,19 @@ defmodule App.Operation.SaveEquipmentItem do
 
   A D4H add has no type or status, since D4H takes the type from the category and adds
   every item In service, and leaves out every blank field, since D4H's add takes no null.
-  The team is no place there: D4H adds an item to the team when it names none. The row
-  keeps the category's name as `kind` beside its ids, for History.
+  The team is no place there: D4H adds an item to the team when it names none. A Records
+  add and change send the category's id, never null. The row keeps the category's name
+  as `kind` beside its ids, for History.
   """
   def plan(item, values, timezone, service, kind \\ nil)
 
   @d4h_changes ["status", "barcode", "notes"]
 
-  def plan(nil, %EquipmentItemFormViewModel{} = values, timezone, :records, _kind) do
+  def plan(nil, %EquipmentItemFormViewModel{} = values, timezone, :records, kind) do
     %ChangeSetRow{
       action: :create_equipment_item,
       old_value: %{},
-      new_value: fields(values, timezone)
+      new_value: values |> fields(timezone) |> put_kind(kind)
     }
   end
 
@@ -146,30 +152,45 @@ defmodule App.Operation.SaveEquipmentItem do
         %EquipmentItemFormViewModel{} = values,
         timezone,
         service,
-        _kind
+        kind
       ) do
-    old = item |> EquipmentItemFormViewModel.from_item(timezone) |> fields(timezone)
+    old =
+      item
+      |> EquipmentItemFormViewModel.from_item(timezone)
+      |> fields(timezone)
+      |> Map.put("kind", item.kind)
 
     all = fields(values, timezone)
 
-    new =
-      all
-      |> then(&if service == :d4h, do: Map.take(&1, @d4h_changes), else: &1)
-      |> keep_status(item)
-      |> Map.reject(fn {key, value} -> same?(key, old[key], value) end)
-      |> pair_brand_and_model(all)
-
-    if new == %{} do
-      :unchanged
-    else
-      %ChangeSetRow{
-        action: :update_equipment_item,
-        d4h_record_id: item.d4h_equipment_id,
-        old_value: Map.take(old, Map.keys(new)),
-        new_value: new
-      }
-    end
+    all
+    |> service_changes(service)
+    |> keep_status(item)
+    |> Map.reject(fn {key, value} -> same?(key, old[key], value) end)
+    |> pair_brand_and_model(all)
+    |> put_changed_kind(kind)
+    |> update_row(item, old)
   end
+
+  defp service_changes(fields, :d4h), do: Map.take(fields, @d4h_changes)
+  defp service_changes(fields, :records), do: fields
+
+  defp put_changed_kind(%{"d4h_kind_id" => _id} = new, kind), do: put_kind(new, kind)
+  defp put_changed_kind(new, _kind), do: new
+
+  defp update_row(new, _item, _old) when new == %{}, do: :unchanged
+
+  defp update_row(new, item, old) do
+    %ChangeSetRow{
+      action: :update_equipment_item,
+      d4h_record_id: item.d4h_equipment_id,
+      old_value: Map.take(old, Map.keys(new)),
+      new_value: new
+    }
+  end
+
+  # The category's name goes beside its id, for History (#1149).
+  defp put_kind(new, %EquipmentKind{} = kind), do: Map.put(new, "kind", kind.title)
+  defp put_kind(new, nil), do: new
 
   defp keep_status(new, item) do
     if EquipmentItemFormViewModel.status_changes?(item),
@@ -201,6 +222,7 @@ defmodule App.Operation.SaveEquipmentItem do
       "barcode" => values.barcode,
       "serial" => values.serial,
       "notes" => values.notes,
+      "d4h_kind_id" => values.d4h_kind_id,
       "expires_at" =>
         values.expires_on &&
           values.expires_on

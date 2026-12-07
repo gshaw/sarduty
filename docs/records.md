@@ -103,6 +103,8 @@ that title.
   endpoints. Deleting a qualification takes its awards with it, and a group its members.
 
 - **Equipment items**: add, change, move, delete (#271, [equipment.md](equipment.md)).
+  Equipment settings renames, merges, and deletes brands and models, renames and
+  deletes places, and adds, renames, and deletes categories (#1149).
   `POST`, `PATCH`, and `DELETE` on `/equipment` are D4H's, but `type` and changing
   anything beyond status, barcode, and notes are Records' own. A new place is D4H's
   `POST /equipment-locations`. The copy reads D4H's brands, models, kinds, places, and

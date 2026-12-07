@@ -48,7 +48,10 @@ defmodule Web.Search do
       Web.ReportLive => "Reports lists every report on one page.",
       Web.FormLive => "A team's own forms are few, all on its Forms page.",
       Web.GroupRuleLive => "A group rule: find the group, then its rule.",
-      Web.OutboxLive => "Only a demo has an Outbox, and its banner links it."
+      Web.OutboxLive => "Only a demo has an Outbox, and its banner links it.",
+      Web.EquipmentBrandLive =>
+        "A brand, found from Equipment settings, or from an item that has it.",
+      Web.EquipmentPlaceLive => "An item place or a category, found from Equipment settings."
     }
 
   @doc """

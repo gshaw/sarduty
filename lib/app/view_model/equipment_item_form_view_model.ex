@@ -8,9 +8,9 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
 
   # Adding or changing an equipment item (#271, #1149). `place` is where it is, as a value
   # from places/3: "Team", "EquipmentLocation:<id>", "Equipment:<id>", "Member:<id>", or
-  # "new" for `new_place`, a location by title. `d4h_kind_id` is the category a D4H team
-  # adds an item with; D4H sets its type from it. `adding` is set, never cast, for a new
-  # item.
+  # "new" for `new_place`, a location by title. `d4h_kind_id` is the item's category: a
+  # D4H team adds an item with one, and D4H sets its type from it; a Records team sets it
+  # on Add item and Change item. `adding` is set, never cast, for a new item.
   @primary_key false
   embedded_schema do
     field :title, Field.TrimmedString
@@ -205,14 +205,13 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
   defp line_breaks(nil), do: nil
   defp line_breaks(text), do: String.replace(text, ~r/\r\n?/, "\n")
 
-  # D4H needs a category on every item it adds (#1149).
-  defp validate_category(changeset, :d4h) do
-    if get_field(changeset, :adding),
+  # D4H needs a category on every item it adds, and Records follows it on every add and
+  # change (#1149). A D4H team's Change item has no Category: D4H's change takes none.
+  defp validate_category(changeset, service) do
+    if service == :records or get_field(changeset, :adding),
       do: validate_required(changeset, [:d4h_kind_id], message: "Choose a category."),
       else: changeset
   end
-
-  defp validate_category(changeset, _records), do: changeset
 
   defp validate_new_place(changeset) do
     if get_field(changeset, :place) == "new",

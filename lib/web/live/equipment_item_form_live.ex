@@ -69,6 +69,19 @@ defmodule Web.EquipmentItemFormLive do
             label="Status"
             options={EquipmentItemFormViewModel.statuses()}
           />
+          <.input
+            field={@form[:d4h_kind_id]}
+            type="select"
+            label="Category"
+            prompt=""
+            options={@categories}
+          >
+            <span :if={@categories == []} id="equipment-item-no-categories">
+              Add a category in
+              <.a navigate={~p"/teams/#{@current_team}/equipment/settings/categories"}>Equipment settings</.a>
+              first.
+            </span>
+          </.input>
         <% else %>
           <.input
             field={@form[:d4h_kind_id]}

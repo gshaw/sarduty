@@ -1,7 +1,8 @@
 defmodule Web.Components.Equipment do
   @moduledoc """
   Equipment's shared pieces (#490): the table of what a member holds, shown on their
-  Equipment tab, on Your membership, and in Equipment's member place.
+  Equipment tab, on Your membership, and in Equipment's member place, and the items of a
+  brand, place, or category on its page in Equipment settings (#1149).
   """
 
   use Web, :function_component
@@ -10,6 +11,7 @@ defmodule Web.Components.Equipment do
   import Web.Components.Table
 
   alias App.Model.EquipmentItem
+  alias App.ViewData.EquipmentList
 
   attr :id, :string, required: true
   attr :rows, :list, required: true, doc: "`%{item, inside}`, kits then their contents"
@@ -36,6 +38,22 @@ defmodule Web.Components.Equipment do
       <:col :let={row} label="Expires" class="w-px whitespace-nowrap">
         <.expires_cell value={row.item.expires_at} timezone={@team.timezone} />
       </:col>
+    </.table>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :rows, :list, required: true, doc: "EquipmentList rows"
+  attr :team, :map, required: true
+
+  @doc "The items of a brand, place, or category, with where each is."
+  def items_table(assigns) do
+    ~H"""
+    <.table id={@id} rows={@rows} row_id={&"#{@id}-#{&1.item.id}"} class="table-striped">
+      <:col :let={row} label="Item"><.item_cell item={row.item} team={@team} /></:col>
+      <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
+      <:col :let={row} label="Where">{EquipmentList.where(row)}</:col>
+      <:col :let={row} label="Category">{row.item.kind}</:col>
     </.table>
     """
   end

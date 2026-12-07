@@ -1,7 +1,5 @@
 defmodule App.Adapter.D4H.EquipmentKind do
-  # A kind, which the app calls a category (#1149). D4H files it under a category of its
-  # own, which its item add needs beside the kind. On South Fraser every kind is its
-  # organization's.
+  # D4H files a kind under a category of its own, which its item add needs beside the kind.
   defstruct d4h_kind_id: nil,
             title: nil,
             item_type: nil,

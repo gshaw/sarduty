@@ -1649,6 +1649,49 @@ defmodule App.Adapter.D4H do
     write(context, :post, url, %{"direction" => "UNRETIRE"}, &D4H.EquipmentItem.build/1)
   end
 
+  @equipment_lists %{
+    brand: "/equipment-brands",
+    model: "/equipment-models",
+    place: "/equipment-locations",
+    kind: "/equipment-kinds"
+  }
+
+  @doc """
+  Renames one of the team's brands, models, places, or kinds (#1149), `list` `:brand`,
+  `:model`, `:place`, or `:kind`. D4H renames it on every item that has it.
+  """
+  def rename_equipment_record(context, list, d4h_id, title) do
+    url = "#{Map.fetch!(@equipment_lists, list)}/#{d4h_id}"
+    write(context, :patch, url, %{"title" => title}, fn _body -> d4h_id end)
+  end
+
+  def delete_equipment_record(context, list, d4h_id) do
+    url = "#{Map.fetch!(@equipment_lists, list)}/#{d4h_id}"
+    write(context, :delete, url, nil, fn _body -> d4h_id end)
+  end
+
+  @doc """
+  Merges a brand or model into another (#1149), `list` `:brand` or `:model`. The
+  destination gets the origin's items, and a brand's models, and the origin goes. D4H
+  moves models of a shared name over as they are; Records merges them.
+  """
+  def merge_equipment_records(context, list, origin_id, destination_id)
+      when list in [:brand, :model] do
+    url = "#{Map.fetch!(@equipment_lists, list)}/merge"
+    json = %{"originId" => origin_id, "destinationId" => destination_id}
+    write(context, :post, url, json, fn _body -> destination_id end)
+  end
+
+  @doc """
+  Adds a kind, the app's category, to a team on SAR Duty Records (#1149), with
+  `item_type` equipment, vehicle, or supply. D4H's add needs a category of its own, so
+  a D4H team adds kinds in D4H.
+  """
+  def create_equipment_kind(context, title, item_type) do
+    json = %{"title" => title, "type" => String.upcase(item_type)}
+    write(context, :post, "/equipment-kinds", json, &D4H.EquipmentKind.build/1)
+  end
+
   defp equipment_json(context, attrs) do
     json =
       attrs
