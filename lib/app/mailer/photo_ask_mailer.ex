@@ -89,7 +89,6 @@ defmodule App.Mailer.PhotoAskMailer do
     )
   end
 
-  # The team admin's own words, under their name.
   defp said(_asker, nil), do: nil
   defp said(asker, message), do: "#{asker_name(asker)}: “#{message}”"
 

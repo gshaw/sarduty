@@ -133,7 +133,6 @@ defmodule Web.ActivityPhotoFormLive do
     {:noreply, if(known?, do: cancel_upload(socket, :photos, ref), else: socket)}
   end
 
-  # A second Add while the first is adding does nothing.
   def handle_event("save", _params, %{assigns: %{adding: count}} = socket) when is_integer(count),
     do: {:noreply, socket}
 
@@ -401,7 +400,6 @@ defmodule Web.ActivityPhotoFormLive do
     """
   end
 
-  # The button counts what it adds: "Add 3 photos". While it adds, it says so.
   defp save_text(adding, _picked) when is_integer(adding), do: "Adding…"
   defp save_text(nil, 0), do: "Add photos"
 

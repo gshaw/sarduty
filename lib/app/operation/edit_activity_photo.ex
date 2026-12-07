@@ -54,7 +54,6 @@ defmodule App.Operation.EditActivityPhoto do
     end
   end
 
-  # Clean up only where it runs.
   defp settings(settings) do
     settings = Service.ActivityPhoto.settings(settings)
     %{settings | clean_up: settings.clean_up and clean_up_available?()}

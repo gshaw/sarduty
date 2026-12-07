@@ -220,6 +220,5 @@ defmodule Web.ActivityPhotoLive do
     end
   end
 
-  # The file's name on the team admin's disk.
   defp download_name(photo), do: "photo-#{photo.id}.jpg"
 end
