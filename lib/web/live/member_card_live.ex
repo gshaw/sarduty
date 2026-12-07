@@ -346,10 +346,12 @@ defmodule Web.MemberCardLive do
   # What the Ask for a photo button needs, or nil where there is none: with Member photos
   # off, and for a member nobody asks, who is retiring, retired, or not a person.
   defp ask_attrs(%{ask_row: %{reason: reason} = row} = assigns) when reason in [nil, :no_email] do
-    %{
-      disabled?: reason != nil,
-      confirm: Web.PhotoAsk.confirm([row], assigns.now, assigns.current_team.timezone)
-    }
+    confirm =
+      if reason == nil,
+        do: Web.PhotoAsk.confirm([row], assigns.now, assigns.current_team.timezone),
+        else: %{}
+
+    %{disabled?: reason != nil, confirm: confirm}
   end
 
   defp ask_attrs(_assigns), do: nil
@@ -434,7 +436,7 @@ defmodule Web.MemberCardLive do
       phx-click="ask-photo"
       phx-disable-with="Asking…"
       disabled={@ask.disabled?}
-      {if @ask.disabled?, do: %{}, else: @ask.confirm}
+      {@ask.confirm}
     >
       Ask for a photo
     </.button>

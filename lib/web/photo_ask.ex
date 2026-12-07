@@ -4,7 +4,7 @@ defmodule Web.PhotoAsk do
   cannot be asked. A member's ID card tab asks one, and Members asks the checked ones.
   The rows are App.Operation.AskForPhoto.plan/4's.
   """
-  import Web.Components.Messages, only: [name_them?: 1, send_confirm: 4]
+  import Web.Components.Messages, only: [name_them?: 1, names_or_count: 2, send_confirm: 4]
 
   alias App.Model.Member
   alias App.Operation.AskForPhoto
@@ -23,8 +23,10 @@ defmodule Web.PhotoAsk do
     send_confirm(length(rows), question(rows), [gets(rows)], again(recent, now, timezone))
   end
 
-  defp question([%{member: member}]), do: "Ask #{member.name} for a photo?"
-  defp question(rows), do: "Ask #{members(length(rows))} for a photo?"
+  defp question(rows) do
+    who = rows |> Enum.map(& &1.member.name) |> names_or_count(members(length(rows)))
+    "Ask #{who} for a photo?"
+  end
 
   defp gets([%{member: member}]),
     do: "#{Member.first_name(member)} gets an email with a link to add one. No login needed."

@@ -827,7 +827,7 @@ defmodule Web.MemberCollectionLiveTest do
 
       assert has_element?(
                lv,
-               ~s|#member-change-send[data-confirm="Ask 2 members for a photo? Each gets an email with a link to add one. No login needed."]|,
+               ~s|#member-change-send[data-confirm="Ask Avery Chen and Quinn Laval for a photo? Each gets an email with a link to add one. No login needed."]|,
                "Ask 2 members"
              )
 
