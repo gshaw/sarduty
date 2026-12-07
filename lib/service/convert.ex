@@ -95,7 +95,6 @@ defmodule Service.Convert do
   def days_later(started_at, finished_at, timezone),
     do: finished_at |> local_date(timezone) |> Date.diff(local_date(started_at, timezone))
 
-  @doc "The date `datetime` falls on in `timezone`."
   def local_date(datetime, timezone),
     do: datetime |> DateTime.shift_zone!(timezone) |> DateTime.to_date()
 

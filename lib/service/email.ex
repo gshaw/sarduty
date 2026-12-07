@@ -2,7 +2,7 @@ defmodule Service.Email do
   @moduledoc """
   An email as SAR Duty compares them: trimmed and in lowercase, so two spellings of one
   address match. `normalize/1` is for a value in Elixir, `normalized_email/1` for a column
-  in a query. Compare one with the other, never a bare column.
+  in a query.
   """
 
   @doc "The email trimmed and in lowercase. `\"\"` for nil."
