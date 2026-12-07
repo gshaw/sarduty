@@ -80,6 +80,7 @@ defmodule App.Operation.RestoreTeam do
     for {table, where} <- team_id |> DeleteTeam.scopes("copy") |> Enum.reverse(),
         table in copy_tables,
         where = restore_where(table, where),
+        where != nil,
         into: %{} do
       columns = table |> shared_columns() |> Enum.map_join(", ", &~s|"#{&1}"|)
 
