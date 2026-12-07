@@ -55,18 +55,8 @@ defmodule Web.Router do
 
   defp put_noindex_header(conn, _opts), do: put_resp_header(conn, "x-robots-tag", "noindex")
 
-  # Phoenix's secure headers plus the one Content-Security-Policy (Web.CSP), at request
-  # time: the report address names the app's host.
   defp put_secure_browser_headers_and_csp(conn, _opts),
     do: put_secure_browser_headers(conn, Web.CSP.headers())
-
-  # Browsers post what the Content-Security-Policy would block (Web.CSP). No session or
-  # CSRF token, and a content type of their own.
-  scope "/csp-reports", Web do
-    pipe_through :noindex
-
-    post "/", CSPReportController, :create
-  end
 
   scope "/api/v1", Web, host: "verify." do
     pipe_through [:verify_api, :noindex]
@@ -428,6 +418,10 @@ defmodule Web.Router do
       live "/teams/:subdomain/whiteboard", WhiteboardLive
       live "/teams/:subdomain/whiteboard/new", WhiteboardNoteFormLive, :new
       live "/teams/:subdomain/whiteboard/:id/edit", WhiteboardNoteFormLive, :edit
+      live "/teams/:subdomain/safety-reports", SafetyReportCollectionLive
+      live "/teams/:subdomain/safety-reports/new", SafetyReportFormLive, :new
+      live "/teams/:subdomain/safety-reports/:id", SafetyReportLive
+      live "/teams/:subdomain/safety-reports/:id/edit", SafetyReportFormLive, :edit
       live "/teams/:subdomain/chores/:id", ChoreLive
       live "/teams/:subdomain/chores/:id/edit", ChoreFormLive, :edit
       live "/teams/:subdomain/tax-credit-letters", TaxCreditLetterCollectionLive
@@ -467,6 +461,7 @@ defmodule Web.Router do
            Settings.ChoreCategoryFormLive,
            :edit
 
+      live "/teams/:subdomain/settings/safety-reports", Settings.SafetyReportsLive
       live "/teams/:subdomain/help", HelpLive
       # A Try a demo team's Outbox (#857): the email it kept instead of sending.
       live "/teams/:subdomain/outbox", OutboxLive
@@ -501,6 +496,8 @@ defmodule Web.Router do
       get "/members/:id/image/original", MemberController, :original_image
       get "/certificates/:id/file", CertificateController, :file
       get "/members/:id/photo/waiting", MemberPhotoController, :waiting
+      get "/safety-reports/:id/files/:file_id", SafetyReportController, :file
+      get "/safety-reports/:id/documents/:document_id", SafetyReportController, :document
     end
 
     scope "/teams/:subdomain" do

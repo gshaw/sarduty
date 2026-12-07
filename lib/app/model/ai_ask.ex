@@ -51,7 +51,6 @@ defmodule App.Model.AIAsk do
     field :asked_at, :utc_datetime_usec
   end
 
-  def outcomes, do: @outcomes
   def timezone, do: @timezone
 
   @doc "`team_id:` or `organization_id:` for the ask's owner, as `record!/1` takes it."

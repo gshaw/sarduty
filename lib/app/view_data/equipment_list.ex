@@ -104,7 +104,10 @@ defmodule App.ViewData.EquipmentList do
 
   defp matches?(item, q) do
     q = String.downcase(q)
-    Enum.any?([item.title, item.barcode, item.serial, item.kind], &contains?(&1, q))
+
+    [item.title, EquipmentItem.model_label(item), item.brand, item.model]
+    |> Enum.concat([item.barcode, item.serial, item.kind])
+    |> Enum.any?(&contains?(&1, q))
   end
 
   @doc """
@@ -124,9 +127,6 @@ defmodule App.ViewData.EquipmentList do
       do: &Map.has_key?(held, &1.item.id),
       else: &(&1.place == place)
   end
-
-  @doc "The Where filter's value for what retiring members hold (#514)."
-  def retiring_place, do: @retiring
 
   @doc """
   Whether `place` is a member, or retiring members: items listed under who holds them,

@@ -46,6 +46,9 @@ defmodule App.Operation.DeleteTeamTest do
     template_fixture(team, "Truck 1", [item])
     chore_fixture(member, chore_category_fixture(team))
     away_period_fixture(member, ~D[2026-01-01], ~D[2026-01-31])
+    safety_report_fixture(team, %{activity_id: activity.id})
+    safety_report_category_fixture(team)
+    safety_report_severity_fixture(team)
     team
   end
 

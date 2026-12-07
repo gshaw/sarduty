@@ -38,12 +38,13 @@ defmodule App.Model.Coordinate do
   def build(_lat, _lng), do: nil
 
   @doc """
-  Puts the pin in a form's changeset from its `:place` and `:coordinate` (#610): a pasted
+  Puts the pin in a form's changeset from its place field, `:place` unless named, and
+  `:coordinate` (#610): a pasted
   latitude and longitude is the pin, otherwise the one picked, kept as "lat,lng" to 5
   places, or none. Shared by every form with a place box.
   """
-  def put_pin(%Ecto.Changeset{} = changeset) do
-    pasted = changeset |> Ecto.Changeset.get_field(:place) |> parse()
+  def put_pin(%Ecto.Changeset{} = changeset, field \\ :place) do
+    pasted = changeset |> Ecto.Changeset.get_field(field) |> parse()
     pin = pasted || changeset |> Ecto.Changeset.get_field(:coordinate) |> build()
     Ecto.Changeset.put_change(changeset, :coordinate, pin && to_string(pin, 5))
   end
@@ -140,8 +141,6 @@ defmodule App.Model.Coordinate do
 
   defp checked({lat, lng}) when abs(lat) <= 90 and abs(lng) <= 180, do: build(lat, lng)
   defp checked(_coordinate), do: nil
-
-  def build_mapbox({lat, lng}), do: "#{lng},#{lat}"
 
   def to_string({lat, lng}, precision) do
     "#{format_value(lat, precision)},#{format_value(lng, precision)}"

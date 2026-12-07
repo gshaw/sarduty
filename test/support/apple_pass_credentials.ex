@@ -12,7 +12,7 @@ defmodule App.ApplePassCredentials do
         "openssl",
         ~w(req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=test -keyout #{key} -out #{cert}),
         stderr_to_stdout: true,
-        env: Service.ApplePass.without_environment()
+        env: Service.Program.without_environment()
       )
 
     credentials = %{certificate: File.read!(cert), private_key: File.read!(key)}

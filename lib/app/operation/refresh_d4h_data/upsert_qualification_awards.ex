@@ -15,7 +15,7 @@ defmodule App.Operation.RefreshD4HData.UpsertQualificationAwards do
   def call(d4h, team, progress) when is_map(d4h) when is_map(team) do
     context = %{
       timezone: team.timezone,
-      d4h_member_index: build_d4h_member_index(team.id),
+      d4h_member_index: Member.ids_by_d4h_id(team.id),
       d4h_qualification_index: build_d4h_qualification_index(team.id)
     }
 
@@ -42,13 +42,6 @@ defmodule App.Operation.RefreshD4HData.UpsertQualificationAwards do
     RecordD4HChanges.removed(:award, Repo.all(stale))
     {count, _} = Repo.delete_all(stale)
     Logger.info("Deleted #{count} stale qualification awards for team #{team_id}")
-  end
-
-  defp build_d4h_member_index(team_id) do
-    team_id
-    |> Member.get_all()
-    |> Enum.map(fn r -> {r.d4h_member_id, r.id} end)
-    |> Map.new()
   end
 
   defp build_d4h_qualification_index(team_id) do

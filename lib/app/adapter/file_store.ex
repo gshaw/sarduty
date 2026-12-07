@@ -24,6 +24,7 @@ defmodule App.Adapter.FileStore do
   @kinds %{
     logo: %{folder: "logo", owner: :orgs, token: false, expires: nil},
     form_draft: %{folder: "form-draft", owner: [:teams, :orgs], token: true, expires: nil},
+    safety_report: %{folder: "safety-report", owner: :teams, token: true, expires: nil},
     integration_test: %{folder: "integration-test", owner: :site, token: true, expires: "2d"}
   }
 
@@ -79,9 +80,6 @@ defmodule App.Adapter.FileStore do
 
   @doc "The S3 bucket's name, or nil for a store on disk or none."
   def bucket, do: config()[:bucket]
-
-  @doc "Whether there is a store at all."
-  def available?, do: store() != nil
 
   @doc """
   Keeps `bytes` at `key`, in place of what was there, tagged with its kind's `expires`.

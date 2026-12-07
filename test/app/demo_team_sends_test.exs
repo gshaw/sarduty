@@ -55,7 +55,7 @@ defmodule App.DemoTeamSendsTest do
       {:ok, _sent} = team |> email({"Cameron Ruiz", "cameron@example.com"}) |> Mailer.deliver()
 
       assert_email_sent(subject: "Will you be there? Training night")
-      assert OutboxMessage.count(team) == 0
+      assert OutboxMessage.count_since(team, nil) == 0
     end
 
     test "sends an email marked for no team" do

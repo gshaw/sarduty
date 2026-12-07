@@ -74,6 +74,27 @@
     color: var(--text-muted);
     padding-top: var(--sp-2);
   }
+  table.table .table-group-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 100%;
+    min-height: 24px;
+    text-align: left;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  @media (pointer: coarse) { table.table .table-group-toggle { min-height: 44px; } }
+  table.table .table-group-toggle[aria-expanded="false"] .icon { transform: rotate(-90deg); }
+  /* visibility: collapse, not display: none, so the hidden rows still size the columns
+     and they never move. */
+  table.table tbody.is-collapsed tr:not(.table-group-row) { visibility: collapse; }
+  .collapse-all[data-all-collapsed="true"] .collapse-all-collapse,
+  .collapse-all:not([data-all-collapsed="true"]) .collapse-all-expand { display: none; }
+  @media (pointer: coarse) { .collapse-all { padding-block: var(--sp-3); margin-block: calc(-1 * var(--sp-3)); } }
   table.table :is(tbody, tr).is-muted td { color: var(--text-muted); }
   table.table tbody:not(:last-child) tr:last-child :is(td, th) { border-bottom: 1px solid var(--border-subtle); }
 
@@ -97,7 +118,8 @@
    phone, such as Take attendance. The .stack-title cell names the row and spans the block,
    .stack-full cells span it too, a .stack-check cell's checkbox sits at its left, and an
    empty .stack-optional cell is left out. Outside the layer, so it beats a cell's
-   text-right and a table's w-fit. */
+   text-right, a cell's width class (w-1/3 shapes only the desktop table), and a table's
+   w-fit. */
 @media (width < 40rem) {
   table.table.table-stack, table.table-stack tbody { display: block; width: 100%; }
   table.table-stack thead { display: none; }
@@ -115,7 +137,7 @@
   table.table-stack tbody tr:has(> td.stack-check) { padding-left: 48px; }
   table.table-striped.table-stack tbody tr:nth-child(even) { background: var(--row-alt); }
 
-  table.table.table-stack tbody :is(td, th) { display: block; min-width: 0; padding: 0; border: 0; text-align: left; background: none; }
+  table.table.table-stack tbody :is(td, th) { display: block; width: auto; min-width: 0; padding: 0; border: 0; text-align: left; background: none; }
   table.table-stack tbody td.stack-title { order: -1; grid-column: 1 / -1; font-weight: 600; }
   table.table-stack tbody td.stack-full { grid-column: 1 / -1; }
   table.table-stack tbody td.stack-check { position: absolute; left: var(--sp-3); top: var(--sp-2); }
@@ -131,7 +153,7 @@
   }
 
   /* A fitted column (fit) wraps in its place in the row, as any stacked cell does. */
-  table.table-stack tbody td.col-fit { width: auto; white-space: normal; }
+  table.table-stack tbody td.col-fit { white-space: normal; }
 
   /* A thumb-sized box. */
   table.table-stack td input[type="checkbox"] { width: 24px; height: 24px; vertical-align: middle; }

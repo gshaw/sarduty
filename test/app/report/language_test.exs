@@ -45,6 +45,15 @@ defmodule App.Report.LanguageTest do
     assert Enum.sort(kinds) == Language.arg_entries() |> Map.keys() |> Enum.sort()
   end
 
+  test "a period's example is on the page, with each form (#1137)" do
+    text = Language.markdown()
+    assert text =~ "where started_at = :when"
+    assert text =~ "filter when 'Period' default '12mo'"
+
+    for form <- ["`30d`", "`12mo`", "`2026`", "`2025-12-01..2026-11-30`"],
+        do: assert(text =~ form, form)
+  end
+
   test "every example checks" do
     team = team_fixture()
 

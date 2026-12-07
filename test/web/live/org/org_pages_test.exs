@@ -715,6 +715,26 @@ defmodule Web.Org.OrgPagesTest do
       assert has_element?(lv, "#field-details li", "Coast Guard")
     end
 
+    test "a safety report's field has no page and no kind (#841)",
+         %{conn: conn, dana: dana, coast: coast} do
+      report_field =
+        custom_field_fixture(coast, %{
+          title: "Form 7 sent",
+          target: "safety_report",
+          owner_type: "Organisation",
+          owner_id: 7
+        })
+
+      conn = log_in_user(conn, dana)
+      {:ok, lv, _html} = live(conn, ~p"/orgs/wsara/settings/fields")
+      refute has_element?(lv, "#fields-kind-safety_report")
+      refute render(lv) =~ "Form 7 sent"
+
+      assert_raise Ecto.NoResultsError, fn ->
+        live(conn, ~p"/orgs/wsara/settings/fields/#{report_field.id}")
+      end
+    end
+
     test "a team's own field is not the organization's", %{conn: conn, dana: dana, coast: coast} do
       own = custom_field_fixture(coast, %{title: "Team notes", owner_type: "Team"})
 

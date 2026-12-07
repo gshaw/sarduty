@@ -13,11 +13,16 @@ defmodule Web.Settings.FeaturesLive do
   # (App.Operation.SetTeamIdCards, App.Operation.SetTeamForms), so they show only as on
   # or off; a team asks for ID cards. Team forms shows only once on, so no other team
   # learns of it while it's tried. Every member gets a card (#893) sits under ID cards,
-  # for a team admin. Member photos (#1028) needs no member logins.
+  # for a team admin. Member photos (#1028) needs no member logins. Safety reports (#841)
+  # aren't offered on SAR Duty Records, which has none.
   def mount(_params, _session, socket) do
     socket
-    |> assign(page_title: "Team settings · Features", reading_whiteboard?: false)
-    |> assign(checking_photos?: false)
+    |> assign(
+      page_title: "Team settings · Features",
+      reading_whiteboard?: false,
+      reading_safety_reports?: false,
+      checking_photos?: false
+    )
     |> assign_cards()
     |> then(&{:ok, &1})
   end
@@ -58,12 +63,14 @@ defmodule Web.Settings.FeaturesLive do
   def handle_event("set", %{"feature" => name}, socket) do
     %{current_team: team, current_user: user} = socket.assigns
     feature = Enum.find(SetTeamFeature.features(), &(Atom.to_string(&1) == name))
+
     {:ok, team} = SetTeamFeature.call(team, feature, !on?(team, feature), user)
 
     socket
     |> assign(current_team: team)
     |> put_flash(:info, message(team, feature))
     |> read_whiteboard(feature)
+    |> read_safety_reports(feature)
     |> check_photos(feature)
     |> then(&{:noreply, &1})
   end
@@ -95,6 +102,34 @@ defmodule Web.Settings.FeaturesLive do
 
   defp read_whiteboard(socket, _feature), do: socket
 
+  # Safety reports come from D4H too. The read's answer sets only whether D4H answers, so
+  # a switch turned off while it reads stays off.
+  defp read_safety_reports(
+         %{assigns: %{current_team: %{safety_reports_enabled: true}}} = socket,
+         :safety_reports
+       ) do
+    team = socket.assigns.current_team
+
+    socket
+    |> assign(reading_safety_reports?: true)
+    |> start_async(:safety_reports, fn -> SetTeamFeature.read_safety_reports(team) end)
+  end
+
+  defp read_safety_reports(socket, _feature), do: socket
+
+  def handle_async(:safety_reports, result, socket) do
+    socket = assign(socket, reading_safety_reports?: false)
+
+    case result do
+      {:ok, %Team{d4h_safety_reports: d4h}} ->
+        team = %{socket.assigns.current_team | d4h_safety_reports: d4h}
+        {:noreply, assign(socket, current_team: team)}
+
+      {:exit, _reason} ->
+        {:noreply, socket}
+    end
+  end
+
   def handle_async(:whiteboard, result, socket) do
     socket = assign(socket, reading_whiteboard?: false)
 
@@ -113,6 +148,7 @@ defmodule Web.Settings.FeaturesLive do
   defp on?(team, :whiteboard), do: team.whiteboard_enabled
   defp on?(team, :travel), do: team.travel_enabled
   defp on?(team, :member_photos), do: team.member_photos_enabled
+  defp on?(team, :safety_reports), do: team.safety_reports_enabled
 
   defp message(%{member_logins: true}, :member_logins),
     do: "Member logins turned on. Members can log in now."
@@ -128,6 +164,11 @@ defmodule Web.Settings.FeaturesLive do
   defp message(_team, :travel), do: "Travel turned off."
   defp message(%{member_photos_enabled: true}, :member_photos), do: "Member photos turned on."
   defp message(_team, :member_photos), do: "Member photos turned off."
+
+  defp message(%{safety_reports_enabled: true}, :safety_reports),
+    do: "Safety reports turned on."
+
+  defp message(_team, :safety_reports), do: "Safety reports turned off."
 
   defp every_member_card_message(%{every_member_card: false}, _made),
     do: "Every member gets a card turned off. Cards already made stay."
@@ -234,6 +275,29 @@ defmodule Web.Settings.FeaturesLive do
           <.spinner :if={@checking_photos?} id="photos-checking" class="block">
             Checking who has a photo…
           </.spinner>
+        </.switch>
+
+        <.switch
+          id="feature-safety-reports"
+          label="Safety reports"
+          checked={@current_team.safety_reports_enabled}
+          phx-click="set"
+          phx-value-feature="safety_reports"
+        >
+          Members report injuries, illness, damage, and near misses. Team admins answer your organization's questions and accept each report into {@service}. Members write them while member logins are on.
+          <.spinner :if={@reading_safety_reports?} id="safety-reports-reading" class="block">
+            Reading safety reports from {@service}…
+          </.spinner>
+          <span
+            :if={
+              @current_team.safety_reports_enabled and !@current_team.d4h_safety_reports and
+                !@reading_safety_reports?
+            }
+            id="safety-reports-off-in-d4h"
+            class="block font-semibold"
+          >
+            {@service} has Health and Safety turned off for your team. Turn it on in {@service}.
+          </span>
         </.switch>
 
         <.set_by_sar_duty

@@ -32,9 +32,6 @@ defmodule App.Report.Expr do
   @contact ~w(emergency_contact primary_emergency_contact secondary_emergency_contact)
   @renamed %{"phone" => "mobile", "coordinate" => "place"}
 
-  @doc "The aggregate functions."
-  def aggregates, do: @aggregates
-
   @doc "An expression for `ast`."
   def compile({:field, path, args, line}, st),
     do: field(Enum.map(path, &lower/1), args, line, st)
@@ -649,6 +646,15 @@ defmodule App.Report.Expr do
     %{match(op, l, r, line) | values: [value | l.values]}
   end
 
+  # A date compared with `=` is a period (#1137): its rows in the days picked, worked out
+  # on the query's own day.
+  defp compare_value(:eq, %{type: :date} = l, name, line, st) do
+    value = period_value(name, st)
+    bounds = Service.Period.bounds(value.value, st.context.timezone, st.context.dates_now)
+    e = dates(:eq, l, bounds, line)
+    %{e | values: [value | e.values]}
+  end
+
   defp compare_value(op, l, name, line, st) do
     value = value(name, l, st)
     r = new("?", [value_param(value, l)], :value, line, value: value.value)
@@ -870,6 +876,15 @@ defmodule App.Report.Expr do
     {kind, choices} = value_kind(l, st.context)
     picked = Value.pick(kind, Map.get(st.given, name), choices, st.context.today)
     %Value{name: name, label: Value.label(name), kind: kind, choices: choices, value: picked}
+  end
+
+  defp period_value(name, %{context: context} = st) do
+    picked = Value.pick(:period, Map.get(st.given, name), [], context.today)
+
+    choices =
+      Service.Period.report_menu(picked, context.years, [picked], context.now, context.timezone)
+
+    %Value{name: name, label: Value.label(name), kind: :period, choices: choices, value: picked}
   end
 
   defp value_kind(%{type: :year}, context), do: {:year, year_choices(context)}

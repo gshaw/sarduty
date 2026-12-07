@@ -19,9 +19,22 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
 ## Nov 30–Dec 6
 
+- ⭐ Safety reports: members write them in SAR Duty, with photos, and a team admin
+  answers the team's questions and accepts each one into D4H. SAR Duty fills in who
+  wrote it and who approved it. Turn it on in Team settings › Features.
+  Write one from an activity's page too, and team admins get an email the moment one
+  comes in.
+- Reports can pick their dates: one Period menu with Pick dates, the last 30 and 90
+  days, the last 12 months, and every year. The line over the rows says which dates it
+  ran over.
+
 - ⭐ Team settings has a Notifications tab: pick which team admins get Get help
   messages, and who gets one email each morning about certificates and chores waiting
   to accept. Team contacts moved there, and must be team admins who use SAR Duty.
+- Equipment shows each item's model, such as Motorola APX 900, so radios that look
+  alike can be told apart, and search finds it. The item shows its brand and model,
+  reports can use both, and SAR Duty Records teams set them on Change item, picking
+  from names the team already uses.
 
 ## Nov 23–29
 

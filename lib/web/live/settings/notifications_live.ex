@@ -20,11 +20,20 @@ defmodule Web.Settings.NotificationsLive do
     {:ok, assign(socket, page_title: "Team settings · Notifications", rows: rows)}
   end
 
+  defp listed(rows) do
+    for %{kind: kind} <- rows,
+        kind != :get_help,
+        do: kind |> Notification.name() |> String.downcase()
+  end
+
   def render(assigns) do
     ~H"""
     <.team_settings_tabs team={@current_team} current={:notifications} />
     <p class="lead measure">
-      SAR Duty emails these people when a member sends the team something. The Dashboard lists certificates and chores too, until they are done.
+      SAR Duty emails these people when a member sends the team something.
+      <span :if={listed(@rows) != []}>
+        The Dashboard lists {Service.Format.and_list(listed(@rows))} too, until they are done.
+      </span>
     </p>
 
     <.table

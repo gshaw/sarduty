@@ -62,6 +62,19 @@ defmodule App.Operation.RecordD4HChangesTest do
       assert RecordD4HChanges.diff(:activity, old, new) == nil
     end
 
+    test "a refresh's brand or model change is no History line (#1142)" do
+      old = %{title: "Radio 1", status: "operational", brand: "Motorola", model: "APX 900"}
+      assert RecordD4HChanges.diff(:equipment_item, old, %{old | model: "APX 8000"}) == nil
+      assert RecordD4HChanges.diff(:equipment_item, old, %{old | brand: "Kenwood"}) == nil
+
+      assert %{fields: ["status"], new_value: %{"status" => "lost"}} =
+               RecordD4HChanges.diff(:equipment_item, old, %{
+                 old
+                 | model: "APX 8000",
+                   status: "lost"
+               })
+    end
+
     test "an added record keeps its tracked values" do
       award = %{starts_at: ~U[2026-01-01 08:00:00Z], ends_at: nil, d4h_award_id: 9}
 

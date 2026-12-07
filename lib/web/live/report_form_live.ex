@@ -354,6 +354,8 @@ defmodule Web.ReportFormLive do
   # A change by hand, kept as the person's draft. While AI answers, the query is read
   # only, since its answer replaces it; a pick still changes the preview.
   def handle_event("change", %{"report" => params}, socket) do
+    params = fold_values(params)
+
     params =
       if socket.assigns.ai_pending,
         do: Map.put(params, "query", socket.assigns.form[:query].value),
@@ -481,6 +483,7 @@ defmodule Web.ReportFormLive do
   # Someone saved the report after this page or its draft started: the first Save report
   # says so and saves nothing, and the next replaces their version.
   def handle_event("save", %{"report" => params}, socket) do
+    params = fold_values(params)
     %{current_team: team, saved: saved, base: base} = socket.assigns
     current = saved && (SavedReport.get(team, saved.id) || saved)
 
@@ -1000,14 +1003,21 @@ defmodule Web.ReportFormLive do
     switch ++ sort
   end
 
-  # The count, how many show, and "runs as you type" while the query shows: nothing to
-  # say about typing while it is folded.
+  defp fold_values(%{"values" => values} = params) when is_map(values),
+    do: %{params | "values" => fold_dates(values)}
+
+  defp fold_values(params), do: params
+
+  # The count and its period's days, how many show, and "runs as you type" while the
+  # query shows: nothing to say about typing while it is folded.
   defp preview_count(view, typing?) do
     shown = length(view.result.rows)
     first = if view.total > shown, do: "shows the first #{Format.number(shown)}"
     typing = if typing?, do: "runs as you type"
 
-    [ReportPage.count(view), first, typing]
+    count = view |> ReportPage.count() |> ReportPage.with_dates(view)
+
+    [count, first, typing]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")
   end

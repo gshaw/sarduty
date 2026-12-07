@@ -8,6 +8,8 @@ defmodule App.Model.RedactFieldsTest do
   """
   use ExUnit.Case, async: true
 
+  alias App.Model.SafetyReport
+
   @personal ~r/email|phone|address|contact|note|message|reason|text|description|content|value|token|code|key|secret|sent_to|signature|details/
 
   # Fields whose names match but hold no one's personal data or secret.
@@ -19,6 +21,9 @@ defmodule App.Model.RedactFieldsTest do
     {App.Model.AIAsk, :cache_read_tokens} => "how many tokens an AI ask read from cache",
     {App.Model.AIAsk, :output_tokens} => "how many tokens an AI ask got back, a count",
     {App.Model.Certificate, :content_type} => "a file's MIME type",
+    {App.Model.SafetyReportFile, :content_type} => "a file's MIME type",
+    {App.Model.SafetyReport, :files_token} =>
+      "the file store's random folder for a report's files, reached only through the app",
     {App.Model.OutboxAttachment, :content_type} => "a file's MIME type",
     {App.Model.ChoreCategory, :description} => "what a team's chore category is for",
     {App.Model.DemoTeam, :code_misses} => "how many wrong codes were tried",
@@ -60,5 +65,14 @@ defmodule App.Model.RedactFieldsTest do
     assert exposed == [],
            "Give these `redact: true`, or list them in @not_personal with what they hold: " <>
              inspect(exposed)
+  end
+
+  # Reports hold injuries and illness (#841), and some of these names say nothing of it.
+  test "a safety report's words, place, answers, and file names are redacted" do
+    redacted = SafetyReport.__schema__(:redact_fields)
+
+    for field <- ~w(description cause measures address coordinate custom_values documents)a do
+      assert field in redacted, "SafetyReport.#{field} isn't redacted"
+    end
   end
 end

@@ -16,6 +16,8 @@ defmodule App.ViewData.Milestones do
   which set the hour lines.
   """
 
+  import Service.Convert, only: [local_date: 2]
+
   alias App.ViewData.MemberRecords
 
   @doc """
@@ -116,9 +118,6 @@ defmodule App.ViewData.Milestones do
       on: local_date(attendance.started_at, timezone),
       activity: attendance.activity
     }
-
-  defp local_date(datetime, timezone),
-    do: datetime |> DateTime.shift_zone!(timezone) |> DateTime.to_date()
 
   # On the same day, the bigger news first: years, then hours, then incidents.
   defp order(:years), do: 3

@@ -4,6 +4,8 @@ defmodule Web.TableColumnsTest do
   # A filter changes a table's rows, not its columns (/styles/table). A column with :if
   # needs its reason here: the viewer may not see it, or no row in the view has a value.
   @hidden %{
+    {"lib/web/live/safety_report_collection_live.ex", "@view == :accepted"} =>
+      "Accepted: only an accepted report has been accepted, by someone, on a date",
     {"lib/web/live/group_live.ex", "!@ruled?"} =>
       "Remove buttons: a group with rules has its members picked by the rules",
     {"lib/web/live/member_collection_live.ex", "@change_form?"} =>

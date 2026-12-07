@@ -473,6 +473,9 @@ defmodule Web.StyleGuideHTML do
   defdelegate sample_filter_page(), to: SampleData
   defdelegate sample_kinds(), to: SampleData
   defdelegate sample_whens(), to: SampleData
+  defdelegate sample_period_filters(), to: SampleData
+  defdelegate sample_periods(), to: SampleData
+  defdelegate sample_period_boxes(), to: SampleData
   defdelegate sample_hours(), to: SampleData
   defdelegate sample_statuses(), to: SampleData
   defdelegate rule_sentence_rules(), to: SampleData

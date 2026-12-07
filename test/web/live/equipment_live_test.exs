@@ -31,21 +31,71 @@ defmodule Web.EquipmentLiveTest do
 
     lv |> element("#equipment-places-yard a") |> render_click()
     assert_patch(lv, ~p"/teams/#{ctx.team}/equipment?place=Yard")
-    assert has_element?(lv, "#place-yard #item-#{ctx.radio.id}", "Radio 7")
-    assert has_element?(lv, "#place-yard #item-#{ctx.radio.id}", "SOUTH FRASER 2")
+    assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "Radio 7")
+    assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "SOUTH FRASER 2")
     refute has_element?(lv, "#item-#{ctx.phone.id}")
   end
 
   test "the equipment page searches every place", ctx do
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment?show=all")
 
-    assert has_element?(lv, "#place-yard #item-#{ctx.radio.id}", "Radio 7")
-    assert has_element?(lv, "#place-yard #item-#{ctx.radio.id}", "SOUTH FRASER 2")
-    assert has_element?(lv, "#place-costing #item-#{ctx.phone.id}")
+    assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "Radio 7")
+    assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "SOUTH FRASER 2")
+    assert has_element?(lv, "#equipment-items-place-costing #item-#{ctx.phone.id}")
+    # One table, a title row per place, so the columns line up.
+    assert has_element?(lv, "#equipment-items-place-yard th", "Yard · 2")
+    assert has_element?(lv, "#equipment-items-place-costing th", "Costing · 1")
 
     lv |> form("#equipment-filter", form: %{q: "radio 7"}) |> render_change()
     assert has_element?(lv, "#item-#{ctx.radio.id}")
     refute has_element?(lv, "#item-#{ctx.phone.id}")
+  end
+
+  test "each place collapses, with Collapse all, and one place has neither", ctx do
+    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment?show=all")
+
+    assert has_element?(
+             lv,
+             ~s{#equipment-items-place-yard th button[aria-controls="equipment-items-place-yard"][aria-expanded="true"]},
+             "Yard · 2"
+           )
+
+    assert has_element?(lv, ~s{#equipment-filter-summary [data-collapse-all="equipment-items"]})
+    refute render(lv) =~ ~r/>\s*false\s*</
+
+    lv |> form("#equipment-filter", form: %{q: "radio 7"}) |> render_change()
+    assert has_element?(lv, "#equipment-items-place-yard th", "Yard · 1")
+    refute has_element?(lv, ".table-group-toggle")
+    refute has_element?(lv, "[data-collapse-all]")
+    # The hook stays on, so it isn't mounted a second time when the search widens again.
+    assert has_element?(lv, ~s{#equipment-items[phx-hook="TableGroups"]})
+  end
+
+  test "Model follows Item, brand first, and the search finds it (#1142)", ctx do
+    ctx.radio |> Ecto.Changeset.change(brand: "Motorola", model: "APX 900") |> Repo.update!()
+    model_only = equipment_item_fixture(ctx.team, %{title: "Radio 8", model: "NX-5300"})
+    brand_only = equipment_item_fixture(ctx.team, %{title: "Radio 9", brand: "Kenwood"})
+
+    {:ok, lv, html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment?show=all")
+
+    headers =
+      html
+      |> Floki.parse_document!()
+      |> Floki.find("thead th")
+      |> Enum.map(&Floki.text/1)
+
+    assert headers |> Enum.map(&String.trim/1) |> Enum.take(3) == ["Item", "Model", "Where"]
+    assert has_element?(lv, "#item-#{ctx.radio.id} td", "Motorola APX 900")
+    assert has_element?(lv, "#item-#{model_only.id} td", "NX-5300")
+    refute has_element?(lv, "#item-#{brand_only.id} td", "Kenwood")
+
+    for q <- ["apx", "Motorola APX 900", "motorola"] do
+      lv |> form("#equipment-filter", form: %{q: q}) |> render_change()
+      assert has_element?(lv, "#item-#{ctx.radio.id}")
+      refute has_element?(lv, "#item-#{ctx.phone.id}")
+    end
+
+    assert has_element?(lv, ~s{input[placeholder="Name, model, barcode, or serial"]})
   end
 
   test "Unserviceable and Lost are tiles of their own, and Expires filters across them",
@@ -168,6 +218,7 @@ defmodule Web.EquipmentLiveTest do
     assert has_element?(lv, "#equipment-holders-member-#{sam.id} #item-#{splint.id}", "Splint")
     assert has_element?(lv, "#equipment-holders-member-#{ty.id} #item-#{gps.id}", "GPS 5")
     refute has_element?(lv, "td", "Radio 22")
+    assert has_element?(lv, ~s{[data-collapse-all="equipment-holders"]})
   end
 
   test "With members is one table, a group per member (#514)", ctx do

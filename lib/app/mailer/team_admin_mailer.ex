@@ -128,8 +128,8 @@ defmodule App.Mailer.TeamAdminMailer do
   def recipients(%Team{} = team, now) do
     team
     |> Member.get_logged_in_managers(now)
-    |> Enum.uniq_by(&Member.normalize_email(&1.email))
-    |> Enum.map(&%{email: Member.normalize_email(&1.email), name: &1.name})
+    |> Enum.uniq_by(&Service.Email.normalize(&1.email))
+    |> Enum.map(&%{email: Service.Email.normalize(&1.email), name: &1.name})
     |> Enum.sort_by(&{String.downcase(&1.name), &1.email})
   end
 end

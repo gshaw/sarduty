@@ -40,7 +40,6 @@ defmodule App.Model.AISettings do
     timestamps(type: :utc_datetime_usec)
   end
 
-  def accesses, do: @accesses
   def most_next_asks, do: @most_next_asks
 
   @doc """

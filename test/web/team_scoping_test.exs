@@ -58,6 +58,11 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/chores/:id",
     "/teams/:subdomain/chores/:id/edit",
     "/teams/:subdomain/whiteboard/:id/edit",
+    # Safety reports (#841): this team has them on, so the 404 is the scoping's.
+    "/teams/:subdomain/safety-reports/:id",
+    "/teams/:subdomain/safety-reports/:id/edit",
+    "/teams/:subdomain/safety-reports/:id/documents/:document_id",
+    "/teams/:subdomain/safety-reports/:id/files/:file_id",
     # Places change here only on a SAR Duty Records team, which this team isn't.
     # Web.Settings.PlaceLiveTest covers another Records team's place.
     "/teams/:subdomain/settings/places/:id",
@@ -126,7 +131,8 @@ defmodule Web.TeamScopingTest do
         certificates_enabled: true,
         forms_enabled: true,
         chores_enabled: true,
-        member_photos_enabled: true
+        member_photos_enabled: true,
+        safety_reports_enabled: true
       )
       |> Repo.update!()
 
@@ -152,6 +158,7 @@ defmodule Web.TeamScopingTest do
       chore: chore_fixture(member, chore_category_fixture(other_team)),
       endorsement: endorsement,
       whiteboard_note: whiteboard_note_fixture(other_team),
+      safety_report: safety_report_fixture(other_team),
       place: location_bookmark_fixture(other_team),
       letter: tax_credit_letter_fixture(member),
       award: certificate_award_fixture(other_team, member),
@@ -447,6 +454,18 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/whiteboard/:id/edit", s, o),
     do: ~p"/teams/#{s}/whiteboard/#{o.whiteboard_note.id}/edit"
+
+  defp path_for("/teams/:subdomain/safety-reports/:id", s, o),
+    do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}"
+
+  defp path_for("/teams/:subdomain/safety-reports/:id/edit", s, o),
+    do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}/edit"
+
+  defp path_for("/teams/:subdomain/safety-reports/:id/documents/:document_id", s, o),
+    do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}/documents/1"
+
+  defp path_for("/teams/:subdomain/safety-reports/:id/files/:file_id", s, o),
+    do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}/files/1"
 
   defp path_for("/teams/:subdomain/outbox/:id/attachments/:attachment_id", s, o),
     do: "/teams/#{s}/outbox/#{o.outbox.id}/attachments/1"

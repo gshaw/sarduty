@@ -34,6 +34,7 @@ defmodule Web.MemberControllerTest do
 
     assert response(conn, 200) == photo
     assert get_resp_header(conn, "content-type") == ["image/png"]
+    assert get_resp_header(conn, "content-security-policy") == ["sandbox"]
 
     assert get_resp_header(conn, "content-disposition") == [
              ~s(attachment; filename="#{member.name}.png")

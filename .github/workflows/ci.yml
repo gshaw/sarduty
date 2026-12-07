@@ -29,18 +29,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # A PR rebased onto the squash of the PR below often keeps its tree. A marker
+      # keyed on the tree CI checks out is saved only after a green run.
+      - name: Read the tree CI tests
+        id: tree
+        if: github.event_name == 'pull_request'
+        run: |
+          echo "sha=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          touch "$RUNNER_TEMP/ci-passed"
+
+      - name: Look for a green run of this tree
+        id: tested
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/ci-passed
+          key: ci-passed-${{ steps.tree.outputs.sha }}
+          lookup-only: true
+
       # A push to main whose tree matches its PR's green head was already tested.
       # Skip the steps, not the job, so "Checks and tests" still reports success.
       # Any doubt runs everything.
-      - name: Skip if the PR's CI tested this tree
+      - name: Skip if CI already tested this tree
         id: same_tree
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || steps.tested.outputs.cache-hit == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TREE: ${{ steps.tree.outputs.sha }}
         run: |
-          if line=$(.github/scripts/same-tree "$GITHUB_SHA" "$GITHUB_REPOSITORY"); then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            line=$(.github/scripts/same-tree "$GITHUB_SHA" "$GITHUB_REPOSITORY")
+          else
+            line="Skipped: CI passed on tree \`${TREE:0:7}\` earlier in this PR."
+          fi && echo "skip=true" >> "$GITHUB_OUTPUT"
           echo "$line" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Ubuntu's mirror sometimes crawls: libvips-dev is about 170 packages, and one
@@ -100,3 +121,10 @@ jobs:
       - name: Run tests
         if: steps.same_tree.outputs.skip != 'true'
         run: mise run test
+
+      - name: Mark this tree green
+        if: github.event_name == 'pull_request' && steps.same_tree.outputs.skip != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/ci-passed
+          key: ci-passed-${{ steps.tree.outputs.sha }}

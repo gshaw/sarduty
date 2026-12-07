@@ -9,7 +9,7 @@ defmodule Web.RouterTest do
   # /teams/ or /orgs/ would block a team or organization with that name.
   @main_top_level ~w(teams orgs admin account signup login logout replies reminders cards photos wallet styles
                      terms privacy agents agents.md changelog changelog.md maps .well-known
-                     security.txt llms.txt csp-reports demo api theme)
+                     security.txt llms.txt demo api theme)
   @verify_top_level [
     "api",
     ".well-known",
@@ -83,6 +83,13 @@ defmodule Web.RouterTest do
     # one they added while it waits, which only they and team admins get.
     "/teams/:subdomain/me/photo",
     "/teams/:subdomain/members/:id/photo/waiting",
+    # Safety reports (#841): a member writes one and opens only their own.
+    "/teams/:subdomain/safety-reports",
+    "/teams/:subdomain/safety-reports/:id",
+    "/teams/:subdomain/safety-reports/:id/edit",
+    "/teams/:subdomain/safety-reports/:id/documents/:document_id",
+    "/teams/:subdomain/safety-reports/:id/files/:file_id",
+    "/teams/:subdomain/safety-reports/new",
     "/teams/:subdomain/take-attendance",
     "/teams/:subdomain/whiteboard",
     "/teams/:subdomain/help",
@@ -130,6 +137,9 @@ defmodule Web.RouterTest do
 
   defp member_route?(%{plug: Web.MemberPhotoController, plug_opts: action}),
     do: action == :waiting
+
+  defp member_route?(%{plug: Web.SafetyReportController, plug_opts: action}),
+    do: action in [:file, :document]
 
   defp member_route?(%{plug: plug}),
     do: plug in [Web.MeController, Web.ActivityCalendarController]
@@ -209,7 +219,7 @@ defmodule Web.RouterTest do
   # Search vs agents (#824). Every route is hidden from search, behind a login, or public,
   # and exactly one. Hidden routes send X-Robots-Tag: noindex through the :noindex
   # pipeline; public ones never do. robots.txt blocks nothing either way.
-  @hidden_prefixes ~w(/wallet/ /replies/ /reminders/ /cards/ /photos/ /maps/ /csp-reports /demo/open
+  @hidden_prefixes ~w(/wallet/ /replies/ /reminders/ /cards/ /photos/ /maps/ /demo/open
                        /api/)
 
   @public_routes [

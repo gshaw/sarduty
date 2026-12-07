@@ -7,6 +7,7 @@ defmodule App.ViewData.TeamSummary do
   which only SAR Duty admin pages show.
   """
   import Ecto.Query
+  import Service.Email, only: [normalized_email: 1]
 
   alias App.Accounts.User
   alias App.Adapter.D4H
@@ -28,7 +29,7 @@ defmodule App.ViewData.TeamSummary do
     by_team =
       teams
       |> manager_emails(now)
-      |> Enum.group_by(&elem(&1, 0), &normalize(elem(&1, 1)))
+      |> Enum.group_by(&elem(&1, 0), fn {_id, email} -> Service.Email.normalize(email) end)
 
     Map.new(ids, &{&1, by_team |> Map.get(&1, []) |> Enum.uniq() |> Enum.sort()})
   end
@@ -72,15 +73,13 @@ defmodule App.ViewData.TeamSummary do
     |> Member.get_managers(now)
     |> Enum.reject(&is_nil(&1.email))
     |> Enum.sort_by(&String.downcase(&1.name))
-    |> Enum.group_by(&normalize(&1.email))
+    |> Enum.group_by(&Service.Email.normalize(&1.email))
   end
-
-  defp normalize(email), do: email |> String.trim() |> String.downcase()
 
   defp last_seen_by_email(emails) do
     User
-    |> where([u], fragment("lower(?)", u.email) in ^emails and not is_nil(u.last_seen_at))
-    |> select([u], {fragment("lower(?)", u.email), u.last_seen_at})
+    |> where([u], normalized_email(u.email) in ^emails and not is_nil(u.last_seen_at))
+    |> select([u], {normalized_email(u.email), u.last_seen_at})
     |> Repo.all()
     |> Map.new()
   end

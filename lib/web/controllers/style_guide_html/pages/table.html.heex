@@ -287,8 +287,13 @@
   <h2>Row groups</h2>
   <p>
     One table, its rows in groups under a title row each, so every group shares one set of
-    columns. A muted group, such as retired members, greys its rows.
+    columns. A muted group, such as retired members, greys its rows. With two or more groups,
+    each title row is a button that collapses its group, and Collapse all does every group.
   </p>
+  <div class="table-summary">
+    <span></span>
+    <.collapse_all table="sample-groups" />
+  </div>
   <.table
     id="sample-groups"
     groups={SampleData.member_groups()}
@@ -312,6 +317,11 @@
     </li>
     <li>Leave out an empty group. Give each group a title that says what is in it.</li>
     <li>Rows in groups are not striped: the title rows already break them up.</li>
+    <li>
+      Put Collapse all at the right end of the line above the table, opposite Clear search:
+      the filter bar's <code>summary_end</code>. Every group opens expanded, and nothing
+      remembers which were collapsed.
+    </li>
   </ul>
 
   <h2>Select all</h2>

@@ -15,6 +15,8 @@ defmodule Web.FormCancelTest do
     "lib/web/live/certificate_live.ex" => "accept, decline, and rotate on the certificate's page",
     "lib/web/live/chore_collection_live.ex" => "accepts the chores ticked in the list",
     "lib/web/live/chore_live.ex" => "accept and decline on the chore's page",
+    "lib/web/live/safety_report_live.ex" =>
+      "accept, decline, and send again on the report's page",
     "lib/web/live/demo_build_live.ex" => "Try again rebuilds the demo on the same page",
     "lib/web/live/demo_live.ex" => "trying a demo has no page to go back to",
     "lib/web/live/endorsement_collection_live.ex" => "ID card ticks saved on the list",
@@ -28,6 +30,7 @@ defmodule Web.FormCancelTest do
       "one button on the page a request to sign links to, which has no form to leave",
     "lib/web/live/settings/hours_tags_live.ex" => "team settings tab",
     "lib/web/live/settings/signer_live.ex" => "team settings tab",
+    "lib/web/live/settings/safety_reports_live.ex" => "team settings tab",
     "lib/web/live/settings/members_live.ex" => "team settings tab",
     "lib/web/live/team_signup_live.ex" => "signing up has no page to go back to",
     "lib/web/live/user_login_code_live.ex" => "logging in has no page to go back to",

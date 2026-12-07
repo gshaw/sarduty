@@ -30,6 +30,7 @@ defmodule Web.Search do
     template: Web.TemplateLive,
     chore: Web.ChoreLive,
     certificate: Web.CertificateLive,
+    safety_report: Web.SafetyReportLive,
     # A published PDF (#970) opens its form on its activity, or its letter.
     document: Web.ActivityOrgFormLive
   }
@@ -146,13 +147,16 @@ defmodule Web.Search do
 
   @doc """
   The kinds whose page this person opens on `team`. Pages are always in: they are the ones
-  they see. Chores and certificates only on a team with them on, as their pages.
+  they see. Chores, certificates, and safety reports only on a team with them on, as
+  their pages.
   """
   def kinds(team, team_admin?, member?) do
     Enum.filter(Search.kinds(), fn
       :page -> true
       :chore -> Team.chores?(team) and opens?(:chore, team_admin?, member?)
       :certificate -> Team.certificates?(team) and opens?(:certificate, team_admin?, member?)
+      # A member opens only their own report, so search finds reports for team admins.
+      :safety_report -> Team.safety_reports?(team) and team_admin?
       kind -> opens?(kind, team_admin?, member?)
     end)
   end
@@ -244,6 +248,7 @@ defmodule Web.Search do
   def hit_path(:template, team, id), do: ~p"/teams/#{team}/templates/#{id}"
   def hit_path(:chore, team, id), do: ~p"/teams/#{team}/chores/#{id}"
   def hit_path(:certificate, team, id), do: ~p"/teams/#{team}/certificates/#{id}"
+  def hit_path(:safety_report, team, id), do: ~p"/teams/#{team}/safety-reports/#{id}"
   def hit_path(:document, team, id), do: ~p"/teams/#{team}/pdfs/#{id}"
   def hit_path(:page, _team, _id), do: nil
 

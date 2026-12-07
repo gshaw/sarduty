@@ -89,7 +89,6 @@ defmodule App.Adapter.FileStoreTest do
     key = logo_key(org())
     FileStoreOff.turn_off()
 
-    refute FileStore.available?()
     assert FileStore.put(key, "bytes") == {:error, :off}
     assert FileStore.get(key) == {:error, :off}
     assert FileStore.delete(key) == {:error, :off}

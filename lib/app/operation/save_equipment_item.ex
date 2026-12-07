@@ -23,8 +23,10 @@ defmodule App.Operation.SaveEquipmentItem do
     item = item && Repo.preload(item, :member)
     form = EquipmentItemFormViewModel.from_item(item, team.timezone)
 
-    with {:ok, values} <- EquipmentItemFormViewModel.validate(form, params) do
-      item |> plan(values, team.timezone, D4H.service(team)) |> save(team, item, user, now)
+    service = D4H.service(team)
+
+    with {:ok, values} <- EquipmentItemFormViewModel.validate(form, params, service) do
+      item |> plan(values, team.timezone, service) |> save(team, item, user, now)
     end
   end
 
@@ -52,7 +54,8 @@ defmodule App.Operation.SaveEquipmentItem do
   The change set row for the form's values, or `:unchanged`, on a team whose records
   are in `service` (`:d4h` or `:records`). An update names only the fields that differ,
   with their old values beside them. Only Records adds items, and on D4H only the
-  status and barcode change.
+  status and barcode change. A brand or model that differs only in case is no change,
+  and a change to either sends both, so Records finds the model under its brand.
   """
   def plan(nil, %EquipmentItemFormViewModel{} = values, timezone, :records) do
     %ChangeSetRow{
@@ -65,11 +68,13 @@ defmodule App.Operation.SaveEquipmentItem do
   def plan(%EquipmentItem{} = item, %EquipmentItemFormViewModel{} = values, timezone, service) do
     old = item |> EquipmentItemFormViewModel.from_item(timezone) |> fields(timezone)
 
+    all = fields(values, timezone)
+
     new =
-      values
-      |> fields(timezone)
+      all
       |> then(&if service == :d4h, do: Map.take(&1, ["status", "barcode"]), else: &1)
-      |> Map.reject(fn {key, value} -> old[key] == value end)
+      |> Map.reject(fn {key, value} -> same?(key, old[key], value) end)
+      |> pair_brand_and_model(all)
 
     if new == %{} do
       :unchanged
@@ -83,10 +88,25 @@ defmodule App.Operation.SaveEquipmentItem do
     end
   end
 
+  defp same?(key, old, new) when key in ["brand", "model"],
+    do: EquipmentItem.same_name?(old, new)
+
+  defp same?(_key, old, new), do: old == new
+
+  @brand_and_model ["brand", "model"]
+
+  defp pair_brand_and_model(new, all) do
+    if Enum.any?(@brand_and_model, &Map.has_key?(new, &1)),
+      do: Map.merge(new, Map.take(all, @brand_and_model)),
+      else: new
+  end
+
   defp fields(values, timezone) do
     %{
       "title" => values.title,
       "item_type" => values.item_type,
+      "brand" => values.brand,
+      "model" => values.model,
       "status" => values.status,
       "place" => place(values),
       "barcode" => values.barcode,

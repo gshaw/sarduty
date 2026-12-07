@@ -1,6 +1,7 @@
 defmodule Web.Components.ChangeHistory do
   use Web, :function_component
 
+  import Service.Convert, only: [local_date: 2]
   import Web.Components.Table
 
   alias App.ViewData.ChangeHistory
@@ -53,8 +54,6 @@ defmodule Web.Components.ChangeHistory do
   defp when_text(%{at: at}, tz), do: Service.Format.month_day_time(at, tz)
 
   defp same_day?(a, b, tz), do: local_date(a, tz) == local_date(b, tz)
-
-  defp local_date(datetime, tz), do: datetime |> DateTime.shift_zone!(tz) |> DateTime.to_date()
 
   defp by_text(%{by: :d4h}), do: "Someone outside SAR Duty"
   defp by_text(%{by: :team_admin, applied_by: nil}), do: "A team admin in SAR Duty"

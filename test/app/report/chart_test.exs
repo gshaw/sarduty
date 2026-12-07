@@ -175,4 +175,37 @@ defmodule App.Report.ChartTest do
     assert error(team, "select started_at, place from activities\nchart map") ==
              "Line 2: A map takes an activity, such as title, and its place."
   end
+
+  test "compare year reads a period a year back (#1137)" do
+    team = team_fixture(%{timezone: "America/Vancouver"})
+    member = member_fixture(team)
+
+    for at <- [
+          ~U[2026-03-01 18:00:00Z],
+          ~U[2025-03-01 18:00:00Z],
+          ~U[2025-03-02 18:00:00Z],
+          ~U[2024-12-15 18:00:00Z],
+          ~U[2025-11-20 18:00:00Z]
+        ] do
+      activity = activity_fixture(team, %{started_at: at, finished_at: DateTime.add(at, 3600)})
+      attendance_fixture(activity, member, %{duration_in_minutes: 60})
+    end
+
+    text = """
+    select count(id) from activities
+    where started_at = :when
+    chart stat compare year
+    """
+
+    dec = ~U[2026-12-03 22:00:00Z]
+    chart = fn when_ -> elem(Report.page(text, team, %{"when" => when_}, dec), 1).chart end
+
+    assert %{data: %{value: 1}, before: %{value: 3}} = chart.("2026")
+
+    # Dec 1, 2025 to Nov 30, 2026 against Dec 1, 2024 to Nov 30, 2025.
+    assert %{data: %{value: 1}, before: %{value: 4}} = chart.("2025-12-01..2026-11-30")
+
+    # Nov 3 to Dec 3, 2026 against Nov 3 to Dec 3, 2025.
+    assert %{data: %{value: 0}, before: %{value: 1}} = chart.("30d")
+  end
 end

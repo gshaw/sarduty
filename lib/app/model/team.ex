@@ -1,6 +1,8 @@
 defmodule App.Model.Team do
   use App, :model
 
+  import Service.Email, only: [normalized_email: 1]
+
   alias App.Adapter.D4H
   alias App.Field.EncryptedString
   alias App.Field.TrimmedString
@@ -81,6 +83,11 @@ defmodule App.Model.Team do
     # answers 403 with its module off. Set only by the whiteboard's read.
     field :whiteboard_enabled, :boolean, default: false
     field :d4h_whiteboard, :boolean, default: true
+    # Safety reports (#841): whether the team turned them on, set by
+    # App.Operation.SetTeamFeature, and whether D4H answers for its Health and Safety
+    # module, false while it answers 403. Set only by the reports' read.
+    field :safety_reports_enabled, :boolean, default: false
+    field :d4h_safety_reports, :boolean, default: true
     # Travel (#230): the Travel tab, Your travel, and the Dashboard's travel to-do, on
     # incidents only (App.Model.Activity.travel?/2). Set by App.Operation.SetTeamFeature.
     field :travel_enabled, :boolean, default: false
@@ -340,11 +347,11 @@ defmodule App.Model.Team do
   App.Model.Member.managers_query/2 lets in whose email it matches.
   """
   def get_managed_by(email, now) when is_binary(email) do
-    email = email |> String.trim() |> String.downcase()
+    email = Service.Email.normalize(email)
 
     managers =
       Member
-      |> where([m], fragment("lower(?)", m.email) == ^email)
+      |> where([m], normalized_email(m.email) == ^email)
       |> where([m], m.team_id not in subquery(DemoTeam.team_ids_closed_to_query(email)))
       |> Member.managers_query(now)
       |> select([m], m.team_id)
@@ -372,6 +379,10 @@ defmodule App.Model.Team do
 
   @doc "Whether members add their own photo (#1028): the setting alone, with or without member logins."
   def member_photos?(%Team{member_photos_enabled: enabled}), do: enabled
+
+  @doc "Whether the team shows its safety reports (#841): turned on, and D4H answers for them."
+  def safety_reports?(%Team{safety_reports_enabled: enabled, d4h_safety_reports: d4h}),
+    do: enabled and d4h
 
   @doc "The short name of the team's organization, else its name. Nil without one."
   def organization_name(%Team{} = team) do

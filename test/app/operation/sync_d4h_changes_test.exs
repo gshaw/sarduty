@@ -1,6 +1,7 @@
 defmodule App.Operation.SyncD4HChangesTest do
   use ExUnit.Case, async: true
 
+  alias App.Adapter.D4H
   alias App.Operation.SyncD4HChanges
 
   @lists ~w(members tags exercises events incidents attendance member-qualifications
@@ -109,6 +110,61 @@ defmodule App.Operation.SyncD4HChangesTest do
     plan = SyncD4HChanges.plan(previous, heads(%{"events" => moved()}))
 
     assert plan.activities["events"].updated_after == ~U[2000-01-01 00:00:00Z]
+  end
+
+  describe "safety reports (#841)" do
+    test "a moved head fetches them whole" do
+      previous = heads(%{"health-safety-reports" => %{total_size: 0, newest_updated_at: nil}})
+      now = heads(%{"health-safety-reports" => moved()})
+
+      assert %{lists: ["health-safety-reports"], changed: ["health-safety-reports"]} =
+               SyncD4HChanges.plan(previous, now)
+    end
+
+    test "D4H's no moves the head of a team with none" do
+      previous = heads(%{"health-safety-reports" => %{total_size: 0, newest_updated_at: nil}})
+      now = heads(%{"health-safety-reports" => %{total_size: -1, newest_updated_at: nil}})
+
+      assert %{lists: ["health-safety-reports"]} = SyncD4HChanges.plan(previous, now)
+    end
+
+    defp heads_asked(opts) do
+      test = self()
+
+      Req.Test.stub(D4H, fn conn ->
+        send(test, {:head, List.last(conn.path_info)})
+        Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+      end)
+
+      d4h = D4H.build_context(access_key: "key", api_host: "api.ca.d4h.org", d4h_team_id: 1)
+
+      heads = SyncD4HChanges.fetch_heads(d4h, opts)
+      asked = Stream.repeatedly(fn -> receive do: ({:head, list} -> list), after: (0 -> nil) end)
+      {heads, asked |> Enum.take_while(& &1) |> MapSet.new()}
+    end
+
+    test "fetch_heads/2 asks for them only when told the team has them on" do
+      {heads, asked} = heads_asked([])
+      refute Map.has_key?(heads, "health-safety-reports")
+      refute "health-safety-reports" in asked
+
+      {heads, asked} = heads_asked(safety_reports?: true)
+      assert heads["health-safety-reports"] == %{total_size: 0, newest_updated_at: nil}
+      assert "health-safety-reports" in asked
+    end
+
+    test "fetch_heads/2 reads D4H's 403 as a head of its own" do
+      Req.Test.stub(D4H, fn conn ->
+        if List.last(conn.path_info) == "health-safety-reports",
+          do: conn |> Plug.Conn.put_status(403) |> Req.Test.json(%{"title" => "Forbidden"}),
+          else: Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+      end)
+
+      d4h = D4H.build_context(access_key: "key", api_host: "api.ca.d4h.org", d4h_team_id: 1)
+
+      assert %{"health-safety-reports" => %{total_size: -1, newest_updated_at: nil}} =
+               SyncD4HChanges.fetch_heads(d4h, safety_reports?: true)
+    end
   end
 
   describe "count windows" do

@@ -20,10 +20,11 @@ refresh once a night as the safety net (#163).
   first 401 or 403 stops the syncs until a new key is saved in team settings or a nightly
   refresh gets past the key.
 - Opening the team dashboard queues one too, when the last sync is over 2 minutes old.
-- [SyncD4HChanges](../lib/app/operation/sync_d4h_changes.ex) asks each of the 16 lists for
+- [SyncD4HChanges](../lib/app/operation/sync_d4h_changes.ex) asks each of the 17 lists for
   one row sorted by `updatedAt`, 4 at a time. That gives each list's total and newest
   change. If none moved since the last look (`teams.d4h_sync_state`), only the open
-  years' read below follows: 16 small requests and 3 pages.
+  years' read below follows: 16 small requests and 3 pages, or 17 on a team with
+  safety reports on.
 - Every sync reads the open years' activities whole (#358): this year's, and last
   year's too from January to April ([Service.Period](../lib/service/period.ex)). D4H
   doesn't change an activity's `updatedAt` when its tags change, so the heads never see a
@@ -32,10 +33,11 @@ refresh once a night as the safety net (#163).
   SAR Duty Records changes `updatedAt` with tags, so the heads already see its edits, but
   it takes the same read so both services stay on one path.
 - A small list that moved (members, qualifications, awards, award certificates, groups,
-  memberships, equipment items and usages, whiteboard notes, location bookmarks) is fetched whole through the full refresh's own stage, along
+  memberships, equipment items and usages, whiteboard notes, location bookmarks, safety
+  reports) is fetched whole through the full refresh's own stage, along
   with the lists that point at it, so rows skipped for an unknown parent come in. Their
-  stale-row deletes and the member departure rule keep working. Equipment usages come
-  after activities, so a new activity's usages aren't skipped.
+  stale-row deletes and the member departure rule keep working. Equipment usages and
+  safety reports come after activities, so a new activity's are linked to it.
 - Activities that moved are fetched with `updated_after`. Then every id D4H lists for
   that kind, one or two pages, is compared with this copy to mark deletes (#160), as the
   full refresh does. D4H's `deleted=true` list would be cheaper, but it comes back empty
@@ -172,7 +174,8 @@ process, **without a transaction** — a failure halfway leaves the earlier stag
 8. Equipment items, then equipment usages ([equipment.md](equipment.md)). A team without
    D4H's equipment module gets a 403 and has none.
 9. Whiteboard notes; see [Whiteboard](#whiteboard).
-10. Location bookmarks; see [Location bookmarks](#location-bookmarks).
+10. Safety reports, while the team has them on; see [Safety reports](#safety-reports).
+11. Location bookmarks; see [Location bookmarks](#location-bookmarks).
 
 Order matters: attendance needs members and activities, awards need qualifications,
 memberships need groups. A row whose parent is unknown locally is skipped.
@@ -213,6 +216,36 @@ and the Whiteboard page, are copied to `whiteboard_notes` by
   is off, neither the sync nor the nightly refresh asks D4H for it. Teams that had notes
   when the switch came in started with it on.
 - SAR Duty Records serves the whiteboard in D4H's shape, always on.
+
+## Safety reports
+
+A team's D4H health and safety reports (#841), with its organization's categories and
+severities, are copied to `safety_reports`, `safety_report_categories`, and
+`safety_report_severities` by
+[UpsertSafetyReports](../lib/app/operation/refresh_d4h_data/upsert_safety_reports.ex).
+See [safety-reports.md](safety-reports.md).
+
+- **Only while the team has them on** (`teams.safety_reports_enabled`, team settings'
+  Features tab, off on a new team). Turning them on reads them at once. A SAR Duty
+  Records team is asked the same way; Records' module is always on, so it never answers 403.
+- The reports are the sync's 17th list head, asked only while the team has them on and
+  D4H answers for them. A team that has neither has no head for them. A head that moved
+  reads all three lists whole, with the reports' documents, and replaces the team's
+  copy in one transaction, keyed by D4H id. Reports D4H no longer lists go. The nightly
+  refresh does the same read.
+- **A report's photos and PDFs stay in D4H.** The copy keeps only their list, on
+  `safety_reports.documents`, as an award keeps its certificate's id; a file opens
+  through SAR Duty, fetched from D4H each time. A document added in D4H moves no
+  report's head, so it shows after the next moved head or the nightly refresh.
+- **D4H doesn't move a report's `updatedAt` when only a field's value changes** (live
+  test 8 on #841), so a value changed in D4H shows after the nightly refresh. Text
+  changes, approval, adds, and deletes show within 10 minutes.
+- **A 403 is the module off, never a rejected key.** It comes from any of the three
+  lists. A 403 on the documents alone keeps each report's files as they were. The head reads it as a total of -1, which no list has, so a team with no
+  reports still sees its head move. The read then saves nothing, keeps the reports
+  copied, and sets `teams.d4h_safety_reports` false, which hides the pages. The sync
+  stops asking, and the nightly refresh asks every night while the switch is on, so
+  the pages come back the morning after the team turns the module on in D4H.
 
 ## Location bookmarks
 

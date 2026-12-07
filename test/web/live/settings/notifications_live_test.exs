@@ -47,6 +47,16 @@ defmodule Web.Settings.NotificationsLiveTest do
     assert ids == ["notification-get-help", "notification-certificates", "notification-chores"]
   end
 
+  test "Safety reports shows with its feature on, on Every team admin with nothing saved",
+       %{conn: conn, team: team} do
+    team |> Ecto.Changeset.change(safety_reports_enabled: true) |> App.Repo.update!()
+    {:ok, lv, _html} = open(conn, team)
+
+    assert has_element?(lv, "#notification-safety-reports", "One email each, at once.")
+    assert has_element?(lv, "#notification-safety-reports-who", "Every team admin")
+    assert render(lv) =~ "The Dashboard lists safety reports too, until they are done."
+  end
+
   # Opening the page stamps the user's login, so Sam is the third team admin.
   test "Who gets it reads picked, every, nobody, and picks all gone", %{conn: conn} do
     %{team: team, user: user} = member_with_login_fixture()

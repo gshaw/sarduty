@@ -997,11 +997,4 @@ defmodule Web.Components.Core do
   def upload_error(:not_accepted, _upload, kinds), do: "Select #{kinds}."
   def upload_error(:too_many_files, _upload, _kinds), do: "Select one file."
   def upload_error(_error, _upload, _kinds), do: "That file did not upload. Try again."
-
-  @doc """
-  Translates the errors for a field from a keyword list of errors.
-  """
-  def translate_errors(errors, field) when is_list(errors) do
-    for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
-  end
 end

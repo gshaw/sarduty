@@ -20,6 +20,7 @@ defmodule App.ViewData.TeamDashboardViewData do
   alias App.Model.MemberPhoto
   alias App.Model.MemberQualificationAward
   alias App.Model.NoShow
+  alias App.Model.SafetyReport
   alias App.Model.Standing
   alias App.Model.Tag
   alias App.Model.TaxCreditLetter
@@ -124,6 +125,11 @@ defmodule App.ViewData.TeamDashboardViewData do
         ),
       member_photos:
         if(Team.member_photos?(team), do: MemberPhoto.get_waiting(team, now), else: []),
+      safety_report_count:
+        if(Team.safety_reports?(team),
+          do: SafetyReport.count_to_accept(team, member, now),
+          else: 0
+        ),
       chores_to_send: chores_to_send(team),
       attendance_to_send: attendance_to_send(team, now),
       no_shows: no_shows(team, now),

@@ -28,7 +28,7 @@ defmodule App.Model.OrganizationAdmin do
   def build_changeset(data, params \\ %{}) do
     data
     |> cast(params, [:email, :reason])
-    |> update_change(:email, &(&1 |> String.trim() |> String.downcase()))
+    |> update_change(:email, &Service.Email.normalize/1)
     |> validate_required([:email], message: "Enter an email.")
     |> Validate.email(:email)
     |> validate_length(:reason, max: 200)
@@ -43,7 +43,7 @@ defmodule App.Model.OrganizationAdmin do
   defp validate_not_sar_duty_admin(changeset) do
     email = get_change(changeset, :email)
 
-    if email && email in Enum.map(App.Accounts.admin_emails(), &String.downcase/1),
+    if email && email in Enum.map(App.Accounts.admin_emails(), &Service.Email.normalize/1),
       do:
         add_error(
           changeset,
@@ -72,7 +72,7 @@ defmodule App.Model.OrganizationAdmin do
 
   @doc "The organizations this email is an admin of, by name."
   def organizations_for_email(email) when is_binary(email) do
-    email = normalize(email)
+    email = Service.Email.normalize(email)
 
     Organization
     |> join(:inner, [o], a in OrganizationAdmin, on: a.organization_id == o.id)
@@ -85,7 +85,7 @@ defmodule App.Model.OrganizationAdmin do
 
   @doc "Whether the email is an admin of any organization, for logging in."
   def email_exists?(email) when is_binary(email) do
-    email = normalize(email)
+    email = Service.Email.normalize(email)
     OrganizationAdmin |> where([a], a.email == ^email) |> Repo.exists?()
   end
 
@@ -93,7 +93,7 @@ defmodule App.Model.OrganizationAdmin do
   def admin_of?(nil, _user), do: false
 
   def admin_of?(organization_id, %User{email: email}) when is_integer(organization_id) do
-    email = normalize(email)
+    email = Service.Email.normalize(email)
 
     OrganizationAdmin
     |> where([a], a.organization_id == ^organization_id and a.email == ^email)
@@ -151,7 +151,7 @@ defmodule App.Model.OrganizationAdmin do
   """
   def record_seen(organization_id, %User{} = user, now \\ DateTime.utc_now()) do
     since = DateTime.add(now, -@seen_interval_seconds, :second)
-    email = normalize(user.email)
+    email = Service.Email.normalize(user.email)
 
     OrganizationAdmin
     |> where([a], a.organization_id == ^organization_id and a.email == ^email)
@@ -160,6 +160,4 @@ defmodule App.Model.OrganizationAdmin do
 
     :ok
   end
-
-  defp normalize(email), do: email |> String.trim() |> String.downcase()
 end

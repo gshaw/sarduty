@@ -22,7 +22,6 @@ defmodule App.ViewModel.ActivityMembersFilterViewModelTest do
            ]
 
     assert ActivityMembersFilterViewModel.d4h_status(filter) == "requested"
-    assert ActivityMembersFilterViewModel.narrowed?(filter)
   end
 
   test "each tile's word before the start and from it" do
@@ -82,11 +81,7 @@ defmodule App.ViewModel.ActivityMembersFilterViewModelTest do
              %ActivityMembersFilterViewModel{}
   end
 
-  test "the tile alone doesn't narrow, and an empty filter writes no params" do
-    refute ActivityMembersFilterViewModel.narrowed?(%ActivityMembersFilterViewModel{
-             status: "absent"
-           })
-
+  test "an empty filter writes no params" do
     assert ActivityMembersFilterViewModel.query_params(%ActivityMembersFilterViewModel{}) == []
   end
 end

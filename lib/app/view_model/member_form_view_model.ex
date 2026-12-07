@@ -43,7 +43,7 @@ defmodule App.ViewModel.MemberFormViewModel do
       address: member.address,
       status: status(member.d4h_status),
       team_admin: member.d4h_permission in [0, 1],
-      joined_on: member.joined_at && local_date(member.joined_at, timezone)
+      joined_on: member.joined_at && Service.Convert.local_date(member.joined_at, timezone)
     }
   end
 
@@ -51,9 +51,6 @@ defmodule App.ViewModel.MemberFormViewModel do
   defp status(status) do
     if status in Enum.map(@statuses, &elem(&1, 1)), do: status, else: "OPERATIONAL"
   end
-
-  defp local_date(datetime, timezone),
-    do: datetime |> Service.Convert.utc_to_local(timezone) |> elem(0)
 
   def changeset(%__MODULE__{} = form, params \\ %{}) do
     form

@@ -10,6 +10,8 @@ defmodule App.ViewData.MemberToDo do
     certificate for it waits (#493).
   - `:declined_chores`: their declined chores (#341), until they delete them.
   - `:declined_certificates`: their declined certificates (#493), until they delete them.
+  - `:declined_safety_reports`: their declined safety reports (#841), until they delete
+    them.
   - `:photo_ask`: a team admin's ask for a photo (#1030), until a photo is added.
   - `:declined_photo`: the photo they added that a team admin declined (#1029), until
     they add another (`MemberPhoto.declined_for_member/1`).
@@ -22,7 +24,7 @@ defmodule App.ViewData.MemberToDo do
   Items in that order. `card` is the member's current card or nil, and `rows` their
   qualifications from `MemberRecords.qualification_rows/2`.
   `extras` may hold `chores:` their chores, `certificates:` the certificates they sent and
-  haven't deleted, `trips:` their unchecked trips on open activities, each with its
+  haven't deleted, `safety_reports:` their declined safety reports, `trips:` their unchecked trips on open activities, each with its
   activity (`Trip.unchecked_for_member/1`), `unset:` their attended rows with no trip
   (`Trip.unset_for_member/2`), `sign:` their open requests to sign, oldest first,
   each `%{request, asked_by}`: the request with its activity, and who asked's name,
@@ -30,19 +32,23 @@ defmodule App.ViewData.MemberToDo do
   `declined_photo:` their declined photo or nil.
   """
   def items(card, in_wallet?, rows, extras \\ []) do
-    chores = Keyword.get(extras, :chores, [])
     certificates = Keyword.get(extras, :certificates, [])
-    trips = Keyword.get(extras, :trips, [])
-    unset = Keyword.get(extras, :unset, [])
     sign = Keyword.get(extras, :sign, [])
 
     Enum.map(sign, &Map.put(&1, :key, :sign)) ++
       card_items(card, in_wallet?) ++
       qualification_items(rows, certificates) ++
-      declined_items(chores) ++
-      declined_certificate_items(certificates) ++
+      declined(extras, certificates) ++
       photo_items(extras) ++
-      travel_items(trips, unset)
+      travel_items(Keyword.get(extras, :trips, []), Keyword.get(extras, :unset, []))
+  end
+
+  # What a team admin declined, for the member to read and delete: chores, certificates,
+  # then safety reports.
+  defp declined(extras, certificates) do
+    declined_items(Keyword.get(extras, :chores, [])) ++
+      declined_certificate_items(certificates) ++
+      declined_safety_report_items(Keyword.get(extras, :safety_reports, []))
   end
 
   # A team admin's ask for a photo, then the photo of theirs that was declined. The ask a
@@ -80,6 +86,13 @@ defmodule App.ViewData.MemberToDo do
     case Enum.filter(certificates, &(&1.status == :declined)) do
       [] -> []
       declined -> [%{key: :declined_certificates, certificates: declined}]
+    end
+  end
+
+  defp declined_safety_report_items(reports) do
+    case Enum.filter(reports, &(&1.status == :declined)) do
+      [] -> []
+      declined -> [%{key: :declined_safety_reports, safety_reports: declined}]
     end
   end
 

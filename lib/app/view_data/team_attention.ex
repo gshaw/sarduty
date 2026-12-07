@@ -103,6 +103,7 @@ defmodule App.ViewData.TeamAttention do
       not_seen_item(rows.not_seen),
       group_changes_item(rows.group_change_count),
       certificates_item(rows.certificate_count),
+      safety_reports_item(Map.get(rows, :safety_report_count, 0)),
       chores_item(rows.chore_count),
       chores_to_send_item(rows.chores_to_send),
       attendance_to_send_item(rows.attendance_to_send),
@@ -434,6 +435,24 @@ defmodule App.ViewData.TeamAttention do
       detail: "Check them, then accept or decline them.",
       action: "Check photos",
       member_id: nil
+    }
+  end
+
+  defp safety_reports_item(0), do: nil
+
+  # Members' safety reports wait for a team admin to accept them (#841): a warning, since
+  # a member waits and D4H doesn't have the report yet.
+  defp safety_reports_item(count) do
+    %{
+      key: :safety_reports,
+      level: :warning,
+      title:
+        Format.count(count,
+          one: "%d safety report to accept",
+          many: "%d safety reports to accept"
+        ),
+      detail: "Check each one, then accept it.",
+      action: "Review safety reports"
     }
   end
 

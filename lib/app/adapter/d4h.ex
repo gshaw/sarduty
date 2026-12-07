@@ -122,12 +122,6 @@ defmodule App.Adapter.D4H do
     build_url(team, "/team/courses/view/#{qualification.d4h_qualification_id}")
   end
 
-  def determine_region(api_host) do
-    regions()
-    |> Enum.find(fn {_key, val} -> val == api_host end)
-    |> elem(0)
-  end
-
   def build_context_from_team(%Team{} = team) do
     [access_key: team.d4h_access_key, api_host: team.d4h_api_host, d4h_team_id: team.d4h_team_id]
     |> build_context()
@@ -609,6 +603,42 @@ defmodule App.Adapter.D4H do
     error in D4H.Error -> if error.status == 403, do: :off, else: reraise(error, __STACKTRACE__)
   end
 
+  @doc """
+  The team's health and safety reports (#841), approved or not: `{:ok, reports}`, or
+  `:off` when D4H answers 403 because the team has the module off. Any other failure
+  raises D4H.Error, as for the other lists.
+  """
+  def fetch_safety_reports(context),
+    do: fetch_module(context, "/health-safety-reports", &D4H.SafetyReport.build/1)
+
+  @doc "The organization's health and safety categories (#841), answered as fetch_safety_reports/1."
+  def fetch_safety_report_categories(context),
+    do: fetch_module(context, "/health-safety-categories", &D4H.SafetyReportCategory.build/1)
+
+  @doc "The organization's health and safety severities (#841), answered as fetch_safety_reports/1."
+  def fetch_safety_report_severities(context),
+    do: fetch_module(context, "/health-safety-severities", &D4H.SafetyReportSeverity.build/1)
+
+  @doc """
+  Every photo and PDF on the team's health and safety reports (#841): those an accept
+  sent and those added in D4H. The team key reads RESTRICTED ones too. `{:ok,
+  documents}`, or `:off` as for fetch_safety_reports/1.
+  """
+  def fetch_safety_report_documents(context) do
+    {:ok,
+     fetch_all(context, "/documents", &D4H.Document.build/1,
+       target_resource_type: "HealthSafetyReport"
+     )}
+  rescue
+    error in D4H.Error -> if error.status == 403, do: :off, else: reraise(error, __STACKTRACE__)
+  end
+
+  defp fetch_module(context, url, build) do
+    {:ok, fetch_all(context, url, build)}
+  rescue
+    error in D4H.Error -> if error.status == 403, do: :off, else: reraise(error, __STACKTRACE__)
+  end
+
   defp fetch_all(context, url, build, params \\ []) do
     context
     |> reduce_pages(url, build, [], &[&1 | &2], params)
@@ -661,13 +691,25 @@ defmodule App.Adapter.D4H do
     params = [page: page_number, size: size] ++ request.params
     response = Req.get!(request.context, url: request.url, params: params)
 
-    with 200 <- response.status,
-         {:ok, page} <- D4H.Page.build(response.body) do
-      {:ok, page}
-    else
-      _ -> {:error, D4H.Error.exception(response)}
+    case response.status do
+      200 ->
+        case D4H.Page.build(response.body) do
+          {:ok, page} -> {:ok, page}
+          _not_a_page -> {:error, not_a_page(request.url)}
+        end
+
+      _status ->
+        {:error, D4H.Error.exception(response)}
     end
   end
+
+  # A 200 that isn't a page may be a list's rows, which can hold a safety report's
+  # words (#841), so the error names the list and never the answer.
+  defp not_a_page(url),
+    do: %D4H.Error{
+      status: 200,
+      message: "D4H answered #{url} with something that isn't a page (200)"
+    }
 
   defp page!({:ok, page}), do: page
   defp page!({:error, error}), do: raise(error)
@@ -1269,6 +1311,121 @@ defmodule App.Adapter.D4H do
     end
   end
 
+  @doc """
+  Writes a health and safety report (#841), not approved. `attrs` has string keys:
+  `d4h_category_id` and `d4h_severity_id` (both required), `starts_at` (ISO 8601),
+  `description`, `cause`, `measures`, `place` (the address as one line), `location`
+  ("lat,lng" or nil), and the activity as `target_kind` ("incident", "exercise", or
+  "event") with `d4h_activity_id`, and `custom_values`, the report fields' answers by
+  D4H field id. D4H keeps the texts as sent, so they go as plain text. `{:ok,
+  %D4H.SafetyReport{}}`.
+  """
+  def create_safety_report(context, attrs),
+    do:
+      write(
+        context,
+        :post,
+        "/health-safety-reports",
+        safety_report_json(attrs),
+        &D4H.SafetyReport.build/1
+      )
+
+  @doc """
+  Changes a report with the fields `attrs` names, as create_safety_report/2's. D4H
+  refuses a change to an approved report (live test 6), so unapprove it first. A nil
+  `location` takes the pin off: Records takes null, and D4H refuses it but takes 0,0,
+  which D4H.SafetyReport reads as no pin (live test 9).
+  """
+  def update_safety_report(context, d4h_safety_report_id, attrs) do
+    url = "/health-safety-reports/#{d4h_safety_report_id}"
+
+    json = safety_report_json(attrs)
+
+    json =
+      case attrs do
+        %{"location" => nil} -> Map.put(json, :location, no_pin(context))
+        _attrs -> json
+      end
+
+    write(context, :patch, url, json, &D4H.SafetyReport.build/1)
+  end
+
+  defp no_pin(context) do
+    case Req.Request.get_private(context, :write_service) do
+      :records -> nil
+      :d4h -> %{lat: 0, lng: 0}
+    end
+  end
+
+  @doc """
+  Approves a report, or takes the approval back with `false`. D4H answers 409 when a
+  mandatory report field is empty (live test 3).
+  """
+  def approve_safety_report(context, d4h_safety_report_id, approved)
+      when is_boolean(approved) do
+    url = "/health-safety-reports/#{d4h_safety_report_id}/approval"
+    write(context, :post, url, %{approved: approved}, &D4H.SafetyReport.build/1)
+  end
+
+  @doc """
+  Attaches a photo or PDF to a report (#841 live test 4): `file` is `%{title:, bytes:,
+  filename:, content_type:}`. Only the team's admins see it in D4H. `{:ok,
+  %D4H.Document{}}`.
+  """
+  def upload_safety_report_document(context, d4h_safety_report_id, file) do
+    form = [
+      title: file.title,
+      targetResourceType: "HealthSafetyReport",
+      targetResourceId: to_string(d4h_safety_report_id),
+      restricted: "RESTRICTED",
+      file: {file.bytes, filename: file.filename, content_type: file.content_type}
+    ]
+
+    write(context, :post, "/documents", {:form, form}, &D4H.Document.build/1)
+  end
+
+  @safety_report_fields %{
+    "d4h_category_id" => :categoryId,
+    "d4h_severity_id" => :severityId,
+    "starts_at" => :startsAt,
+    "description" => :description,
+    "cause" => :cause,
+    "measures" => :measures
+  }
+
+  # D4H takes the activity's type and id together, and refuses null for both (live test 9).
+  defp safety_report_json(attrs) do
+    json = rename(attrs, @safety_report_fields)
+
+    json =
+      if Map.has_key?(attrs, "place"),
+        do:
+          Map.put(json, :address, %{
+            street: attrs["place"] || "",
+            town: "",
+            region: "",
+            postcode: "",
+            country: ""
+          }),
+        else: json
+
+    json =
+      case Coordinate.build(attrs["location"]) do
+        {lat, lng} -> Map.put(json, :location, %{lat: lat, lng: lng})
+        nil -> json
+      end
+
+    json = put_custom_values(json, attrs)
+
+    case attrs do
+      %{"target_kind" => kind, "d4h_activity_id" => id} when is_integer(id) ->
+        Map.merge(json, %{targetResourceType: String.capitalize(kind), targetResourceId: id})
+
+      _none ->
+        json
+    end
+  end
+
   defp whiteboard_json(attrs) do
     attrs
     |> rename(%{
@@ -1439,17 +1596,47 @@ defmodule App.Adapter.D4H do
       end)
       |> put_custom_values(attrs)
 
-    case place_json(context, attrs["place"]) do
-      {:ok, nil} -> {:ok, json}
-      {:ok, location} -> {:ok, Map.put(json, "location", location)}
-      error -> error
+    with {:ok, json} <- put_brand_and_model(json, context, attrs) do
+      case place_json(context, attrs["place"]) do
+        {:ok, nil} -> {:ok, json}
+        {:ok, location} -> {:ok, Map.put(json, "location", location)}
+        error -> error
+      end
     end
   end
+
+  # Records only: D4H's item writes take no brand or model (#1142).
+  defp put_brand_and_model(json, context, attrs) do
+    if Map.has_key?(attrs, "brand") or Map.has_key?(attrs, "model") do
+      with {:ok, ids} <- brand_and_model_ids(context, attrs["brand"], attrs["model"]),
+           do: {:ok, Map.merge(json, ids)}
+    else
+      {:ok, json}
+    end
+  end
+
+  defp brand_and_model_ids(_context, brand, _model) when brand in [nil, ""],
+    do: {:ok, %{"brandId" => nil, "modelId" => nil}}
+
+  defp brand_and_model_ids(context, brand, model) do
+    with {:ok, brand_id} <- find_titled(context, "/equipment-brands", brand, %{}, title: brand),
+         {:ok, model_id} <- model_id(context, brand_id, model),
+         do: {:ok, %{"brandId" => brand_id, "modelId" => model_id}}
+  end
+
+  defp model_id(_context, _brand_id, model) when model in [nil, ""], do: {:ok, nil}
+
+  defp model_id(context, brand_id, model),
+    do:
+      find_titled(context, "/equipment-models", model, %{brandId: brand_id},
+        title: model,
+        brand_id: brand_id
+      )
 
   defp place_json(_context, nil), do: {:ok, nil}
 
   defp place_json(context, %{"title" => title}) do
-    with {:ok, id} <- find_or_create_equipment_location(context, title),
+    with {:ok, id} <- find_titled(context, "/equipment-locations", title, %{}, []),
          do: {:ok, %{resourceType: "EquipmentLocation", id: id}}
   end
 
@@ -1459,23 +1646,22 @@ defmodule App.Adapter.D4H do
   defp place_json(_context, %{"type" => type, "id" => id}),
     do: {:ok, %{resourceType: type, id: id}}
 
-  # A location with the title, ignoring case, or a new one. A retry after a failed item
-  # write finds the location the first try added.
-  defp find_or_create_equipment_location(context, title) do
+  # Found ignoring case, or added with `extra`, so a retry after a failed item write finds
+  # what the first try added. `params` narrows Records' list: its `title` matches part of
+  # a title in any case (#1142), so a save fetches its few matches, not every brand.
+  defp find_titled(context, url, title, extra, params) do
     found =
       context
-      |> fetch_all("/equipment-locations", &{&1["id"], &1["title"]})
+      |> fetch_all(url, &{&1["id"], &1["title"]}, params)
       |> Enum.find(fn {_id, t} -> String.downcase(t || "") == String.downcase(title) end)
 
     case found do
-      {id, _title} ->
-        {:ok, id}
-
-      nil ->
-        write(context, :post, "/equipment-locations", %{title: title}, & &1["id"])
+      {id, _title} -> {:ok, id}
+      nil -> write(context, :post, url, Map.put(extra, :title, title), & &1["id"])
     end
   rescue
     error in D4H.Error -> {:error, error}
+    error in Req.TransportError -> {:error, write_error({:error, error})}
   end
 
   defp activity_json(attrs) do

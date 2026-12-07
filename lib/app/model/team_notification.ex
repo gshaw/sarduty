@@ -44,7 +44,7 @@ defmodule App.Model.TeamNotification do
   # Trimmed, as D4H may keep a space after an address and a mail service takes it as is.
   defp one_per_email(members) do
     members
-    |> Enum.uniq_by(&Member.normalize_email(&1.email))
+    |> Enum.uniq_by(&Service.Email.normalize(&1.email))
     |> Enum.map(&%{&1 | email: String.trim(&1.email)})
   end
 
@@ -67,7 +67,10 @@ defmodule App.Model.TeamNotification do
     end
   end
 
-  @doc "What `team` saved for `kind`: `%{who:, pick_ids:}`, `who` nil when nothing is."
+  @doc """
+  What `team` saved for `kind`: `%{who:, pick_ids:}`, `who` the kind's start
+  (App.Notification.starts/1) when nothing is.
+  """
   def get_setting(%Team{} = team, kind) do
     # One read, so a save between the two can't pair the old choice with the new picks.
     {:ok, setting} =
@@ -78,7 +81,7 @@ defmodule App.Model.TeamNotification do
           |> select([n], n.who)
           |> Repo.one()
 
-        %{who: who, pick_ids: pick_ids(team, kind)}
+        %{who: who || App.Notification.starts(kind), pick_ids: pick_ids(team, kind)}
       end)
 
     setting

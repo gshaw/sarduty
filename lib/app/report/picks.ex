@@ -7,7 +7,9 @@ defmodule App.Report.Picks do
   - `filters`: by name, `:all`, `{:option, option}`, `{:options, [option]}` (several,
     as the URL's `standing=active,away`: their `where`s are ORed), `{:each, value}`, or
     `:each_default` (a required filter with nothing picked: the value's own default,
-    such as this year). A value no menu has starts the filter where it starts.
+    such as this year). A value no menu has starts the filter where it starts. A
+    period's menu is `:period` (#1137): it takes any period Service.Period.report?/1
+    takes, and has no All.
   - `given`: the values the query runs with, the URL's and the picks'
   - `sort`: the sort the rows have, as the URL writes it (`"date"` or `"date-"`), or nil
   """
@@ -36,12 +38,14 @@ defmodule App.Report.Picks do
   defp pick(filter, params, today, menus) do
     picked(filter, blank(params[filter.name]), menus) ||
       picked(filter, default(filter.default, today), menus) ||
-      if(filter.required, do: first(filter, menus), else: :all)
+      if(filter.required or period?(filter, menus), do: first(filter, menus), else: :all)
   end
 
   defp picked(_filter, nil, _menus), do: nil
   defp picked(%{required: true}, "all", _menus), do: nil
-  defp picked(_filter, "all", _menus), do: :all
+
+  defp picked(filter, "all", menus),
+    do: if(period?(filter, menus), do: nil, else: :all)
 
   defp picked(filter, raw, menus) do
     cond do
@@ -65,10 +69,13 @@ defmodule App.Report.Picks do
 
   defp in_menu?(filter, raw, menus) do
     case Map.fetch(menus, filter.name) do
+      {:ok, :period} -> Service.Period.report?(raw)
       {:ok, values} -> Enum.any?(values, &(elem(&1, 1) == raw))
       :error -> true
     end
   end
+
+  defp period?(filter, menus), do: Map.get(menus, filter.name) == :period
 
   defp first(%{options: [option | _]}, _menus), do: {:option, option}
 

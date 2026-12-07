@@ -108,7 +108,7 @@ defmodule App.Operation.BuildDemoTeam do
   WESARA's. `{:ok, coast_range_team}` or `{:error, reason}`, with nothing left behind.
   """
   def build_dev_teams(%{name: _, email: _} = visitor, now) do
-    with {:ok, records} <- create_in_records(now, visitor) do
+    with {:ok, records} <- create_in_records(now, visitor, safety_reports: true) do
       names = %{
         coast_range: %{subdomain: "coastrange"},
         silver_basin: %{subdomain: "silverbasin"},
@@ -129,8 +129,9 @@ defmodule App.Operation.BuildDemoTeam do
 
   # Both teams in Records, or neither. Coast Range's cast makes WESARA there, with its
   # fields, and Silver Basin's joins it, so it is made from Coast Range's answer.
-  defp create_in_records(now, visitor) do
-    with {:ok, coast} <- now |> DemoCast.cast(visitor) |> D4H.create_demo_team() do
+  # The dev teams' cast also has safety reports (#841); a visitor's demo doesn't yet.
+  defp create_in_records(now, visitor, opts \\ []) do
+    with {:ok, coast} <- now |> DemoCast.cast(visitor, opts) |> D4H.create_demo_team() do
       case create_silver_basin(now, coast) do
         {:ok, basin} ->
           {:ok, [coast, basin]}
