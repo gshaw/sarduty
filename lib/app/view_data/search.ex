@@ -20,6 +20,7 @@ defmodule App.ViewData.Search do
   alias App.Model.MemberAwayPeriod
   alias App.Model.PublishedPDF
   alias App.Model.Qualification
+  alias App.Model.SafetyReport
   alias App.Model.Standing
   alias App.Model.Team
   alias App.Model.Template
@@ -35,6 +36,7 @@ defmodule App.ViewData.Search do
     :template,
     :chore,
     :certificate,
+    :safety_report,
     :document,
     :page
   ]
@@ -202,6 +204,7 @@ defmodule App.ViewData.Search do
   defp tiebreak(:equipment, hit, _now), do: if(hit.usable?, do: 0, else: 1)
   defp tiebreak(:chore, hit, _now), do: -Date.to_gregorian_days(hit.date)
   defp tiebreak(:certificate, hit, _now), do: if(hit.status == :waiting, do: 0, else: 1)
+  defp tiebreak(:safety_report, hit, _now), do: if(hit.status == :waiting, do: 0, else: 1)
   defp tiebreak(_kind, _hit, _now), do: 0
 
   # Each kind's rows where every word is in one of its fields.
@@ -279,6 +282,30 @@ defmodule App.ViewData.Search do
       member_name: m.name
     })
     |> fetch()
+  end
+
+  # What happened, its cause, and what was done, in the words written (#841): a report has
+  # no name, so it's titled by what happened.
+  defp candidates(:safety_report, team, filter, _opts) do
+    SafetyReport
+    |> where([r], r.team_id == ^team.id)
+    |> matching(filter, [:description, :cause, :measures])
+    |> join(:left, [r], m in assoc(r, :member))
+    |> order_by([r], desc_nulls_last: r.starts_at, desc: r.id)
+    |> select([r, m], %{
+      id: r.id,
+      title: coalesce(r.description, "Safety report"),
+      starts_at: r.starts_at,
+      status: r.status,
+      member_name: m.name
+    })
+    |> fetch()
+    |> Enum.map(
+      &Map.merge(&1, %{
+        title: Service.StringHelpers.truncate(&1.title, max_length: 80),
+        timezone: team.timezone
+      })
+    )
   end
 
   # A published PDF by its ID, typed with or without its dashes (#970). Each word must

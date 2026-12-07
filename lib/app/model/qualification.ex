@@ -38,8 +38,6 @@ defmodule App.Model.Qualification do
     ])
   end
 
-  def scope(q, team_id: team_id), do: where(q, team_id: ^team_id)
-
   def get_all(team_id, repo \\ Repo) do
     Qualification
     |> where([r], r.team_id == ^team_id)

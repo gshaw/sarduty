@@ -10,7 +10,10 @@ defmodule App.TeamMarkTest do
     # SendHelpMessage passes it the email HelpMailer.build/5 made and marked.
     {"lib/app/mailer/help_mailer.ex", :deliver} => true,
     # SendNotificationWorker passes it the email NotificationMailer.build/4 made and marked.
-    {"lib/app/mailer/notification_mailer.ex", :deliver} => true
+    {"lib/app/mailer/notification_mailer.ex", :deliver} => true,
+    # SendSafetyReportEmailWorker passes it the email SafetyReportMailer.build/4 made and
+    # marked.
+    {"lib/app/mailer/safety_report_mailer.ex", :deliver} => true
   }
 
   test "every function that delivers an email marks it" do

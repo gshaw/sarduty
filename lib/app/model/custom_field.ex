@@ -9,14 +9,15 @@ defmodule App.Model.CustomField do
   alias App.Repo
 
   # A copy of one of D4H's custom fields (#681), kept by the sync: the team's own or its
-  # organisation's, for activities, members, equipment, and the team itself (#1056 step
-  # 5). Values live on the records, the team's on the team, in `custom_values`, keyed by
-  # the D4H field id as a string. Choice values are lists of D4H option ids, which
-  # `options` names. See docs/custom-fields.md.
+  # organisation's, for activities, members, equipment, the team itself (#1056 step 5),
+  # and safety reports (#841). Values live on the records, the team's on the team, in
+  # `custom_values`, keyed by the D4H field id as a string. Choice values are lists of D4H
+  # option ids, which `options` names. See docs/custom-fields.md.
   schema "custom_fields" do
     belongs_to :team, Team
     field :d4h_custom_field_id, :integer
-    # "event", "exercise", "incident", "member", "equipment", or "team".
+    # "event", "exercise", "incident", "member", "equipment", or "team", and
+    # "safety_report" (#841), which only the copy and a report's page know.
     field :target, :string
     field :title, TrimmedString
     # D4H's type, lowercased: "text", "text_area", "number", "date", "datetime", "time",
@@ -46,6 +47,21 @@ defmodule App.Model.CustomField do
     # change.
     field :searchable, :boolean, default: false
     field :frozen, :boolean, default: false
+    # Who answers a safety report field (#841), SAR Duty's own: nil is a team admin. See
+    # App.Model.SafetyReportField.
+    field :filled_by, Ecto.Enum,
+      values: [
+        :reporter,
+        :team_admin,
+        :reporter_name,
+        :reporter_phone,
+        :reporter_email,
+        :accepter_name,
+        :accepter_phone,
+        :accepter_email,
+        :nobody
+      ]
+
     timestamps(type: :utc_datetime_usec)
   end
 
@@ -69,9 +85,15 @@ defmodule App.Model.CustomField do
     |> Repo.all()
   end
 
-  @doc "One of the team's fields by its local id, with its bundle."
+  @doc """
+  One of the team's fields by its local id, with its bundle. A safety report's field
+  (#841) isn't one: it's changed in D4H, so its page is not found.
+  """
   def get_for_team!(team_id, id) do
-    CustomField |> preload(:bundle) |> Repo.get_by!(id: id, team_id: team_id)
+    CustomField
+    |> where([f], f.target in ^@targets)
+    |> preload(:bundle)
+    |> Repo.get_by!(id: id, team_id: team_id)
   end
 
   @doc """
@@ -101,7 +123,7 @@ defmodule App.Model.CustomField do
     copies = get_all_organisation(team_ids)
 
     copy =
-      Enum.find(copies, &(to_string(&1.id) == to_string(id))) ||
+      Enum.find(copies, &(to_string(&1.id) == to_string(id) and &1.target in @targets)) ||
         raise Ecto.NoResultsError, queryable: CustomField
 
     [field] =
@@ -190,11 +212,6 @@ defmodule App.Model.CustomField do
   def type_label("single_choice"), do: "One choice"
   def type_label("multiple_choice"), do: "Several choices"
   def type_label(type), do: type |> String.replace("_", " ") |> String.capitalize()
-
-  @doc ~s(What a member may do with their own value of a member field, in words.)
-  def member_privacy_label("viewable"), do: "See their own"
-  def member_privacy_label("editable"), do: "Change their own"
-  def member_privacy_label(_hidden), do: "Hidden"
 
   @doc "A team's fields by D4H id, archived ones too, for naming stored values."
   def index(team_id) do

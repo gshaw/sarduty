@@ -1,4 +1,6 @@
 defmodule App.Operation.RecordAttendanceScan do
+  import Service.Convert, only: [local_date: 2]
+
   alias App.Model.Activity
   alias App.Model.AttendanceScan
   alias App.Model.Member
@@ -140,9 +142,6 @@ defmodule App.Operation.RecordAttendanceScan do
     |> Enum.map(&on_date(&1, time, timezone))
     |> Enum.min_by(&{distance(&1, activity), abs(DateTime.diff(&1, now))})
   end
-
-  defp local_date(datetime, timezone),
-    do: datetime |> DateTime.shift_zone!(timezone) |> DateTime.to_date()
 
   defp on_date(date, time, timezone) do
     case DateTime.new(date, time, timezone) do

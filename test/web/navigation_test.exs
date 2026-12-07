@@ -155,29 +155,36 @@ defmodule Web.NavigationTest do
       end
     end
 
-    # Photos (#1028) ends the first section, with or without Whiteboard, for team admins
-    # and for members (#1029).
-    test "Photos follows Whiteboard, or Dashboard, for everyone once the team turns it on" do
-      team = %{@team | photos_enabled: true}
-      path = "/teams/squamish/photos/members/new"
-
-      assert [["dashboard", "whiteboard", "photos"] | _rest] =
-               path |> team_sections([team_admin?: true], team) |> keys()
-
-      assert path |> team_sections([team_admin?: true], team) |> current() == ["photos"]
-
-      assert [["dashboard", "photos"] | _rest] =
-               path
-               |> team_sections([team_admin?: true], %{team | whiteboard_enabled: false})
-               |> keys()
-
-      assert [["dashboard", "whiteboard", "photos"] | _rest] =
-               path |> team_sections([member?: true], team) |> keys()
-
-      assert path |> team_sections([member?: true], team) |> current() == ["photos"]
+    # No Photos page (#1028): a member's photo lives on their ID card tab, and their own
+    # on Your membership, so Member photos adds no link.
+    test "Member photos adds no link, and Change photo keeps its member's page current" do
+      team = %{@team | member_photos_enabled: true}
 
       for who <- [[team_admin?: true], [member?: true]] do
-        refute "photos" in (path |> team_sections(who) |> keys() |> List.flatten())
+        keys = "/teams/squamish" |> team_sections(who, team) |> keys() |> List.flatten()
+        refute "photos" in keys
+      end
+
+      assert "/teams/squamish/members/7/photo"
+             |> team_sections([team_admin?: true], team)
+             |> current() == ["members"]
+    end
+
+    test "Safety reports follow Chores, for team admins and members, while D4H has them on (#841)" do
+      team = %{@team | safety_reports_enabled: true}
+      sections = team_sections("/teams/squamish", [team_admin?: true], team)
+      assert ["equipment", "safety-reports"] in keys(sections)
+
+      team = %{team | member_logins: true, chores_enabled: true}
+      sections = team_sections("/teams/squamish", [team_admin?: true, member?: true], team)
+      assert ["equipment", "chores", "safety-reports"] in keys(sections)
+
+      member_keys = "/teams/squamish" |> team_sections([member?: true], team) |> keys()
+      assert ["chores", "safety-reports"] in member_keys
+
+      for team <- [%{team | safety_reports_enabled: false}, %{team | d4h_safety_reports: false}] do
+        keys = "/teams/squamish" |> team_sections([team_admin?: true], team) |> keys()
+        refute "safety-reports" in List.flatten(keys)
       end
     end
 

@@ -1,95 +1,20 @@
-/* Photos (#1028): the grid of members' photos, Add a photo's guide, and the square a
-   photo is placed in. A member's own photo and a team admin's check of it (#1029). */
+/* Member photos (#1028): Change photo's guide, and the square a photo is placed in. A
+   member's own photo and a team admin's check of it (#1029). */
 @layer components {
-  /* Every current member's photo, as their ID card shows it: square tiles that fill the
-     row, 2 across on a phone. */
-  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: var(--sp-6) var(--sp-4); max-width: 60rem; margin: 0; padding: 0; list-style: none; }
-  .photo-grid > li { min-width: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); }
-
-  /* A tile holds the member's initials with the photo over them, so a photo that fails
-     to load leaves the initials. */
-  .photo-tile { position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: var(--sp-2); overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); color: var(--text-muted); font-size: var(--fs-xl); line-height: var(--lh-xl); font-weight: 600; }
-  .photo-tile > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--surface-alt); }
-  /* No photo: a dashed edge says something is missing. */
-  .photo-tile-none { border: 1px dashed var(--border); }
-  /* No photo and none waiting, for a team admin: the tile is Add a photo, the initials
-     small over a camera. */
-  .photo-tile-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); color: var(--link); font-size: var(--fs-sm); line-height: var(--lh-sm); text-decoration: none; }
-  .photo-tile-add > [aria-hidden] { color: var(--text-muted); font-weight: 400; }
-  .photo-tile-add:hover { border-color: var(--link); background: var(--shade-1); }
-  .photo-tile-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
-  /* The photo on a member's ID card now, small under the one that waits (#1029). */
-  .photo-tile-small { width: 6rem; }
-
-  /* A member's own photo beside where it stands (#1029): under it on a narrow phone. */
-  .photo-yours { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-6); align-items: flex-start; }
-  .photo-yours > .photo-tile { flex: none; width: 12rem; margin-bottom: 0; }
-  .photo-yours > div { flex: 1; min-width: 14rem; }
-
-  /* Change photo and Check a photo (#1028) share Check a certificate's layout: the photo
-     on the left, the panel on the right. On a phone, Change photo's guide comes before
-     the buttons that pick a photo. */
+  /* Change photo (#1028) has Check a certificate's layout: the photo on the left, the
+     panel on the right. On a phone, its guide comes before the buttons that pick a
+     photo. */
   @media (width < 64rem) {
     .photo-guide-first { order: -1; }
   }
   /* Rows under the square end where it does: the tools, and Clean up's switch (#1031). */
   .photo-edit :is(.photo-tools, .switch-row) { max-width: 26rem; }
 
-  /* A photo a team admin checks (#1029): Compare's two small photos side by side, each
-     over its caption. */
+  /* A photo a team admin checks (#1029), on the member's ID card tab: the one on the
+     card now and the new one, side by side, each over its caption. */
   .photo-compare { display: flex; gap: var(--sp-4); margin: var(--sp-2) 0 0; }
   .photo-compare > figure { width: 7rem; margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-muted); }
-  /* All of the photo as taken, tall or wide, on a mat the size of the card's square. */
   .photo-compare img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; margin-bottom: var(--sp-1); background: var(--surface-alt); border-radius: var(--radius); }
-
-  /* An activity's photos (#1032): tiles 3 wide by 2 tall that fill the row, 2 across on
-     a phone and 3 beside an activity's facts. Under each, who added it and when. */
-  .activity-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--sp-6) var(--sp-4); max-width: 60rem; margin: 0; padding: 0; list-style: none; }
-  .activity-photo-grid > li { min-width: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); }
-  .activity-photo-grid label { display: block; cursor: pointer; }
-  .activity-photo-tile { position: relative; aspect-ratio: 3 / 2; margin-bottom: var(--sp-2); overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
-  .activity-photo-tile > a { display: block; height: 100%; }
-  .activity-photo-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  /* A photo's star count (#1033), on its corner: a dark chip that shows on any photo.
-     The star is filled and amber when the person looking gave one. */
-  .activity-photo-stars { position: absolute; right: var(--sp-2); bottom: var(--sp-2); display: inline-flex; gap: var(--sp-1); align-items: center; padding: 0 var(--sp-2); border-radius: var(--radius); background: var(--nav); color: var(--on-fill); font-size: var(--fs-sm); line-height: var(--lh-md); font-weight: 600; pointer-events: none; }
-  .activity-photo-stars.is-starred > .icon { color: var(--warning); }
-
-  /* One photo, on its page (#1033): all of it, as tall as most of the screen, then
-     Star with its count. */
-  .activity-photo-show { display: block; background: var(--surface-alt); border-radius: var(--radius); overflow: hidden; }
-  .activity-photo-show > img { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; }
-  .activity-photo-star { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; margin-top: var(--sp-4); }
-  .activity-photo-star-count { margin-left: var(--sp-1); padding: 0 var(--sp-2); border-radius: var(--radius); background: var(--surface-alt); color: var(--text); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-
-  /* An activity's Overview (#1033): the map with the photos a team admin featured
-     beside it, 2 at most, one over the other and as tall as the map. On a phone they
-     sit under it, side by side. Then the link to all the photos, and Add photos. */
-  .activity-featured { display: grid; gap: var(--sp-2); }
-  .activity-featured > ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-  .activity-featured .activity-photo-tile { margin-bottom: 0; }
-  @media (width >= 40rem) {
-    .activity-featured.has-map { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-    /* The map alone sets the row's height: the photos fill it, whatever their shape. */
-    .activity-featured.has-map > ul { grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); contain: size; }
-    .activity-featured.has-map .activity-photo-tile { height: 100%; aspect-ratio: auto; }
-    .activity-featured:not(.has-map) > ul { max-width: 40rem; }
-  }
-  .activity-featured-links { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); align-items: center; justify-content: space-between; }
-
-  /* A waiting photo's check box, on its corner, ringed so it shows on any photo. */
-  .activity-photo-tile > input[type="checkbox"] { position: absolute; top: var(--sp-2); left: var(--sp-2); box-shadow: 0 0 0 2px var(--bg); }
-  /* What is checked, then Accept and Delete, over the waiting tiles. */
-  .activity-photo-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; margin: var(--sp-3) 0 var(--sp-4); }
-
-  /* Add photos (#1032): the rules, then each photo picked as a small tile beside its
-     name, its size, and Remove. */
-  .activity-photo-rules { margin: 0 0 var(--sp-6); padding-left: var(--sp-4); list-style: disc; }
-  .activity-photo-rules li + li { margin-top: var(--sp-1); }
-  .activity-photo-files { margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
-  .activity-photo-files > li { display: flex; gap: var(--sp-3); align-items: center; margin-bottom: var(--sp-3); line-height: var(--lh-sm); }
-  .activity-photo-files > li > div { min-width: 0; overflow-wrap: anywhere; }
-  .activity-photo-files .activity-photo-tile { flex: none; width: 5.25rem; margin-bottom: 0; }
 
   /* The guide: one good example beside its rules, then what does not work, 3 across on
      a phone. The examples are drawn. */
@@ -137,6 +62,8 @@
      preview's photo; a photo already on the card just fills it. */
   .photo-card { position: relative; width: 8rem; aspect-ratio: 1; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
   .photo-card > img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; transform-origin: 0 0; }
+  /* A member's own photo that waits, beside what it waits for, on Your membership. */
+  .photo-card-small { flex: none; width: 6rem; }
 
   /* Where a photo goes before there is one: the square, with the oval, that takes a
      photo dropped or pasted. LiveView adds phx-drop-target-active while one is over it.
@@ -155,27 +82,4 @@
     .photo-drop-body { justify-items: start; }
     .photo-pick .photo-take { display: inline-flex; }
   }
-
-  .photo-place-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
-
-  /* Edit photo (#1032, part 8): the photo as the team will see it, in a frame of the
-     turned photo's shape, no taller than most of the screen. The page sets the turn and
-     the zoom that cuts the empty corners; the browser draws them on the original. */
-  .photo-edit-frame { position: relative; width: min(100%, calc(70vh * var(--photo-ratio))); aspect-ratio: var(--photo-ratio); overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
-  .photo-edit-frame > img { position: absolute; top: 50%; left: 50%; width: var(--photo-width); max-width: none; height: auto; transform: translate(-50%, -50%) rotate(var(--photo-turn)) scale(var(--photo-zoom)); transition: transform 0.15s; }
-  /* Lines to straighten against: 8 across and 6 down, light over a dark edge. */
-  .photo-edit-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right, color-mix(in srgb, var(--paper) 55%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--paper) 55%, transparent) 1px, transparent 1px); background-size: calc(100% / 8) calc(100% / 6); }
-  .photo-edit-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
-  /* Straighten: its ends either side of the slider. */
-  .photo-edit-straighten { max-width: 26rem; margin-top: var(--sp-4); }
-  .photo-edit-straighten > div { display: flex; gap: var(--sp-3); align-items: center; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-muted); }
-  .photo-edit-straighten input[type="range"] { flex: 1; min-height: 44px; accent-color: var(--primary); }
-  .photo-edit-switch { max-width: 26rem; margin-top: var(--sp-4); }
-  /* The photo as taken, small beside the edit. */
-  .photo-edit-taken { display: block; width: 12rem; max-width: 100%; height: auto; margin-top: var(--sp-2); border-radius: var(--radius); }
-
-  /* Export for a post (#1032, part 9): the box, in the post's shape, as wide as fits
-     and no taller than most of the screen, with lines in thirds to place it by. */
-  .photo-export-box { aspect-ratio: var(--photo-place-ratio, 1); width: min(100%, calc(65vh * var(--photo-place-ratio, 1))); max-width: 40rem; }
-  .photo-export-thirds { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right, color-mix(in srgb, var(--paper) 55%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--paper) 55%, transparent) 1px, transparent 1px); background-size: calc(100% / 3) calc(100% / 3); background-position: -1px -1px; }
 }

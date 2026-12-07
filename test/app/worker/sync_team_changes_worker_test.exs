@@ -9,6 +9,7 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
   alias App.Model.Event
   alias App.Model.LocationBookmark
   alias App.Model.MemberCard
+  alias App.Model.SafetyReport
   alias App.Model.Team
   alias App.Model.WhiteboardNote
   alias App.Operation.IssueEveryMemberCard
@@ -443,6 +444,99 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
 
       assert perform(team) == :ok
       refute_received {:whiteboard, _}
+    end
+  end
+
+  describe "safety reports (#841)" do
+    defp stub_safety_reports(lists) do
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        conn = Plug.Conn.fetch_query_params(conn)
+
+        cond do
+          conn.query_params["starts_after"] ->
+            Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+
+          conn.query_params["target_resource_type"] == "HealthSafetyReport" ->
+            App.SafetyReportStub.answer(conn, lists)
+
+          String.starts_with?(list_name(conn), "health-safety-") ->
+            send(test, {:safety, list_name(conn), conn.query_params})
+            App.SafetyReportStub.answer(conn, lists)
+
+          true ->
+            Req.Test.json(conn, head(10))
+        end
+      end)
+    end
+
+    # A team with safety reports on, whose last look saw no reports.
+    defp reports_team(attrs \\ %{}) do
+      team =
+        attrs
+        |> synced_team()
+        |> Ecto.Changeset.change(safety_reports_enabled: true)
+        |> Repo.update!()
+
+      heads = SyncD4HChanges.previous_heads(team)
+      empty = %{total_size: 0, newest_updated_at: nil}
+
+      SyncD4HChanges.save_heads(
+        team,
+        Map.put(heads, "health-safety-reports", empty),
+        DateTime.utc_now()
+      )
+    end
+
+    test "a moved head copies the reports" do
+      team = reports_team()
+      report = App.SafetyReportStub.report(5)
+      stub_safety_reports(%{"health-safety-reports" => [report]})
+
+      assert perform(team) == :ok
+      assert_received {:safety, "health-safety-reports", %{"size" => "1"}}
+      assert [%SafetyReport{d4h_safety_report_id: 5}] = SafetyReport.accepted(team)
+    end
+
+    test "D4H's 403 on a team with no reports turns them off, never the key" do
+      team = reports_team()
+      stub_safety_reports(%{"health-safety-reports" => 403})
+
+      assert {:ok, _team, _changed} = SyncD4HChanges.call(team)
+      team = Repo.reload(team)
+      refute team.d4h_safety_reports
+      refute SyncD4HChanges.key_rejected?(team)
+
+      # D4H said no, so the sync stops asking until the night's refresh.
+      flush_safety()
+      assert {:ok, _team, _changed} = SyncD4HChanges.call(team)
+      refute_received {:safety, _list, _params}
+    end
+
+    test "a team that hasn't turned them on is never asked" do
+      stub_safety_reports(%{})
+      assert perform(synced_team()) == :ok
+      refute_received {:safety, _list, _params}
+    end
+
+    # SAR Duty Records serves D4H's reports (sarduty-records, #841), so a Records team's
+    # moved head copies them as a D4H team's does.
+    test "a Records team's moved head copies the reports, as a D4H team's does" do
+      team = reports_team(%{d4h_api_host: D4H.records_host()})
+      stub_safety_reports(%{"health-safety-reports" => [App.SafetyReportStub.report(5)]})
+
+      assert perform(team) == :ok
+      assert_received {:safety, "health-safety-reports", %{"size" => "1"}}
+      assert [%SafetyReport{d4h_safety_report_id: 5}] = SafetyReport.accepted(team)
+    end
+
+    defp flush_safety do
+      receive do
+        {:safety, _list, _params} -> flush_safety()
+      after
+        0 -> :ok
+      end
     end
   end
 

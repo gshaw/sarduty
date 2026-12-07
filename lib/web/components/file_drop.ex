@@ -1,8 +1,8 @@
 defmodule Web.Components.FileDrop do
   @moduledoc """
   A file drop: one box for every upload, which takes a file dropped on it, pasted on the
-  page, or picked with the browser's own button. On a phone or iPad it is the button
-  alone. Its CSS is assets/css/components/file_drop.css, the paste is the FileDrop hook
+  page, or picked with its Add button. On a phone, an iPad, or a narrow window it is the
+  button alone. Its CSS is assets/css/components/file_drop.css, the paste is the FileDrop hook
   (assets/js/file_drop.js), and /styles/file-drop shows it.
   """
   use Phoenix.Component
@@ -13,14 +13,15 @@ defmodule Web.Components.FileDrop do
   @doc """
   Renders a file drop for one upload from `allow_upload/3`, with its label, hint, errors,
   and the file chosen. Selecting Remove sends `cancel-upload` with the entry's `ref`.
-  `kinds` names what it takes, for the box and the errors: "a photo or a PDF". `errors`
+  `kinds` names what it takes, for the box and the errors: "a photo or a PDF". `button`
+  is the Add button's words, a verb and the thing: "Add certificate". `errors`
   are more messages for the field, such as the changeset's. `current` shows the file it
   has now, such as a logo, above the box.
 
   ## Examples
 
       <.file_drop id="certificate-file" upload={@uploads.certificate} label="Certificate"
-        kinds="a photo or a PDF">
+        kinds="a photo or a PDF" button="Add certificate">
         A photo or a PDF, up to 10 MB.
       </.file_drop>
   """
@@ -28,6 +29,7 @@ defmodule Web.Components.FileDrop do
   attr :upload, :map, required: true
   attr :label, :string, required: true
   attr :kinds, :string, required: true
+  attr :button, :string, default: "Add file"
   attr :errors, :list, default: []
   attr :class, :any, default: nil, doc: "on the box"
   slot :inner_block, doc: "the hint"
@@ -86,7 +88,9 @@ defmodule Web.Components.FileDrop do
           <.icon name="upload" size={:lg} class="size-8" />
         </span>
         <span class="file-drop-text">Drop {@kinds} here, or paste one.</span>
-        <.live_file_input upload={@upload} />
+        <%!-- sr-only, not hidden: the keyboard and screen readers still reach it. --%>
+        <.live_file_input upload={@upload} class="sr-only" />
+        <label for={@upload.ref} class="btn">{@button}</label>
       </div>
     </div>
     """

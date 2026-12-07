@@ -10,7 +10,7 @@ defmodule App.Operation.AcceptActivityPhotosTest do
   # A team admin accepts an activity's waiting photos (#1032). The ids come from the
   # browser, so only the team's, on this activity, and still waiting change.
   setup do
-    team = team_fixture(%{photos_enabled: true})
+    team = team_fixture(%{activity_photos_enabled: true})
     activity = activity_fixture(team)
     %{team: team, activity: activity, user: user_fixture(), now: ~U[2026-11-04 18:00:00.000000Z]}
   end
@@ -42,7 +42,7 @@ defmodule App.Operation.AcceptActivityPhotosTest do
 
   test "leaves another activity's photos and another team's", ctx do
     elsewhere = activity_photo_fixture(activity_fixture(ctx.team))
-    other_team = team_fixture(%{photos_enabled: true})
+    other_team = team_fixture(%{activity_photos_enabled: true})
     theirs = activity_photo_fixture(activity_fixture(other_team))
 
     assert AcceptActivityPhotos.call(

@@ -1,5 +1,5 @@
 defmodule Web.ActivityLive do
-  use Web, {:live_view_app_layout, access: :team}
+  use Web, {:live_view_app_layout, access: :team, member_events: ["delete-photo"]}
 
   import Web.Components.ActivityMap
   import Web.Components.ChangeHistory
@@ -18,12 +18,18 @@ defmodule Web.ActivityLive do
   alias App.Model.EquipmentUsage
   alias App.Model.Member
   alias App.Model.Reminder
+  alias App.Model.SafetyReport
   alias App.Model.Standing
+  alias App.Model.Team
   alias App.Model.Trip
+  alias App.Operation.AcceptActivityPhotos
   alias App.Operation.AddActivityPhotos
-  alias App.Operation.AskForActivityPhotos
   alias App.Operation.DeleteActivity
+  alias App.Operation.DeleteActivityPhoto
+  alias App.Operation.DeleteActivityPhotos
+  alias App.Operation.SaveSafetyReport
   alias App.Operation.SendReminders
+  alias App.Operation.ShowPhotoFirst
   alias App.Repo
   alias App.ViewData.ActivityForms
   alias App.ViewData.ActivityMembers
@@ -31,10 +37,12 @@ defmodule Web.ActivityLive do
   alias App.ViewData.ActivityTravel
   alias App.ViewData.ChangeHistory
   alias Web.Components.ActivityMap
+  alias Web.Components.ActivityPhotos
   alias Web.Components.Reply
   alias Web.Components.ReplyControl
   alias Web.Components.TravelCheck
   alias Web.Components.TravelTab
+  alias Web.SafetyReportText
 
   # A reminder's job tells the page when it's sent or failed.
   def mount(_params, _session, socket) do
@@ -46,15 +54,14 @@ defmodule Web.ActivityLive do
 
   # Members open it too (#406): the same activity, facts, and people a team admin sees.
   # Under the title, everyone gets the counts, and a member it invites gets their reply
-  # until the start (#444). Then tabs, above both columns: Overview has the tags, map,
-  # and description; Members, Web.ActivityMembersLive's, lists who is invited and how
+  # until the start (#444). Then tabs, above both columns: Overview has the tags, the
+  # map or the activity's photos in its spot (#1032), and the description; Members,
+  # Web.ActivityMembersLive's, lists who is invited and how
   # they replied, and their attendance from the start (#766); Travel
   # (#230), for team admins from the start, next to Members since it's the next job;
   # Equipment what was used; Fields its D4H custom fields, when it has any or a team
   # admin can fill one in, with Change fields (#705); Forms, an organization's forms on
-  # it (#1018); History; and Photos, Web.ActivityPhotosLive's, on an exercise or an
-  # event while the team has activity photos (#1032). Forms and History are for team
-  # admins. The
+  # it (#1018); and History. Forms and History are for team admins. The
   # facts and Actions sit beside every tab, but a phone shows them on Overview only, so
   # the other tabs start with their own content. Team admins also get Take attendance,
   # Actions, and the links to member and equipment pages. A member never gets an
@@ -86,56 +93,62 @@ defmodule Web.ActivityLive do
         map: build_map(activity),
         replier: Reply.replier(socket.assigns, now)
       )
-      |> assign_photos()
+      |> assign_photos(params["photo"])
       |> assign_fields()
       |> assign_forms()
+      |> assign_safety_reports()
       |> assign_people()
 
     {:noreply, socket}
   end
 
-  # The Photos tab (#1032): on an exercise or an event, while the team has activity
-  # photos, and not found anywhere else. It counts the photos that wait, for team admins.
-  defp assign_photos(socket) do
+  # An exercise's or an event's photos (#1032), on Overview while the team has activity
+  # photos: the ones the team sees, the ones that wait, and the one in the viewer,
+  # `?photo=`. A team admin sees every photo that waits, and a member only their own
+  # (ActivityPhoto.visible/2).
+  defp assign_photos(socket, viewing) do
     %{current_team: team, activity: activity, team_admin?: team_admin?, now: now} = socket.assigns
     photos? = AddActivityPhotos.available?(team) and Activity.takes_photos?(activity)
-    if socket.assigns.live_action == :photos && !photos?, do: raise(Web.Status.NotFound)
-    waiting = if photos? and team_admin?, do: ActivityPhoto.count_waiting_on(activity), else: 0
     who = %{team_admin?: team_admin?, member: socket.assigns.replier}
 
     socket
     |> assign(
       photos?: photos?,
-      photos_waiting: waiting,
       may_add_photos?: photos? and AddActivityPhotos.may_add?(team, activity, who, now)
     )
-    |> assign_photo_ask()
-    |> assign_featured()
+    |> load_photos()
+    |> assign_viewing(viewing)
   end
 
-  # Ask for photos (#1034), for team admins, and on the Photos tab when the team last
-  # asked.
-  defp assign_photo_ask(%{assigns: %{photos?: true, team_admin?: true}} = socket) do
-    %{current_team: team, activity: activity, now: now} = socket.assigns
-    on_tab? = socket.assigns.live_action == :photos
+  defp load_photos(%{assigns: %{photos?: true, tab: :overview}} = socket) do
+    %{activity: activity, team_admin?: team_admin?} = socket.assigns
+    viewer = %{team_admin?: team_admin?, member: socket.assigns.current_member}
+    photos = ActivityPhoto.for_activity(activity, viewer)
+    waiting = Enum.filter(photos, &(&1.status == :waiting))
+    ids = MapSet.new(waiting, & &1.id)
 
-    assign(socket,
-      may_ask_photos?: AskForActivityPhotos.askable?(team, activity, now),
-      photo_ask: if(on_tab?, do: AskForActivityPhotos.last_ask(activity))
-    )
+    # They start checked, and a cleared one stays cleared while the page is open.
+    ticks =
+      case socket.assigns[:photo_ticks] do
+        nil -> ids
+        kept -> MapSet.intersection(kept, ids)
+      end
+
+    assign(socket, photos: photos -- waiting, photos_waiting: waiting, photo_ticks: ticks)
   end
 
-  defp assign_photo_ask(socket), do: assign(socket, may_ask_photos?: false, photo_ask: nil)
+  defp load_photos(socket), do: assign(socket, photos: [], photos_waiting: [], photo_ticks: nil)
 
-  # Overview shows the photos a team admin featured (#1033), and how many the team sees.
-  defp assign_featured(%{assigns: %{photos?: true, tab: :overview, activity: activity}} = socket) do
-    assign(socket,
-      featured: ActivityPhoto.featured(activity),
-      photo_count: ActivityPhoto.count_accepted_on(activity)
-    )
-  end
+  # The photo the viewer shows, by the id in the address, or nil: one deleted since, or
+  # one the person does not see, opens nothing.
+  defp assign_viewing(socket, id), do: assign(socket, viewing: find_photo(socket, id))
 
-  defp assign_featured(socket), do: assign(socket, featured: [], photo_count: 0)
+  # Who is asking, for the rules about a photo: App.Operation.DeleteActivityPhoto.may?/2.
+  # Takes a socket, or a template's assigns.
+  defp photo_who(%Phoenix.LiveView.Socket{assigns: assigns}), do: photo_who(assigns)
+
+  defp photo_who(%{team_admin?: team_admin?, current_member: member, current_user: user}),
+    do: %{team_admin?: team_admin?, member: member, user: user}
 
   # The Forms tab (#1018): an organization's forms it shows on, for team admins only
   # (#950), each with its state (#970). The tab counts the out-of-date ones.
@@ -148,6 +161,28 @@ defmodule Web.ActivityLive do
     assign(socket, form_rows: rows, forms_out_of_date: ActivityForms.out_of_date(rows))
   end
 
+  # Reports hold injuries and illness, so only team admins see the activity's (#841 pick 6).
+  defp assign_safety_reports(socket) do
+    %{current_team: team, team_admin?: team_admin?, activity: activity} = socket.assigns
+    on? = Team.safety_reports?(team)
+    reports = if on? and team_admin?, do: SafetyReport.get_all_for_activity(activity), else: []
+
+    writer =
+      on? &&
+        SaveSafetyReport.writer(
+          team,
+          socket.assigns.current_member,
+          team_admin?,
+          socket.assigns.current_user
+        )
+
+    assign(socket,
+      safety_reports: reports,
+      safety_titles: if(reports != [], do: SafetyReport.titles(team), else: nil),
+      write_safety_report?: writer not in [nil, false] and is_nil(activity.deleted_at)
+    )
+  end
+
   # A member never gets a deleted activity. Travel is a feature, on incidents only.
   defp opens!(activity, travel?, team_admin?, action) do
     if activity.deleted_at && !team_admin?, do: raise(Web.Status.NotFound)
@@ -155,7 +190,7 @@ defmodule Web.ActivityLive do
     :ok
   end
 
-  @tabs [:overview, :members, :travel, :equipment, :fields, :forms, :history, :photos]
+  @tabs [:overview, :members, :travel, :equipment, :fields, :forms, :history]
 
   defp history(:history, team, activity), do: ChangeHistory.for_activity(team, activity)
   defp history(_tab, _team, _activity), do: []
@@ -170,7 +205,6 @@ defmodule Web.ActivityLive do
   defp page_title(activity, :equipment), do: "#{activity.title} · Equipment"
   defp page_title(activity, :fields), do: "#{activity.title} · Fields"
   defp page_title(activity, :forms), do: "#{activity.title} · Forms"
-  defp page_title(activity, :photos), do: "#{activity.title} · Photos"
   defp page_title(activity, :history), do: "#{activity.title} · History"
 
   @doc """
@@ -256,6 +290,122 @@ defmodule Web.ActivityLive do
       {:error, text} ->
         {:noreply, put_flash(socket, :error, text)}
     end
+  end
+
+  # A team admin's Waiting (#1032): the tiles checked, kept so a re-render never checks
+  # one again.
+  def handle_event("tick-photos", params, socket),
+    do: {:noreply, assign(socket, photo_ticks: ticks(socket, params))}
+
+  def handle_event("accept-photos", params, socket) do
+    case socket |> ticks(params) |> MapSet.to_list() do
+      [] -> {:noreply, put_flash(socket, :error, "Check the photos to accept first.")}
+      ids -> {:noreply, socket |> accept_photos(ids) |> load_photos()}
+    end
+  end
+
+  # Delete takes the tiles the page has checked: the button is outside what a form sends.
+  def handle_event("delete-photos", _params, socket) do
+    %{current_team: team, activity: activity} = socket.assigns
+
+    case MapSet.to_list(socket.assigns.photo_ticks || MapSet.new()) do
+      [] ->
+        {:noreply, put_flash(socket, :error, "Check the photos to delete first.")}
+
+      ids ->
+        {:ok, result} = DeleteActivityPhotos.call(team, activity, ids)
+        {kind, text} = DeleteActivityPhotos.result_text(result)
+        {:noreply, socket |> load_photos() |> put_flash(kind, text)}
+    end
+  end
+
+  # The viewer's actions. The id comes from the browser: only a photo the page shows
+  # changes.
+  def handle_event("accept-photo", %{"id" => id}, socket) do
+    case find_photo(socket, id) do
+      %ActivityPhoto{status: :waiting} = photo ->
+        {:noreply, socket |> accept_photos([photo.id]) |> step_from(photo)}
+
+      _other ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("show-photo-first", %{"id" => id}, socket) do
+    with %ActivityPhoto{} = photo <- find_photo(socket, id),
+         {:ok, _photo} <- ShowPhotoFirst.call(photo, DateTime.utc_now()) do
+      socket = socket |> load_photos() |> assign_viewing(id)
+      {:noreply, put_flash(socket, :info, "Photo shows first.")}
+    else
+      _nothing -> {:noreply, socket}
+    end
+  end
+
+  # A team admin deletes any photo, and whoever added one their own: the one event a
+  # member sends.
+  def handle_event("delete-photo", %{"id" => id}, socket) do
+    photo = find_photo(socket, id)
+
+    case photo && DeleteActivityPhoto.call(socket.assigns.current_team, photo, photo_who(socket)) do
+      :ok ->
+        {:noreply, socket |> put_flash(:info, "Photo deleted.") |> step_from(photo)}
+
+      {:error, :files} ->
+        {:noreply, put_flash(socket, :error, "The photo did not delete. Delete it again.")}
+
+      _nothing ->
+        {:noreply, socket}
+    end
+  end
+
+  defp accept_photos(socket, ids) do
+    %{current_team: team, activity: activity, current_user: user} = socket.assigns
+    {:ok, count} = AcceptActivityPhotos.call(team, activity, ids, user, DateTime.utc_now())
+
+    put_flash(
+      socket,
+      :info,
+      Service.Format.count(count, one: "%d photo accepted.", many: "%d photos accepted.")
+    )
+  end
+
+  # After a photo leaves its list, the viewer moves to the one after it, or the one
+  # before, or closes. With no viewer open the page draws its photos again.
+  defp step_from(%{assigns: %{viewing: %ActivityPhoto{id: id}}} = socket, %{id: id} = photo) do
+    %{current_team: team, photos: photos, photos_waiting: waiting} = socket.assigns
+    list = if photo.status == :waiting, do: waiting, else: photos
+    index = Enum.find_index(list, &(&1.id == id)) || 0
+    beside = Enum.at(list, index + 1) || if(index > 0, do: Enum.at(list, index - 1))
+
+    to =
+      if beside,
+        do: Web.ActivityPhoto.view_path(team, beside),
+        else: Web.ActivityPhoto.overview_path(team, photo.activity_id)
+
+    push_patch(socket, to: to)
+  end
+
+  defp step_from(socket, _photo), do: load_photos(socket)
+
+  defp find_photo(socket, id) do
+    %{photos: photos, photos_waiting: waiting} = socket.assigns
+    Enum.find(photos ++ waiting, &(to_string(&1.id) == id))
+  end
+
+  # Ids come from the browser; only waiting photos the page shows stay checked.
+  defp ticks(socket, params) do
+    waiting = MapSet.new(socket.assigns.photos_waiting, & &1.id)
+
+    params
+    |> Map.get("photo_ids", [])
+    |> Enum.flat_map(fn id ->
+      case Integer.parse(id) do
+        {id, ""} -> [id]
+        _other -> []
+      end
+    end)
+    |> MapSet.new()
+    |> MapSet.intersection(waiting)
   end
 
   # Reminders a team admin sends (#444): each member's latest and the last batch. They
@@ -470,21 +620,15 @@ defmodule Web.ActivityLive do
       >
         History
       </:tab>
-      <%!-- Last, as the mockup has it (#1032): the tabs before it are the record. --%>
-      <:tab
-        :if={@photos?}
-        navigate={Web.ActivityPhoto.tab_path(@activity.team, @activity.id)}
-        current={@tab == :photos}
-      >
-        Photos<.badge :if={@photos_waiting > 0} kind={:warning}>{@photos_waiting}</.badge>
-      </:tab>
     </.tabs>
     <div class={["activity-columns", @tab == :overview && "is-overview"]}>
       <aside id="activity-facts" class="activity-columns-facts">
+        <%!-- With photos in its spot, the map sits small under Place (#1032). --%>
         <.facts
           activity={@activity}
           maps_app={@current_user.maps_app}
           hours_tags={@hours_tags}
+          map={if @photos != [], do: @map}
         />
       </aside>
       <main class="activity-columns-main">
@@ -493,9 +637,21 @@ defmodule Web.ActivityLive do
           activity={@activity}
           hours_tags={@hours_tags}
           map={@map}
-          featured={@featured}
-          photo_count={@photo_count}
+          photos={@photos}
+          photos_waiting={@photos_waiting}
+          photo_ticks={@photo_ticks}
           may_add_photos?={@may_add_photos?}
+          team_admin?={@team_admin?}
+          now={@now}
+        />
+        <ActivityPhotos.viewer
+          :if={@viewing}
+          photo={@viewing}
+          list={if @viewing.status == :waiting, do: @photos_waiting, else: @photos}
+          team={@current_team}
+          now={@now}
+          team_admin?={@team_admin?}
+          may_delete?={DeleteActivityPhoto.may?(@viewing, photo_who(assigns))}
         />
         <.live_component
           :if={@tab == :travel and !@coming? and !@activity.deleted_at}
@@ -554,18 +710,6 @@ defmodule Web.ActivityLive do
           rows={@form_rows}
           timezone={@current_team.timezone}
         />
-        <Web.ActivityPhotosLive.photos_tab
-          :if={@tab == :photos}
-          activity={@activity}
-          team={@current_team}
-          photos={@photos}
-          ticks={@photo_ticks}
-          team_admin?={@team_admin?}
-          may_add?={@may_add_photos?}
-          may_ask?={@may_ask_photos?}
-          ask={@photo_ask}
-          now={@now}
-        />
         <.change_history
           :if={@tab == :history}
           id="activity-history"
@@ -580,6 +724,9 @@ defmodule Web.ActivityLive do
           change_fields?={@change_fields?}
           send_attendance?={@send_attendance?}
           delete_confirm={@delete_confirm}
+          safety_reports={@safety_reports}
+          safety_titles={@safety_titles}
+          write_safety_report?={@write_safety_report?}
         />
       </aside>
     </div>
@@ -588,10 +735,13 @@ defmodule Web.ActivityLive do
 
   attr :activity, :map, required: true
   attr :maps_app, :string, required: true
+  attr :map, :map, default: nil
 
   # Place: the address, then the latitude and longitude, each on its line with a copy
   # button, and one map link: to the latitude and longitude when there are some, since they
-  # pin the exact spot, otherwise to the address.
+  # pin the exact spot, otherwise to the address. Then the map, small, when the
+  # activity's photos have its spot on Overview (#1032); a phone leaves it out, where it
+  # would sit above the photos.
   defp place(assigns) do
     assigns = assign(assigns, pin: Activity.pin(assigns.activity))
 
@@ -628,6 +778,9 @@ defmodule Web.ActivityLive do
           app={@maps_app}
           address={@activity.address}
         />
+        <div :if={@map} class="activity-place-map">
+          <.activity_map id="activity-map" map={@map} label="Map of activity" />
+        </div>
       </dd>
     </div>
     """
@@ -636,6 +789,7 @@ defmodule Web.ActivityLive do
   attr :activity, :map, required: true
   attr :maps_app, :string, required: true
   attr :hours_tags, :map, required: true
+  attr :map, :map, default: nil, doc: "the map, when Overview shows photos in its spot"
 
   def facts(assigns) do
     ~H"""
@@ -675,7 +829,7 @@ defmodule Web.ActivityLive do
         <dd>{hours_type}</dd>
       </div>
 
-      <.place activity={@activity} maps_app={@maps_app} />
+      <.place activity={@activity} maps_app={@maps_app} map={@map} />
     </dl>
     """
   end
@@ -685,6 +839,9 @@ defmodule Web.ActivityLive do
   attr :change_fields?, :boolean, default: false, doc: "whether its kind has custom fields"
   attr :send_attendance?, :boolean, default: false, doc: "whether anyone has scanned"
   attr :delete_confirm, :any, default: false, doc: "Delete's confirm dialog, or false for none"
+  attr :safety_reports, :list, default: [], doc: "its safety reports, for team admins"
+  attr :safety_titles, :map, default: nil, doc: "SafetyReport.titles/1, with reports"
+  attr :write_safety_report?, :boolean, default: false
 
   # Every record's sidebar ends the same way: Actions. Custom fields (#705) and an
   # organization's forms (#1018) are tabs.
@@ -699,8 +856,25 @@ defmodule Web.ActivityLive do
 
     ~H"""
     <dl>
-      <dt :if={@admin_actions? or @d4h?}>Actions</dt>
-      <dd :if={@admin_actions? or @d4h?}>
+      <div :if={@safety_reports != []}>
+        <dt>Safety reports</dt>
+        <dd>
+          <ul id="activity-safety-reports">
+            <li :for={report <- @safety_reports} id={"activity-safety-report-#{report.id}"}>
+              <span class="with-badge">
+                <.a navigate={~p"/teams/#{@activity.team}/safety-reports/#{report.id}"}>{SafetyReport.title(
+                  report,
+                  @safety_titles,
+                  @activity.team.timezone
+                )}</.a>
+                <SafetyReportText.status_badge report={report} />
+              </span>
+            </li>
+          </ul>
+        </dd>
+      </div>
+      <dt :if={@admin_actions? or @d4h? or @write_safety_report?}>Actions</dt>
+      <dd :if={@admin_actions? or @d4h? or @write_safety_report?}>
         <ul id="activity-actions" class="action-list">
           <li :if={@admin_actions?}>
             <.a
@@ -739,6 +913,12 @@ defmodule Web.ActivityLive do
               navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/attendance"}
             >Send attendance</.a>
           </li>
+          <li :if={@write_safety_report?}>
+            <.a
+              id="activity-write-safety-report"
+              navigate={~p"/teams/#{@activity.team}/safety-reports/new?#{[activity: @activity.id]}"}
+            >Write a safety report</.a>
+          </li>
           <li :if={@d4h?}>
             <.a
               id="activity-d4h"
@@ -764,54 +944,47 @@ defmodule Web.ActivityLive do
   attr :activity, :map, required: true
   attr :hours_tags, :map, required: true
   attr :map, :map, default: nil
-  attr :featured, :list, default: [], doc: "the photos a team admin featured, 2 at most"
-  attr :photo_count, :integer, default: 0, doc: "how many accepted photos it has"
+  attr :photos, :list, default: [], doc: "the photos the team sees, in order"
+  attr :photos_waiting, :list, default: [], doc: "the ones that wait, which the viewer sees"
+  attr :photo_ticks, :any, default: nil, doc: "the waiting ones a team admin has checked"
   attr :may_add_photos?, :boolean, default: false
+  attr :team_admin?, :boolean, default: false
+  attr :now, :any, default: nil
 
-  # Overview: the tags, the map with the featured photos beside it (#1033), a link to
-  # all the photos with Add photos, and the description.
+  # Overview: the tags, the activity's photos or else its map (#1032), a link to all
+  # the photos with Add photos, the photos that wait, and the description.
   def main_content(assigns) do
     ~H"""
     <div>
       <div class="mb-4"><.activity_tags activity={@activity} hours_tags={@hours_tags} /></div>
 
-      <div
-        :if={@map || @featured != []}
-        class={["activity-featured mb-4", @map && @featured != [] && "has-map"]}
-      >
-        <.activity_map :if={@map} id="activity-map" map={@map} label="Map of activity" />
-        <ul :if={@featured != []} id="activity-featured">
-          <li :for={photo <- @featured} id={"featured-#{photo.id}"}>
-            <Web.ActivityPhoto.tile
-              id={"featured-#{photo.id}-tile"}
-              photo={photo}
-              team={@activity.team}
-              alt={photo.caption || "Photo from #{@activity.title}"}
-            />
-          </li>
-        </ul>
+      <div :if={@photos != []} class="mb-4">
+        <ActivityPhotos.photos photos={@photos} team={@activity.team} now={@now} />
+      </div>
+      <div :if={@photos == [] and @map} class="mb-4">
+        <.activity_map id="activity-map" map={@map} label="Map of activity" />
       </div>
 
-      <div
-        :if={@photo_count > 0 or @may_add_photos?}
-        id="activity-photos-row"
-        class="activity-featured-links mb-4"
-      >
-        <p class="action mb-0">
-          <.a
-            :if={@photo_count > 0}
-            id="activity-photos-all"
-            navigate={Web.ActivityPhoto.tab_path(@activity.team, @activity.id)}
-          >{Service.Format.count(@photo_count, one: "%d photo", many: "All %d photos")}</.a>
-        </p>
-        <.button
-          :if={@may_add_photos?}
-          id="activity-photos-add"
-          navigate={Web.ActivityPhoto.add_path(@activity.team, @activity.id)}
-        >
-          Add photos
-        </.button>
-      </div>
+      <ActivityPhotos.links
+        photos={@photos}
+        team={@activity.team}
+        activity={@activity}
+        may_add?={@may_add_photos?}
+      />
+
+      <ActivityPhotos.waiting
+        :if={@photos_waiting != [] and @team_admin?}
+        photos={@photos_waiting}
+        ticks={@photo_ticks}
+        team={@activity.team}
+        now={@now}
+      />
+      <ActivityPhotos.own_waiting
+        :if={@photos_waiting != [] and !@team_admin?}
+        photos={@photos_waiting}
+        team={@activity.team}
+        now={@now}
+      />
 
       <div class="mb-4">
         <.markdown content={@activity.description} />

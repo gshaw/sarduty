@@ -119,7 +119,8 @@ thing is on the page, such as "the button on the right".
 "(optional)" after the label. Do not mark required fields.
 
 **Hints.** One or two short sentences under the label. Give an example of the format:
-"Latitude and longitude, like 49.75533, -123.13110."
+"Latitude and longitude, like 49.75533, -123.13110." A field with a hint shares a row only with
+one whose hint is about as long ([Two on a row](https://sarduty.com/styles/forms#two-on-a-row)).
 
 **Choices for checked rows.** One list headed "For the checked members", in the Actions
 order: changes, then sends, then Remove last. Each label starts with a verb: Mark absent,
@@ -203,101 +204,102 @@ and must not be used for it.
 
 <!-- cspell:ignore SRVA -- CRA's short name for line 31240, listed below as a word not to use -->
 
-| Use                                 | Not                                            | Meaning                                                                                              |
-| ----------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| SAR Duty                            | SARDuty, Sar Duty, the app, the system         | This service.                                                                                        |
-| D4H                                 | d4h, D4H Decisions, D4H Technologies           | The team's system of record.                                                                         |
-| SAR Duty Records                    | the store, hosted D4H, Records app             | Where a team without D4H keeps its records. "Records" alone only after the full name on the page.    |
-| team                                | unit, group, chapter                           | A search and rescue team using SAR Duty.                                                             |
-| member                              | user, responder, volunteer, person, personnel  | A person on the team's D4H roster.                                                                   |
-| account                             | user, login, profile                           | What a person logs in to SAR Duty with.                                                              |
-| your membership                     | member area, your details, profile, my page    | A member's own page on one team: their activities, qualifications, ID card, letters, and details.    |
-| account settings                    | your settings, profile, preferences            | The page for your own login and settings, the same on every team, such as your maps app.             |
-| passkey                             | security key, WebAuthn, FIDO, biometric login  | A second way to log in, saved on a phone, computer, or password manager. Codes still work.           |
-| team settings                       | settings (alone, in the menu), admin settings  | A team's settings, for its team admins: General, Admins, Members, and more.                          |
-| team admin                          | administrator, manager, superuser              | A person who can change the team's settings. On a D4H team, a member D4H makes an Owner or Editor.   |
-| Owner, Editor                       | owner, editor                                  | D4H's access levels that make a member a team admin. Capitalized, as D4H writes them.                |
-| SAR Duty site admin                 | SAR Duty admin, superuser, staff               | A person who runs SAR Duty and can open every team: Gerry Shaw and Andrew Wallwork.                  |
-| Adminland                           | SAR Duty admin, admin panel, admin (alone)     | The area where SAR Duty site admins run SAR Duty, at /admin, with a key icon. Never the people.      |
-| team contact                        | support contact, help contact, support person  | A team admin picked to get Get help messages. Get help lists them.                                   |
-| notification                        | notice, alert                                  | An email SAR Duty sends team admins when a member sends the team something.                          |
-| Get help                            | support, contact us, help desk                 | The page that sends a question to the team contacts or the SAR Duty site admins.                     |
-| organization                        | association, parent, society                   | An association of teams, such as BCSARA, with its own space in SAR Duty.                             |
-| organization admin                  | org admin, association admin, administrator    | Someone a SAR Duty site admin lets into an organization's space. They see team totals, not people.   |
-| organization settings               | settings (alone, in the menu), org settings    | An organization's settings: General, Organization admins, and Hours tags.                            |
-| member logins                       | member portal, self-service, member access     | A team setting that lets current members log in to see their year, ID card, and letters.             |
-| activity                            | event, callout, mission, task, deployment      | Anything in D4H that members attend. There are three kinds.                                          |
-| incident                            | callout, call-out, mission, search, task       | An activity responding to a call.                                                                    |
-| exercise                            | training, practice, drill                      | An activity for training.                                                                            |
-| event                               | meeting, function                              | An activity that is neither, such as a meeting. Never use "event" for activities in general.         |
-| attendance                          | participation, roll call                       | Which members attended an activity, and for how long.                                                |
-| attended                            | present, participated                          | A member's state on an activity's attendance.                                                        |
-| publish, published                  | locked, closed, finalized, issue               | Made final: an activity out of draft in D4H, or a letter or form PDF with an ID to verify.           |
-| qualification                       | certification, cert, ticket, course, skill     | Something a member holds in D4H, such as a first aid course. It can expire.                          |
-| award                               | held qualification, grant, cert                | One member's hold on a qualification, from its start to its expiry if any. A renewal is a new award. |
-| certificate                         | proof, card, qualification                     | Proof of a course, on paper, in a photo, or as a PDF. A team admin records it in D4H as an award.    |
-| group                               | team, squad, list, role                        | A D4H group of members.                                                                              |
-| group rule                          | requirement, policy, criteria                  | One thing a member must meet to be in a group: in or not in groups or endorsements, or a standing.   |
-| endorsement                         | clause, credential, rating, skill set          | A name and the qualifications that earn it, such as First Aid. Holding any one of them earns it.     |
-| tax credit hours                    | SARVAC hours, SRVA hours, SRVTC hours          | Which hours an activity or chore counts for on a tax credit letter: primary, secondary, or none.     |
-| primary hours, secondary hours      | main hours, other hours, type 1, type 2        | The two kinds of hours a tax credit letter lists, set by D4H hours tags.                             |
-| tax credit letter                   | TCL, tax letter, tax receipt, certificate      | The PDF letter a member gives the CRA. Say "letter" alone only after the full term on the same page. |
-| search and rescue volunteers amount | SARVAC credit, SRVTC, SRVA                     | CRA's name for what the letter supports, on line 31240. Write it lowercase, as CRA does.             |
-| category                            | kind, type                                     | D4H's grouping of items, such as Radio. Not an item's type, and not a chore category.                |
-| chore                               | task, job, duty, volunteer hours               | Time a member gives the team outside activities, such as fixing equipment.                           |
-| chore category                      | chore type, chore kind                         | What a chore counts as, such as Equipment maintenance. It gets one D4H activity a month.             |
-| accepted, declined                  | approved, rejected, counted                    | A team admin's answer on a chore or a certificate. "Approved" is D4H's word for activities.          |
-| equipment                           | gear, assets, inventory                        | What a team owns and logs in D4H: vehicles, radios, supplies.                                        |
-| item                                | asset, piece, unit                             | One piece of equipment in D4H. A truck is an item, and so is a drawer in it.                         |
-| in service                          | operational, available (for an item)           | An item D4H marks operational. Its other statuses are Unserviceable, Lost, and Retired.              |
-| template                            | kit, preset, bundle, set                       | SAR Duty's named set of items, tags, and groups whose members it adds, applied to an activity.       |
-| bundle                              | section, group, category, heading              | D4H's named group of one kind's fields, such as KMS Data on incidents. Never a template.             |
-| saved place                         | favourite, location, pin                       | A place a team named, with its address and pin. A D4H team's are its D4H location bookmarks.         |
-| travel                              | mileage report, travel claim, trip log         | How each attended row got to an activity, and the km it counts. The activity's Travel page.          |
-| ID card                             | member card, pass, badge, ID                   | A member's card in Apple Wallet or Google Wallet. Say "Wallet" only when naming where it lives.      |
-| verify                              | check, validate, scan                          | Confirming an ID card or a tax credit letter is real.                                                |
-| access key                          | token, API key                                 | The D4H access key or Records access key. Alone when the page does not need to say which.            |
-| D4H access key                      | token, API key, personal access token, PAT     | The key that lets SAR Duty read and change the team's D4H data.                                      |
-| Records access key                  | token, API key                                 | The same for a team on SAR Duty Records. Records' own page for them is "API keys".                   |
-| AI writing                          | AI assistant, copilot, generate, chat          | SAR Duty writing a report's query or a team's form when a team admin describes it. "AI" in the box.  |
-| refresh                             | sync, update, import, pull, fetch              | Copying the team's data from D4H or SAR Duty Records into SAR Duty.                                  |
-| send                                | apply, push, perform, make                     | Making changes in D4H or SAR Duty Records: "Send 3 changes". "Apply" is only for templates.          |
-| whiteboard                          | notice board, bulletin board, announcements    | D4H's board of short notes for everyone on the team.                                                 |
-| note                                | post (as a noun), message, announcement        | One item on the whiteboard: up to 140 characters, with an optional link.                             |
-| message (in an email)               | note, comment, personal note                   | A team admin's own words in a reminder or an update, up to 300 characters. Not a whiteboard note.    |
-| update                              | announcement, notice, broadcast, news          | An email from a team admin to everyone on an activity, whatever their reply.                         |
-| post                                | publish, share, add                            | Putting a note on the whiteboard.                                                                    |
-| archive                             | take down, remove, hide                        | Taking a note off the whiteboard. It stays under Archived, and D4H or SAR Duty Records keeps it.     |
-| delete (a note)                     | remove, erase                                  | Taking a note away for good, archived or not. Neither SAR Duty nor D4H keeps it.                     |
-| Take attendance                     | sign-in, check-in, kiosk, door page            | The page where anyone logged in to the team scans members arriving at and leaving one activity.      |
-| arrived, left                       | signed in, signed out, checked in, checked out | A member's scans. "Arriving" and "Leaving" are the modes on the scanner, Take attendance.            |
-| check-in, checked in                | contact, follow-up, call log                   | A team admin's record that they reached a member. Never a scan: that is "arrived".                   |
-| standing                            | status, availability, state                    | Active, Away, Retiring, Not a person, or Retired. "Status" is D4H's member status.                   |
-| retired                             | departed, left the team, former, inactive      | A member no longer on the team: D4H retired them or no longer lists them. D4H's own word.            |
-| retiring                            | departing, outgoing, on the way out            | In the team's Retiring group until D4H retires them, such as while items come back. Can't log in.    |
-| not retired                         | current (as a filter)                          | The Standing filter's default: Active, Away, Retiring, and Not a person. All adds the retired.       |
-| away period                         | LOA, absence                                   | Dated time a member is away, with a short reason such as "Parental leave".                           |
-| no-show                             | absentee, missing member, did not attend       | A member who signed up for an activity and did not arrive.                                           |
-| signed up for                       | registered, going, coming, attending, RSVP     | A member's yes to an activity that hasn't started: Attending in D4H. Hours count once it starts.     |
-| Enough at                           | minimum, target                                | How many signed up is enough for an activity. Short of it, it shows "4 more needed".                 |
-| Full at                             | capacity, limit, maximum, spots, seats         | How many signed up makes an activity full. Members can still reply I'll be there.                    |
-| full                                | at capacity, booked                            | An activity with Full at or more signed up. A grey badge, nothing to act on.                         |
-| add (to an activity)                | invite, request                                | Putting a member on an activity, as No reply, so they can reply. SAR Duty emails nobody.             |
-| invitation                          | request                                        | What a member on an activity sees and replies to: Will you be there?                                 |
-| ask for a reply                     | remind, send a reminder, nudge, chase          | A team admin emailing “Will you be there?” to members with no reply. To the member, a reminder.      |
-| invitation reminder                 | nudge, ask, follow-up                          | The email a member gets when a team admin asks for a reply. Members turn them off.                   |
-| reply                               | RSVP, response, answer                         | A member's answer to an invitation: "I'll be there" or "Can't make it".                              |
-| can't make it                       | absent, declined, can't go, not going          | A member's no to an activity that hasn't started: Absent in D4H.                                     |
-| no reply                            | unconfirmed, pending, requested                | On an activity, with no answer yet: Requested in D4H.                                                |
-| absent                              | can't make it, missing                         | D4H's status for a member who did not come to an activity that has started.                          |
-| log in, log out                     | sign in, sign out, login (as a verb), logon    | Starting and ending a session. "Log in" is the verb and the button.                                  |
-| sign up                             | register, create account, signup (as a verb)   | Making a new account.                                                                                |
-| email                               | e-mail, mail, email address (as a label)       | The label is "Email".                                                                                |
-| time zone                           | timezone, TZ                                   | Two words in text and labels.                                                                        |
-| latitude, longitude                 | lat, lng, long, coordinates                    | Spelled out in labels.                                                                               |
-| km                                  | KMs, kms, kilometres                           | Distances, after a number with a space: "42 km".                                                     |
-| select                              | click, tap, press, choose, pick                | What the reader does to a button, link, or option.                                                   |
-| check, uncheck                      | tick, select, mark                             | What the reader does to a check box: "Check members". The rows are then "the checked".               |
+| Use                                 | Not                                            | Meaning                                                                                                  |
+| ----------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| SAR Duty                            | SARDuty, Sar Duty, the app, the system         | This service.                                                                                            |
+| D4H                                 | d4h, D4H Decisions, D4H Technologies           | The team's system of record.                                                                             |
+| SAR Duty Records                    | the store, hosted D4H, Records app             | Where a team without D4H keeps its records. "Records" alone only after the full name on the page.        |
+| team                                | unit, group, chapter                           | A search and rescue team using SAR Duty.                                                                 |
+| member                              | user, responder, volunteer, person, personnel  | A person on the team's D4H roster.                                                                       |
+| account                             | user, login, profile                           | What a person logs in to SAR Duty with.                                                                  |
+| your membership                     | member area, your details, profile, my page    | A member's own page on one team: their activities, qualifications, ID card, letters, and details.        |
+| account settings                    | your settings, profile, preferences            | The page for your own login and settings, the same on every team, such as your maps app.                 |
+| passkey                             | security key, WebAuthn, FIDO, biometric login  | A second way to log in, saved on a phone, computer, or password manager. Codes still work.               |
+| team settings                       | settings (alone, in the menu), admin settings  | A team's settings, for its team admins: General, Admins, Members, and more.                              |
+| team admin                          | administrator, manager, superuser              | A person who can change the team's settings. On a D4H team, a member D4H makes an Owner or Editor.       |
+| Owner, Editor                       | owner, editor                                  | D4H's access levels that make a member a team admin. Capitalized, as D4H writes them.                    |
+| SAR Duty site admin                 | SAR Duty admin, superuser, staff               | A person who runs SAR Duty and can open every team: Gerry Shaw and Andrew Wallwork.                      |
+| Adminland                           | SAR Duty admin, admin panel, admin (alone)     | The area where SAR Duty site admins run SAR Duty, at /admin, with a key icon. Never the people.          |
+| team contact                        | support contact, help contact, support person  | A team admin picked to get Get help messages. Get help lists them.                                       |
+| notification                        | notice, alert                                  | An email SAR Duty sends team admins when a member sends the team something.                              |
+| Get help                            | support, contact us, help desk                 | The page that sends a question to the team contacts or the SAR Duty site admins.                         |
+| organization                        | association, parent, society                   | An association of teams, such as BCSARA, with its own space in SAR Duty.                                 |
+| organization admin                  | org admin, association admin, administrator    | Someone a SAR Duty site admin lets into an organization's space. They see team totals, not people.       |
+| organization settings               | settings (alone, in the menu), org settings    | An organization's settings: General, Organization admins, and Hours tags.                                |
+| member logins                       | member portal, self-service, member access     | A team setting that lets current members log in to see their year, ID card, and letters.                 |
+| activity                            | event, callout, mission, task, deployment      | Anything in D4H that members attend. There are three kinds.                                              |
+| incident                            | callout, call-out, mission, search, task       | An activity responding to a call.                                                                        |
+| exercise                            | training, practice, drill                      | An activity for training.                                                                                |
+| event                               | meeting, function                              | An activity that is neither, such as a meeting. Never use "event" for activities in general.             |
+| attendance                          | participation, roll call                       | Which members attended an activity, and for how long.                                                    |
+| attended                            | present, participated                          | A member's state on an activity's attendance.                                                            |
+| publish, published                  | locked, closed, finalized, issue               | Made final: an activity out of draft in D4H, or a letter or form PDF with an ID to verify.               |
+| qualification                       | certification, cert, ticket, course, skill     | Something a member holds in D4H, such as a first aid course. It can expire.                              |
+| award                               | held qualification, grant, cert                | One member's hold on a qualification, from its start to its expiry if any. A renewal is a new award.     |
+| certificate                         | proof, card, qualification                     | Proof of a course, on paper, in a photo, or as a PDF. A team admin records it in D4H as an award.        |
+| group                               | team, squad, list, role                        | A D4H group of members.                                                                                  |
+| group rule                          | requirement, policy, criteria                  | One thing a member must meet to be in a group: in or not in groups or endorsements, or a standing.       |
+| endorsement                         | clause, credential, rating, skill set          | A name and the qualifications that earn it, such as First Aid. Holding any one of them earns it.         |
+| tax credit hours                    | SARVAC hours, SRVA hours, SRVTC hours          | Which hours an activity or chore counts for on a tax credit letter: primary, secondary, or none.         |
+| primary hours, secondary hours      | main hours, other hours, type 1, type 2        | The two kinds of hours a tax credit letter lists, set by D4H hours tags.                                 |
+| tax credit letter                   | TCL, tax letter, tax receipt, certificate      | The PDF letter a member gives the CRA. Say "letter" alone only after the full term on the same page.     |
+| search and rescue volunteers amount | SARVAC credit, SRVTC, SRVA                     | CRA's name for what the letter supports, on line 31240. Write it lowercase, as CRA does.                 |
+| category                            | kind, type                                     | D4H's grouping of items, such as Radio. Not an item's type, and not a chore category.                    |
+| chore                               | task, job, duty, volunteer hours               | Time a member gives the team outside activities, such as fixing equipment.                               |
+| chore category                      | chore type, chore kind                         | What a chore counts as, such as Equipment maintenance. It gets one D4H activity a month.                 |
+| accepted, declined                  | approved, rejected, counted                    | A team admin's answer on a chore, certificate, or safety report. "Approved" is D4H's word.               |
+| safety report                       | incident report, accident report, H&S report   | A report of an injury, an illness, loss, damage, or a near miss. D4H calls the module Health and Safety. |
+| equipment                           | gear, assets, inventory                        | What a team owns and logs in D4H: vehicles, radios, supplies.                                            |
+| item                                | asset, piece, unit                             | One piece of equipment in D4H. A truck is an item, and so is a drawer in it.                             |
+| in service                          | operational, available (for an item)           | An item D4H marks operational. Its other statuses are Unserviceable, Lost, and Retired.                  |
+| template                            | kit, preset, bundle, set                       | SAR Duty's named set of items, tags, and groups whose members it adds, applied to an activity.           |
+| bundle                              | section, group, category, heading              | D4H's named group of one kind's fields, such as KMS Data on incidents. Never a template.                 |
+| saved place                         | favourite, location, pin                       | A place a team named, with its address and pin. A D4H team's are its D4H location bookmarks.             |
+| travel                              | mileage report, travel claim, trip log         | How each attended row got to an activity, and the km it counts. The activity's Travel page.              |
+| ID card                             | member card, pass, badge, ID                   | A member's card in Apple Wallet or Google Wallet. Say "Wallet" only when naming where it lives.          |
+| verify                              | check, validate, scan                          | Confirming an ID card or a tax credit letter is real.                                                    |
+| access key                          | token, API key                                 | The D4H access key or Records access key. Alone when the page does not need to say which.                |
+| D4H access key                      | token, API key, personal access token, PAT     | The key that lets SAR Duty read and change the team's D4H data.                                          |
+| Records access key                  | token, API key                                 | The same for a team on SAR Duty Records. Records' own page for them is "API keys".                       |
+| AI writing                          | AI assistant, copilot, generate, chat          | SAR Duty writing a report's query or a team's form when a team admin describes it. "AI" in the box.      |
+| refresh                             | sync, update, import, pull, fetch              | Copying the team's data from D4H or SAR Duty Records into SAR Duty.                                      |
+| send                                | apply, push, perform, make                     | Making changes in D4H or SAR Duty Records: "Send 3 changes". "Apply" is only for templates.              |
+| whiteboard                          | notice board, bulletin board, announcements    | D4H's board of short notes for everyone on the team.                                                     |
+| note                                | post (as a noun), message, announcement        | One item on the whiteboard: up to 140 characters, with an optional link.                                 |
+| message (in an email)               | note, comment, personal note                   | A team admin's own words in a reminder or an update, up to 300 characters. Not a whiteboard note.        |
+| update                              | announcement, notice, broadcast, news          | An email from a team admin to everyone on an activity, whatever their reply.                             |
+| post                                | publish, share, add                            | Putting a note on the whiteboard.                                                                        |
+| archive                             | take down, remove, hide                        | Taking a note off the whiteboard. It stays under Archived, and D4H or SAR Duty Records keeps it.         |
+| delete (a note)                     | remove, erase                                  | Taking a note away for good, archived or not. Neither SAR Duty nor D4H keeps it.                         |
+| Take attendance                     | sign-in, check-in, kiosk, door page            | The page where anyone logged in to the team scans members arriving at and leaving one activity.          |
+| arrived, left                       | signed in, signed out, checked in, checked out | A member's scans. "Arriving" and "Leaving" are the modes on the scanner, Take attendance.                |
+| check-in, checked in                | contact, follow-up, call log                   | A team admin's record that they reached a member. Never a scan: that is "arrived".                       |
+| standing                            | status, availability, state                    | Active, Away, Retiring, Not a person, or Retired. "Status" is D4H's member status.                       |
+| retired                             | departed, left the team, former, inactive      | A member no longer on the team: D4H retired them or no longer lists them. D4H's own word.                |
+| retiring                            | departing, outgoing, on the way out            | In the team's Retiring group until D4H retires them, such as while items come back. Can't log in.        |
+| not retired                         | current (as a filter)                          | The Standing filter's default: Active, Away, Retiring, and Not a person. All adds the retired.           |
+| away period                         | LOA, absence                                   | Dated time a member is away, with a short reason such as "Parental leave".                               |
+| no-show                             | absentee, missing member, did not attend       | A member who signed up for an activity and did not arrive.                                               |
+| signed up for                       | registered, going, coming, attending, RSVP     | A member's yes to an activity that hasn't started: Attending in D4H. Hours count once it starts.         |
+| Enough at                           | minimum, target                                | How many signed up is enough for an activity. Short of it, it shows "4 more needed".                     |
+| Full at                             | capacity, limit, maximum, spots, seats         | How many signed up makes an activity full. Members can still reply I'll be there.                        |
+| full                                | at capacity, booked                            | An activity with Full at or more signed up. A grey badge, nothing to act on.                             |
+| add (to an activity)                | invite, request                                | Putting a member on an activity, as No reply, so they can reply. SAR Duty emails nobody.                 |
+| invitation                          | request                                        | What a member on an activity sees and replies to: Will you be there?                                     |
+| ask for a reply                     | remind, send a reminder, nudge, chase          | A team admin emailing “Will you be there?” to members with no reply. To the member, a reminder.          |
+| invitation reminder                 | nudge, ask, follow-up                          | The email a member gets when a team admin asks for a reply. Members turn them off.                       |
+| reply                               | RSVP, response, answer                         | A member's answer to an invitation: "I'll be there" or "Can't make it".                                  |
+| can't make it                       | absent, declined, can't go, not going          | A member's no to an activity that hasn't started: Absent in D4H.                                         |
+| no reply                            | unconfirmed, pending, requested                | On an activity, with no answer yet: Requested in D4H.                                                    |
+| absent                              | can't make it, missing                         | D4H's status for a member who did not come to an activity that has started.                              |
+| log in, log out                     | sign in, sign out, login (as a verb), logon    | Starting and ending a session. "Log in" is the verb and the button.                                      |
+| sign up                             | register, create account, signup (as a verb)   | Making a new account.                                                                                    |
+| email                               | e-mail, mail, email address (as a label)       | The label is "Email".                                                                                    |
+| time zone                           | timezone, TZ                                   | Two words in text and labels.                                                                            |
+| latitude, longitude                 | lat, lng, long, coordinates                    | Spelled out in labels.                                                                                   |
+| km                                  | KMs, kms, kilometres                           | Distances, after a number with a space: "42 km".                                                         |
+| select                              | click, tap, press, choose, pick                | What the reader does to a button, link, or option.                                                       |
+| check, uncheck                      | tick, select, mark                             | What the reader does to a check box: "Check members". The rows are then "the checked".                   |
 
 ## Words to avoid
 

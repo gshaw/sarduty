@@ -4,8 +4,10 @@ defmodule App.Report.Value do
   what it is compared with, so `year(started_at) = :year` is a year and `qualifications
   excludes (:qualification)` is one of the team's qualifications. Nothing declares it.
 
-  - `kind`: `:year`, `:date`, `:number`, `:text`, or `:choice`
-  - `choices`: `[{label, value}]` for a year or a choice, for its menu
+  - `kind`: `:year`, `:date`, `:period`, `:number`, `:text`, or `:choice`. A value
+    compared with a date using `=` is a period (#1137): `started_at = :when` keeps the
+    rows in the last 30 days, a year, or two days picked (Service.Period).
+  - `choices`: `[{label, value}]` for a year, a period, or a choice, for its menu
   - `value`: what the report runs with, picked or the default
   """
 
@@ -21,7 +23,8 @@ defmodule App.Report.Value do
 
   @doc """
   The value of `kind` that `given`, text from a URL or a saved report, says; or the
-  default: this year, January 1 of this year, the first choice, or blank.
+  default: this year, January 1 of this year, the first choice, or blank. A period
+  that isn't one (Service.Period.report?/1) is this year.
   """
   def pick(kind, given, choices, today)
 
@@ -37,6 +40,10 @@ defmodule App.Report.Value do
       {:ok, date} -> date
       _other -> Date.new!(today.year, 1, 1)
     end
+  end
+
+  def pick(:period, given, _choices, today) do
+    if Service.Period.report?(given), do: given, else: Integer.to_string(today.year)
   end
 
   def pick(:number, given, _choices, _today), do: parse_number(given) || 0

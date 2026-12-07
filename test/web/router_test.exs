@@ -9,7 +9,7 @@ defmodule Web.RouterTest do
   # /teams/ or /orgs/ would block a team or organization with that name.
   @main_top_level ~w(teams orgs admin account signup login logout replies reminders cards photos wallet styles
                      terms privacy agents agents.md changelog changelog.md maps .well-known
-                     security.txt llms.txt csp-reports demo api theme)
+                     security.txt llms.txt demo api theme)
   @verify_top_level [
     "api",
     ".well-known",
@@ -53,8 +53,8 @@ defmodule Web.RouterTest do
   # serves a member's own downloads, ActivityCalendarController Add to calendar,
   # MemberController's image the photo on a member's page (#440) and original_image the
   # same photo at full size (#1028), CertificateController's file a member's own sent
-  # certificate (#645), MemberPhotoController's file the photo they added that waits
-  # (#1029), and ActivityPhotoController's file an activity's photo (#1032).
+  # certificate (#645), MemberPhotoController's waiting the photo they added that
+  # waits (#1029), and ActivityPhotoController's file an activity's photo (#1032).
   # Opening a page to members means changing this list on purpose. Web.TeamScopingTest
   # checks every other team route 404s for a member.
   @member_routes [
@@ -79,20 +79,21 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/chores",
     "/teams/:subdomain/chores/:id/edit",
     "/teams/:subdomain/chores/new",
-    # Photos (#1029): a member's own photo, Add a photo for themselves, and the file of
-    # the one they added while it waits. The check page stays team admins'.
-    "/teams/:subdomain/photos",
-    "/teams/:subdomain/photos/members/:id/file",
-    "/teams/:subdomain/photos/members/new",
-    # An activity's photos (#1032): its Photos tab, Add photos for a member who attended,
-    # and a photo's file, where a waiting one is only its member's and team admins'.
-    "/teams/:subdomain/activities/:id/photos",
+    # A member's own photo (#1029): Change photo for themselves, and the file of the
+    # one they added while it waits, which only they and team admins get.
+    "/teams/:subdomain/me/photo",
+    "/teams/:subdomain/members/:id/photo/waiting",
+    # Safety reports (#841): a member writes one and opens only their own.
+    "/teams/:subdomain/safety-reports",
+    "/teams/:subdomain/safety-reports/:id",
+    "/teams/:subdomain/safety-reports/:id/edit",
+    "/teams/:subdomain/safety-reports/:id/documents/:document_id",
+    "/teams/:subdomain/safety-reports/:id/files/:file_id",
+    "/teams/:subdomain/safety-reports/new",
+    # An activity's photos (#1032): Add photos for a member who attended, and a photo's
+    # file, where a waiting one is only its member's and team admins'.
+    "/teams/:subdomain/activities/:id/photos/:photo_id/file",
     "/teams/:subdomain/activities/:id/photos/new",
-    "/teams/:subdomain/photos/:id/file",
-    # An accepted photo's page, where everyone stars it, and Add photos from Photos,
-    # which asks which activity (#1033).
-    "/teams/:subdomain/photos/:id",
-    "/teams/:subdomain/photos/new",
     "/teams/:subdomain/take-attendance",
     "/teams/:subdomain/whiteboard",
     "/teams/:subdomain/help",
@@ -137,7 +138,13 @@ defmodule Web.RouterTest do
     do: action in [:image, :original_image]
 
   defp member_route?(%{plug: Web.CertificateController, plug_opts: action}), do: action == :file
-  defp member_route?(%{plug: Web.MemberPhotoController, plug_opts: action}), do: action == :file
+
+  defp member_route?(%{plug: Web.MemberPhotoController, plug_opts: action}),
+    do: action == :waiting
+
+  defp member_route?(%{plug: Web.SafetyReportController, plug_opts: action}),
+    do: action in [:file, :document]
+
   defp member_route?(%{plug: Web.ActivityPhotoController, plug_opts: action}), do: action == :file
 
   defp member_route?(%{plug: plug}),
@@ -161,8 +168,6 @@ defmodule Web.RouterTest do
     {"GET", "/cards/token/google-wallet", Web.CardLinkController, :google_pass},
     # An email that asks for a photo holds it for 30 days (#1030).
     {"GET", "/photos/token", Web.MemberPhotoFormLive, nil},
-    # And one that asks for an activity's photos (#1034).
-    {"GET", "/photos/activities/token", Web.ActivityPhotoFormLive, nil},
     {"POST", "/reminders/token", Web.InvitationRemindersController, :unsubscribe},
     {"GET", "/teams/nsr/logo", Web.TeamController, :logo},
     {"GET", "/teams/nsr/take-attendance", Web.TakeAttendanceLive, nil}
@@ -220,7 +225,7 @@ defmodule Web.RouterTest do
   # Search vs agents (#824). Every route is hidden from search, behind a login, or public,
   # and exactly one. Hidden routes send X-Robots-Tag: noindex through the :noindex
   # pipeline; public ones never do. robots.txt blocks nothing either way.
-  @hidden_prefixes ~w(/wallet/ /replies/ /reminders/ /cards/ /photos/ /maps/ /csp-reports /demo/open
+  @hidden_prefixes ~w(/wallet/ /replies/ /reminders/ /cards/ /photos/ /maps/ /demo/open
                        /api/)
 
   @public_routes [

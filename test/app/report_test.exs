@@ -28,7 +28,7 @@ defmodule App.ReportTest do
 
   describe "the catalog" do
     test "every field has a label and a type, and every subject runs" do
-      team = team_fixture()
+      team = team_fixture(%{member_photos_enabled: true})
 
       for subject <- Catalog.subjects() do
         assert subject.label != nil and subject.one != nil and subject.many != nil
@@ -72,7 +72,7 @@ defmodule App.ReportTest do
     # A source selects only the columns a report reads, with only their joins (#784), so a
     # column whose join is missing from its `needs` fails here, alone, and not beside others.
     test "every field runs alone" do
-      team = team_fixture()
+      team = team_fixture(%{member_photos_enabled: true})
 
       for subject <- Catalog.subjects(), field <- subject.fields, field.args == [] do
         assert {:ok, %{rows: rows}} =
@@ -366,6 +366,27 @@ defmodule App.ReportTest do
   end
 
   # cspell:ignore Atended
+  test "equipment has brand and model, which sort and search like serial (#1142)" do
+    team = team_fixture()
+    radio = equipment_item_fixture(team, %{brand: "Motorola", model: "APX 900"})
+    other = equipment_item_fixture(team, %{brand: "Kenwood", model: "NX-5300"})
+    shelf = equipment_item_fixture(team)
+
+    result = run!("select title, brand, model from equipment order by brand", team)
+
+    assert Enum.map(result.columns, & &1.label) == ["Item", "Brand", "Model"]
+
+    assert result.rows == [
+             [shelf.id, nil, nil],
+             [other.id, "Kenwood", "NX-5300"],
+             [radio.id, "Motorola", "APX 900"]
+           ]
+
+    assert run!("select title from equipment where model contains 'apx'", team).rows == [
+             [radio.id]
+           ]
+  end
+
   test "status says the glossary's words, and compares by them" do
     team = team_fixture()
     member = member_fixture(team)
@@ -1349,6 +1370,179 @@ defmodule App.ReportTest do
 
       assert Error.text(error) ==
                "Line 2: Write an option or each under filter period, or pass :period to a field, such as on_team(:period)."
+    end
+  end
+
+  describe "a period (#1137)" do
+    # December 3, 2026, mid-afternoon in Vancouver.
+    @dec ~U[2026-12-03 22:00:00Z]
+
+    @period """
+    select title, started_at
+    from activities
+    where started_at = :when
+    order by started_at
+    filter when 'Period' default '12mo'
+    """
+
+    defp period_page(team, text, given \\ %{}) do
+      {:ok, view} = Report.page(text, team, given, @dec)
+      view
+    end
+
+    defp period_titles(team, text, given) do
+      {:ok, result} = Report.run(text, team, given, @dec)
+      by_id = Activity |> where([a], a.team_id == ^team.id) |> Repo.all() |> Map.new(&{&1.id, &1})
+      Enum.map(result.rows, &by_id[hd(&1)].title)
+    end
+
+    defp period_activity(team, title, at) do
+      activity_fixture(team, %{title: title, started_at: at, finished_at: DateTime.add(at, 3600)})
+    end
+
+    setup do
+      %{team: team_fixture(%{timezone: "America/Vancouver"})}
+    end
+
+    test "dates keep both days, whole, in the team's time zone", %{team: team} do
+      # Midnight Dec 1, 2025 is 08:00 UTC; 23:30 Nov 30, 2026 is 06:30 UTC on Dec 1 (UTC-7).
+      period_activity(team, "First minute", ~U[2025-12-01 08:00:00Z])
+      period_activity(team, "Last half hour", ~U[2026-12-01 06:30:00Z])
+      period_activity(team, "Day before", ~U[2025-12-01 07:59:00Z])
+      period_activity(team, "Day after", ~U[2026-12-01 07:00:00Z])
+
+      assert period_titles(team, @period, %{"when" => "2025-12-01..2026-11-30"}) ==
+               ["First minute", "Last half hour"]
+    end
+
+    test "<, >=, <=, and != still take one date, starting on Jan 1", %{team: team} do
+      {:ok, plan} =
+        Report.check(
+          "select title from activities where started_at != :day and started_at >= :from and started_at <= :to",
+          team,
+          %{},
+          @dec
+        )
+
+      assert Enum.map(plan.values, &{&1.name, &1.kind, &1.value}) == [
+               {"day", :date, ~D[2026-01-01]},
+               {"from", :date, ~D[2026-01-01]},
+               {"to", :date, ~D[2026-01-01]}
+             ]
+    end
+
+    test "shot C's query needs no required, starts on 12mo, and lists every year", %{team: team} do
+      period_activity(team, "Old", ~U[2019-05-01 18:00:00Z])
+      period_activity(team, "Newest", ~U[2022-05-01 18:00:00Z])
+
+      view = period_page(team, @period)
+      [period] = view.filters
+
+      assert %{name: "when", label: "Period", picked: "12mo", default: "12mo", period: true} =
+               period
+
+      assert period.options == [
+               {"Pick dates…", "2026-01-01..2026-12-31"},
+               {"Last 30 days", "30d"},
+               {"Last 90 days", "90d"},
+               {"Last 12 months", "12mo"},
+               {"2026", "2026"},
+               {"2025", "2025"},
+               {"2024", "2024"},
+               {"2023", "2023"},
+               {"2022", "2022"},
+               {"2021", "2021"},
+               {"2020", "2020"},
+               {"2019", "2019"}
+             ]
+
+      assert view.period == {~D[2026-01-01], ~D[2026-12-31]}
+      assert view.params == %{}
+    end
+
+    test "with no default, or no filter line, it starts on this year", %{team: team} do
+      no_default = String.replace(@period, " default '12mo'", "")
+      view = period_page(team, no_default)
+      assert [%{picked: "2026", default: "2026"}] = view.filters
+      assert view.params == %{}
+      assert period_page(team, no_default, %{"when" => "2026"}).params == %{}
+
+      no_filter = String.replace(@period, "filter when 'Period' default '12mo'\n", "")
+      view = period_page(team, no_filter)
+
+      assert [%App.Report.Value{name: "when", label: "When", kind: :period, value: "2026"}] =
+               view.values
+
+      assert view.period == {~D[2026-01-01], ~D[2026-12-31]}
+    end
+
+    test "a default must be a period; one the menu lacks joins it", %{team: team} do
+      for default <- ["'all'", "'soon'"] do
+        text = String.replace(@period, "'12mo'", default)
+
+        assert {:error, error} = Report.page(text, team, %{}, @dec)
+
+        assert Error.text(error) ==
+                 "Line 5: Start when on a period, such as '12mo', '2026', or '2025-12-01..2026-11-30'."
+      end
+
+      assert [%{picked: "2026"}] =
+               period_page(team, String.replace(@period, "'12mo'", "THIS_YEAR")).filters
+
+      six = String.replace(@period, "'12mo'", "'6mo'")
+      assert [%{picked: "6mo", options: options}] = period_page(team, six).filters
+      assert {"Last 6 months", "6mo"} in options
+
+      assert [%{picked: "30d", options: options}] =
+               period_page(team, six, %{"when" => "30d"}).filters
+
+      assert {"Last 6 months", "6mo"} in options
+
+      dates = String.replace(@period, "'12mo'", "'2025-12-01..2026-11-30'")
+
+      assert [%{picked: picked, options: options, dates: dates}] =
+               period_page(team, dates).filters
+
+      assert picked == "2025-12-01..2026-11-30"
+      assert dates == {~D[2025-12-01], ~D[2026-11-30]}
+      assert hd(options) == {"Pick dates", "2025-12-01..2026-11-30"}
+      assert length(options) == 5
+    end
+
+    test "a pick that isn't a period runs the default, on the page and in a run", %{team: team} do
+      period_activity(team, "This year", ~U[2026-05-01 18:00:00Z])
+      period_activity(team, "Last year", ~U[2025-05-01 18:00:00Z])
+      # Not this year, which a bad pick runs when nothing checks it.
+      last_year = String.replace(@period, "'12mo'", "'2025'")
+
+      for bad <- ["all", "2026-11-30..2025-12-01", "soon"] do
+        assert [%{picked: "2025"}] = period_page(team, last_year, %{"when" => bad}).filters
+        assert period_titles(team, last_year, %{"when" => bad}) == ["Last year"], bad
+      end
+    end
+
+    test "two periods show no dates", %{team: team} do
+      text = "select title from activities where started_at = :when and finished_at = :ended"
+      assert period_page(team, text).period == nil
+    end
+
+    test "Members' Period keeps its menu, and on_team still takes no months", %{team: team} do
+      text =
+        "select name from members where on_team(:when)\nfilter when 'Period' default THIS_YEAR"
+
+      assert [%{options: options}] = period_page(team, text).filters
+
+      assert Enum.take(options, 6) == [
+               {"All", "all"},
+               {"Last 30 days", "30d"},
+               {"Last 60 days", "60d"},
+               {"Last 90 days", "90d"},
+               {"Last 180 days", "180d"},
+               {"Last 365 days", "365d"}
+             ]
+
+      assert {:error, _error} =
+               Report.check("select name from members where on_team('12mo')", team, %{}, @dec)
     end
   end
 end

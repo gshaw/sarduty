@@ -55,8 +55,8 @@ defmodule App.Operation.SignUpTeam do
   and message to show. The messages name no service, D4H or Records: "your team".
   """
   def check(email, d4h_team, members, existing_team, now) do
-    email = email |> String.trim() |> String.downcase()
-    signer = Enum.find(members, &(String.downcase(&1.email || "") == email))
+    email = Service.Email.normalize(email)
+    signer = Enum.find(members, &(Service.Email.normalize(&1.email) == email))
 
     cond do
       existing_team ->

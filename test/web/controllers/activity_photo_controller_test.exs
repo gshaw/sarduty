@@ -10,7 +10,7 @@ defmodule Web.ActivityPhotoControllerTest do
   # An activity photo's file (#1032): an accepted one is anyone's on the team, and a
   # waiting one a team admin's or the member's who added it. Nobody else gets it.
   setup %{conn: conn} do
-    team = member_logins_team_fixture(%{photos_enabled: true})
+    team = member_logins_team_fixture(%{activity_photos_enabled: true})
     admin = user_fixture()
     manager_fixture(team, %{email: admin.email})
     cam = member_fixture(team, %{name: "Cameron Ruiz", d4h_permission: 2})
@@ -30,7 +30,9 @@ defmodule Web.ActivityPhotoControllerTest do
   end
 
   defp as(conn, %{email: email}), do: log_in_user(conn, user_fixture(%{email: email}))
-  defp file(team, photo, query \\ []), do: ~p"/teams/#{team}/photos/#{photo.id}/file?#{query}"
+
+  defp file(team, photo, query \\ []),
+    do: ~p"/teams/#{team}/activities/#{photo.activity_id}/photos/#{photo.id}/file?#{query}"
 
   defp size(conn) do
     image = Image.from_binary!(conn.resp_body)
@@ -91,7 +93,10 @@ defmodule Web.ActivityPhotoControllerTest do
 
   test "nobody on another team gets a photo, waiting or accepted", ctx do
     %{conn: conn, team: team, waiting: waiting, accepted: accepted} = ctx
-    %{user: outsider, team: other} = user_with_team_fixture(%{team: %{photos_enabled: true}})
+
+    %{user: outsider, team: other} =
+      user_with_team_fixture(%{team: %{activity_photos_enabled: true}})
+
     conn = log_in_user(conn, outsider)
 
     for photo <- [waiting, accepted] do
@@ -99,6 +104,17 @@ defmodule Web.ActivityPhotoControllerTest do
       assert_error_sent 404, fn -> get(conn, file(other, photo)) end
       # And this team's URL is not theirs to open.
       assert_error_sent 404, fn -> get(conn, file(team, photo)) end
+    end
+  end
+
+  test "a photo is found only under its own activity", ctx do
+    %{conn: conn, team: team, accepted: photo, admin: admin} = ctx
+    other = activity_fixture(team)
+
+    assert_error_sent 404, fn ->
+      conn
+      |> log_in_user(admin)
+      |> get(~p"/teams/#{team}/activities/#{other.id}/photos/#{photo.id}/file")
     end
   end
 
@@ -115,18 +131,19 @@ defmodule Web.ActivityPhotoControllerTest do
     assert conn |> log_in_user(admin) |> get(file(team, photo)) |> Map.fetch!(:status) == 200
   end
 
-  test "with Photos off, no file is served", ctx do
+  test "with Activity photos off, no file is served", ctx do
     %{conn: conn, team: team, accepted: photo, admin: admin} = ctx
-    team |> Ecto.Changeset.change(photos_enabled: false) |> Repo.update!()
+    team |> Ecto.Changeset.change(activity_photos_enabled: false) |> Repo.update!()
 
     assert_error_sent 404, fn -> conn |> log_in_user(admin) |> get(file(team, photo)) end
   end
 
   test "an id that is not a number is not found", ctx do
-    %{conn: conn, team: team, admin: admin} = ctx
+    %{conn: conn, team: team, admin: admin, activity: activity} = ctx
     conn = log_in_user(conn, admin)
+    photos = "/teams/#{team.subdomain}/activities/#{activity.id}/photos"
 
-    assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/photos/abc/file") end
-    assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/photos/999999999/file") end
+    assert_error_sent 404, fn -> get(conn, "#{photos}/abc/file") end
+    assert_error_sent 404, fn -> get(conn, "#{photos}/999999999/file") end
   end
 end

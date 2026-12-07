@@ -6,6 +6,9 @@ defmodule Web.RecordsTeamTest do
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
+  alias App.Adapter.D4H
+  alias App.Repo
+
   setup %{conn: conn} do
     %{user: user, team: team} =
       records_team_with_user_fixture(%{
@@ -35,6 +38,36 @@ defmodule Web.RecordsTeamTest do
       refute has_element?(lv, "a", "Open in D4H"), path
       refute has_element?(lv, "a", "Open in SAR Duty Records"), path
     end
+  end
+
+  # Records serves D4H's safety reports (#841), so a Records team has the switch, and
+  # turning it on reads them from Records at once.
+  test "Features has the Safety reports switch, and it reads from Records",
+       %{conn: conn, team: team} do
+    test = self()
+
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      send(test, {:host, conn.host, List.last(conn.path_info)})
+
+      App.SafetyReportStub.answer(conn, %{}) ||
+        Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+    end)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings/features")
+
+    assert has_element?(
+             lv,
+             "#feature-safety-reports-hint",
+             "accept each report into SAR Duty Records"
+           )
+
+    lv |> element("#feature-safety-reports") |> render_click()
+    _html = render(lv)
+
+    assert Repo.reload!(team).safety_reports_enabled
+    host = D4H.records_host()
+    assert_received {:host, ^host, "health-safety-reports"}
+    refute has_element?(lv, "#safety-reports-off-in-d4h")
   end
 
   test "every editing page opens", %{conn: conn, team: team} do

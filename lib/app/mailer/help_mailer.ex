@@ -23,7 +23,7 @@ defmodule App.Mailer.HelpMailer do
 
     recipients =
       (to.contacts ++ to.site_admins)
-      |> Enum.uniq_by(&String.downcase(&1.email))
+      |> Enum.uniq_by(&Service.Email.normalize(&1.email))
       |> Enum.map(&{&1.name, &1.email})
 
     new()

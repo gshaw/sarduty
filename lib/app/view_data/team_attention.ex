@@ -93,9 +93,14 @@ defmodule App.ViewData.TeamAttention do
   def back_sooner(%{key: key}), do: "It comes back sooner if #{Map.fetch!(@back_sooner, key)}."
 
   defp count_items(rows) do
+    activity_photos = rows |> Map.get(:activity_photos, []) |> Enum.map(&activity_photos_item/1)
+
+    [refresh_item(rows.refresh, rows.service), member_photos_item(rows.member_photos)] ++
+      activity_photos ++ other_count_items(rows)
+  end
+
+  defp other_count_items(rows) do
     [
-      refresh_item(rows.refresh, rows.service),
-      photos_item(rows.photo_count, rows.activity_photo_count),
       drafts_item(rows.draft_ids, rows.service),
       missing_fields_item(rows.missing_fields_ids, rows.service),
       expiring_item(rows.expiring_ids, rows.expiring_days, rows.service),
@@ -103,6 +108,7 @@ defmodule App.ViewData.TeamAttention do
       not_seen_item(rows.not_seen),
       group_changes_item(rows.group_change_count),
       certificates_item(rows.certificate_count),
+      safety_reports_item(Map.get(rows, :safety_report_count, 0)),
       chores_item(rows.chore_count),
       chores_to_send_item(rows.chores_to_send),
       attendance_to_send_item(rows.attendance_to_send),
@@ -408,40 +414,72 @@ defmodule App.ViewData.TeamAttention do
     }
   end
 
-  defp photos_item(0, 0), do: nil
+  defp member_photos_item([]), do: nil
 
-  # Photos wait for a team admin to check them: the ones members added of themselves
-  # (#1029), which a team admin accepts or declines, and the ones added to an activity
-  # (#1032), which a team admin accepts or deletes. One row counts both. A member's ID
-  # card keeps its old photo until then, so it leads the warnings.
-  defp photos_item(member_photos, activity_photos) do
-    count = member_photos + activity_photos
-
+  # Photos members added of themselves wait for a team admin to check them (#1029). A
+  # member's ID card keeps its old photo until then, so it leads the warnings. One names
+  # its member and opens their ID card tab; more open Members at Photo, Waiting.
+  defp member_photos_item([photo]) do
     %{
-      key: :photos,
+      key: :member_photos,
       level: :warning,
-      title: Format.count(count, one: "%d photo waiting", many: "%d photos waiting"),
-      detail: photos_detail(count, member_photos, activity_photos),
-      action: "Check photos"
+      title: "1 member photo waiting",
+      detail: "#{photo.member.name}. Check it, then accept or decline it.",
+      action: "Check photo",
+      member_id: photo.member_id
     }
   end
 
-  defp photos_detail(count, _member_photos, 0),
-    do:
-      Format.count(count,
-        one: "Check it, then accept or decline it.",
-        many: "Check them, then accept or decline them."
-      )
+  defp member_photos_item(photos) do
+    count = length(photos)
 
-  defp photos_detail(count, 0, _activity_photos),
-    do:
-      Format.count(count,
-        one: "Check it, then accept or delete it.",
-        many: "Check them, then accept or delete them."
-      )
+    %{
+      key: :member_photos,
+      level: :warning,
+      title: Format.count(count, one: "%d member photo", many: "%d member photos") <> " waiting",
+      detail: "Check them, then accept or decline them.",
+      action: "Check photos",
+      member_id: nil
+    }
+  end
 
-  defp photos_detail(_count, _member_photos, _activity_photos),
-    do: "Check them, then accept them or not."
+  # An activity's photos wait for a team admin to check them (#1032): a row for each
+  # activity, the one that has waited longest first (ActivityPhoto.waiting_by_activity/1),
+  # which opens its Overview at Waiting.
+  defp activity_photos_item(%{activity_id: activity_id, title: title, count: count}) do
+    %{
+      key: :activity_photos,
+      level: :warning,
+      title:
+        Format.count(count, one: "%d photo waiting", many: "%d photos waiting") <>
+          " on #{title}",
+      detail:
+        Format.count(count,
+          one: "Check it, then accept or delete it.",
+          many: "Check them, then accept or delete them."
+        ),
+      action: "Check photos",
+      activity_id: activity_id
+    }
+  end
+
+  defp safety_reports_item(0), do: nil
+
+  # Members' safety reports wait for a team admin to accept them (#841): a warning, since
+  # a member waits and D4H doesn't have the report yet.
+  defp safety_reports_item(count) do
+    %{
+      key: :safety_reports,
+      level: :warning,
+      title:
+        Format.count(count,
+          one: "%d safety report to accept",
+          many: "%d safety reports to accept"
+        ),
+      detail: "Check each one, then accept it.",
+      action: "Review safety reports"
+    }
+  end
 
   defp chores_item(0), do: nil
 

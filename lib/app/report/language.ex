@@ -32,6 +32,15 @@ defmodule App.Report.Language do
     each year(activity.started_at)
   """
 
+  # Shot C of #1137: a period picked when it runs.
+  @period_example """
+  select title, started_at
+  from activities
+  where started_at = :when
+  order by started_at desc
+  filter when 'Period' default '12mo'
+  """
+
   # Each clause: how it's written, what it does, and an example a test checks.
   @clauses [
     {"select", "select field, …",
@@ -67,7 +76,7 @@ defmodule App.Report.Language do
      "The tiles above the rows, All first, each with its count. One per report, with an option for each tile.",
      "select title, started_at\nfrom activities\nswitch activity 'Kind'\n  option incident 'Incidents' where kind = 'incident'\n  option exercise 'Exercises' where kind = 'exercise'"},
     {"filter", "filter name 'Label' [required] [default value] [more]",
-     "A menu, All first. required takes out All, default picks where it starts, and more puts it behind More filters.",
+     "A menu, All first. required takes out All, default picks where it starts, and more puts it behind More filters. A period's menu has no All.",
      "select title, started_at\nfrom activities\nfilter status 'Status'\n  option draft 'Draft' where published = false\n  option published 'Published' where published = true"},
     {"option", "option value 'Label' [where condition] [sort name [desc]]",
      "One tile or one menu choice, under a switch or filter: the value in the address, its label, and what it keeps.",
@@ -183,7 +192,7 @@ defmodule App.Report.Language do
   def arg_entries, do: @args
 
   @doc "Every example query on the page: the first, then each clause's."
-  def examples, do: [@example | Enum.map(@clauses, &elem(&1, 3))]
+  def examples, do: [@example, @period_example | Enum.map(@clauses, &elem(&1, 3))]
 
   defp intro do
     """
@@ -356,7 +365,16 @@ defmodule App.Report.Language do
     #{rows}
 
     "The last n days" means one thing everywhere in SAR Duty: today and the n days before \
-    it, as whole days. Activities' Last 30 days and Members' Period count the same way.\
+    it, as whole days. Activities' Last 30 days and Members' Period count the same way.
+
+    To pick the dates each time it runs, compare a date field with a value using `=`. A \
+    `filter` with its name is the Period picker: Pick dates, with From and To, the last 30 \
+    and 90 days and 12 months, and each year. The line over the rows says which days it \
+    ran over.
+
+    ```sql
+    #{String.trim_trailing(@period_example)}
+    ```\
     """
   end
 
@@ -372,6 +390,13 @@ defmodule App.Report.Language do
     A name after a colon, such as `:year`, is a value the team admin picks when the report \
     runs. A `filter` with the same name is its menu, and must be `required` when the query \
     reads the value: `where year(started_at) = :year` with `filter year 'Year' required`.
+
+    A value compared with a date using `=`, as in `started_at = :when`, is a period, and \
+    its filter needs no `required`. A period is the last n days, `30d`, `60d`, `90d`, \
+    `180d` or `365d`; the last n whole months, this one included, `1mo`, `3mo`, `6mo` or \
+    `12mo`; a year, `2026`; or two days, both included, `2025-12-01..2026-11-30`. Its \
+    `default` is any of these or `THIS_YEAR`, and it starts on this year without one. \
+    `<` and `>` still compare with one date.
 
     Some fields take arguments in brackets, such as `activity_count('2026', 'all')`. An \
     argument can be a picked value, as in `activity_count(:when, :tag)`, and a filter with \

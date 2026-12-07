@@ -65,9 +65,14 @@ defmodule Web.Navigation do
 
     team_sections =
       cond do
-        team_admin? -> team_admin_sections(team)
-        member? -> member_sections(team)
-        true -> []
+        team_admin? ->
+          team_admin_sections(team)
+
+        member? ->
+          member_sections(team)
+
+        true ->
+          []
       end
 
     # Your membership, then Get help (#780) for everyone on the team.
@@ -114,24 +119,24 @@ defmodule Web.Navigation do
 
   def sections(_area, _path, _opts), do: []
 
-  defp team_admin_sections(team) do
+  defp member_sections(team) do
     [
-      dashboard_links(team) ++ photo_links(team),
-      activity_links(team),
-      people_links(team),
-      [link("equipment", "Equipment", ~p"/teams/#{team}/equipment") | chore_links(team)],
-      [link("reports", "Reports", ~p"/teams/#{team}/reports")],
-      [link("settings", "Team settings", ~p"/teams/#{team}/settings")]
+      dashboard_links(team),
+      [activities_link(team), take_attendance_link(team)],
+      member_links(team),
+      chore_links(team) ++ safety_report_links(team)
     ]
   end
 
-  # What a member who is not a team admin sees: the pages both roles open.
-  defp member_sections(team) do
+  defp team_admin_sections(team) do
     [
-      dashboard_links(team) ++ photo_links(team),
-      [activities_link(team), take_attendance_link(team)],
-      member_links(team),
-      chore_links(team)
+      dashboard_links(team),
+      activity_links(team),
+      people_links(team),
+      [link("equipment", "Equipment", ~p"/teams/#{team}/equipment")] ++
+        chore_links(team) ++ safety_report_links(team),
+      [link("reports", "Reports", ~p"/teams/#{team}/reports")],
+      [link("settings", "Team settings", ~p"/teams/#{team}/settings")]
     ]
   end
 
@@ -154,15 +159,6 @@ defmodule Web.Navigation do
       )
   end
 
-  # Photos (#1028) ends the first section, after Whiteboard or else Dashboard, and never
-  # moves as the page grows. One link for everyone (#1029): team admins see the team's
-  # photos, and members their own.
-  defp photo_links(team) do
-    if Team.photos?(team),
-      do: [link("photos", "Photos", ~p"/teams/#{team}/photos")],
-      else: []
-  end
-
   defp activities_link(team), do: link("activities", "Activities", ~p"/teams/#{team}/activities")
 
   # Always there, not only while an activity is on: links that come and go with the clock
@@ -177,6 +173,14 @@ defmodule Web.Navigation do
   defp chore_links(team) do
     if Team.chores?(team),
       do: [link("chores", "Chores", ~p"/teams/#{team}/chores")],
+      else: []
+  end
+
+  # Safety reports follow Chores (#841), one page for everyone: a member writes reports
+  # there and sees only their own, since reports hold injuries and illness.
+  defp safety_report_links(team) do
+    if Team.safety_reports?(team),
+      do: [link("safety-reports", "Safety reports", ~p"/teams/#{team}/safety-reports")],
       else: []
   end
 

@@ -2,30 +2,42 @@
 
 What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
+## Dec 7–13
+
+- ⭐ Member photos: turn it on under Features, and a team admin adds or changes any
+  member's photo in SAR Duty. Drop a photo in, or take one with a phone, then zoom,
+  rotate, and place the face in the oval, with the ID card's square beside it. On a D4H
+  team the photo becomes the member's D4H profile photo. Change photo works the same way
+  on every team.
+- Members add their own photo from Your membership, and a team admin checks it on the
+  member's ID card tab: accept it, fix the framing first, or decline it with a message,
+  which emails the member a link to add another. The tab and Needs attention say when
+  one waits.
+- Ask for a photo from a member's ID card tab, or check members on Members and ask them
+  all at once. Each gets an email with a link to add one, no login needed. Members has
+  a Photo filter for who has none.
+- ⭐ Activity photos: turn it on under Features, and an exercise's or an event's photos
+  show on its Overview, where the map was. Members who attended add theirs from their
+  phone, and a team admin checks them first. Never from an incident.
+
 ## Nov 30–Dec 6
+
+- ⭐ Safety reports: members write them in SAR Duty, with photos, and a team admin
+  answers the team's questions and accepts each one into D4H. SAR Duty fills in who
+  wrote it and who approved it. Turn it on in Team settings › Features.
+  Write one from an activity's page too, and team admins get an email the moment one
+  comes in.
+- Reports can pick their dates: one Period menu with Pick dates, the last 30 and 90
+  days, the last 12 months, and every year. The line over the rows says which dates it
+  ran over.
 
 - ⭐ Team settings has a Notifications tab: pick which team admins get Get help
   messages, and who gets one email each morning about certificates and chores waiting
   to accept. Team contacts moved there, and must be team admins who use SAR Duty.
-- ⭐ Photos: turn it on under Features, and a team admin adds or changes any member's
-  photo in SAR Duty. Drop a photo in, or take one with a phone, then zoom, rotate, and
-  place the face in the oval, with the ID card's square beside it. The guide shows what
-  makes a good ID photo. A Photos page shows every current member's photo, and a member
-  with none has an Add a photo tile. On a D4H team the photo becomes the member's D4H
-  profile photo. Change photo works the same way on every team.
-- Members add their own photo from Photos, on a team with member logins. A team admin
-  checks it first: fix the framing, then accept it, or decline it with a message, which
-  emails the member a link to add another. Then the next photo waiting opens. Needs
-  attention counts the photos waiting.
-- Ask for photos: check who to ask among members without a photo, read the email, and
-  send. Anyone asked in the last 7 days starts unchecked, and asking them again is an
-  exception you confirm. Each gets an email with a link to add one, no login needed.
-- ⭐ Activity photos, on a team with Photos on: members add their photos of an exercise
-  or an event they attended, and a team admin accepts them on the activity's new Photos
-  tab. Everyone on the team sees the accepted ones, stars their favourites, and finds
-  Best of the year on Photos. A team admin features up to 2 on the activity's Overview,
-  asks everyone who attended for theirs by email, straightens or turns one, and exports
-  one in a post's shape.
+- Equipment shows each item's model, such as Motorola APX 900, so radios that look
+  alike can be told apart, and search finds it. The item shows its brand and model,
+  reports can use both, and SAR Duty Records teams set them on Change item, picking
+  from names the team already uses.
 
 ## Nov 23–29
 

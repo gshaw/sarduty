@@ -42,7 +42,7 @@ defmodule Web.MemberQualificationsLive do
       |> allow_upload(:certificate,
         accept: ~w(image/* application/pdf),
         max_entries: 1,
-        max_file_size: Service.CertificateFile.max_bytes()
+        max_file_size: Service.MemberFile.max_bytes()
       )
 
     {:noreply, socket}
@@ -135,6 +135,7 @@ defmodule Web.MemberQualificationsLive do
       fields?={@fields?}
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
+      photo_waiting?={@photo_waiting?}
     >
       <.qualifications_content
         member={@member}
@@ -264,8 +265,9 @@ defmodule Web.MemberQualificationsLive do
           upload={@upload}
           label="Certificate (optional)"
           kinds="a photo or a PDF"
+          button="Add certificate"
         >
-          A photo or a PDF, up to {Service.Format.file_size(Service.CertificateFile.max_bytes())}.
+          A photo or a PDF, up to {Service.Format.file_size(Service.MemberFile.max_bytes())}.
         </.file_drop>
         <.form_actions>
           <.button variant={:success} phx-disable-with="Awarding…">Award qualification</.button>
@@ -280,7 +282,7 @@ defmodule Web.MemberQualificationsLive do
            {:ok, {File.read!(path), entry.client_name}}
          end) do
       [] -> {:ok, nil}
-      [{bytes, name}] -> Service.CertificateFile.prepare(bytes, name)
+      [{bytes, name}] -> Service.MemberFile.prepare(bytes, name)
     end
   end
 

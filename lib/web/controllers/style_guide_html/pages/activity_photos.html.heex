@@ -1,0 +1,73 @@
+<% {photos, waiting} = sample_activity_photos() %>
+<% images = Map.new(photos ++ waiting, &{&1.id, ~p"/images/sam-rivera.jpg"}) %>
+<.shell current={:activity_photos} theme={@theme}>
+  <h1>Activity photos</h1>
+  <p class="lead">An activity's photos on its Overview, in the map's spot.</p>
+
+  <h2 id="photos">Photos</h2>
+  <p>
+    Up to 3 photos, the first one large. One photo sits alone, and two sit side by side. The rest are in the viewer.
+  </p>
+  <div class="demo">
+    <Web.Components.ActivityPhotos.photos
+      photos={photos}
+      team={sample_team()}
+      now={panel_now()}
+      images={images}
+    />
+    <Web.Components.ActivityPhotos.links
+      photos={photos}
+      team={sample_team()}
+      activity={%{id: 2}}
+      may_add?
+    />
+  </div>
+
+  <h2 id="waiting">Waiting</h2>
+  <p>
+    What a team admin sees under the photos while some wait. The photos start checked, as review lists do.
+  </p>
+  <div class="demo">
+    <Web.Components.ActivityPhotos.waiting
+      photos={waiting}
+      ticks={MapSet.new(waiting, & &1.id)}
+      team={sample_team()}
+      now={panel_now()}
+      images={images}
+    />
+  </div>
+
+  <h2 id="viewer">Viewer</h2>
+  <p>
+    One photo over the Overview. Close, Escape, or a click outside goes back to the page where it was. The arrow keys and a swipe go through the photos.
+  </p>
+  <div class="demo">
+    <Web.Components.ActivityPhotos.viewer
+      photo={hd(tl(photos))}
+      list={photos}
+      team={sample_team()}
+      now={panel_now()}
+      src={~p"/images/sam-rivera.jpg"}
+      open?={false}
+      team_admin?
+      may_delete?
+    />
+  </div>
+
+  <h2>When to use</h2>
+  <p>
+    Photos from an exercise or an event, on its Overview. Photos have no page and no tab of their own.
+  </p>
+
+  <h2>When not to use</h2>
+  <p>
+    A member's own photo, for their ID card, which is a square: that is the photo tile in <code>.photo-grid</code>.
+  </p>
+
+  <h2>In the app</h2>
+  <p>
+    <code>Web.Components.ActivityPhotos</code>
+    has <code>photos</code>, <code>links</code>, <code>waiting</code>, <code>own_waiting</code>, and <code>viewer</code>.
+    Each photo is a <code>&lt;Web.ActivityPhoto.tile&gt;</code>, 3 wide by 2 tall, that opens the viewer. Its slot takes Waiting's check box.
+  </p>
+</.shell>

@@ -101,6 +101,7 @@ defmodule Web.MemberGroupsLive do
       fields?={@fields?}
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
+      photo_waiting?={@photo_waiting?}
     >
       <.groups_content
         member={@member}

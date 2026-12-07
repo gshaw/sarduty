@@ -72,7 +72,8 @@ defmodule App.Operation.RefreshD4HData do
   defp refresh(d4h, team, progress) do
     started_at = DateTime.utc_now()
     # Seen before any stage, so the next sync fetches whatever changes while this runs.
-    heads = SyncD4HChanges.fetch_heads(d4h)
+    heads =
+      SyncD4HChanges.fetch_heads(d4h, safety_reports?: team.safety_reports_enabled)
 
     RecordD4HChanges.recording(team, started_at, fn ->
       progress = refresh_team_data(d4h, team, progress)
@@ -83,6 +84,7 @@ defmodule App.Operation.RefreshD4HData do
       progress = refresh_groups(d4h, team, progress)
       progress = refresh_equipment(d4h, team, progress)
       progress = refresh_whiteboard(d4h, team, progress)
+      progress = refresh_safety_reports(d4h, team, progress)
       progress = refresh_location_bookmarks(d4h, team, progress)
       RefreshD4HData.Progress.complete(progress)
     end)
@@ -201,6 +203,18 @@ defmodule App.Operation.RefreshD4HData do
     progress = RefreshD4HData.Progress.update_stage(progress, "Whiteboard")
     RefreshD4HData.UpsertWhiteboardNotes.call(d4h, team)
     RefreshD4HData.Progress.finish_stage(progress)
+  end
+
+  # Every night while the team has safety reports turned on, even while D4H has its
+  # module off, so they come back the morning after it turns it on (#841).
+  defp refresh_safety_reports(d4h, team, progress) do
+    if team.safety_reports_enabled do
+      progress = RefreshD4HData.Progress.update_stage(progress, "Safety reports")
+      RefreshD4HData.UpsertSafetyReports.call(d4h, team)
+      RefreshD4HData.Progress.finish_stage(progress)
+    else
+      progress
+    end
   end
 
   defp refresh_location_bookmarks(d4h, team, progress) do

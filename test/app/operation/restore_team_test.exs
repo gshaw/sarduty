@@ -57,7 +57,7 @@ defmodule App.Operation.RestoreTeamTest do
   end
 
   defp team_with_photo(dir) do
-    team = team_fixture(%{photos_enabled: true})
+    team = team_fixture(%{activity_photos_enabled: true})
     photo = activity_photo_fixture(activity_fixture(team), %{status: :accepted})
     config = Application.get_env(:sarduty, DeleteTeam, [])
     Application.put_env(:sarduty, DeleteTeam, snapshot_dir: dir)

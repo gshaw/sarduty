@@ -3,7 +3,6 @@ defmodule App.Accounts.User do
   import Ecto.Changeset
 
   alias App.Accounts.User
-  alias App.Repo
 
   # A person who logs in with an emailed code. Which teams they reach comes from D4H
   # (#57): see App.Model.Team.get_managed_by/2.
@@ -20,8 +19,6 @@ defmodule App.Accounts.User do
     timestamps(type: :utc_datetime)
   end
 
-  def get!(id), do: Repo.get!(User, id)
-
   def maps_apps, do: ~w(google apple)
 
   def maps_app_changeset(%User{} = user, attrs) do
@@ -34,7 +31,7 @@ defmodule App.Accounts.User do
   def new_changeset(attrs) do
     %User{}
     |> cast(attrs, [:email])
-    |> update_change(:email, &(&1 |> String.trim() |> String.downcase()))
+    |> update_change(:email, &Service.Email.normalize/1)
     |> validate_required([:email])
     |> validate_format(:email, ~r/^[^\s]+@[^\s]+$/,
       message: "Enter an email with an @ sign and no spaces."

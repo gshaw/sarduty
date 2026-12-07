@@ -60,7 +60,7 @@ defmodule Web.ReportLive do
     case Report.page(report.query, team, given, now) do
       {:ok, view} ->
         # A pick the report was saved with is where it starts, so a URL leaves it out.
-        view = %{view | defaults: Map.merge(view.defaults, report.values)}
+        view = Report.start_on(view, report.values)
         values = Map.new(view.values, &{&1.name, Value.param(&1)})
         base = ~p"/teams/#{team}/reports/#{report.id}"
 
@@ -86,6 +86,7 @@ defmodule Web.ReportLive do
   end
 
   def handle_event("change", %{"values" => values}, socket) do
+    values = fold_dates(values)
     path = socket.assigns.path_fn.([{:page, nil} | Map.to_list(values)])
     {:noreply, push_patch(socket, to: path, replace: true)}
   end

@@ -45,6 +45,7 @@ defmodule Web.MemberStandingLive do
      |> assign(:equipment, EquipmentItem.held_by(member.team, member))
      |> assign(:attended?, Member.attended?(member))
      |> assign(:fields?, MemberSidebar.fields?(member, true))
+     |> assign(:photo_waiting?, MemberSidebar.photo_waiting?(member, true))
      |> load_standing()}
   end
 
@@ -188,6 +189,7 @@ defmodule Web.MemberStandingLive do
       fields?={@fields?}
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
+      photo_waiting?={@photo_waiting?}
     >
       <section id="standing">
         <h2 class="heading">Standing</h2>

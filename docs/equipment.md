@@ -80,7 +80,7 @@ D4H can put an item's location at a member, and the copy keeps it as
   members hold, beside 1,683 held directly; one team had 55 inside 6 kits.
 - **One table** shows what a member holds, in three places
   ([Equipment.held_table/1](../lib/web/components/equipment.ex)): each
-  kit followed by what's inside it, with Item, Where, Category, Barcode, Expires, and the
+  kit followed by what's inside it, with Item, Model, Where, Category, Barcode, Expires, and the
   equipment page's status badge for a retired, lost, or unserviceable item. Where says
   only what an item is inside, "First aid kit 6 › Splint pouch", as it does in a D4H
   location, and goes when nothing is inside another item
@@ -151,6 +151,15 @@ kind's change reaches the copy with the next change to its items, or the nightly
 refresh. South Fraser's D4H, read 2026-11-07, prices its vehicles at 67 per km, EMCR's
 $0.67, so the unit is cents. Reports read them in dollars as `cost_per_km`,
 `cost_per_hour`, and `cost_per_use`. SAR Duty Records has no costs, so they're blank.
+
+Each item keeps the titles of its D4H brand and model (#1142), read from the item, where
+D4H embeds both; its "none" is an object with no title. The Equipment tables show them as
+one Model column after Item, "Motorola APX 900", the item page as Brand and Model, and
+reports as `brand` and `model`. A brand or model the refresh sees change adds no History
+line, so the first refresh after they shipped didn't touch every item's History. On a
+Records team, Change item sets both, found or added by name ignoring case; D4H's item
+change takes neither. Both boxes suggest the names already on the team's items, most
+used first, and Model only the typed brand's; a new name can still be typed.
 
 ## Scanning barcodes
 

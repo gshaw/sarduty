@@ -1,5 +1,5 @@
-// Change photo (#1028, Web.MemberPhotoFormLive), and a team admin's check of a photo a
-// member added (#1029, Web.MemberPhotoCheckLive).
+// Change photo (#1028, Web.MemberPhotoFormLive), where a team admin also fixes the
+// framing of a photo a member added (#1029).
 //
 // PhotoPick: Take a photo and Select a photo, and their "another" twins once a photo is
 // in, open the page's one file input. Take a photo asks for a camera, which a phone
@@ -41,17 +41,11 @@ export const PhotoPick = {
 // What the server gets, in the form's hidden fields: `turns`, quarter turns clockwise,
 // and the square in the turned photo: `x` and `y`, its centre as shares of the width and
 // height, and `side`, as a share of the shorter side (Service.MemberPhoto.crop/3).
-//
-// Export for a post (#1032, part 9, Web.ActivityPhotoExportLive) places a box of the
-// post's shape the same way: `data-ratio` is its width over its height, 1 for the
-// square, and `side` is then a share of the largest box of that shape the photo holds
-// (Service.PhotoExport.crop/3). It has no turns field and no Rotate.
 export const PhotoPlace = {
   mounted() {
     this.frame = this.el.querySelector("[data-photo-frame]")
     this.img = this.frame.querySelector("img")
     this.minSide = parseFloat(this.el.dataset.minSide) || 0.2
-    this.ratio = parseFloat(this.el.dataset.ratio) || 1
     this.slider = this.el.querySelector("[data-photo-tool=zoom]")
     this.preview = this.el.dataset.preview && document.getElementById(this.el.dataset.preview)
     this.state = this.startState()
@@ -86,8 +80,6 @@ export const PhotoPlace = {
       const tool = event.target.closest("[data-photo-tool]")?.dataset.photoTool
       if (tool === "rotate-left") this.rotate(-1)
       if (tool === "rotate-right") this.rotate(1)
-      if (tool === "zoom-in") this.zoom(0.8)
-      if (tool === "zoom-out") this.zoom(1.25)
     })
   },
 
@@ -114,23 +106,14 @@ export const PhotoPlace = {
     return this.state.turns % 2 === 1 ? {width: height, height: width} : {width, height}
   },
 
-  // The largest box of the frame's shape the turned photo holds: for the square, the
-  // shorter side.
-  largest() {
-    const {width, height} = this.turned()
-    return width / height > this.ratio
-      ? {width: height * this.ratio, height}
-      : {width, height: width / this.ratio}
-  },
-
-  // Keeps the box inside the photo, and no closer than the closest zoom.
+  // Keeps the square inside the photo, and no closer than the closest zoom.
   clamp() {
     const state = this.state
     const {width, height} = this.turned()
-    const largest = this.largest()
+    const shorter = Math.min(width, height)
     state.side = Math.min(1, Math.max(this.minSide, state.side))
-    const halfX = (state.side * largest.width) / 2 / width
-    const halfY = (state.side * largest.height) / 2 / height
+    const halfX = (state.side * shorter) / 2 / width
+    const halfY = (state.side * shorter) / 2 / height
     state.x = Math.min(1 - halfX, Math.max(halfX, state.x))
     state.y = Math.min(1 - halfY, Math.max(halfY, state.y))
   },
@@ -141,12 +124,10 @@ export const PhotoPlace = {
     const {turns, x, y, side} = this.state
     const {naturalWidth: w, naturalHeight: h} = this.img
     const {width, height} = this.turned()
-    const largest = this.largest()
-    const boxWidth = side * largest.width
-    const boxHeight = side * largest.height
-    // The box's corner in the turned photo.
-    const left = x * width - boxWidth / 2
-    const top = y * height - boxHeight / 2
+    const sidePx = side * Math.min(width, height)
+    // The square's corner in the turned photo.
+    const left = x * width - sidePx / 2
+    const top = y * height - sidePx / 2
     // Each quarter turn clockwise, moved back so the turned photo starts at 0, 0.
     const turn = [
       "",
@@ -155,10 +136,10 @@ export const PhotoPlace = {
       `translate(0, ${w}px) rotate(270deg)`,
     ][turns]
 
-    // Screen px per photo px, for the box and for its preview.
+    // Screen px per photo px, for the square and for its preview.
     for (const [box, img] of [[this.frame, this.img], [this.preview, this.preview?.querySelector("img")]]) {
       if (!box || !img) continue
-      const scale = box.clientWidth / boxWidth
+      const scale = box.clientWidth / sidePx
       img.style.width = `${w}px`
       img.style.height = `${h}px`
       img.style.transform = `translate(${-left * scale}px, ${-top * scale}px) scale(${scale}) ${turn}`
@@ -167,8 +148,7 @@ export const PhotoPlace = {
     if (this.slider && !fromSlider) this.slider.value = this.valueFor(side)
 
     for (const [name, value] of Object.entries(this.state)) {
-      const input = this.el.querySelector(`input[name="photo[${name}]"]`)
-      if (input) input.value = value
+      this.el.querySelector(`input[name="photo[${name}]"]`).value = value
     }
   },
 
@@ -185,7 +165,7 @@ export const PhotoPlace = {
   // Moves the photo by screen px: the square goes the other way over it.
   move(dx, dy) {
     const {width, height} = this.turned()
-    const scale = this.frame.clientWidth / (this.state.side * this.largest().width)
+    const scale = this.frame.clientWidth / (this.state.side * Math.min(width, height))
     this.state.x -= dx / scale / width
     this.state.y -= dy / scale / height
     this.draw()

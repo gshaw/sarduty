@@ -3,10 +3,10 @@ defmodule Web.MemberCollectionLive do
   Members, drawn by its report (#784): the tiles, search, filters, sorts, and pages are
   the clauses in `App.Report.Lists.members/0`, run by `App.Report.page/5`. A member runs
   it as a member, so team admins' own filters and the Away tile drop out (#440). The
-  cells, Add member, Add to group, and Save as report stay here.
+  cells, Add member, the choices for the checked members, and Save as report stay here.
   """
-  # A member gets the list but not the group form: "select" and "set-group" are not in
-  # view_events (#547).
+  # A member gets the list but not the choices for the checked: "select" and "set-group"
+  # are not in view_events (#547).
   use Web, {:live_view_app_layout, access: :team, view_events: ["change"]}
 
   import Web.Components.ActionBar, only: [action_bar: 1]
@@ -18,6 +18,7 @@ defmodule Web.MemberCollectionLive do
   alias App.Model.Member
   alias App.Model.Standing
   alias App.Model.Team
+  alias App.Operation.AskForPhoto
   alias App.Operation.SetGroupMembers
   alias App.Report
   alias App.Report.Error
@@ -25,14 +26,18 @@ defmodule Web.MemberCollectionLive do
   alias App.ViewData.ReportRecords
   alias Web.Components.ReportPage
   alias Web.MemberCollectionLive.GroupChoice
+  alias Web.MemberCollectionLive.PhotoChoice
+  alias Web.PhotoAsk
 
   def mount(_params, _session, socket) do
     groups = groups(socket.assigns)
+    asks? = socket.assigns.team_admin? and Team.member_photos?(socket.assigns.current_team)
 
     socket =
       socket
       |> assign(:page_title, "Members")
-      |> assign(groups: groups, group_form?: groups != [], not_changed: nil)
+      |> assign(groups: groups, asks?: asks?, not_changed: nil)
+      |> assign(:change_form?, groups != [] or asks?)
       |> assign(choice: nil, group_id: nil, group_member_ids: MapSet.new())
 
     {:ok, socket}
@@ -72,12 +77,11 @@ defmodule Web.MemberCollectionLive do
       {:ok, view} ->
         view = without_tiles(view, team)
         rows = rows(view, team, team_admin?, now)
-        attended = picked(view, "attended")
 
         socket
         |> assign(view: view, rows: rows, now: now, selected: MapSet.new())
-        |> assign(attended: attended)
-        |> assign(:clock, clock(rows, attended, team, Service.Period.today(now, team.timezone)))
+        |> assign_ask_rows()
+        |> assign_clock()
         |> assign_paths(view, team)
 
       # The list's own text failing is a bug, not a bad URL; a test runs it.
@@ -93,6 +97,24 @@ defmodule Web.MemberCollectionLive do
       save_path: ~p"/teams/#{team}/reports/new?#{Map.put(view.params, "list", "members")}",
       csv_path: ~p"/teams/#{team}/reports/members/csv?#{Map.delete(view.params, "page")}"
     )
+  end
+
+  # Who of the page's members can be asked for a photo, by id (#1030): the checked ones'
+  # rows say what Ask for a photo does.
+  defp assign_ask_rows(%{assigns: %{asks?: false}} = socket), do: assign(socket, :ask_rows, %{})
+
+  defp assign_ask_rows(socket) do
+    %{rows: rows, current_team: team, now: now} = socket.assigns
+    members = Enum.map(rows, & &1.member)
+    plan = AskForPhoto.load_plan(team, members, now)
+    assign(socket, :ask_rows, Map.new(plan, &{&1.member.id, &1}))
+  end
+
+  defp assign_clock(socket) do
+    %{view: view, rows: rows, current_team: team, now: now} = socket.assigns
+    attended = picked(view, "attended")
+    today = Service.Period.today(now, team.timezone)
+    assign(socket, attended: attended, clock: clock(rows, attended, team, today))
   end
 
   # No All tile: Not retired and Retired add up to it (#469), and All shows as the
@@ -176,7 +198,7 @@ defmodule Web.MemberCollectionLive do
         <%!-- Team admins only: the table, the choices, and the bar in one form, so the bar
         sticks while the table scrolls. The filter bar's form sits outside this slot. --%>
         <.form
-          :if={@group_form? and @rows != []}
+          :if={@change_form? and @rows != []}
           for={%{}}
           id="member-group-form"
           phx-change="select"
@@ -189,12 +211,12 @@ defmodule Web.MemberCollectionLive do
             path_fn={@path_fn}
             team={@current_team}
             now={@now}
-            group_form?={true}
+            change_form?={true}
             selected={@selected}
             retired?={retired?(@standing)}
             current_member={@current_member}
           />
-          <.group_choices
+          <.choices
             choice={@choice}
             group_id={@group_id}
             groups={@groups}
@@ -205,7 +227,7 @@ defmodule Web.MemberCollectionLive do
               id="member-change-send"
               variant={:primary}
               disabled={@change.count == 0}
-              phx-disable-with={if @change.action == :remove, do: "Removing…", else: "Adding…"}
+              phx-disable-with={busy(@change.action)}
               {@change.confirm}
             >
               {@change.button}
@@ -214,14 +236,14 @@ defmodule Web.MemberCollectionLive do
         </.form>
 
         <.member_table
-          :if={!@group_form? or @rows == []}
+          :if={!@change_form? or @rows == []}
           rows={@rows}
           clock={@clock}
           view={@view}
           path_fn={@path_fn}
           team={@current_team}
           now={@now}
-          group_form?={false}
+          change_form?={false}
           selected={@selected}
           retired?={retired?(@standing)}
           current_member={@current_member}
@@ -244,42 +266,79 @@ defmodule Web.MemberCollectionLive do
 
   # The checked members, the picked choice and group, and what the bar's button does
   # with them: its words, its count, its confirm, and why it waits.
-  defp change(%{group_form?: false}), do: nil
+  defp change(%{change_form?: false}), do: nil
 
   defp change(assigns) do
     checked = checked(assigns.rows, assigns.selected)
     group = group(assigns.groups, assigns.group_id, assigns.group_member_ids)
-    action = action(assigns.choice)
-    changes = if action, do: GroupChoice.changes(action, checked, group), else: []
-    service = D4H.service_name(assigns.current_team)
+    asks = if assigns.asks?, do: Enum.map(checked, &Map.fetch!(assigns.ask_rows, &1.id)), else: []
+
+    assigns.choice
+    |> action(assigns)
+    |> bar(checked, group, asks, assigns)
+    |> Map.put(:options, options(assigns, checked, group, asks))
+  end
+
+  defp bar(nil, checked, _group, _asks, _assigns) do
+    %{
+      action: nil,
+      count: 0,
+      hint: bar_hint(nil, checked, nil),
+      button: "Change members",
+      confirm: %{}
+    }
+  end
+
+  defp bar(:ask, checked, _group, asks, %{now: now, current_team: team}) do
+    count = asks |> AskForPhoto.askable() |> length()
+
+    %{
+      action: :ask,
+      count: count,
+      hint: if(checked == [], do: bar_hint(:ask, [], nil), else: PhotoChoice.waiting(asks)),
+      button: PhotoChoice.button_text(count),
+      confirm: if(count == 0, do: %{}, else: PhotoAsk.confirm(asks, now, team.timezone))
+    }
+  end
+
+  defp bar(action, checked, group, _asks, %{current_team: team}) do
+    changes = GroupChoice.changes(action, checked, group)
 
     %{
       action: action,
       count: length(changes),
       hint: bar_hint(action, checked, group),
-      button:
-        if(action,
-          do: GroupChoice.button_text(action, length(changes), group),
-          else: "Change members"
-        ),
-      confirm: if(action, do: GroupChoice.confirm(action, changes, group, service), else: %{}),
-      options:
-        for(
-          a <- [:add, :remove],
-          do: {GroupChoice.label(a), Atom.to_string(a), GroupChoice.hint(a, checked, group)}
-        )
+      button: GroupChoice.button_text(action, length(changes), group),
+      confirm: GroupChoice.confirm(action, changes, group, D4H.service_name(team))
     }
   end
 
-  attr :choice, :string, required: true, doc: ~s("add", "remove", or nil)
+  # Each choice with its hint: the groups' two on a team with groups kept by hand, and
+  # Ask for a photo with Member photos on.
+  defp options(assigns, checked, group, asks) do
+    groups =
+      for a <- [:add, :remove], assigns.groups != [] do
+        {GroupChoice.label(a), Atom.to_string(a), GroupChoice.hint(a, checked, group)}
+      end
+
+    ask = if assigns.asks?, do: [{PhotoChoice.label(), "ask", PhotoChoice.hint(asks)}], else: []
+    groups ++ ask
+  end
+
+  defp busy(:remove), do: "Removing…"
+  defp busy(:ask), do: "Asking…"
+  defp busy(_action), do: "Adding…"
+
+  attr :choice, :string, required: true, doc: ~s("add", "remove", "ask", or nil)
   attr :group_id, :integer, required: true
   attr :groups, :list, required: true
   attr :options, :list, required: true, doc: "each choice with its hint"
 
   # For the checked members (#920's list): Add to group and Remove from group, with the
-  # Group box beside the picked one. Nothing is picked at the start. Neither choice greys
-  # out: another group could reach someone, so the bar's button greys instead, with why.
-  defp group_choices(assigns) do
+  # Group box beside the picked one, and Ask for a photo (#1030). Nothing is picked at the
+  # start. No choice greys out: another group could reach someone, so the bar's button
+  # greys instead, with why.
+  defp choices(assigns) do
     ~H"""
     <div id="member-change" class="mt-8">
       <.input
@@ -290,7 +349,7 @@ defmodule Web.MemberCollectionLive do
         value={@choice}
         options={@options}
       >
-        <:beside :if={@choice} value={@choice}>
+        <:beside :if={@choice in ["add", "remove"]} value={@choice}>
           <.combobox
             id="member-group-id"
             name="group_id"
@@ -306,9 +365,10 @@ defmodule Web.MemberCollectionLive do
     """
   end
 
-  defp action("add"), do: :add
-  defp action("remove"), do: :remove
-  defp action(_choice), do: nil
+  defp action("add", %{groups: [_ | _]}), do: :add
+  defp action("remove", %{groups: [_ | _]}), do: :remove
+  defp action("ask", %{asks?: true}), do: :ask
+  defp action(_choice, _assigns), do: nil
 
   # What to do next while the button is greyed.
   defp bar_hint(_action, [], _group), do: "Check members, then select what to do."
@@ -331,7 +391,7 @@ defmodule Web.MemberCollectionLive do
   attr :path_fn, :any, required: true
   attr :team, :any, required: true
   attr :now, :any, required: true
-  attr :group_form?, :boolean, required: true, doc: "tick boxes for Add to group"
+  attr :change_form?, :boolean, required: true, doc: "tick boxes for the choices"
   attr :selected, :any, required: true
   attr :retired?, :boolean, required: true
   attr :current_member, :any, required: true, doc: "the person reading, for You"
@@ -345,7 +405,7 @@ defmodule Web.MemberCollectionLive do
       path_fn={@path_fn}
       class="table-striped"
     >
-      <:col :let={row} :if={@group_form?} label="" class="w-px" select_all>
+      <:col :let={row} :if={@change_form?} label="" class="w-px" select_all>
         <input
           type="checkbox"
           id={"select-#{row.member.id}"}
@@ -503,6 +563,25 @@ defmodule Web.MemberCollectionLive do
 
       {:error, text} ->
         {:noreply, socket |> assign(:group_id, group_id) |> put_flash(:error, text)}
+    end
+  end
+
+  # The ticked rows of this page, asked for a photo (#1030). AskForPhoto looks each one
+  # up through the team, and asks only who can be asked.
+  def handle_event(
+        "set-group",
+        %{"change" => "ask"} = params,
+        %{assigns: %{asks?: true}} = socket
+      ) do
+    %{current_team: team, current_user: user} = socket.assigns
+
+    case AskForPhoto.call(team, user, ids(params), DateTime.utc_now()) do
+      {:ok, []} ->
+        {:noreply, put_flash(socket, :error, "Nobody checked can be asked.")}
+
+      {:ok, asks} ->
+        socket = socket |> assign_list() |> assign(:choice, nil)
+        {:noreply, put_flash(socket, :info, "Asked #{count_members(length(asks))} for a photo.")}
     end
   end
 

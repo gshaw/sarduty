@@ -40,7 +40,7 @@ defmodule Web.CertificateFormLive do
     |> allow_upload(:certificate,
       accept: ~w(image/* application/pdf),
       max_entries: 1,
-      max_file_size: Service.CertificateFile.max_bytes()
+      max_file_size: Service.MemberFile.max_bytes()
     )
     |> start(certificate, params["qualification"], qualifications)
     |> then(&{:ok, &1})
@@ -115,9 +115,10 @@ defmodule Web.CertificateFormLive do
         upload={@uploads.certificate}
         label="Certificate"
         kinds="a photo or a PDF"
+        button="Add certificate"
         errors={Enum.map(@form[:file_name].errors, &translate_error/1)}
       >
-        A photo or a PDF, up to {Format.file_size(Service.CertificateFile.max_bytes())}.
+        A photo or a PDF, up to {Format.file_size(Service.MemberFile.max_bytes())}.
         <:current :if={@certificate && @uploads.certificate.entries == []}>
           <p id="certificate-sent-file" class="hint mb-0">
             Sent: <.a

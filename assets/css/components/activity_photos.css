@@ -1,0 +1,72 @@
+/* Activity photos (#1032): an activity's photos on its Overview, in the map's spot, the
+   ones that wait, the viewer, and Add photos. See /styles/activity-photos. */
+@layer components {
+  /* A photo as a tile, 3 wide by 2 tall. */
+  .activity-photo-tile { position: relative; aspect-ratio: 3 / 2; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
+  .activity-photo-tile > a { display: block; height: 100%; }
+  .activity-photo-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  /* Overview's photos: one alone; or the first large, with one or two beside it. On a
+     phone the large one is on top and the rest are under it. */
+  .activity-photos { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+  .activity-photos > li { min-width: 0; }
+  .activity-photos.is-1 { max-width: 40rem; }
+  .activity-photos:not(.is-1) > li:first-child .activity-photo-tile { aspect-ratio: 16 / 9; }
+  .activity-photos.is-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-photos.is-3 > li:first-child { grid-column: 1 / -1; }
+  @media (width >= 40rem) {
+    .activity-photos:not(.is-1) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .activity-photos.is-3 { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+    .activity-photos.is-3 > li:first-child { grid-column: 1; grid-row: 1 / span 2; }
+    /* The large photo alone sets the height: the ones beside it fill it. */
+    .activity-photos:not(.is-1) > li:not(:first-child) { contain: size; }
+    .activity-photos:not(.is-1) > li:not(:first-child) .activity-photo-tile { height: 100%; aspect-ratio: auto; }
+  }
+  /* "All 12 photos" and Add photos, at the row's ends. */
+  .activity-photos-links { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); align-items: center; justify-content: space-between; }
+
+  /* The map under Place, once photos have its spot: beside the facts only, since on a
+     phone it would sit above the photos. */
+  .activity-place-map { display: none; margin-top: var(--sp-3); }
+  @media (width >= 48rem) {
+    .activity-place-map { display: block; }
+  }
+
+  /* The photos that wait: tiles that fill the row, 2 across on a phone. Under each, who
+     added it and when. */
+  .activity-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--sp-6) var(--sp-4); max-width: 60rem; margin: 0; padding: 0; list-style: none; }
+  .activity-photo-grid > li { min-width: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+  .activity-photo-grid .activity-photo-tile { margin-bottom: var(--sp-2); }
+  .activity-photo-grid label { display: block; cursor: pointer; }
+  /* A waiting photo's check box, on its corner, ringed so it shows on any photo. */
+  .activity-photo-tile > input[type="checkbox"] { position: absolute; top: var(--sp-2); left: var(--sp-2); box-shadow: 0 0 0 2px var(--bg); }
+  /* What is checked, then Accept and Delete, over the waiting tiles. */
+  .activity-photo-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; margin: var(--sp-3) 0 var(--sp-4); }
+
+  /* The viewer: one photo over the page, all of it, on the top bar's dark, with its
+     facts beside it, or under it on a phone. */
+  .photo-viewer { margin: auto; width: min(1040px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; overflow: auto; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+  .photo-viewer::backdrop { background: rgb(0 0 0 / 0.5); }
+  /* The style guide shows it in place, open but not modal. */
+  .photo-viewer:not(:modal) { position: static; margin: 0; }
+  .photo-viewer-body { display: grid; }
+  .photo-viewer-photo { display: grid; place-items: center; background: var(--nav); }
+  .photo-viewer-photo > img { display: block; width: 100%; height: auto; max-height: 60dvh; object-fit: contain; }
+  .photo-viewer-panel { padding: var(--sp-6); }
+  .photo-viewer-top { display: flex; gap: var(--sp-3); align-items: center; justify-content: space-between; margin-bottom: var(--sp-4); }
+  .photo-viewer-top > h2 { margin: 0; }
+  .photo-viewer-steps { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-6); }
+  @media (width >= 48rem) {
+    .photo-viewer-body { grid-template-columns: minmax(0, 1fr) 17rem; }
+    .photo-viewer-photo > img { max-height: min(640px, calc(100dvh - 34px)); }
+  }
+
+  /* Add photos: the rules, then each photo picked as a small tile beside its name, its
+     size, and Remove. */
+  .activity-photo-rules { margin: 0 0 var(--sp-6); padding-left: var(--sp-4); list-style: disc; }
+  .activity-photo-rules li + li { margin-top: var(--sp-1); }
+  .activity-photo-files { margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
+  .activity-photo-files > li { display: flex; gap: var(--sp-3); align-items: center; margin-bottom: var(--sp-3); line-height: var(--lh-sm); }
+  .activity-photo-files > li > div { min-width: 0; overflow-wrap: anywhere; }
+  .activity-photo-files .activity-photo-tile { flex: none; width: 5.25rem; }
+}

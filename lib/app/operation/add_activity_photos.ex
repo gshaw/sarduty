@@ -1,20 +1,18 @@
 defmodule App.Operation.AddActivityPhotos do
   @moduledoc """
   Someone adds photos to an activity (#1032): a member who attended it, or a team
-  admin. Each photo waits until a team admin accepts it
-  (App.Operation.AcceptActivityPhotos), a team admin's own too.
+  admin. A team admin's are the team's at once. A member's wait until a team admin
+  accepts them (App.Operation.AcceptActivityPhotos).
 
   On arrival each photo is read (Service.ActivityPhoto.prepare/1): location and camera
   data go, HEIC becomes JPEG, and three files are kept in the file store
   (App.Adapter.FileStore): the original at its full size, a copy to show, and one for
-  tiles. The row names them and holds who added it, the send's caption, and whether the
-  team may post it. Nothing reaches the team's records.
+  tiles. The row names them and holds who added it and whether the team may post it.
+  Nothing reaches the team's records.
 
   `available?/1` is the one test of whether a team has activity photos at all, and
   `check/3` the one rule for who may add. Pages ask both, and `call/6` asks again.
   """
-
-  import Ecto.Query
 
   alias App.Accounts.User
   alias App.Adapter.FileStore
@@ -29,10 +27,10 @@ defmodule App.Operation.AddActivityPhotos do
   require Logger
 
   @doc """
-  Whether the team has activity photos: Photos is on, and there is a file store. With
-  no store there is no tab, no page, and no count.
+  Whether the team has activity photos: Activity photos is on, and there is a file
+  store. With no store there are no photos, no Add photos, and no count.
   """
-  def available?(%Team{} = team), do: Team.photos?(team) and FileStore.available?()
+  def available?(%Team{} = team), do: Team.activity_photos?(team) and FileStore.available?()
 
   @doc """
   Pure. Whether someone may add photos to the activity at `now`. `who` is
@@ -60,56 +58,6 @@ defmodule App.Operation.AddActivityPhotos do
   def may_add?(%Team{} = team, %Activity{} = activity, who, now),
     do: available?(team) and check(activity, attendance(activity, who, now), now) == :ok
 
-  @doc """
-  The activities the person may add photos to at `now`, newest first: what Photos' Add
-  photos asks them to pick from (#1033). For a member, the exercises and events they
-  attended; for a team admin, every one that has started. `who` is as may_add?/4 takes
-  it. Each one passes `check/3`, the same rule the Add photos page asks, and has only
-  its id, title, kind, and start.
-  """
-  def addable(%Team{} = team, who, %DateTime{} = now) do
-    if available?(team) do
-      attendance = %{team_admin?: who.team_admin?, attended?: not who.team_admin?}
-
-      team
-      |> started(who, now)
-      |> Repo.all()
-      |> Activity.put_logged_minutes(team.id)
-      |> Enum.filter(&(check(&1, attendance, now) == :ok))
-    else
-      []
-    end
-  end
-
-  # The team's exercises and events that have started: all of them for a team admin,
-  # and for a member the ones they attended. Nobody else has any. A team admin's list
-  # can run to thousands, so each comes with only what the rule and the box read.
-  @listed [:id, :team_id, :d4h_activity_id, :title, :activity_kind, :started_at, :deleted_at]
-
-  defp started(%Team{id: team_id}, who, now) do
-    Activity
-    |> where([a], a.team_id == ^team_id and a.activity_kind in ^Activity.photo_kinds())
-    |> where([a], a.started_at <= ^now)
-    |> Activity.not_deleted()
-    |> attended_by(who, now)
-    |> order_by([a], desc: a.started_at, desc: a.id)
-    |> select([a], struct(a, ^@listed))
-  end
-
-  defp attended_by(query, %{team_admin?: true}, _now), do: query
-
-  defp attended_by(query, %{member: %Member{id: member_id}}, now) do
-    attended =
-      Attendance
-      |> where([r], r.member_id == ^member_id)
-      |> Attendance.attended(now)
-      |> select([r], r.activity_id)
-
-    where(query, [a], a.id in subquery(attended))
-  end
-
-  defp attended_by(query, _nobody, _now), do: where(query, [a], false)
-
   defp attendance(activity, %{team_admin?: team_admin?} = who, now) do
     attended? =
       case who do
@@ -122,57 +70,47 @@ defmodule App.Operation.AddActivityPhotos do
 
   @doc """
   Adds the photos at `paths`, files the page already holds, to the activity. `who` is
-  `%{user:, member:, team_admin?:}`, and `send` the send's `%{caption:, may_post:}`. The
-  user is nil for a member adding through an ask's link, with no login (#1034).
+  `%{user:, member:, team_admin?:}`, and `may_post` whether the team may post them.
 
-  `{:ok, %{added:, unread:, unsaved:}}`, counts: the photos added, the files SAR Duty
-  could not read, and the ones the file store did not take. `{:error, reason}` with
-  nothing added: `check/3`'s reasons, `:off`, `:none` for no photo, `:too_many`, or
-  `:caption` for one too long.
+  `{:ok, %{added:, unread:, unsaved:, waiting?:}}`: counts of the photos added, the
+  files SAR Duty could not read, and the ones the file store did not take, and whether
+  the added ones wait for a team admin. `{:error, reason}` with nothing added:
+  `check/3`'s reasons, `:off`, `:none` for no photo, or `:too_many`.
   """
-  def call(%Team{} = team, %Activity{} = activity, %{user: user} = who, paths, send, now)
-      when is_list(paths) and (is_struct(user, User) or is_nil(user)) do
-    caption = caption(send[:caption])
-
-    with :ok <- check_send(team, paths, caption),
+  def call(%Team{} = team, %Activity{} = activity, %{user: %User{}} = who, paths, may_post, now)
+      when is_list(paths) and is_boolean(may_post) do
+    with :ok <- check_send(team, paths),
          :ok <- check(activity, attendance(activity, who, now), now) do
-      row = %{row(activity, who) | caption: caption, may_post: send[:may_post] == true}
-      {:ok, paths |> Enum.map(&add(row, &1)) |> count()}
+      row = %{row(activity, who, now) | may_post: may_post}
+      counts = paths |> Enum.map(&add(row, &1)) |> count()
+      {:ok, Map.put(counts, :waiting?, row.status == :waiting)}
     end
   end
 
-  # What every photo of the send has: its activity and who added it.
-  defp row(activity, %{user: user, member: member}) do
-    %ActivityPhoto{
+  # What every photo of the send has: its activity and who added it. A team admin's own
+  # skip the wait: they are who would accept them.
+  defp row(activity, %{user: user, member: member, team_admin?: team_admin?}, now) do
+    photo = %ActivityPhoto{
       team_id: activity.team_id,
       activity_id: activity.id,
       member_id: member && member.id,
-      added_by_user_id: user && user.id
+      added_by_user_id: user.id
     }
+
+    if team_admin?,
+      do: %{photo | status: :accepted, accepted_by_user_id: user.id, accepted_at: now},
+      else: photo
   end
 
-  # The send itself: a team with activity photos, 1 to 20 photos, and a caption that fits.
-  defp check_send(team, paths, caption) do
+  # The send itself: a team with activity photos, and 1 to 20 photos.
+  defp check_send(team, paths) do
     cond do
       not available?(team) -> {:error, :off}
       paths == [] -> {:error, :none}
       length(paths) > Service.ActivityPhoto.max_photos() -> {:error, :too_many}
-      too_long?(caption) -> {:error, :caption}
       true -> :ok
     end
   end
-
-  defp too_long?(nil), do: false
-  defp too_long?(caption), do: String.length(caption) > Service.ActivityPhoto.max_caption()
-
-  defp caption(text) when is_binary(text) do
-    case String.trim(text) do
-      "" -> nil
-      caption -> caption
-    end
-  end
-
-  defp caption(_none), do: nil
 
   # One photo: its files first, then its row, so a row always has its files.
   defp add(row, path) do
@@ -217,13 +155,12 @@ defmodule App.Operation.AddActivityPhotos do
   end
 
   @doc """
-  What the page says after `call/6`, as `{kind, text}`: "3 photos added. A team admin
-  checks them.", and what was left out when some were not.
+  What the page says after `call/6`, as `{kind, text}`: "3 photos added." for a team
+  admin, "3 photos added. A team admin checks them." for a member, and what was left
+  out when some were not.
   """
-  def result_text(%{added: added, unread: 0, unsaved: 0}) do
-    checks = if added == 1, do: "A team admin checks it.", else: "A team admin checks them."
-    {:info, "#{added_text(added)} #{checks}"}
-  end
+  def result_text(%{added: added, unread: 0, unsaved: 0, waiting?: waiting?}),
+    do: {:info, added |> added_text() |> with_check(added, waiting?)}
 
   def result_text(%{added: added, unread: unread, unsaved: unsaved}) do
     read =
@@ -249,6 +186,10 @@ defmodule App.Operation.AddActivityPhotos do
     {:error, Enum.join([added_text(added)] ++ read ++ saved, " ")}
   end
 
+  defp with_check(text, _added, false), do: text
+  defp with_check(text, 1, true), do: "#{text} A team admin checks it."
+  defp with_check(text, _added, true), do: "#{text} A team admin checks them."
+
   defp added_text(0), do: "No photos added."
 
   defp added_text(added),
@@ -259,9 +200,6 @@ defmodule App.Operation.AddActivityPhotos do
 
   def error_text(:too_many),
     do: "Add up to #{Service.ActivityPhoto.max_photos()} photos at a time."
-
-  def error_text(:caption),
-    do: "Keep the caption under #{Format.characters(Service.ActivityPhoto.max_caption())}."
 
   def error_text(:not_attended), do: "Only members who attended add photos to an activity."
   def error_text(:not_started), do: "Photos open when the activity starts."

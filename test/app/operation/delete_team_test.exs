@@ -34,7 +34,21 @@ defmodule App.Operation.DeleteTeamTest do
     endorsement_qualification_fixture(endorsement, qualification)
     group_rule_fixture(group, endorsement)
     member_card_fixture(member)
-    # A letter, and the one it replaced (#970).
+    letters(team, member)
+    item = equipment_item_fixture(team)
+    equipment_usage_fixture(activity, item)
+    template_fixture(team, "Truck 1", [item])
+    chore_fixture(member, chore_category_fixture(team))
+    away_period_fixture(member, ~D[2026-01-01], ~D[2026-01-31])
+    activity_photo_fixture(activity, %{member_id: member.id})
+    safety_report_fixture(team, %{activity_id: activity.id})
+    safety_report_category_fixture(team)
+    safety_report_severity_fixture(team)
+    team
+  end
+
+  # A letter, and the one it replaced (#970).
+  defp letters(team, member) do
     old = tax_credit_letter_fixture(member)
     pdf = %{content: "%PDF-1.7", title: "A PDF", filename: "a.pdf"}
     attrs = %{team_id: team.id, name: old.name, subject: old.subject, member_id: member.id}
@@ -43,14 +57,6 @@ defmodule App.Operation.DeleteTeamTest do
       attrs
       |> Map.put(:code, PublishedPDF.generate_code())
       |> PublishedPDF.publish(%{attachment: pdf}, old.id)
-
-    item = equipment_item_fixture(team)
-    equipment_usage_fixture(activity, item)
-    template_fixture(team, "Truck 1", [item])
-    chore_fixture(member, chore_category_fixture(team))
-    away_period_fixture(member, ~D[2026-01-01], ~D[2026-01-31])
-    activity_photo_fixture(activity, %{member_id: member.id})
-    team
   end
 
   setup do

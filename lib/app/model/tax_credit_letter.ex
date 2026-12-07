@@ -31,11 +31,6 @@ defmodule App.Model.TaxCreditLetter do
   def current(query),
     do: where(query, [p], is_nil(p.replaced_by_id) and is_nil(p.withdrawn_at))
 
-  @doc "The team's letter `id`, current or not, with its member and team. Raises when not."
-  def find!(%Team{id: team_id}, id) do
-    team_id |> query() |> where([p], p.id == ^id) |> preload(member: :team) |> Repo.one!()
-  end
-
   @doc "A current letter of this member's, by id, for the member's own page (#156). Raises when not."
   def find_for_member!(%Member{} = member, id) do
     member.team_id

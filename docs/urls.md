@@ -20,7 +20,7 @@ enforces the top-level list and the held URLs.
   so its link says Rename, but the path is still `/edit`. Delete has no page: its
   Actions link opens the confirm dialog on the record's page (`Web.DeleteConfirm`,
   decided 2026-10-29), so a delete is one step. An activity's tabs are `/activities/:id` (Overview), `/members`, `/travel`,
-  `/equipment`, `/fields`, `/forms` (#1018), `/history`, and `/photos` (#1032) (Members moved off `/activities/:id` on 2026-11-03,
+  `/equipment`, `/fields`, `/forms` (#1018), and `/history` (Members moved off `/activities/:id` on 2026-11-03,
   with no redirect), a member's and an equipment item's custom fields are `/fields` too,
   and an item's history `/history`;
   adding goes under the tab it adds to, `/equipment/add` and `/members/add`, and
@@ -31,22 +31,16 @@ enforces the top-level list and the held URLs.
   it too, such as `/members/ask` (#766, #895, #920). The tab and its steps keep its filters
   in the query, `?group=`, `?status=` (the reply tile, such as `no-reply`), and `?q=`
   (the name search), so Cancel opens the tab as it was (#920).
-- **A member's photo is under `/photos/members`** (#1028): Add a photo is
-  `/photos/members/new`. A team admin's Change photo for one member is
-  `/members/:id/photo`, with `?from=photos` or `?from=card` for where it goes back to. That leaves `/photos/:id`
-  for an activity's photo. A photo a member added is `/photos/members/:id`, its check
-  page, and `/photos/members/:id/file` while SAR Duty keeps it (#1029). Ask for a photo
-  is `/photos/members/ask`, with `?member=<id>` for one member (#1030).
-- **An activity's photos are a tab, `/activities/:id/photos`** (#1032), and adding goes
-  under it, `/activities/:id/photos/new`. One photo's file is `/photos/:id/file`, with
-  `?size=tile`, `show`, or `original`. An accepted photo's page is `/photos/:id`
-  (#1033), and `/photos/new` is Add photos from Photos, which asks which activity.
-  Ask for photos, which emails everyone who attended, is `/activities/:id/photos/ask`
-  (#1032, part 7). Edit photo, for team admins, is `/photos/:id/edit` (part 8), and
-  Export for a post `/photos/:id/export`, whose JPEG is a GET of `/photos/:id/export/file`
-  with `?shape=` and the box (part 9).
-  Photos' views are `/photos?view=`: `best` with `&year=`, `activities`, `stars`,
-  `yours`, `members`, `no-photo`, and `waiting`. Without it, Photos picks the view.
+- **A member's photo is under the member** (#1028): a team admin's Change photo is
+  `/members/:id/photo`, with `?from=card` when it goes back to the ID card tab, and
+  `&waiting=1` to open the photo the member added (#1029), whose file is
+  `/members/:id/photo/waiting` while SAR Duty keeps it. A member's own Change photo is
+  `/me/photo`. No `/photos` page under a team: the email's link, `/photos/:token`, is
+  the only one.
+- **An activity's photos are under the activity** (#1032): Add photos is
+  `/activities/:id/photos/new`, a photo's file `/activities/:id/photos/:photo_id/file`
+  with `?size=`, and the viewer is the Overview with `?photo=:photo_id`, so its address
+  opens it. No Photos tab.
 - **Team pages live under `/teams/:subdomain`**, including the team's settings
   (`/teams/:subdomain/settings`, `/settings/admins`). General only shows the team, so
   its form is Change team, `/settings/edit`, its logo's `/settings/logo` (#1075), and
@@ -77,7 +71,7 @@ enforces the top-level list and the held URLs.
 - **Top-level paths are a short list**: `teams`, `orgs`, `admin`, `account`, `signup`,
   `login`, `logout`, `replies`, `reminders`, `cards`, `wallet`, `styles`, `terms`,
   `privacy`, `agents`, `agents.md`, `changelog`, `changelog.md`, `maps`, `.well-known`,
-  `security.txt`, `llms.txt`, `letters`, `csp-reports` (Web.CSP), `theme` (Web.ThemeController), and `dev` in development. A
+  `security.txt`, `llms.txt`, `letters`, `theme` (Web.ThemeController), and `dev` in development. A
   new one is added to the router test on purpose. `agents` holds what agents read: `/agents`
   and `/agents.md`, the lander, How to
   write a report at `/agents/reports` and `/agents/reports.md` (#803), How to check an ID
@@ -90,8 +84,7 @@ enforces the top-level list and the held URLs.
   the app in production only (`Web.FlyHostRedirect`, exact hosts).
 - **Search vs agents** (#824): nothing is blocked. Routes kept out of search pipe
   through `:noindex`, which sends `X-Robots-Tag: noindex`: the whole verify host,
-  `/replies/:token`, `/reminders/:token`, `/cards/:token`, `/photos/:token`,
-  `/photos/activities/:token`, wallet, and `/maps`. Public pages, `/agents` and `/styles` included, stay indexable. The router
+  `/replies/:token`, `/reminders/:token`, `/cards/:token`, `/photos/:token`, wallet, and `/maps`. Public pages, `/agents` and `/styles` included, stay indexable. The router
   test puts every route in one group, hidden, logged in, or public, and fails on a new
   one until it's classified.
 - **Anything printed on a card goes through the verify site**, so it stays short and never
@@ -117,9 +110,6 @@ Devices, Google, Apple, and shared links hold these. They don't move.
   `/cards/:token/image` and `/pdf`, the card it draws (#973).
 - `/photos/:token`: the link in an email that asks for a photo (#1030), which opens Add
   a photo for the member asked. It works for 30 days.
-- `/photos/activities/:token`: the link in an email that asks for photos from an
-  activity (#1032, part 7), which opens Add photos for it as the member asked. It works
-  for 30 days.
 - `/teams/:subdomain/logo`: Google Wallet objects fetch it.
 - `/teams/:subdomain/take-attendance`: teams print a QR code of it for the hall (#475).
 - On the verify site: `/:code` (the QR code), `/:code/photo`, `/:code/banner` (the Google

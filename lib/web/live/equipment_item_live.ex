@@ -89,6 +89,14 @@ defmodule Web.EquipmentItemLive do
             <dt>Category</dt>
             <dd>{@item.kind}</dd>
           </div>
+          <div :if={@item.brand}>
+            <dt>Brand</dt>
+            <dd>{@item.brand}</dd>
+          </div>
+          <div :if={@item.model}>
+            <dt>Model</dt>
+            <dd>{@item.model}</dd>
+          </div>
           <div :if={@item.barcode}>
             <dt>Barcode</dt>
             <dd>{@item.barcode}</dd>

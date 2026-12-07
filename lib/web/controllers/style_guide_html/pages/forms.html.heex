@@ -32,6 +32,17 @@
     (320px) for a short answer. Width follows the expected answer, not the page.
   </p>
 
+  <h2 id="two-on-a-row">Two on a row</h2>
+  <div class="demo">
+    <div class="grid md:grid-cols-2 gap-x-6">
+      <.input id="e-city" name="e-city" label="City (optional)" value="Squamish" />
+      <.input id="e-postal" name="e-postal" label="Postal code (optional)" value="V8B 0A1" />
+    </div>
+  </div>
+  <p class="spec">
+    Two short fields that go together, like a start and a finish, share a row from 768px up: <code>grid md:grid-cols-2 gap-x-6</code>. On a phone each field takes its own line. Pair fields only when neither has a hint, or both have hints of about the same length; a hint on one side pushes its input below its neighbour's. Filter bars are the exception: their menus sit two to a row on a phone, so the table starts on the first screen.
+  </p>
+
   <h2>Select, date, and text area</h2>
   <div class="demo">
     <div class="max-w-xs">
@@ -87,7 +98,7 @@
         name="e-agency"
         type="select"
         label="Agency"
-        prompt="None"
+        prompt="Select an answer"
         options={["Police", "BC Ambulance"]}
         value={nil}
         field_class="field-missing"

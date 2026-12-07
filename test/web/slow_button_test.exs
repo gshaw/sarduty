@@ -45,7 +45,10 @@ defmodule Web.SlowButtonTest do
     # Sent by the reply buttons in Web.Components.Reply, which this test reads too.
     {Web.Components.ReplyControl, "reply"} => "lib/web/components/reply.ex",
     # Sent by the Mapbox places in Web.Components.Place, which this test reads too.
-    {Web.Components.PlaceBox, "pick_place"} => "lib/web/components/place.ex"
+    {Web.Components.PlaceBox, "pick_place"} => "lib/web/components/place.ex",
+    # Sent by the Delete buttons in Web.Components.ActivityPhotos, which this test reads too.
+    {Web.ActivityLive, "delete-photos"} => "lib/web/components/activity_photos.ex",
+    {Web.ActivityLive, "delete-photo"} => "lib/web/components/activity_photos.ex"
   }
 
   test "every button that sends a slow event says what it is doing" do

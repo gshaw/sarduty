@@ -87,7 +87,9 @@
 
   .btn:not(:disabled):active { background: var(--btn-bg-hover); transform: translateY(2px); box-shadow: none; }
 
-  .btn:focus-visible {
+  /* A file drop's Add button is a label; its hidden input is what takes focus. */
+  .btn:focus-visible,
+  input[type="file"]:focus-visible + .btn {
     outline: 3px solid transparent;
     background: var(--focus);
     color: #0b0c0c;
@@ -108,7 +110,8 @@
 
   /* Yellow means the keyboard. A button a script focuses after a click or a tap, such as
      a dialog's Cancel, keeps its own look until a key is pressed (pointer_focus.js). */
-  :root[data-pointer] .btn:focus-visible { background: var(--btn-bg); color: var(--btn-fg); box-shadow: 0 2px 0 var(--btn-edge); }
+  :root[data-pointer] .btn:focus-visible,
+  :root[data-pointer] input[type="file"]:focus-visible + .btn { background: var(--btn-bg); color: var(--btn-fg); box-shadow: 0 2px 0 var(--btn-edge); }
   :root[data-pointer] .btn-link:focus-visible { box-shadow: none; text-decoration: underline; }
 
   /* Disabled is one look for every kind: flat grey, never a faded red or blue, which reads

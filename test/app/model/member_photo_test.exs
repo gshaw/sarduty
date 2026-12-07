@@ -78,7 +78,7 @@ defmodule App.Model.MemberPhotoTest do
 
   describe "the member's photos" do
     setup do
-      team = team_fixture(%{photos_enabled: true})
+      team = team_fixture(%{member_photos_enabled: true})
       %{team: team, cam: member_fixture(team, %{name: "Cameron Ruiz"})}
     end
 
@@ -121,7 +121,11 @@ defmodule App.Model.MemberPhotoTest do
       assert [first, second] = MemberPhoto.get_waiting(team, @now)
       assert {first.id, second.id} == {older.id, newer.id}
       assert first.member.name == "Sam Rivera"
-      assert MemberPhoto.count_waiting(team, @now) == 2
+
+      # A member's ID card tab counts theirs; Members' Photo filter reads the ids.
+      assert MemberPhoto.waiting?(team, cam, @now)
+      refute MemberPhoto.waiting?(team, retired, @now)
+      assert cam.id in (team |> MemberPhoto.waiting_member_ids_query() |> Repo.all())
     end
   end
 end

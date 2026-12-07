@@ -72,18 +72,6 @@ defmodule App.ViewData.MemberRecords do
   end
 
   @doc """
-  The member's rows for activities still to start, soonest first, with the activity. D4H
-  marks a sign-up attending before the activity happens (#364).
-  """
-  def signed_up(%Member{} = member, now) do
-    member
-    |> member_query(&Attendance.signed_up(&1, now))
-    |> order_by([at], asc: at.started_at)
-    |> preload([activity: ac], activity: ac)
-    |> Repo.all()
-  end
-
-  @doc """
   Which hours a row's activity counts for, as its tags say: `:primary`, `:secondary`, or
   `:other` for neither. `hours_tags` is the team's `Activity.hours_tags/1`.
   """

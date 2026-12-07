@@ -49,6 +49,105 @@ defmodule App.Adapter.D4HTest do
     end
   end
 
+  describe "safety reports (#841)" do
+    test "a 403 from any of the three lists is the module off, and any other failure raises" do
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        conn |> Plug.Conn.put_status(403) |> Req.Test.json(%{"title" => "Forbidden"})
+      end)
+
+      assert D4H.fetch_safety_reports(context()) == :off
+      assert D4H.fetch_safety_report_categories(context()) == :off
+      assert D4H.fetch_safety_report_severities(context()) == :off
+
+      Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, 500, ""))
+      assert_raise D4H.Error, fn -> D4H.fetch_safety_reports(context()) end
+    end
+
+    test "reads the lists from the team's own paths" do
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        App.SafetyReportStub.answer(conn, %{
+          "health-safety-reports" => [App.SafetyReportStub.report(5)],
+          "health-safety-categories" => [App.SafetyReportStub.category(1, "Near Miss")],
+          "health-safety-severities" => [App.SafetyReportStub.severity(2, "Minor")]
+        })
+      end)
+
+      assert {:ok, [%D4H.SafetyReport{d4h_safety_report_id: 5}]} =
+               D4H.fetch_safety_reports(context())
+
+      assert {:ok, [%{d4h_category_id: 1, title: "Near Miss"}]} =
+               D4H.fetch_safety_report_categories(context())
+
+      assert {:ok, [%{d4h_severity_id: 2, title: "Minor", score: 2}]} =
+               D4H.fetch_safety_report_severities(context())
+    end
+
+    # A 200 that isn't a page may be the rows themselves, and its error reaches the log
+    # and Honeybadger, so it must not carry a report's words.
+    test "an answer that isn't a page raises without its words" do
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        Req.Test.json(conn, [%{"id" => 1, "description" => "Broke my wrist on the ridge"}])
+      end)
+
+      for read <- [
+            fn -> D4H.fetch_safety_reports(context()) end,
+            fn -> D4H.fetch_list_head(context(), "/health-safety-reports") end
+          ] do
+        error = assert_raise D4H.Error, read
+        refute Exception.message(error) =~ "wrist"
+        refute Exception.message(error) =~ "ridge"
+        assert Exception.message(error) =~ "/health-safety-reports"
+      end
+    end
+
+    test "a change with no pin sends 0,0 to D4H and null to Records (#1160)" do
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:patch, conn.host, Jason.decode!(body)})
+        Req.Test.json(conn, App.SafetyReportStub.report(5))
+      end)
+
+      attrs = %{"place" => nil, "location" => nil}
+
+      for host <- ["api.ca.d4h.org", D4H.records_host()] do
+        context = D4H.build_context(access_key: "key", api_host: host, d4h_team_id: 1)
+        assert {:ok, _report} = D4H.update_safety_report(context, 5, attrs)
+      end
+
+      assert_received {:patch, "api.ca.d4h.org", %{"location" => %{"lat" => 0, "lng" => 0}}}
+      assert_received {:patch, _records, %{"location" => nil, "address" => %{"street" => ""}}}
+    end
+
+    test "a change with a bad pin leaves the pin alone (#1160)" do
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:patch, Jason.decode!(body)})
+        Req.Test.json(conn, App.SafetyReportStub.report(5))
+      end)
+
+      context = D4H.build_context(access_key: "key", api_host: "api.ca.d4h.org", d4h_team_id: 1)
+      assert {:ok, _report} = D4H.update_safety_report(context, 5, %{"location" => "nowhere"})
+
+      assert_received {:patch, body}
+      refute Map.has_key?(body, "location")
+    end
+
+    test "a 0,0 pin reads as none" do
+      read = fn coordinates ->
+        location = %{"type" => "Point", "coordinates" => coordinates}
+        report = App.SafetyReportStub.report(5, %{"location" => location})
+        D4H.SafetyReport.build(report).coordinate
+      end
+
+      assert read.([0, 0]) == nil
+      assert read.([-123.0371, 49.3652]) == {49.3652, -123.0371}
+    end
+  end
+
   describe "fetch_whoami (#537)" do
     defp whoami, do: fetch_whoami([])
 
@@ -655,6 +754,85 @@ defmodule App.Adapter.D4HTest do
                "targetSubResourceType" => "Incident",
                "ordering" => 1
              }
+    end
+  end
+
+  describe "an item's brand and model on Records (#1142)" do
+    defp brands_stub do
+      test = self()
+      {:ok, store} = Agent.start_link(fn -> %{brands: [{7, "Motorola"}], models: []} end)
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        conn = Plug.Conn.fetch_query_params(conn)
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        path = String.replace(conn.request_path, ~r{^/v3/team/\d+}, "")
+        json = if body == "", do: nil, else: Jason.decode!(body)
+        send(test, {conn.method, path, conn.query_params, json})
+        Req.Test.json(conn, brands_reply(store, conn.method, path, conn.query_params, json))
+      end)
+    end
+
+    defp brands_reply(store, "GET", "/equipment-brands", _params, _json) do
+      brands = Agent.get(store, & &1.brands)
+      page(for {id, title} <- brands, do: %{"id" => id, "title" => title})
+    end
+
+    defp brands_reply(store, "GET", "/equipment-models", %{"brand_id" => brand_id}, _json) do
+      brand_id = String.to_integer(brand_id)
+      models = Agent.get(store, & &1.models)
+      page(for {id, b, title} <- models, b == brand_id, do: %{"id" => id, "title" => title})
+    end
+
+    defp brands_reply(store, "POST", "/equipment-models", _params, json) do
+      Agent.update(store, &%{&1 | models: [{9, json["brandId"], json["title"]} | &1.models]})
+      Map.put(json, "id", 9)
+    end
+
+    defp brands_reply(_store, "PATCH", "/equipment/" <> id, _params, _json),
+      do: %{"id" => String.to_integer(id), "ref" => "Radio 1"}
+
+    defp page(results), do: %{"results" => results, "totalSize" => length(results)}
+
+    defp records_context,
+      do: D4H.build_context(access_key: "key", api_host: D4H.records_host(), d4h_team_id: 1)
+
+    test "finds the brand ignoring case, adds a missing model under it, and sends both ids" do
+      brands_stub()
+      attrs = %{"brand" => "motorola", "model" => "APX 900"}
+
+      assert {:ok, _item} = D4H.update_equipment_item(records_context(), 50, attrs)
+
+      refute_received {"POST", "/equipment-brands", _params, _json}
+      assert_received {"GET", "/equipment-brands", %{"title" => "motorola"}, _json}
+
+      assert_received {"GET", "/equipment-models", %{"brand_id" => "7", "title" => "APX 900"},
+                       _json}
+
+      assert_received {"POST", "/equipment-models", _params,
+                       %{"title" => "APX 900", "brandId" => 7}}
+
+      assert_received {"PATCH", "/equipment/50", _params, %{"brandId" => 7, "modelId" => 9}}
+
+      assert {:ok, _item} = D4H.update_equipment_item(records_context(), 50, attrs)
+      refute_received {"POST", _path, _params, _json}
+      assert_received {"PATCH", "/equipment/50", _params, %{"brandId" => 7, "modelId" => 9}}
+    end
+
+    test "a lookup Records doesn't answer is an error, not a crash" do
+      Req.Test.stub(App.Adapter.D4H, &Req.Test.transport_error(&1, :timeout))
+      attrs = %{"brand" => "Motorola", "model" => "APX 900"}
+
+      assert {:error, %D4H.Error{}} = D4H.update_equipment_item(records_context(), 50, attrs)
+    end
+
+    test "blanks send null for both" do
+      brands_stub()
+
+      assert {:ok, _item} =
+               D4H.update_equipment_item(records_context(), 50, %{"brand" => nil, "model" => nil})
+
+      assert_received {"PATCH", "/equipment/50", _params, %{"brandId" => nil, "modelId" => nil}}
+      refute_received {"GET", _path, _params, _json}
     end
   end
 end

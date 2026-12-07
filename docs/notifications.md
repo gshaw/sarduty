@@ -10,8 +10,9 @@ admin, the team admins a team admin picks, or nobody. The kinds are in
 | Get help messages | At once           | Nobody             |
 | Certificates      | One email at 7:00 | Nobody             |
 | Chores            | One email at 7:00 | Nobody             |
+| Safety reports    | At once, each     | Every team admin   |
 
-Certificates and chores show only on a team with that feature on.
+Certificates, chores, and safety reports show only on a team with that feature on.
 
 ## Who can get one
 
@@ -28,8 +29,8 @@ Read when it is needed, never stored (`TeamNotification.recipients/4`):
 - **Every team admin** is everyone above at that moment, so someone who becomes a team
   admin and logs in gets them without a change here.
 - **Team admins you pick** is the picks who are still one of them.
-- **When every pick is gone**, certificates and chores go to every team admin until
-  someone picks again. Get help doesn't: its picks are the team contacts it lists, and
+- **When every pick is gone**, certificates, chores, and safety reports go to every team
+  admin until someone picks again. Get help doesn't: its picks are the team contacts it lists, and
   Needs attention asks the team to pick them.
 - Two who share an email get one email between them.
 
@@ -38,6 +39,15 @@ Read when it is needed, never stored (`TeamNotification.recipients/4`):
 Get help's picks are the team contacts. Get help lists them and sends a member's message
 to them while the member waits, as before (#780). Before #847 a team contact could be any
 member; the migration carried over only contacts who were team admins who had logged in.
+
+## Safety reports
+
+One email per report, the moment a member sends it (#841): reports are rare, and each
+one matters. `SaveSafetyReport.write/4` reads who gets it and queues one
+`SendSafetyReportEmailWorker` each in the report's transaction, leaving out anyone with
+the writer's email. A send checks again that its reader still gets them and the report
+is still there. It says who sent it, the category, severity, and when, with a link,
+never what happened.
 
 ## The morning email
 
@@ -63,7 +73,8 @@ never what they did, the file, or a note
 ## Adding the next notification
 
 1. Add the kind to `App.Notification`: its name, line, page text, when it goes, and
-   whether it falls back to every team admin. No migration: no row is Nobody.
+   whether it falls back to every team admin, and who it starts with
+   (`App.Notification.starts/1`). No migration: no row is the start.
 2. Say who gets it where it happens: `TeamNotification.get_recipients/3`. An at-once
-   kind sends in a job queued in the operation's transaction (#841 adds the first). A
+   kind sends in a job queued in the operation's transaction, as safety reports do. A
    morning kind adds its query to `SendNotificationWorker`.

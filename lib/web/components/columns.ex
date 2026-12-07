@@ -57,6 +57,11 @@ defmodule Web.Components.Columns do
   attr :team, :any, required: true
   attr :path, :string, default: nil, doc: "the link, such as a tab; the activity page by default"
   attr :kind, :boolean, default: true, doc: "false when the table has a Kind column"
+
+  attr :draft, :boolean,
+    default: true,
+    doc: "false for a member, for whom an unpublished activity is a team admin's to-do"
+
   attr :now, :any, default: nil, doc: "the time now, when the page has one"
 
   attr :counts, :map,
@@ -80,7 +85,7 @@ defmodule Web.Components.Columns do
         counts={@counts}
         now={@now}
       />
-      <.badge :if={Activity.finished_draft?(@activity, @now)}>Draft</.badge>
+      <.badge :if={@draft and Activity.finished_draft?(@activity, @now)}>Draft</.badge>
       <.activity_kind_mark :if={@kind} activity={@activity} />
     </span>
     """

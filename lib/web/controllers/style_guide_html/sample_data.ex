@@ -7,6 +7,7 @@ defmodule Web.StyleGuideHTML.SampleData do
   alias App.ViewData.Milestones
   alias Service.Format
   alias Web.Components.ActivityMap
+  alias Web.Components.ReportTable
 
   # cspell:ignore Tremblay exsss
   # Made-up rows for the style guide, shaped like the app's pages.
@@ -147,7 +148,7 @@ defmodule Web.StyleGuideHTML.SampleData do
       |> Phoenix.LiveView.allow_upload(:certificate,
         accept: ~w(image/* application/pdf),
         max_entries: 1,
-        max_file_size: Service.CertificateFile.max_bytes()
+        max_file_size: Service.MemberFile.max_bytes()
       )
       |> then(& &1.assigns.uploads.certificate)
 
@@ -213,6 +214,25 @@ defmodule Web.StyleGuideHTML.SampleData do
       Phoenix.Component.to_form(
         %{"q" => "", "kind" => "all", "when" => "2025", "hours" => "all", "status" => "all"},
         as: :demo
+      )
+
+  @sample_dates "2025-12-01..2026-11-30"
+
+  def sample_period_filters,
+    do: Phoenix.Component.to_form(%{"when" => @sample_dates}, as: :demo)
+
+  def sample_periods,
+    do:
+      @sample_dates
+      |> Service.Period.report_menu([2024], [], ~U[2026-12-03 22:00:00Z], "America/Vancouver")
+      |> ReportTable.period_lines()
+
+  def sample_period_boxes,
+    do:
+      ReportTable.date_boxes(
+        "demo[when]",
+        "filter-bar-period-when",
+        Service.Period.parse_dates(@sample_dates)
       )
 
   def sample_filter_page,
@@ -452,7 +472,7 @@ defmodule Web.StyleGuideHTML.SampleData do
     ]
   end
 
-  @doc "Activity photos for the Activity photo tile page: accepted, starred, and waiting."
+  @doc "Activity photos for the Activity photos page: 3 the team sees, then 2 that wait."
   def sample_activity_photos do
     photo = %App.Model.ActivityPhoto{
       team_id: 0,
@@ -460,15 +480,15 @@ defmodule Web.StyleGuideHTML.SampleData do
       status: :accepted,
       width: 256,
       height: 256,
-      caption: "Sam Rivera at the river crossing",
+      may_post: true,
+      member: %App.Model.Member{id: 3, name: "Cameron Ruiz"},
+      inserted_at: ~U[2026-11-14 18:00:00Z],
       updated_at: ~U[2026-11-14 18:00:00Z]
     }
 
-    [
-      %{photo | id: 1, stars: 3},
-      %{photo | id: 2, stars: 5, starred: true},
-      %{photo | id: 3, status: :waiting}
-    ]
+    accepted = for id <- 1..3, do: %{photo | id: id}
+    waiting = for id <- 4..5, do: %{photo | id: id, status: :waiting, may_post: false}
+    {accepted, waiting}
   end
 
   def sample_team do

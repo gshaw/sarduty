@@ -54,13 +54,13 @@ defmodule App.Operation.CheckMemberPhoto do
   end
 
   @doc """
-  The nightly check, for a team with ID cards or Photos on (#1028): each counted, current
-  member, card holders too, so Members without a photo lists a card already out with the
-  placeholder. A card holder with a photo where there was none gets their card refreshed
+  The nightly check, for a team with ID cards or Member photos on (#1028): each counted,
+  current member, card holders too, so Members' No photo lists a card already out with
+  the placeholder. A card holder with a photo where there was none gets their card refreshed
   (RefreshMemberCard), so the placeholder leaves their phones the same night. Turning
-  Photos on runs it too (SetTeamFeature.check_photos/2).
+  Member photos on runs it too (SetTeamFeature.check_photos/2).
   """
-  def check_team(%Team{id_cards_enabled: cards, photos_enabled: photos} = team, now)
+  def check_team(%Team{id_cards_enabled: cards, member_photos_enabled: photos} = team, now)
       when cards or photos do
     d4h = D4H.build_context_from_team(team)
 

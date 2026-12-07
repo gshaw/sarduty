@@ -40,14 +40,15 @@ Only `FileStore.key/5` makes a key. A string that starts a key anywhere else fai
 
 ## Kinds
 
-| Kind               | Owner           | What                                                  | Lifecycle                             |
-| ------------------ | --------------- | ----------------------------------------------------- | ------------------------------------- |
-| `logo`             | `orgs`          | An organization's logo, `logo.png`                    | Kept; replaced by a new upload        |
-| `activity-photos`  | `teams`         | An activity photo: `original`, `show`, `tile` (#1032) | Kept; deleted with the photo          |
-| `integration-test` | `site`          | Adminland's Files test                                | `expires=2d`; the test deletes it     |
-| `form-draft`       | `teams`, `orgs` | A form draft's new PDFs, `{sha256}.pdf`               | Go with the draft, saved or discarded |
+| Kind               | Owner           | What                                                               | Lifecycle                                   |
+| ------------------ | --------------- | ------------------------------------------------------------------ | ------------------------------------------- |
+| `logo`             | `orgs`          | An organization's logo, `logo.png`                                 | Kept; replaced by a new upload              |
+| `activity-photos`  | `teams`         | An activity photo: `original`, `show`, `tile` (#1032)              | Kept; deleted with the photo                |
+| `integration-test` | `site`          | Adminland's Files test                                             | `expires=2d`; the test deletes it           |
+| `form-draft`       | `teams`, `orgs` | A form draft's new PDFs, `{sha256}.pdf`                            | Go with the draft, saved or discarded       |
+| `safety-report`    | `teams`         | A waiting safety report's photos and PDFs, `{token}.jpg` or `.pdf` | Go when it's accepted, declined, or deleted |
 
-Coming, each in its own PR: activity photos and videos, member photos waiting for a
+Coming, each in its own PR: activity videos, member photos waiting for a
 check (`expires=14d`), certificates, letters, forms, equipment photos, imports and
 exports (`expires=7d`). The layout a year out is in #1067.
 

@@ -116,11 +116,12 @@ defmodule Web.Components.Messages do
   end
 
   # A form's errors as {field id, message}, after a failed save. Not while typing: a
-  # :validate changeset shows its errors on the fields only.
+  # :validate changeset shows its errors on the fields only. An error whose opts name an
+  # `input_id` links there, such as one custom field among a record's `custom_values`.
   defp form_errors(%Phoenix.HTML.Form{source: %Ecto.Changeset{action: action} = changeset} = form)
        when action not in [nil, :validate, :ignore] do
-    for {field, error} <- changeset.errors,
-        do: {Phoenix.HTML.Form.input_id(form, field), translate_error(error)}
+    for {field, {_message, opts} = error} <- changeset.errors,
+        do: {opts[:input_id] || Phoenix.HTML.Form.input_id(form, field), translate_error(error)}
   end
 
   defp form_errors(_form), do: []
@@ -266,12 +267,6 @@ defmodule Web.Components.Messages do
   end
 
   @check_from 10
-
-  @doc """
-  How many members a confirm reaches before it waits on a check box naming the count
-  (/styles/confirm-dialog#many).
-  """
-  def check_from, do: @check_from
 
   @doc """
   The check box a confirm waits on once it reaches `count` records, from #{@check_from}

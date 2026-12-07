@@ -9,7 +9,7 @@ defmodule App.Operation.DeleteActivityPhotosTest do
   # files. The ids come from the browser, so only the team's, on this activity, and
   # still waiting go.
   setup do
-    team = team_fixture(%{photos_enabled: true})
+    team = team_fixture(%{activity_photos_enabled: true})
     %{team: team, activity: activity_fixture(team)}
   end
 
@@ -38,7 +38,7 @@ defmodule App.Operation.DeleteActivityPhotosTest do
 
   test "leaves another activity's photos and another team's", ctx do
     elsewhere = activity_photo_fixture(activity_fixture(ctx.team))
-    other_team = team_fixture(%{photos_enabled: true})
+    other_team = team_fixture(%{activity_photos_enabled: true})
     theirs = activity_photo_fixture(activity_fixture(other_team))
 
     assert DeleteActivityPhotos.call(ctx.team, ctx.activity, [elsewhere.id, theirs.id]) ==

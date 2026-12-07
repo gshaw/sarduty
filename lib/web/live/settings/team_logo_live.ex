@@ -54,6 +54,7 @@ defmodule Web.Settings.TeamLogoLive do
           upload={@uploads.logo}
           label="New logo"
           kinds="a JPEG, PNG, or WebP"
+          button="Add logo"
         >
           A JPEG, PNG, or WebP under 10 MB. A PNG with a clear background looks best. ID
           cards, letters, and the Dashboard show it.

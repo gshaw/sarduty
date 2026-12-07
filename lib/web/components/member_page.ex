@@ -30,6 +30,10 @@ defmodule Web.Components.MemberPage do
 
   attr :team_admin?, :boolean, default: false
 
+  attr :photo_waiting?, :boolean,
+    default: false,
+    doc: "from load_sidebar/1: the ID card tab counts a photo that waits for a check"
+
   attr :current_member, :any,
     default: nil,
     doc: "the member logged in; on their own page a team admin is sent to Your membership"
@@ -68,6 +72,7 @@ defmodule Web.Components.MemberPage do
       equipment={@equipment}
       fields?={@fields?}
       team_admin?={@team_admin?}
+      photo_waiting?={@photo_waiting?}
     />
     <div class="content-wrapper">
       <aside class="content-1/3">

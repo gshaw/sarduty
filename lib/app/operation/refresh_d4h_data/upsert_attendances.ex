@@ -27,7 +27,7 @@ defmodule App.Operation.RefreshD4HData.UpsertAttendances do
   @doc "The team's members and activities by D4H id, for upsert/2."
   def build_context(team_id) do
     %{
-      d4h_member_index: build_d4h_member_index(team_id),
+      d4h_member_index: Member.ids_by_d4h_id(team_id),
       d4h_activity_index: build_d4h_activity_index(team_id)
     }
   end
@@ -37,13 +37,6 @@ defmodule App.Operation.RefreshD4HData.UpsertAttendances do
     team_id
     |> Activity.get_all()
     |> Map.new(fn r -> {r.d4h_activity_id, %{id: r.id, started_at: r.started_at}} end)
-  end
-
-  defp build_d4h_member_index(team_id) do
-    team_id
-    |> Member.get_all()
-    |> Enum.map(fn r -> {r.d4h_member_id, r.id} end)
-    |> Map.new()
   end
 
   defp upsert_page(context, d4h_attendances, {total_count, progress, d4h_attendance_ids}) do

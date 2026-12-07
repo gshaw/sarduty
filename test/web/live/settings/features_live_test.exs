@@ -8,6 +8,7 @@ defmodule Web.Settings.FeaturesLiveTest do
   alias App.Model.Event
   alias App.Model.Member
   alias App.Model.MemberCard
+  alias App.Model.SafetyReport
   alias App.Model.Team
   alias App.Model.WhiteboardNote
   alias App.Operation.IssueEveryMemberCard
@@ -131,33 +132,155 @@ defmodule Web.Settings.FeaturesLiveTest do
     end
   end
 
-  describe "Photos (#1028)" do
+  describe "Member photos (#1028)" do
     test "is off on a new team, and needs no member logins" do
-      refute %Team{}.photos_enabled
-      assert Team.photos?(%Team{photos_enabled: true, member_logins: false})
+      refute %Team{}.member_photos_enabled
+      assert Team.member_photos?(%Team{member_photos_enabled: true, member_logins: false})
     end
 
-    # A team without ID cards has never had its photos checked, so the switch asks.
-    test "turning it on shows the link and checks who has a photo", %{conn: conn, team: team} do
+    # A team without ID cards has never had its photos checked, so the switch asks. It
+    # adds no page: photos live on each member's ID card tab.
+    test "turning it on checks who has a photo, and adds no link", %{conn: conn, team: team} do
       member = member_fixture(team, %{has_photo: true})
       Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, 204, ""))
 
       {:ok, lv, _html} = open(conn, team)
-      refute has_element?(lv, "#feature-photos[checked]")
-      refute has_element?(lv, "#side-nav-photos")
+      refute has_element?(lv, "#feature-member-photos[checked]")
 
-      assert flip(lv, "photos") =~ "Photos turned on."
+      assert flip(lv, "member-photos") =~ "Member photos turned on."
       render_async(lv)
 
-      assert Repo.reload!(team).photos_enabled
-      assert %{data: %{"feature" => "photos"}} = Event.get_last(:feature_turned_on)
-      assert has_element?(lv, "#side-nav-photos")
+      assert Repo.reload!(team).member_photos_enabled
+      assert %{data: %{"feature" => "member_photos"}} = Event.get_last(:feature_turned_on)
+      assert has_element?(lv, "#feature-member-photos[checked]")
+      refute has_element?(lv, "#side-nav-photos")
       refute has_element?(lv, "#photos-checking")
       refute Repo.reload!(member).has_photo
 
-      assert flip(lv, "photos") =~ "Photos turned off."
-      refute Repo.reload!(team).photos_enabled
+      assert flip(lv, "member-photos") =~ "Member photos turned off."
+      refute Repo.reload!(team).member_photos_enabled
+    end
+  end
+
+  describe "Activity photos (#1032)" do
+    test "is off on a new team, and is its own switch" do
+      refute %Team{}.activity_photos_enabled
+      assert Team.activity_photos?(%Team{activity_photos_enabled: true})
+      refute Team.activity_photos?(%Team{member_photos_enabled: true})
+    end
+
+    # It adds no page and no link: the photos are on each activity's Overview.
+    test "turning it on adds no link, and says who adds with member logins off", %{
+      conn: conn,
+      team: team
+    } do
+      {:ok, lv, _html} = open(conn, team)
+      refute has_element?(lv, "#feature-activity-photos[checked]")
+      assert has_element?(lv, "#activity-photos-no-logins", "only team admins add photos")
+
+      assert flip(lv, "activity-photos") =~ "Activity photos turned on."
+
+      assert Repo.reload!(team).activity_photos_enabled
+      refute Repo.reload!(team).member_photos_enabled
+      assert %{data: %{"feature" => "activity_photos"}} = Event.get_last(:feature_turned_on)
+      assert has_element?(lv, "#feature-activity-photos[checked]")
       refute has_element?(lv, "#side-nav-photos")
+
+      flip(lv, "member-logins")
+      refute has_element?(lv, "#activity-photos-no-logins")
+
+      assert flip(lv, "activity-photos") =~ "Activity photos turned off."
+      refute Repo.reload!(team).activity_photos_enabled
+    end
+  end
+
+  describe "safety reports (#841)" do
+    test "are off on a new team" do
+      refute %Team{}.safety_reports_enabled
+    end
+
+    test "turning them on copies the reports from D4H, and off keeps them",
+         %{conn: conn, team: team} do
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        App.SafetyReportStub.answer(conn, %{
+          "health-safety-reports" => [App.SafetyReportStub.report(5)]
+        })
+      end)
+
+      {:ok, lv, _html} = open(conn, team)
+      refute has_element?(lv, "#feature-safety-reports[checked]")
+      flip(lv, "safety-reports")
+      assert render(lv) =~ "Safety reports turned on."
+      render_async(lv)
+
+      team = Repo.reload!(team)
+      assert Team.safety_reports?(team)
+      assert [%{d4h_safety_report_id: 5}] = SafetyReport.accepted(team)
+      assert has_element?(lv, "#side-nav-safety-reports")
+      refute has_element?(lv, "#safety-reports-off-in-d4h")
+      assert %{data: %{"feature" => "safety_reports"}} = Event.get_last(:feature_turned_on)
+
+      flip(lv, "safety-reports")
+      refute Repo.reload!(team).safety_reports_enabled
+      refute has_element?(lv, "#side-nav-safety-reports")
+      assert [_kept] = SafetyReport.accepted(team)
+    end
+
+    test "a read that ends after the switch went off leaves it off",
+         %{conn: conn, team: team} do
+      test = self()
+
+      # The read waits at its first request until the test lets it go.
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        if !Process.get(:released) do
+          send(test, {:reading, self()})
+          receive do: (:go -> Process.put(:released, true))
+        end
+
+        App.SafetyReportStub.answer(conn, %{})
+      end)
+
+      {:ok, lv, _html} = open(conn, team)
+      flip(lv, "safety-reports")
+      assert_receive {:reading, reader}
+      flip(lv, "safety-reports")
+      send(reader, :go)
+      render_async(lv)
+
+      refute Repo.reload!(team).safety_reports_enabled
+      refute has_element?(lv, "#feature-safety-reports[checked]")
+      refute has_element?(lv, "#side-nav-safety-reports")
+    end
+
+    test "says so when D4H has Health and Safety off", %{conn: conn, team: team} do
+      safety_report = safety_report_fixture(team)
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        App.SafetyReportStub.answer(conn, %{"health-safety-reports" => 403})
+      end)
+
+      {:ok, lv, _html} = open(conn, team)
+      flip(lv, "safety-reports")
+      render_async(lv)
+
+      team = Repo.reload!(team)
+      assert team.safety_reports_enabled
+      refute Team.safety_reports?(team)
+      assert has_element?(lv, "#feature-safety-reports[checked]")
+
+      assert has_element?(
+               lv,
+               "#safety-reports-off-in-d4h",
+               "D4H has Health and Safety turned off for your team. Turn it on in D4H."
+             )
+
+      refute has_element?(lv, "#side-nav-safety-reports")
+
+      assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/safety-reports") end
+
+      assert_error_sent 404, fn ->
+        get(conn, ~p"/teams/#{team}/safety-reports/#{safety_report.id}")
+      end
     end
   end
 

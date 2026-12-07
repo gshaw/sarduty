@@ -27,7 +27,7 @@ their own. They were under `/me` until 2026-10-28, gone with no redirects.
 - **The expiry fills in** from D4H's `expiresMonthsDefault` for the qualification, or
   else the length of the member's last award of it, until the member types their own.
 - **One file drop** (`<.file_drop>`, every upload's): drop the file, paste it, or select
-  the button. `accept="image/*,application/pdf"`, with no `capture` attribute: that
+  Add certificate. `accept="image/*,application/pdf"`, with no `capture` attribute: that
   forces the camera and blocks PDFs. Phones offer the camera themselves.
 - **Waiting, Accepted, Declined.** A waiting certificate sits at the top of the member's
   Qualifications table, with a Waiting tag, and they change or delete it until its award
@@ -35,7 +35,7 @@ their own. They were under `/me` until 2026-10-28, gone with no redirects.
 
 ## The file
 
-[Service.CertificateFile](../lib/service/certificate_file.ex) decides the type from the
+[Service.MemberFile](../lib/service/member_file.ex) decides the type from the
 file's first bytes, never its name. A PDF is kept as it came. A photo is turned the way
 the camera held it, shrunk to 2000 px, and saved as a JPEG without its metadata (GPS,
 camera). HEIC goes the same way when the bundled libvips reads it, and is refused

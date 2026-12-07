@@ -49,13 +49,14 @@ is left out, and so is its divider.
 
 | Section | Links                                                    | Who         |
 | ------- | -------------------------------------------------------- | ----------- |
-| 1       | Dashboard, Whiteboard, Photos                            | everyone    |
+| 1       | Dashboard, Whiteboard                                    | everyone    |
 | 2       | Activities, Take attendance                              | everyone    |
 | 2       | Templates                                                | team admins |
 | 3       | Members, Milestones                                      | everyone    |
 | 3       | Groups, Qualifications, Endorsements, Tax credit letters | team admins |
 | 4       | Equipment                                                | team admins |
 | 4       | Chores                                                   | everyone    |
+| 4       | Safety reports                                           | team admins |
 | 5       | Reports                                                  | team admins |
 | 6       | Team settings                                            | team admins |
 | 7       | Your membership                                          | members     |
@@ -63,21 +64,17 @@ is left out, and so is its divider.
 
 - A team admin who is a member sees all seven. A SAR Duty site admin who opened a team
   from Adminland and is not a member there sees 1 to 6, then Get help. A member sees
-  Dashboard, Whiteboard, and Photos, Activities and Take attendance, Members and
-  Milestones, Chores, and Your membership and Get help, each in its own section (#440,
-  #645).
+  Dashboard and Whiteboard, Activities and Take attendance, Members and Milestones,
+  Chores, and Your membership and Get help, each in its own section (#440, #645).
 - Get help (#780) is in the side navigation, not the team picker: on two teams, a row
   in the picker couldn't say which team it asks. Its link carries the page it was
   opened on, `?from=`, for its email.
 - **Whiteboard follows Dashboard** while the team has D4H's whiteboard on (#515). The
   Dashboard shows a line or 2 of its notes; the page has them all, and team admins post
   from it.
-- **Photos ends the first section** while the team has Photos on (#1028), after
-  Whiteboard, or after Dashboard on a team with no Whiteboard. One link for everyone
-  (#1029): team admins see the team's photos, and a member their own. It never moves
-  when the page grows: activity photos join the same link ([photos.md](photos.md)), and
-  it then opens on Best of the year, for everyone (#1033). An accepted photo's page,
-  `/photos/:id`, sits under it.
+- **Photos have no link** (#1028). A member's photo is on their ID card tab and on Your
+  membership, and an activity's on its Overview ([photos.md](photos.md)): a feature
+  that lives on a record's page adds no page of its own.
 - **Take attendance is always there**, after Activities, for members and team admins
   (#475). Not only while an activity is on: links that come and go with the clock make
   the menu harder to learn. It opens `/teams/:subdomain/take-attendance` in the app
@@ -96,7 +93,8 @@ is left out, and so is its divider.
   one topic each (2026-10-27, #514): General, Admins, Notifications (who gets the
   team's emails, and the team contacts, #847), and Features; Members (the Retiring
   group and the attendance check); Tax credit letters (address and signer) and Hours
-  tags; Places and Chore categories; then Agents (#761).
+  tags; Places, Chore categories, and Safety reports (who answers each report field,
+  #841); then Agents (#761).
   Features comes before the tabs it decides on (2026-10-28). General is the team's
   overview, like a record page (#1076): its names, address, place, and organization,
   with its records and Actions beside them. Change team, Change logo (#1075), and
@@ -106,17 +104,23 @@ is left out, and so is its divider.
   and SAR Duty's admins. General held the letters and the attendance check until then, one long form
   with four topics.
 - **Features is where a team turns things on** (2026-10-28): member logins, with chores
-  and certificates under them, photos, travel, and the whiteboard, one switch each that
-  saves when flipped. ID cards show as on or off; SAR Duty turns them on when a team asks. Every
+  and certificates under them, activity photos, member photos, safety reports, travel,
+  and the whiteboard,
+  one switch each that saves when flipped. ID cards show as on or off; SAR Duty turns
+  them on when a team asks. Every
   member gets a card sits under ID cards, a team admin's switch (#893). Agents
   isn't offered: it shows only once a SAR Duty admin turns it on. A feature's own
-  settings are a tab that shows only while it is on: Chore categories, Agents. A new feature a
+  settings are a tab that shows only while it is on: Chore categories, Safety reports,
+  Agents. A new feature a
   team can go without gets a switch here, off on a new team.
 - **Tax credit letters sits with the people pages**, after Endorsements (2026-10-22): a
   letter is about members, and a section of one link made the menu look like a table.
 - **Chores shares Equipment's section** for team admins (2026-10-22): most chores are
   equipment upkeep, and a section of one link looked lost. Members get it in a section of
   its own (#645). Chores shows only with member logins and chores on (#463).
+- **Safety reports follow Chores** in Equipment's section (#841), or follow Equipment on
+  a team without chores, while the team has them on and D4H answers for them. Members
+  get it too, after Chores in their own section, to write and see their own (#1152).
 - **Milestones sits right after Members** (2026-10-23): every current member's
   milestones. It's about members themselves, as Members is; Groups, Qualifications, and
   Endorsements set up what members hold. Members open both (#440).

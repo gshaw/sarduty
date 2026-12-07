@@ -61,8 +61,8 @@ team only those fields (`ApplyEdit.d4h_takes?/1`). A D4H team's form has no Team
 box or Mark as retired: D4H sets access and leaving in its web app, and Retiring is its
 own steps ([Retiring](#retiring)). Adding a member is a Records team's only
 ([records.md](records.md#editing-records)). The photo is its own page, Change photo
-([below](#changing-a-members-photo)); with Photos on, Add a photo sets one too
-([photos.md](photos.md)).
+([below](#changing-a-members-photo)); with Member photos on, a member adds their own
+too ([photos.md](photos.md)).
 
 - **Role** is D4H's free-text `position`, so teams drift: South Fraser had 45 roles
   across 93 members. Role is the combobox with `free_text`: it lists the team's roles,
@@ -74,14 +74,14 @@ own steps ([Retiring](#retiring)). Adding a member is a Records team's only
 ## Changing a member's photo
 
 A team admin sets or removes a member's photo on every team, from **Change photo** in
-the member's Actions (`/members/:id/photo`, #1028), the page Photos uses
+the member's Actions (`/members/:id/photo`, #1028), the page Member photos uses
 ([photos.md](photos.md#the-pages)): a box to drop a photo in, the guide to a good ID
 photo, then the photo to place in the oval, with Zoom and Rotate. Beside it, the photo
 on the ID card now, **Download original photo**, and Remove photo; with a photo in, the
 square as the card will show it, Save photo, and Cancel. A member with no photo has no
 photo on the card now and no Remove photo. The page asks the team's records as it
 opens ([CheckMemberPhoto](../lib/app/operation/check_member_photo.ex)), since the nightly
-check runs only on teams with ID cards or Photos on. Saving or removing goes back to
+check runs only on teams with ID cards or Member photos on. Saving or removing goes back to
 the member's page with the toast; a refusal stays on the page.
 
 - **What goes.** The square placed, as
@@ -495,12 +495,7 @@ hidden data makes people suspicious).
   link; then Actions, with Open in D4H last. The main column has the tags, the map, the
   description, then tabs: Members (`/activities/:id`), Equipment (`/equipment`, with Add
   equipment at `/equipment/add`), Fields (`/fields`) when it has a custom field to show
-  (#705), History for team admins (`/history`), and Photos (`/photos`) on an exercise or
-  an event, while the team has activity photos (#1032,
-  [photos.md](photos.md#activity-photos)): members see the accepted photos and their own
-  waiting ones, and add theirs when they attended. Overview shows the photos a team admin
-  featured beside the map (#1033), and each accepted photo has a page members open and
-  star ([photos.md](photos.md#the-teams-photos)). Take
+  (#705), and History for team admins (`/history`). Take
   attendance is under the title for team admins, and for members from 2 hours before the
   start until 2 hours after the end; a member's Yet to arrive there shows names only.
   Team admins also get the History tab, which can hold contact details and addresses,

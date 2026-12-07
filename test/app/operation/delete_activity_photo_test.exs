@@ -4,21 +4,19 @@ defmodule App.Operation.DeleteActivityPhotoTest do
   import App.AccountsFixtures
   import App.DataFixtures
 
-  alias App.Model.ActivityPhotoStar
   alias App.Operation.DeleteActivityPhoto
-  alias App.Operation.StarActivityPhoto
 
-  # A team admin deletes one activity photo (#1033): the row, its stars, and its three
-  # files, for good, and only through its own team.
+  # One activity photo deleted (#1032): the row and its three files, for good, and only
+  # through its own team. A team admin deletes any, and whoever added one their own.
+  @team_admin %{team_admin?: true}
+
   setup do
-    team = team_fixture(%{photos_enabled: true})
+    team = team_fixture(%{activity_photos_enabled: true})
     activity = activity_fixture(team)
-    photo = activity_photo_fixture(activity, %{status: :accepted})
-    %{team: team, activity: activity, photo: photo}
+    adder = member_fixture(team)
+    photo = activity_photo_fixture(activity, %{status: :accepted, member_id: adder.id})
+    %{team: team, activity: activity, adder: adder, photo: photo}
   end
-
-  defp stars(photo),
-    do: ActivityPhotoStar |> where(activity_photo_id: ^photo.id) |> Repo.aggregate(:count)
 
   defp files_gone?(photo),
     do: photo |> activity_photo_files() |> Enum.all?(&(&1 == {:error, :not_found}))
@@ -26,46 +24,69 @@ defmodule App.Operation.DeleteActivityPhotoTest do
   defp files_kept?(photo),
     do: photo |> activity_photo_files() |> Enum.all?(&match?({:ok, _bytes}, &1))
 
-  test "the row, its stars, and its files go, and another photo keeps its own", ctx do
+  defp member(member), do: %{team_admin?: false, member: member, user: user_fixture()}
+
+  test "the row and its files go, and another photo keeps its own", ctx do
     other = activity_photo_fixture(ctx.activity, %{status: :accepted})
-    user = user_fixture()
 
-    for photo <- [ctx.photo, other],
-        person <- [user, user_fixture()],
-        do: {:ok, true} = StarActivityPhoto.call(photo, person)
-
-    assert DeleteActivityPhoto.call(ctx.team, ctx.photo) == :ok
+    assert DeleteActivityPhoto.call(ctx.team, ctx.photo, @team_admin) == :ok
 
     assert Repo.reload(ctx.photo) == nil
-    assert stars(ctx.photo) == 0
     assert files_gone?(ctx.photo)
 
     assert Repo.reload(other)
-    assert stars(other) == 2
     assert files_kept?(other)
   end
 
   test "a waiting photo goes the same way", ctx do
     waiting = activity_photo_fixture(ctx.activity)
 
-    assert DeleteActivityPhoto.call(ctx.team, waiting) == :ok
+    assert DeleteActivityPhoto.call(ctx.team, waiting, @team_admin) == :ok
     assert Repo.reload(waiting) == nil
     assert files_gone?(waiting)
   end
 
-  test "another team's photo is never touched", ctx do
-    other_team = team_fixture(%{photos_enabled: true})
-    {:ok, true} = StarActivityPhoto.call(ctx.photo, user_fixture())
+  test "whoever added a photo deletes their own, waiting or accepted", ctx do
+    waiting = activity_photo_fixture(ctx.activity, %{member_id: ctx.adder.id})
 
-    assert DeleteActivityPhoto.call(other_team, ctx.photo) == :ok
+    for photo <- [waiting, ctx.photo] do
+      assert DeleteActivityPhoto.may?(photo, member(ctx.adder))
+      assert DeleteActivityPhoto.call(ctx.team, photo, member(ctx.adder)) == :ok
+      assert Repo.reload(photo) == nil
+      assert files_gone?(photo)
+    end
+  end
+
+  test "another member deletes nobody's photo", ctx do
+    other = member(member_fixture(ctx.team))
+
+    refute DeleteActivityPhoto.may?(ctx.photo, other)
+    assert DeleteActivityPhoto.call(ctx.team, ctx.photo, other) == {:error, :not_yours}
 
     assert Repo.reload(ctx.photo)
-    assert stars(ctx.photo) == 1
+    assert files_kept?(ctx.photo)
+  end
+
+  test "a team admin with no member row deletes the photo their login added", ctx do
+    user = user_fixture()
+    photo = activity_photo_fixture(ctx.activity, %{added_by_user_id: user.id})
+    who = %{team_admin?: false, member: nil, user: user}
+
+    assert DeleteActivityPhoto.may?(photo, who)
+    refute DeleteActivityPhoto.may?(photo, %{who | user: user_fixture()})
+  end
+
+  test "another team's photo is never touched", ctx do
+    other_team = team_fixture(%{activity_photos_enabled: true})
+
+    assert DeleteActivityPhoto.call(other_team, ctx.photo, @team_admin) == :ok
+
+    assert Repo.reload(ctx.photo)
     assert files_kept?(ctx.photo)
   end
 
   test "one that is gone already is done", ctx do
-    assert DeleteActivityPhoto.call(ctx.team, ctx.photo) == :ok
-    assert DeleteActivityPhoto.call(ctx.team, ctx.photo) == :ok
+    assert DeleteActivityPhoto.call(ctx.team, ctx.photo, @team_admin) == :ok
+    assert DeleteActivityPhoto.call(ctx.team, ctx.photo, @team_admin) == :ok
   end
 end

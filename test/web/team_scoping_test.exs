@@ -58,6 +58,11 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/chores/:id",
     "/teams/:subdomain/chores/:id/edit",
     "/teams/:subdomain/whiteboard/:id/edit",
+    # Safety reports (#841): this team has them on, so the 404 is the scoping's.
+    "/teams/:subdomain/safety-reports/:id",
+    "/teams/:subdomain/safety-reports/:id/edit",
+    "/teams/:subdomain/safety-reports/:id/documents/:document_id",
+    "/teams/:subdomain/safety-reports/:id/files/:file_id",
     # Places change here only on a SAR Duty Records team, which this team isn't.
     # Web.Settings.PlaceLiveTest covers another Records team's place.
     "/teams/:subdomain/settings/places/:id",
@@ -66,22 +71,9 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/certificates/:id/file",
     # A member's own certificate. Web.CertificateFormLiveTest covers another member's.
     "/teams/:subdomain/certificates/:id/edit",
-    # A photo a member added (#1029): this team has Photos on, so these find the record
-    # through it.
-    "/teams/:subdomain/photos/members/:id",
-    "/teams/:subdomain/photos/members/:id/file",
-    # An activity's photos (#1032), on another team's exercise, which takes photos, and
-    # its accepted photo, which anyone on its own team sees.
-    "/teams/:subdomain/activities/:id/photos",
-    "/teams/:subdomain/activities/:id/photos/new",
-    "/teams/:subdomain/activities/:id/photos/ask",
-    "/teams/:subdomain/photos/:id/file",
-    # That accepted photo's page (#1033), Edit photo (#1032, part 8), and Export for a
-    # post with its JPEG (part 9).
-    "/teams/:subdomain/photos/:id",
-    "/teams/:subdomain/photos/:id/edit",
-    "/teams/:subdomain/photos/:id/export",
-    "/teams/:subdomain/photos/:id/export/file",
+    # A photo a member added that waits (#1029): this team has Member photos on, so it
+    # finds the member through it.
+    "/teams/:subdomain/members/:id/photo/waiting",
     "/teams/:subdomain/endorsements/:id",
     "/teams/:subdomain/members/:id",
     "/teams/:subdomain/members/:id/edit",
@@ -118,6 +110,10 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/me/qualifications/:id/certificate",
     # Add to calendar (#406). Web.ActivityLiveTest covers an incident a member can't see.
     "/teams/:subdomain/activities/:id/calendar",
+    # An activity's photos (#1032): this team has Activity photos on, so the 404 is the
+    # scoping's.
+    "/teams/:subdomain/activities/:id/photos/new",
+    "/teams/:subdomain/activities/:id/photos/:photo_id/file",
     # A team's own report (#768). A built-in one's id is its slug, the same on every team.
     "/teams/:subdomain/reports/:id",
     "/teams/:subdomain/reports/:id/edit",
@@ -139,15 +135,16 @@ defmodule Web.TeamScopingTest do
         certificates_enabled: true,
         forms_enabled: true,
         chores_enabled: true,
-        photos_enabled: true
+        member_photos_enabled: true,
+        activity_photos_enabled: true,
+        safety_reports_enabled: true
       )
       |> Repo.update!()
 
-    other_team = team_fixture(%{photos_enabled: true})
+    other_team = team_fixture()
     member = member_fixture(other_team)
     group = group_fixture(other_team)
     endorsement = endorsement_fixture(other_team)
-    exercise = activity_fixture(other_team)
 
     organization = organization_fixture([other_team])
 
@@ -166,14 +163,14 @@ defmodule Web.TeamScopingTest do
       chore: chore_fixture(member, chore_category_fixture(other_team)),
       endorsement: endorsement,
       whiteboard_note: whiteboard_note_fixture(other_team),
+      safety_report: safety_report_fixture(other_team),
       place: location_bookmark_fixture(other_team),
       letter: tax_credit_letter_fixture(member),
       award: certificate_award_fixture(other_team, member),
       outbox: OutboxMessage.add_text!("+16045551234", "Theirs"),
       certificate: certificate_fixture(member, qualification_fixture(other_team)),
-      photo: member_photo_fixture(member),
-      exercise: exercise,
-      activity_photo: activity_photo_fixture(exercise, %{status: :accepted}),
+      waiting_photo: member_photo_fixture(member),
+      activity_photo: activity_photo_fixture(activity_fixture(other_team), %{status: :accepted}),
       report:
         Repo.insert!(%App.Model.SavedReport{
           team_id: other_team.id,
@@ -394,35 +391,8 @@ defmodule Web.TeamScopingTest do
   defp path_for("/teams/:subdomain/certificates/:id/edit", s, o),
     do: ~p"/teams/#{s}/certificates/#{o.certificate.id}/edit"
 
-  defp path_for("/teams/:subdomain/photos/members/:id", s, o),
-    do: ~p"/teams/#{s}/photos/members/#{o.photo.id}"
-
-  defp path_for("/teams/:subdomain/photos/members/:id/file", s, o),
-    do: ~p"/teams/#{s}/photos/members/#{o.photo.id}/file"
-
-  defp path_for("/teams/:subdomain/activities/:id/photos", s, o),
-    do: ~p"/teams/#{s}/activities/#{o.exercise.id}/photos"
-
-  defp path_for("/teams/:subdomain/activities/:id/photos/new", s, o),
-    do: ~p"/teams/#{s}/activities/#{o.exercise.id}/photos/new"
-
-  defp path_for("/teams/:subdomain/activities/:id/photos/ask", s, o),
-    do: ~p"/teams/#{s}/activities/#{o.exercise.id}/photos/ask"
-
-  defp path_for("/teams/:subdomain/photos/:id/file", s, o),
-    do: ~p"/teams/#{s}/photos/#{o.activity_photo.id}/file"
-
-  defp path_for("/teams/:subdomain/photos/:id", s, o),
-    do: ~p"/teams/#{s}/photos/#{o.activity_photo.id}"
-
-  defp path_for("/teams/:subdomain/photos/:id/edit", s, o),
-    do: ~p"/teams/#{s}/photos/#{o.activity_photo.id}/edit"
-
-  defp path_for("/teams/:subdomain/photos/:id/export", s, o),
-    do: ~p"/teams/#{s}/photos/#{o.activity_photo.id}/export"
-
-  defp path_for("/teams/:subdomain/photos/:id/export/file", s, o),
-    do: ~p"/teams/#{s}/photos/#{o.activity_photo.id}/export/file"
+  defp path_for("/teams/:subdomain/members/:id/photo/waiting", s, o),
+    do: ~p"/teams/#{s}/members/#{o.member.id}/photo/waiting"
 
   defp path_for("/teams/:subdomain/members/:id", s, o), do: ~p"/teams/#{s}/members/#{o.member.id}"
 
@@ -479,6 +449,14 @@ defmodule Web.TeamScopingTest do
   defp path_for("/teams/:subdomain/activities/:id/calendar", s, o),
     do: ~p"/teams/#{s}/activities/#{o.activity.id}/calendar"
 
+  defp path_for("/teams/:subdomain/activities/:id/photos/new", s, o),
+    do: ~p"/teams/#{s}/activities/#{o.activity_photo.activity_id}/photos/new"
+
+  defp path_for("/teams/:subdomain/activities/:id/photos/:photo_id/file", s, o) do
+    %{id: id, activity_id: activity_id} = o.activity_photo
+    ~p"/teams/#{s}/activities/#{activity_id}/photos/#{id}/file"
+  end
+
   defp path_for("/teams/:subdomain/me/tax-credit-letters/:id/pdf", s, o),
     do: ~p"/teams/#{s}/me/tax-credit-letters/#{o.letter.id}/pdf"
 
@@ -490,6 +468,18 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/whiteboard/:id/edit", s, o),
     do: ~p"/teams/#{s}/whiteboard/#{o.whiteboard_note.id}/edit"
+
+  defp path_for("/teams/:subdomain/safety-reports/:id", s, o),
+    do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}"
+
+  defp path_for("/teams/:subdomain/safety-reports/:id/edit", s, o),
+    do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}/edit"
+
+  defp path_for("/teams/:subdomain/safety-reports/:id/documents/:document_id", s, o),
+    do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}/documents/1"
+
+  defp path_for("/teams/:subdomain/safety-reports/:id/files/:file_id", s, o),
+    do: ~p"/teams/#{s}/safety-reports/#{o.safety_report.id}/files/1"
 
   defp path_for("/teams/:subdomain/outbox/:id/attachments/:attachment_id", s, o),
     do: "/teams/#{s}/outbox/#{o.outbox.id}/attachments/1"

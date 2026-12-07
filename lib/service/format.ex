@@ -3,6 +3,8 @@ defmodule Service.Format do
     Useful functions for formatting data into strings.
   """
 
+  import Service.Convert, only: [local_date: 2]
+
   @doc ~s(A count with its noun: "1 member", "1,204 members". `%d` marks the number.)
   def count(n, one: one, many: many) do
     template = if n == 1, do: one, else: many
@@ -34,6 +36,12 @@ defmodule Service.Format do
   @doc ~s(A date for tables and lists: "Oct 20, 2026". Takes a `Date`, or a time and zone.)
   def date_short(%Date{} = date), do: Calendar.strftime(date, "%b %-d, %Y")
   def date_short(datetime, timezone), do: datetime(datetime, timezone, "%x")
+
+  @doc ~s(A first and last day, as date_short/1: "Dec 1, 2025 to Nov 30, 2026", or "Dec 1, 2025" for one.)
+  def date_span(%Date{} = first, %Date{} = first), do: date_short(first)
+
+  def date_span(%Date{} = first, %Date{} = last),
+    do: "#{date_short(first)} to #{date_short(last)}"
 
   def month_year(datetime, timezone), do: datetime(datetime, timezone, "%b %Y")
 
@@ -163,18 +171,6 @@ defmodule Service.Format do
   defp cents(c),
     do: "$" <> number(div(c, 100)) <> "." <> String.pad_leading("#{rem(c, 100)}", 2, "0")
 
-  @doc ~s(An angle in degrees, to the half degree it is set in: "10°", "2.5°", "−10°", with a true minus.)
-  def degrees(n) when is_number(n) do
-    tenths = round(abs(n) * 10)
-    sign = if tenths > 0 and n < 0, do: "−", else: ""
-    whole = if rem(tenths, 10) == 0, do: number(div(tenths, 10)), else: decimals(tenths / 10, 1)
-    sign <> whole <> "°"
-  end
-
-  @doc ~s(An image's size in pixels, width first: "1080 × 1350".)
-  def image_size({width, height}) when is_integer(width) and is_integer(height),
-    do: "#{width} × #{height}"
-
   @doc ~s(A number to one decimal place, for a column whose header names the unit: "1.5", "2.0".)
   def tenths(n) when is_number(n), do: decimals(n, 1)
 
@@ -284,9 +280,6 @@ defmodule Service.Format do
       true -> "#{months_or_years(datetime, now)} ago"
     end
   end
-
-  defp local_date(datetime, timezone),
-    do: datetime |> DateTime.shift_zone!(timezone) |> DateTime.to_date()
 
   # From 45 days back: "1 month", "18 months", then whole years.
   defp months_or_years(started_at, finished_at) do

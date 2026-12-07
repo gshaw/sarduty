@@ -26,8 +26,7 @@ defmodule App.ViewData.TeamAttentionTest do
         group_change_count: 0,
         chore_count: 0,
         certificate_count: 0,
-        photo_count: 0,
-        activity_photo_count: 0,
+        member_photos: [],
         chores_to_send: 0,
         attendance_to_send: [],
         no_shows: [],
@@ -105,7 +104,9 @@ defmodule App.ViewData.TeamAttentionTest do
           group_change_count: 1,
           chore_count: 1,
           certificate_count: 1,
-          photo_count: 1,
+          member_photos: [%{member_id: 1, member: %{name: "Avery Chen"}}],
+          activity_photos: [%{activity_id: 3, title: "Swiftwater training", count: 2}],
+          safety_report_count: 1,
           chores_to_send: 1,
           attendance_to_send: [%{id: 1, title: "Training"}],
           no_shows: [%{id: 2, title: "Rope", count: 1}],
@@ -128,10 +129,13 @@ defmodule App.ViewData.TeamAttentionTest do
                             retiring_clear untagged two_hours_tags)a)
 
       assert cannot_snooze |> keys() |> Enum.sort() ==
-               Enum.sort(~w(refresh retiring_access group_changes chores certificates photos
-                            chores_to_send attendance_to_send no_shows untagged_last_year
+               Enum.sort(
+                 ~w(refresh retiring_access group_changes chores certificates member_photos
+                            activity_photos safety_reports chores_to_send attendance_to_send
+                            no_shows untagged_last_year
                             two_hours_tags_last_year letters letter_settings
-                            long_abbreviated_name team_contacts)a)
+                            long_abbreviated_name team_contacts)a
+               )
 
       for item <- can_snooze do
         assert TeamAttention.back_sooner(item) =~ ~r/^It comes back sooner if another .+\.$/
@@ -176,38 +180,61 @@ defmodule App.ViewData.TeamAttentionTest do
     assert %{key: :chores, level: :info, title: "3 chores to accept"} = item
   end
 
+  test "waiting safety reports are a warning for a team admin to accept" do
+    assert [item] = items(%{safety_report_count: 2}, @october)
+
+    assert %{key: :safety_reports, level: :warning, title: "2 safety reports to accept"} =
+             item
+  end
+
   test "waiting certificates ask a team admin to accept them" do
     assert [item] = items(%{certificate_count: 1}, @october)
     assert %{key: :certificates, level: :info, title: "1 certificate to accept"} = item
   end
 
   # Photos members added of themselves (#1029). A member's ID card waits on it, so it
-  # leads the warnings, after a refresh that failed.
-  test "photos waiting ask a team admin to check them" do
-    assert [one] = items(%{photo_count: 1}, @october)
-    assert %{key: :photos, level: :warning, title: "1 photo waiting"} = one
-    assert one.detail == "Check it, then accept or decline it."
+  # leads the warnings, after a refresh that failed. One names its member, whose ID card
+  # tab it opens; more open Members at Photo, Waiting.
+  test "member photos waiting ask a team admin to check them" do
+    waiting = fn id, name -> %{member_id: id, member: %{name: name}} end
+
+    assert [one] = items(%{member_photos: [waiting.(7, "Avery Chen")]}, @october)
+    assert %{key: :member_photos, level: :warning, title: "1 member photo waiting"} = one
+    assert one.detail == "Avery Chen. Check it, then accept or decline it."
+    assert one.member_id == 7
     refute TeamAttention.can_snooze?(one)
 
-    assert [many, %{key: :drafts}] = items(%{photo_count: 3, draft_ids: ids(2)}, @october)
-    assert many.title == "3 photos waiting"
+    photos = [waiting.(7, "Avery Chen"), waiting.(8, "Jordan Lee"), waiting.(9, "Sam Roy")]
+    assert [many, %{key: :drafts}] = items(%{member_photos: photos, draft_ids: ids(2)}, @october)
+    assert many.title == "3 member photos waiting"
     assert many.detail == "Check them, then accept or decline them."
+    assert many.member_id == nil
   end
 
-  # An activity's photos wait too (#1032), in the same row: a team admin accepts or
-  # deletes those, so the hint says what the photos waiting take.
-  test "the photos row counts a member's photos and an activity's" do
-    assert [one] = items(%{activity_photo_count: 1}, @october)
-    assert %{key: :photos, level: :warning, title: "1 photo waiting"} = one
-    assert one.detail == "Check it, then accept or delete it."
+  # Photos members added to an activity (#1032): a row for each activity, in the order
+  # given, the longest wait first, after the members' own photos.
+  test "an activity's photos waiting are a row each, which names the activity" do
+    waiting = [
+      %{activity_id: 3, title: "Swiftwater training", count: 3},
+      %{activity_id: 9, title: "Rope rescue practice", count: 1}
+    ]
 
-    assert [many] = items(%{activity_photo_count: 4}, @october)
-    assert many.title == "4 photos waiting"
-    assert many.detail == "Check them, then accept or delete them."
+    member_photo = %{member_id: 7, member: %{name: "Avery Chen"}}
 
-    assert [both] = items(%{photo_count: 1, activity_photo_count: 2}, @october)
-    assert both.title == "3 photos waiting"
-    assert both.detail == "Check them, then accept them or not."
+    assert [%{key: :member_photos}, first, second, %{key: :drafts}] =
+             items(
+               %{activity_photos: waiting, member_photos: [member_photo], draft_ids: ids(2)},
+               @october
+             )
+
+    assert %{key: :activity_photos, level: :warning, activity_id: 3} = first
+    assert first.title == "3 photos waiting on Swiftwater training"
+    assert first.detail == "Check them, then accept or delete them."
+    assert first.action == "Check photos"
+    refute TeamAttention.can_snooze?(first)
+
+    assert %{activity_id: 9, title: "1 photo waiting on Rope rescue practice"} = second
+    assert second.detail == "Check it, then accept or delete it."
   end
 
   test "a chore activity whose send did not go through is a warning" do

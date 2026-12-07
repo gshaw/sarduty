@@ -1,41 +1,43 @@
 defmodule Web.MemberPhotoFormLive do
-  use Web,
-      {:live_view_app_layout,
-       access: :team, view_events: ["validate", "clean-up"], member_events: ["save"]}
+  use Web, :live_view_app_layout
 
   alias App.Model.Member
   alias App.Model.MemberPhoto
+  alias App.Model.MemberPhotoFile
   alias App.Model.PhotoAsk
   alias App.Model.Team
+  alias App.Operation.AcceptMemberPhoto
   alias App.Operation.AddOwnPhoto
   alias App.Operation.CheckMemberPhoto
   alias App.Operation.CleanUpPhoto
   alias App.Operation.SetMemberPhoto
   alias Web.Navigation
   alias Web.PhotoAskLinks
-  alias Web.PhotoCollectionLive
 
   # Change photo (#1028): someone takes or selects a photo, places the face in the oval,
   # and saves it. One page before and after a photo is in: the photo on the left, in the
   # square the box was, with its tools under it, and a panel on the right, as Check a
-  # certificate and Check a photo have. Before, the panel holds the photo on the card
-  # now and the guide; after, the square as the card will show it, and Save photo.
+  # certificate has. Before, the panel holds the photo on the card now and the guide;
+  # after, the square as the card will show it, and Save photo.
   #
-  # A team admin changes any member's, at /teams/:subdomain/members/:id/photo
-  # (Web.MemberPhotoLive), on every team, Photos on or not, and it is the member's photo
-  # at once. Remove photo is theirs
-  # too. Saving or Cancel goes back where they came from: `?from=photos`, `?from=card`
-  # (the ID Card tab), or the member's page. With Photos on, /photos/members/new is Add a
-  # photo with a Member box, for a team admin who starts from Photos. A member adds their
-  # own there (#1029): no Member box, and whatever the URL says the photo is of the
-  # person logged in. Theirs waits for a team admin (AddOwnPhoto), and a decline of their
-  # last one shows above the guide.
+  # Three routes open it, each through a module that says who (Web.RouterTest keys access
+  # on the module), or, for the email's link, this one:
   #
-  # The email that asks a member for a photo (#1030) opens the same page at
-  # /photos/:token, with no login, on the narrow layout: one column, the guide first. The
-  # token names the ask, and so the member. Nothing the session or the form says changes
-  # who. Their photo waits too, and adding it closes the ask, so the link works once. One
-  # too old, or whose ask closed, says so.
+  # - A team admin changes any member's, at /teams/:subdomain/members/:id/photo
+  #   (Web.MemberPhotoLive), on every team, Member photos on or not, and it is the
+  #   member's photo at once. Remove photo is theirs too. Saving or Cancel goes back
+  #   where they came from: `?from=card` (the ID card tab), or the member's page.
+  #   `?waiting=1` opens the photo the member added that waits (#1029), where they placed
+  #   it, so a team admin fixes the framing rather than declining for it. There is
+  #   nothing to pick, and saving accepts it (AcceptMemberPhoto).
+  # - A member changes their own, at /teams/:subdomain/me/photo (Web.MePhotoLive), with
+  #   Member photos on. Theirs waits for a team admin (AddOwnPhoto), and a decline of
+  #   their last one shows above the guide. A team admin's own waits for nobody.
+  # - The email that asks a member for a photo (#1030) opens it at /photos/:token, with
+  #   no login, on the narrow layout: one column, the guide first. The token names the
+  #   ask, and so the member. Nothing the session or the form says changes who. Their
+  #   photo waits too, and adding it closes the ask, so the link works once. One too old,
+  #   or whose ask closed, says so.
   #
   # The photo uploads the moment it is picked, dropped, or pasted, and another replaces
   # it the same way. Service.MemberPhoto reads it, HEIC too, into a JPEG the page shows for
@@ -100,22 +102,29 @@ defmodule Web.MemberPhotoFormLive do
     member = team |> Member.find!(id) |> Map.put(:team, team) |> CheckMemberPhoto.call()
 
     socket
-    |> assign(team: team, token: nil, own?: false, member: member, members: nil, declined: nil)
+    |> assign(team: team, token: nil, own?: false, waits?: false, member: member, declined: nil)
     |> assign(back: back(team, member, params["from"]))
+    |> assign_page()
+    |> assign_waiting(params["waiting"])
+    |> then(&{:ok, &1})
+  end
+
+  # A member's own, through Web.MePhotoLive, whose route is theirs. A team admin who is
+  # also a member checks photos, so their own waits for nobody.
+  def mount(_params, _session, socket) do
+    %{current_team: team, current_member: member, team_admin?: team_admin?} = socket.assigns
+    if !Team.member_photos?(team), do: raise(Web.Status.NotFound)
+
+    socket
+    |> assign(team: team, token: nil, own?: true, waits?: !team_admin?, member: member)
+    |> assign(declined: MemberPhoto.declined_for_member(member), back: ~p"/teams/#{team}/me")
     |> assign_page()
     |> then(&{:ok, &1})
   end
 
-  def mount(_params, _session, socket) do
-    team = socket.assigns.current_team
-    if !Team.photos?(team), do: raise(Web.Status.NotFound)
-
-    {:ok, socket |> assign(team: team, token: nil) |> assign_who() |> assign_page()}
-  end
-
   defp assign_page(socket) do
     socket
-    |> assign(page_title: title(socket.assigns), photo: nil, photo_count: 0)
+    |> assign(page_title: title(socket.assigns), photo: nil, photo_count: 0, waiting: nil)
     |> assign(ended?: false, done?: false)
     |> assign(clean_up_available?: CleanUpPhoto.available?())
     |> assign_no_clean_up()
@@ -133,8 +142,54 @@ defmodule Web.MemberPhotoFormLive do
   defp title(%{own?: true, member: member}),
     do: if(member.has_photo, do: "Change your photo", else: "Add a photo")
 
-  defp title(%{member: %Member{} = member}), do: "Change #{member.name}'s photo"
-  defp title(_assigns), do: "Add a photo"
+  defp title(%{member: member}), do: "Change #{member.name}'s photo"
+
+  # The photo the member added that waits (#1029), in the square where they placed it,
+  # with the cleaned-up one beside it while Clean up is available. Each side of the
+  # switch starts where the member left it, or in the middle. Decided since the tab
+  # showed it, back to the tab.
+  defp assign_waiting(socket, nil), do: socket
+
+  defp assign_waiting(socket, _waiting) do
+    %{member: member, back: back, clean_up_available?: available?} = socket.assigns
+
+    with %MemberPhoto{} = waiting <- MemberPhoto.waiting_for_member(member),
+         taken when is_binary(taken) <- MemberPhotoFile.bytes(waiting, :taken) do
+      cleaned = if available?, do: waiting_side(waiting, :cleaned)
+
+      socket
+      |> assign(page_title: "#{member.name}'s new photo", waiting: waiting, photo_count: 1)
+      |> assign(photo: waiting_side(waiting, :taken, taken), cleaned: cleaned)
+      |> assign(clean_up?: cleaned != nil and waiting.clean_up)
+    else
+      _decided -> socket |> put_flash(:error, no_longer_waiting()) |> push_navigate(to: back)
+    end
+  end
+
+  # The cleaned-up copy, for a photo that has one.
+  defp waiting_side(waiting, :cleaned) do
+    with true <- MemberPhoto.cleaned?(waiting),
+         bytes when is_binary(bytes) <- MemberPhotoFile.bytes(waiting, :cleaned) do
+      waiting_side(waiting, :cleaned, bytes)
+    else
+      _none -> nil
+    end
+  end
+
+  defp waiting_side(waiting, shape, bytes) do
+    {width, height} = MemberPhoto.size(waiting, shape)
+
+    placed =
+      if shape == MemberPhoto.shape(waiting, waiting.clean_up),
+        do: MemberPhoto.placed(waiting),
+        else: Service.MemberPhoto.face_placement({width, height}, nil)
+
+    showable(%{bytes: bytes, width: width, height: height}, placed)
+  end
+
+  defp no_longer_waiting,
+    do:
+      "This photo is no longer waiting. Another team admin decided it, or the member added another."
 
   # Nothing cleaned up: before a photo is picked, with Clean up off, or when it did not
   # answer. `cleaned` is the cleaned-up photo, `clean_up?` the switch, and `warnings`
@@ -153,44 +208,15 @@ defmodule Web.MemberPhotoFormLive do
     assign(socket,
       team: team,
       own?: true,
+      waits?: true,
       member: member,
-      members: nil,
       declined: MemberPhoto.declined_for_member(member),
       back: nil
     )
   end
 
-  # Who the photo is of, on Add a photo. A team admin picks the member in the Member box,
-  # and it goes straight to the member's photo. A member adds their own, which waits.
-  defp assign_who(%{assigns: %{team_admin?: true, current_team: team}} = socket) do
-    assign(socket,
-      own?: false,
-      member: nil,
-      members: members(team),
-      declined: nil,
-      back: PhotoCollectionLive.view_path(team, :members)
-    )
-  end
-
-  defp assign_who(%{assigns: %{current_member: member, current_team: team}} = socket) do
-    assign(socket,
-      own?: true,
-      member: member,
-      members: nil,
-      declined: MemberPhoto.declined_for_member(member),
-      back: PhotoCollectionLive.view_path(team, :yours)
-    )
-  end
-
-  defp back(team, _member, "photos"), do: PhotoCollectionLive.view_path(team, :members)
   defp back(team, member, "card"), do: ~p"/teams/#{team}/members/#{member.id}/card"
   defp back(team, member, _from), do: ~p"/teams/#{team}/members/#{member.id}"
-
-  # The Member box's options.
-  defp members(team) do
-    for member <- Member.get_all_counted(team, DateTime.utc_now()),
-        do: {member.name, to_string(member.id)}
-  end
 
   # The photo has uploaded: read it into the copy the page places. One picked while
   # another is in replaces it, and Clean up starts again.
@@ -256,27 +282,20 @@ defmodule Web.MemberPhotoFormLive do
   # An answer for a photo the person has left.
   def handle_async(:clean_up, _late, socket), do: {:noreply, socket}
 
-  def handle_event("validate", params, socket),
-    do: {:noreply, socket |> pick_member(params) |> refuse_upload()}
+  def handle_event("validate", _params, socket), do: {:noreply, refuse_upload(socket)}
 
   # The Clean up switch: which of the two photos the square shows.
   def handle_event("clean-up", _params, socket),
     do: {:noreply, update(socket, :clean_up?, &(!&1 and socket.assigns.cleaned != nil))}
 
   def handle_event("save", params, socket) do
-    socket = pick_member(socket, params)
     %{member: member, photo: photo} = socket.assigns
 
-    cond do
-      is_nil(member) ->
-        {:noreply, put_flash(socket, :error, "Select a member.")}
-
-      is_nil(photo) ->
-        {:noreply, put_flash(socket, :error, "Take a photo, or select one.")}
-
-      true ->
-        placed = Service.MemberPhoto.placement(params["photo"] || %{})
-        {:noreply, save(socket, member, photo, placed)}
+    if photo do
+      placed = Service.MemberPhoto.placement(params["photo"] || %{})
+      {:noreply, save(socket, member, photo, placed)}
+    else
+      {:noreply, put_flash(socket, :error, "Take a photo, or select one.")}
     end
   end
 
@@ -317,28 +336,40 @@ defmodule Web.MemberPhotoFormLive do
   end
 
   # A member's own photo waits for a team admin.
-  defp save(%{assigns: %{own?: true, team: team}} = socket, member, photo, placed) do
+  defp save(%{assigns: %{waits?: true, back: back}} = socket, member, photo, placed) do
     {:ok, _waiting} = AddOwnPhoto.call(member, photo, placed, kept_clean_up(socket))
+    socket |> put_flash(:info, "Photo added. A team admin checks it.") |> push_navigate(to: back)
+  end
 
-    socket
-    |> put_flash(:info, "Photo added. A team admin checks it.")
-    |> push_navigate(to: PhotoCollectionLive.view_path(team, :yours))
+  # The photo the member added, as the team admin placed it now (#1029): accepted. A
+  # refusal from the team's records leaves it waiting, where it is placed.
+  defp save(%{assigns: %{waiting: %MemberPhoto{} = waiting}} = socket, _member, _photo, placed) do
+    %{team: team, current_user: user, clean_up?: clean_up?, back: back} = socket.assigns
+
+    case AcceptMemberPhoto.call(team, waiting, placed, clean_up?, user, DateTime.utc_now()) do
+      {:ok, _accepted} ->
+        socket |> put_flash(:info, "Photo accepted.") |> push_navigate(to: back)
+
+      {:error, :decided} ->
+        socket |> put_flash(:error, no_longer_waiting()) |> push_navigate(to: back)
+
+      {:error, text} when is_binary(text) ->
+        put_flash(socket, :error, text)
+
+      {:error, _reason} ->
+        put_flash(socket, :error, "SAR Duty cannot read this photo. Decline it instead.")
+    end
   end
 
   # A team admin's goes as the switch shows it: nothing waits, so nothing else is kept.
-  # Back where they came from, or the member's ID Card tab from the Member box.
+  # Back where they came from.
   defp save(socket, member, _photo, {turns, square}) do
-    %{team: team, current_user: user} = socket.assigns
-
-    back =
-      if socket.assigns.members,
-        do: ~p"/teams/#{team}/members/#{member.id}/card",
-        else: socket.assigns.back
+    %{team: team, current_user: user, own?: own?, back: back} = socket.assigns
 
     with {:ok, jpeg} <- Service.MemberPhoto.place(shown(socket.assigns).bytes, turns, square),
          :ok <- SetMemberPhoto.call(team, member, jpeg, user, DateTime.utc_now()) do
       socket
-      |> put_flash(:info, "#{member.name}: Photo saved.")
+      |> put_flash(:info, if(own?, do: "Photo saved.", else: "#{member.name}: Photo saved."))
       |> push_navigate(to: back)
     else
       {:error, text} when is_binary(text) ->
@@ -358,17 +389,6 @@ defmodule Web.MemberPhotoFormLive do
   # photo and where the switch is. Nil with Clean up off, or when it did not answer.
   defp kept_clean_up(%{assigns: %{cleaned: nil}}), do: nil
   defp kept_clean_up(%{assigns: %{cleaned: cleaned, clean_up?: on?}}), do: {cleaned, on?}
-
-  # The Member box picks who the photo is of. With a member in the URL, or a member
-  # adding their own, there is no box, and nothing the form sends changes who.
-  defp pick_member(%{assigns: %{members: nil}} = socket, _params), do: socket
-
-  defp pick_member(socket, %{"member_id" => id}) do
-    known? = Enum.any?(socket.assigns.members, fn {_name, value} -> value == id end)
-    assign(socket, member: if(known?, do: Member.find!(socket.assigns.team, id)))
-  end
-
-  defp pick_member(socket, _params), do: socket
 
   # A file the upload will not take, such as one over 10 MB: say so and drop it, so the
   # buttons are ready for another.
@@ -409,7 +429,7 @@ defmodule Web.MemberPhotoFormLive do
     ~H"""
     <p id="photo-team" class="hint mb-1">{@team.name}</p>
     <h1 class="title">{@page_title}</h1>
-    <p id="photo-lead" class="lead">{lead(@own?, @member, @team)}</p>
+    <p id="photo-lead" class="lead">{lead(@waits?, @team)}</p>
 
     <form id="photo-form" phx-change="validate" phx-submit="save">
       <.guide
@@ -437,37 +457,25 @@ defmodule Web.MemberPhotoFormLive do
     assigns = assign_shown(assigns)
 
     ~H"""
-    <.breadcrumbs :if={@own? or @members}>
-      <:item label="Photos" path={PhotoCollectionLive.path(@team)} />
+    <.breadcrumbs :if={@own?}>
+      <:item label="Your membership" path={~p"/teams/#{@team}/me"} />
       <:item label={@page_title} />
     </.breadcrumbs>
-    <.breadcrumbs :if={!@own? and !@members}>
+    <.breadcrumbs :if={!@own?}>
       <:item label="Members" path={~p"/teams/#{@team}/members"} />
       <:item label={@member.name} path={~p"/teams/#{@team}/members/#{@member.id}"} />
-      <:item label="Change photo" />
+      <:item label={if @waiting, do: "New photo", else: "Change photo"} />
     </.breadcrumbs>
     <h1 class="title">{@page_title}</h1>
-    <p :if={@own?} id="photo-lead" class="lead">{lead(@own?, @member, @team)}</p>
+    <p :if={@waits?} id="photo-lead" class="lead">{lead(@waits?, @team)}</p>
 
     <form id="photo-form" phx-change="validate" phx-submit="save">
-      <div :if={@members} class="measure">
-        <.input
-          type="combobox"
-          id="photo-member"
-          name="member_id"
-          label="Member"
-          prompt="Select a member"
-          options={@members}
-          value={@member && to_string(@member.id)}
-        />
-      </div>
-
       <div class="cert-layout">
         <div class="cert-layout-file">
           <.photo_column column={@column} upload={@uploads.file} />
         </div>
         <aside :if={!@placed?} class="cert-layout-panel photo-guide-first">
-          <section :if={@member && @member.has_photo} id="photo-now" class="mb-8">
+          <section :if={@member.has_photo} id="photo-now" class="mb-8">
             <h2 class="subheading">
               {if @own?, do: "On your ID card now", else: "On the ID card now"}
             </h2>
@@ -509,15 +517,26 @@ defmodule Web.MemberPhotoFormLive do
             <Web.MemberPhoto.preview id={"#{@place_id}-preview"} src={@shown.src} />
             <p class="hint mt-2">{preview_hint(@own?, @member)}</p>
           </section>
+          <section :if={@waiting && @member.has_photo} id="photo-now" class="mt-8">
+            <h2 class="subheading">On the ID card now</h2>
+            <div class="photo-card">
+              <img
+                id="photo-now-image"
+                src={Web.MemberPhoto.path(@team, @member)}
+                alt={"#{@member.name}'s photo"}
+                data-hide-on-error
+              />
+            </div>
+          </section>
           <section id="photo-save-section" class="mt-8">
-            <p class="hint mb-2">{save_hint(@own?, @member)}</p>
+            <p class="hint mb-2">{save_hint(@waits?, @member)}</p>
             <.form_actions>
               <.button
                 id="photo-save"
                 variant={if @warnings == [], do: :success, else: :default}
-                phx-disable-with={if @own?, do: "Adding…", else: "Saving…"}
+                phx-disable-with={save_wait(@waits?, @waiting)}
               >
-                {if @own?, do: "Add photo", else: "Save photo"}
+                {save_label(@waits?, @waiting)}
               </.button>
               <.button :if={@back} id="photo-cancel" navigate={@back}>Cancel</.button>
             </.form_actions>
@@ -536,7 +555,7 @@ defmodule Web.MemberPhotoFormLive do
         do: assign(assigns, rules: @clean_up_rules, bad: List.delete(@bad, @busy_background)),
         else: assign(assigns, rules: @rules, bad: @bad)
 
-    %{member: member, own?: own?, members: members} = assigns
+    %{member: member, own?: own?} = assigns
     shown = assigns.photo && shown(assigns)
     placed? = assigns.photo != nil and !assigns.cleaning?
 
@@ -551,7 +570,8 @@ defmodule Web.MemberPhotoFormLive do
       :token,
       :clean_up?,
       :cleaned,
-      :clean_up_available?
+      :clean_up_available?,
+      :waiting
     ]
 
     column =
@@ -564,7 +584,7 @@ defmodule Web.MemberPhotoFormLive do
       placed?: placed?,
       place_id: place_id,
       column: column,
-      removable?: !own? and is_nil(members) and match?(%Member{has_photo: true}, member),
+      removable?: !own? and member.has_photo,
       declined_message:
         assigns.declined &&
           Web.MemberPhoto.decline_message(assigns.declined, assigns.team, DateTime.utc_now())
@@ -576,7 +596,8 @@ defmodule Web.MemberPhotoFormLive do
 
   # The photo's column, on both layouts: the box to drop a photo in, or the photo with
   # its tools and the buttons that pick another. A photo dropped or pasted anywhere on it
-  # replaces the one there.
+  # replaces the one there. A photo that waits (#1029) is the member's: nothing picks
+  # another, so the column takes no drop and has no buttons.
   defp photo_column(assigns) do
     assigns = assign(assigns, assigns.column)
 
@@ -584,8 +605,8 @@ defmodule Web.MemberPhotoFormLive do
     <div
       id="photo-pick"
       class="photo-pick photo-edit"
-      phx-hook="PhotoPick"
-      phx-drop-target={@upload.ref}
+      phx-hook={!@waiting && "PhotoPick"}
+      phx-drop-target={!@waiting && @upload.ref}
     >
       <div :if={!@photo}>
         <p id="photo-pick-hint" class="hint mb-2">
@@ -657,7 +678,7 @@ defmodule Web.MemberPhotoFormLive do
         </.switch>
 
         <%!-- SAR Duty warns and never blocks: with a warning, picking another leads. --%>
-        <div id="photo-another" class="mt-6">
+        <div :if={!@waiting} id="photo-another" class="mt-6">
           <div class="flex flex-wrap gap-2">
             <.button
               id="photo-take-another"
@@ -686,7 +707,7 @@ defmodule Web.MemberPhotoFormLive do
       </.spinner>
       <%!-- Every button opens this one input: a Take button with the camera asked for
         (capture="user"), a Select button without. --%>
-      <.live_file_input upload={@upload} class="hidden" />
+      <.live_file_input :if={!@waiting} upload={@upload} class="hidden" />
     </div>
     """
   end
@@ -733,28 +754,30 @@ defmodule Web.MemberPhotoFormLive do
     """
   end
 
-  defp lead(true, _member, team),
-    do: "#{team.name} puts it on your ID card. A team admin checks it first."
-
-  defp lead(false, nil, _team), do: "It becomes the member's photo, and their ID card shows it."
-
-  defp lead(false, member, _team),
-    do: "It becomes #{member.name}'s photo, and their ID card shows it."
+  # A photo that waits, on the email's link and on a member's own page.
+  defp lead(true, team), do: "#{team.name} puts it on your ID card. A team admin checks it first."
+  defp lead(false, _team), do: nil
 
   defp preview_hint(true, _member), do: "As your ID card and Wallet pass will show it."
-  defp preview_hint(false, nil), do: "As the member's ID card and Wallet pass will show it."
 
   defp preview_hint(false, member),
     do: "As #{Member.first_name(member)}'s ID card and Wallet pass will show it."
 
+  # `waits?`: a member's own, which a team admin checks. Otherwise it is the member's
+  # photo at once, a team admin's own included.
   defp save_hint(true, _member), do: "A team admin checks it before your ID card shows it."
-
-  defp save_hint(false, nil),
-    do: "It becomes the member's photo. Phones that hold their ID card get it within a minute."
 
   defp save_hint(false, member),
     do:
       "It becomes #{Member.first_name(member)}'s photo. Phones that hold their ID card get it within a minute."
+
+  defp save_label(true, _waiting), do: "Add photo"
+  defp save_label(false, %MemberPhoto{}), do: "Accept photo"
+  defp save_label(false, nil), do: "Save photo"
+
+  defp save_wait(true, _waiting), do: "Adding…"
+  defp save_wait(false, %MemberPhoto{}), do: "Accepting…"
+  defp save_wait(false, nil), do: "Saving…"
 
   # Clean up's words, for a member adding their own (`own?`) and for a team admin adding
   # a member's.

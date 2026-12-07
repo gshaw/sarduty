@@ -26,8 +26,6 @@ defmodule App.Model.AttendanceScan do
     timestamps(type: :utc_datetime_usec)
   end
 
-  def kinds, do: ["arrived", "left"]
-
   @doc "The time the scan stands for: the time typed in the time box, or when it happened."
   def time(%AttendanceScan{override_at: nil, scanned_at: scanned_at}), do: scanned_at
   def time(%AttendanceScan{override_at: override_at}), do: override_at

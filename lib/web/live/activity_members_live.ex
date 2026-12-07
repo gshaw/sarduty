@@ -68,9 +68,6 @@ defmodule Web.ActivityMembersLive do
   @before_start [Ask, Update, RemoveBeforeStart]
   @from_start [Attended, Absent, Update, Remove]
 
-  @doc "Every change the tab offers, before the start and then from it."
-  def actions, do: Enum.uniq(@before_start ++ @from_start)
-
   def mount(params, session, socket) do
     {:ok, socket} = ActivityLive.mount(params, session, socket)
 

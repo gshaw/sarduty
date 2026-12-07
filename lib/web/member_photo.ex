@@ -5,9 +5,8 @@ defmodule Web.MemberPhoto do
   (#1028), so one just saved shows at once, and a page of 85 members asks the team's
   records once an hour, not on each visit.
 
-  Also what Change photo and the check page share (#1029): where a waiting photo is,
-  `place/1`, the square a photo is placed in, and a decline's message as the member
-  reads it.
+  Also where a waiting photo is (#1029), `place/1`, the square a photo is placed in, and
+  a decline's message as the member reads it.
   """
 
   use Phoenix.Component
@@ -37,12 +36,8 @@ defmodule Web.MemberPhoto do
   def waiting_path(%Team{} = team, %MemberPhoto{} = photo, shape)
       when shape in [:taken, :cleaned, :placed] do
     version = DateTime.to_unix(photo.updated_at, :millisecond)
-    ~p"/teams/#{team}/photos/members/#{photo.id}/file?#{[shape: shape, v: version]}"
+    ~p"/teams/#{team}/members/#{photo.member_id}/photo/waiting?#{[shape: shape, v: version]}"
   end
-
-  @doc "The page where a team admin checks a photo a member added."
-  def check_path(%Team{} = team, %MemberPhoto{id: id}),
-    do: ~p"/teams/#{team}/photos/members/#{id}"
 
   @doc """
   A decline's message as its member reads it, after who wrote it: `Alex Chen: “Try facing

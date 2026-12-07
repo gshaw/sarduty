@@ -14,6 +14,8 @@
 # made-up Task report is on, to try forms and Publish (App.Operation.AddDemoForms).
 # Records keeps WESARA too, with its 27 incident fields, and Coast Range's own fields and
 # values come with the cast (#1003): teams built before that have none, so --reset them.
+# Coast Range also has four safety reports, and WESARA BCSARA's 20 report fields (#841):
+# turn Safety reports on in Features to copy them.
 #
 #   mise exec -- mix run --no-start tools/dev-teams.exs                        # build, once
 #   mise exec -- mix run --no-start tools/dev-teams.exs --reset                # delete them, then build with today's dates

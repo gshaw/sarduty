@@ -16,6 +16,7 @@
 @import "./messages";
 @import "./navigation";
 @import "./photos";
+@import "./activity_photos";
 @import "./rich_text";
 @import "./row_link";
 @import "./scanner";

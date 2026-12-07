@@ -5,6 +5,7 @@ defmodule App.ViewData.ActivityMembers do
   start the statuses are replies; from it, D4H's attendance.
   """
   import Ecto.Query
+  import Service.Convert, only: [local_date: 2]
 
   alias App.Model.Activity
   alias App.Model.Attendance
@@ -84,7 +85,4 @@ defmodule App.ViewData.ActivityMembers do
   def same_day?(row_start, activity_start, timezone) do
     local_date(row_start, timezone) == local_date(activity_start, timezone)
   end
-
-  defp local_date(datetime, timezone),
-    do: datetime |> DateTime.shift_zone!(timezone) |> DateTime.to_date()
 end

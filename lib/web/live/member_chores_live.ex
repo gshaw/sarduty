@@ -58,6 +58,7 @@ defmodule Web.MemberChoresLive do
       fields?={@fields?}
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
+      photo_waiting?={@photo_waiting?}
     >
       <.heading_row>
         <p id="member-chores-summary">{ChoreText.tab_summary(@stats, @today.year, @team_admin?)}</p>

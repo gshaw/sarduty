@@ -14,7 +14,8 @@ defmodule App.Model.ChangeSetRow do
   # A row on an activity the same set creates (#341) has `"created_in_set" => true` in
   # `new_value` and no activity id until the create applies. So does a certificate's
   # row on the award its set makes (#493), with no award id until the award applies, and
-  # a custom field's row in the bundle its set adds (#1056).
+  # a custom field's row in the bundle its set adds (#1056), and a safety report's photo
+  # and approval on the report its set writes (#841).
   schema "change_set_rows" do
     belongs_to :change_set, ChangeSet
     belongs_to :team, Team
@@ -67,7 +68,12 @@ defmodule App.Model.ChangeSetRow do
         :create_custom_field_option,
         :update_custom_field_option,
         :create_resource_bundle,
-        :update_team
+        :update_team,
+        :create_safety_report,
+        :update_safety_report,
+        :attach_safety_report_document,
+        :approve_safety_report,
+        :unapprove_safety_report
       ]
 
     field :d4h_record_id, :integer
@@ -84,18 +90,35 @@ defmodule App.Model.ChangeSetRow do
   end
 
   @doc "Records how the write went: `{:applied, d4h_record_id}`, or `{status, error}`."
-  def record!(%ChangeSetRow{} = row, {:applied, d4h_record_id}, now) do
-    row
-    |> change(status: :applied, d4h_record_id: d4h_record_id, error: nil, applied_at: now)
-    |> Repo.update!()
-  end
+  def record!(%ChangeSetRow{} = row, {:applied, d4h_record_id}, now),
+    do: row |> applied(d4h_record_id, now) |> Repo.update!()
 
-  def record!(%ChangeSetRow{} = row, {:applied, d4h_record_id, answer}, now),
-    do: %{record!(row, {:applied, d4h_record_id}, now) | answer: answer}
+  def record!(%ChangeSetRow{} = row, {:applied, d4h_record_id, answer}, now) do
+    recorded =
+      row
+      |> applied(d4h_record_id, now)
+      |> change(new_value: answered_value(row, answer))
+      |> Repo.update!()
+
+    %{recorded | answer: answer}
+  end
 
   def record!(%ChangeSetRow{} = row, {status, error}, _now) when status in [:failed, :skipped] do
     row |> change(status: status, error: error) |> Repo.update!()
   end
+
+  # Records finds a brand or model ignoring case (#1142), so History shows the names it
+  # kept, "Motorola" for "motorola" typed.
+  defp answered_value(%ChangeSetRow{action: action} = row, %{brand: _, model: _} = answer)
+       when action in [:create_equipment_item, :update_equipment_item] do
+    answered = %{"brand" => answer.brand, "model" => answer.model}
+    Map.merge(row.new_value, Map.take(answered, Map.keys(row.new_value)))
+  end
+
+  defp answered_value(row, _answer), do: row.new_value
+
+  defp applied(row, d4h_record_id, now),
+    do: change(row, status: :applied, d4h_record_id: d4h_record_id, error: nil, applied_at: now)
 
   @doc "Fills in the activity a `created_in_set` row goes on, once the set has created it."
   def fill_activity!(%ChangeSetRow{} = row, d4h_activity_id) do
@@ -115,6 +138,15 @@ defmodule App.Model.ChangeSetRow do
     row |> change(new_value: new_value) |> Repo.update!()
   end
 
+  @doc "Fills in the report a `created_in_set` safety report row goes on (#841)."
+  def fill_safety_report!(%ChangeSetRow{} = row, d4h_safety_report_id) do
+    new_value = Map.put(row.new_value, "d4h_safety_report_id", d4h_safety_report_id)
+
+    row
+    |> change(new_value: new_value, d4h_record_id: d4h_safety_report_id)
+    |> Repo.update!()
+  end
+
   @doc "Fills in the bundle a `created_in_set` field row goes in (#1056)."
   def fill_bundle!(%ChangeSetRow{} = row, d4h_bundle_id) do
     new_value = Map.put(row.new_value, "d4h_bundle_id", d4h_bundle_id)
@@ -124,8 +156,4 @@ defmodule App.Model.ChangeSetRow do
   @doc "Whether the row goes on an activity, an award, or a bundle the same set creates."
   def created_in_set?(%ChangeSetRow{new_value: %{"created_in_set" => true}}), do: true
   def created_in_set?(%ChangeSetRow{}), do: false
-
-  @doc "Puts a row back to proposed."
-  def reset!(%ChangeSetRow{} = row),
-    do: row |> change(status: :proposed, error: nil) |> Repo.update!()
 end

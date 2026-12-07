@@ -21,6 +21,7 @@ defmodule App.ViewData.TeamDashboardViewData do
   alias App.Model.MemberPhoto
   alias App.Model.MemberQualificationAward
   alias App.Model.NoShow
+  alias App.Model.SafetyReport
   alias App.Model.Standing
   alias App.Model.Tag
   alias App.Model.TaxCreditLetter
@@ -124,10 +125,19 @@ defmodule App.ViewData.TeamDashboardViewData do
           do: Certificate.count_to_accept(team, member, now),
           else: 0
         ),
-      photo_count: if(Team.photos?(team), do: MemberPhoto.count_waiting(team, now), else: 0),
+      member_photos:
+        if(Team.member_photos?(team), do: MemberPhoto.get_waiting(team, now), else: []),
       # An activity's photos wait too (#1032), while the team has activity photos.
-      activity_photo_count:
-        if(AddActivityPhotos.available?(team), do: ActivityPhoto.count_waiting(team), else: 0),
+      activity_photos:
+        if(AddActivityPhotos.available?(team),
+          do: ActivityPhoto.waiting_by_activity(team),
+          else: []
+        ),
+      safety_report_count:
+        if(Team.safety_reports?(team),
+          do: SafetyReport.count_to_accept(team, member, now),
+          else: 0
+        ),
       chores_to_send: chores_to_send(team),
       attendance_to_send: attendance_to_send(team, now),
       no_shows: no_shows(team, now),

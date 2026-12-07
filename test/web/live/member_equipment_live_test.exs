@@ -72,6 +72,22 @@ defmodule Web.MemberEquipmentLiveTest do
     refute has_element?(lv, "th", "Where")
   end
 
+  test "the tab shows each item's model after Item (#1142)", ctx do
+    equipment_item_fixture(ctx.team, %{
+      title: "Radio 1",
+      member_id: ctx.member.id,
+      brand: "Motorola",
+      model: "APX 900"
+    })
+
+    {:ok, lv, html} =
+      live(ctx.conn, ~p"/teams/#{ctx.team}/members/#{ctx.member.id}/equipment")
+
+    headers = html |> Floki.parse_document!() |> Floki.find("th") |> Enum.map(&Floki.text/1)
+    assert headers |> Enum.map(&String.trim/1) |> Enum.take(2) == ["Item", "Model"]
+    assert has_element?(lv, "#member-equipment-list td", "Motorola APX 900")
+  end
+
   test "a member who holds nothing gets the empty state", ctx do
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/members/#{ctx.member.id}/equipment")
 

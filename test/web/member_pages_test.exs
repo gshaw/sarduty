@@ -19,7 +19,9 @@ defmodule Web.MemberPagesTest do
       |> Ecto.Changeset.change(
         id_cards_enabled: true,
         certificates_enabled: true,
-        photos_enabled: true
+        member_photos_enabled: true,
+        activity_photos_enabled: true,
+        safety_reports_enabled: true
       )
       |> Repo.update!()
 
@@ -54,11 +56,15 @@ defmodule Web.MemberPagesTest do
     chore = chore_fixture(sam, chore_category_fixture(team))
     tax_credit_letter_fixture(sam)
     certificate = certificate_fixture(sam, qualification_fixture(team))
-    # A photo of their own that waits (#1029), so Photos shows it and the one on the card.
+    # A photo of their own that waits (#1029), so Your membership shows it.
     member_photo_fixture(sam)
-    # The past activity's photos (#1032): one the team sees, and one of their own that waits.
-    accepted = activity_photo_fixture(past, %{member_id: avery.id, status: :accepted})
-    activity_photo_fixture(past, %{member_id: sam.id})
+
+    report =
+      safety_report_fixture(team, %{
+        status: :waiting,
+        d4h_safety_report_id: nil,
+        member_id: sam.id
+      })
 
     # A request to sign that ended (#993), so its page shows without printing.
     form = form_fixture(organization_fixture([team]), %{state: :on})
@@ -89,7 +95,6 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/activities/#{past.id}/members",
       "/teams/#{s}/activities/#{past.id}/equipment",
       "/teams/#{s}/activities/#{past.id}/fields",
-      "/teams/#{s}/activities/#{past.id}/photos",
       "/teams/#{s}/activities/#{past.id}/photos/new",
       "/teams/#{s}/activities/#{past.id}/forms/#{form.id}/sign",
       "/teams/#{s}/activities/#{coming.id}",
@@ -105,12 +110,12 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/chores",
       "/teams/#{s}/chores/new",
       "/teams/#{s}/chores/#{chore.id}/edit",
+      "/teams/#{s}/safety-reports",
+      "/teams/#{s}/safety-reports/new",
+      "/teams/#{s}/safety-reports/#{report.id}",
+      "/teams/#{s}/safety-reports/#{report.id}/edit",
       "/teams/#{s}/whiteboard",
-      "/teams/#{s}/photos",
-      "/teams/#{s}/photos/members/new",
-      # The team's photo, on its page, and Add photos, which asks which activity (#1033).
-      "/teams/#{s}/photos/#{accepted.id}",
-      "/teams/#{s}/photos/new",
+      "/teams/#{s}/me/photo",
       "/teams/#{s}/help",
       "/teams/#{s}/me",
       "/teams/#{s}/me/activities",

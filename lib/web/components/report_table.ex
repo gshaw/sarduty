@@ -207,8 +207,38 @@ defmodule Web.Components.ReportTable do
 
   @doc """
   A value picked when the report runs (App.Report.Value): a menu for a year or a choice,
-  a date box for a date, and a text box for the rest.
+  a date box for a date, and a text box for the rest. A period is a menu, with From and
+  To after it on Pick dates (#1137).
   """
+  def report_value(%{value: %Value{kind: :period}} = assigns) do
+    assigns =
+      assign(assigns,
+        combobox?: period_combobox?(assigns.value.choices),
+        boxes: date_boxes(assigns.name, assigns.id, assigns.value)
+      )
+
+    ~H"""
+    <.input
+      type={if @combobox?, do: "combobox", else: "select"}
+      id={@id}
+      name={@name}
+      value={Value.param(@value)}
+      label={@value.label}
+      options={if @combobox?, do: @value.choices, else: period_lines(@value.choices)}
+    />
+    <.input
+      :for={box <- @boxes}
+      type="date"
+      id={box.id}
+      name={box.name}
+      value={box.value}
+      label={box.label}
+      min={box.min}
+      max={box.max}
+    />
+    """
+  end
+
   def report_value(%{value: %Value{kind: kind}} = assigns) when kind in [:year, :choice] do
     ~H"""
     <.input
@@ -240,6 +270,84 @@ defmodule Web.Components.ReportTable do
     />
     """
   end
+
+  @doc "Whether a period's menu is long enough to type into: over 12 choices (#1137)."
+  def period_combobox?(choices), do: length(choices) > 12
+
+  @doc """
+  A period's choices with a line between Pick dates, the last days and months, and the
+  years, for a select (#1137).
+  """
+  def period_lines(choices) do
+    choices
+    |> Enum.chunk_by(&line_group/1)
+    |> Enum.intersperse([:hr])
+    |> Enum.concat()
+  end
+
+  defp line_group({_label, value}) do
+    case Service.Period.kind(value) do
+      kind when kind in [:days, :months] -> :last
+      kind -> kind
+    end
+  end
+
+  @doc """
+  The From and To boxes for a period on Pick dates (#1137), named
+  `name[_dates][from]` beside the menu's `name`, or none on any other choice.
+  `fold_dates/1` turns them back into the period.
+  """
+  def date_boxes(name, id, %Value{kind: :period, value: value}),
+    do: date_boxes(name, id, Service.Period.parse_dates(value))
+
+  def date_boxes(_name, _id, nil), do: []
+
+  def date_boxes(name, id, {first, last}) do
+    base = boxes_name(name)
+
+    [
+      %{
+        id: "#{id}-from",
+        name: "#{base}[from]",
+        label: "From",
+        value: first,
+        min: nil,
+        max: last
+      },
+      %{id: "#{id}-to", name: "#{base}[to]", label: "To", value: last, min: first, max: nil}
+    ]
+  end
+
+  # "values[when]" boxes as "values[_dates][when]", so a form's values keep one key each.
+  defp boxes_name(name) do
+    case Regex.run(~r/\A(.*)\[([^\[\]]+)\]\z/, name) do
+      [_, prefix, key] -> "#{prefix}[_dates][#{key}]"
+      nil -> "_dates[#{name}]"
+    end
+  end
+
+  @doc """
+  A form's values with From and To folded into their period (#1137): a change to either
+  replaces the picked dates, but one left empty, or From after To, changes nothing. A
+  menu moved off Pick dates keeps its new choice.
+  """
+  def fold_dates(%{"_dates" => boxes} = values) when is_map(boxes) do
+    Enum.reduce(boxes, Map.delete(values, "_dates"), fn {name, box}, acc ->
+      case boxes_dates(acc[name], box) do
+        nil -> acc
+        dates -> Map.put(acc, name, dates)
+      end
+    end)
+  end
+
+  def fold_dates(values), do: values
+
+  defp boxes_dates(picked, %{"from" => from, "to" => to}) do
+    dates = "#{from}..#{to}"
+    if Service.Period.kind(picked) == :dates and Service.Period.kind(dates) == :dates, do: dates
+  end
+
+  defp boxes_dates(_picked, _box), do: nil
 
   @doc "A value as text, as a cell shows it."
   def value_text(nil, _column, _team), do: ""

@@ -16,6 +16,7 @@ defmodule Web.Components.FileDropTest do
       upload={@upload}
       label="Certificate"
       kinds="a photo or a PDF"
+      button="Add certificate"
       errors={@errors}
     >
       Up to 10 MB.
@@ -25,7 +26,7 @@ defmodule Web.Components.FileDropTest do
     |> LazyHTML.from_fragment()
   end
 
-  test "the box takes a drop and a paste for its upload, around the browser's own button" do
+  test "the box takes a drop and a paste for its upload, around its Add button" do
     upload = SampleData.sample_upload(:empty)
     document = render_drop(upload)
 
@@ -35,8 +36,12 @@ defmodule Web.Components.FileDropTest do
     assert LazyHTML.attribute(box, "data-upload") == ["certificate"]
 
     assert document
-           |> LazyHTML.query("#cert-drop input[type=file]#" <> upload.ref)
+           |> LazyHTML.query("#cert-drop input[type=file].sr-only#" <> upload.ref)
            |> Enum.count() == 1
+
+    assert document
+           |> LazyHTML.query("#cert-drop label.btn[for='#{upload.ref}']")
+           |> LazyHTML.text() == "Add certificate"
 
     assert document |> LazyHTML.query("label[for='#{upload.ref}']") |> LazyHTML.text() =~
              "Certificate"

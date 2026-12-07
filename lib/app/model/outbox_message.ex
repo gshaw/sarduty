@@ -76,9 +76,6 @@ defmodule App.Model.OutboxMessage do
     |> Repo.all()
   end
 
-  @doc "How many a team has."
-  def count(%Team{} = team), do: team |> scope() |> Repo.aggregate(:count)
-
   @doc "How many a team has after `since`, every one when nil: what's new since a visit."
   def count_since(%Team{} = team, nil), do: team |> scope() |> Repo.aggregate(:count)
 

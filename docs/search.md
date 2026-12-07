@@ -4,8 +4,8 @@
 
 The search in the top bar (#473) finds a team's members, activities, equipment,
 qualifications, groups, endorsements, templates, and pages by name, D4H number, or
-barcode, chores by what the member wrote, and certificates by their qualification or
-member. [App.ViewData.Search](../lib/app/view_data/search.ex) matches and ranks;
+barcode, chores by what the member wrote, certificates by their qualification or
+member, and safety reports by what the member wrote. [App.ViewData.Search](../lib/app/view_data/search.ex) matches and ranks;
 [Web.Search](../lib/web/search.ex) decides what the person searching may find and where
 each result opens.
 
@@ -39,7 +39,9 @@ Each kind opens one page, listed in `Web.Search.live_views/0`, and that page's `
 decides who finds it, by the same rule as the team pages' hook (`UserAuth.opens?/3`). A
 member who logs in finds activities; a team admin finds every kind. Chores are found only
 on a team with chores on (`Team.chores?/1`), as their pages open only there, and
-certificates only on a team with them on (`Team.certificates?/1`).
+certificates only on a team with them on (`Team.certificates?/1`). Safety reports
+(#841) are found by team admins only, on a team with them on: a member opens only their
+own, and a report holds injuries and illness.
 
 ## Which pages
 

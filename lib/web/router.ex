@@ -55,18 +55,8 @@ defmodule Web.Router do
 
   defp put_noindex_header(conn, _opts), do: put_resp_header(conn, "x-robots-tag", "noindex")
 
-  # Phoenix's secure headers plus the one Content-Security-Policy (Web.CSP), at request
-  # time: the report address names the app's host.
   defp put_secure_browser_headers_and_csp(conn, _opts),
     do: put_secure_browser_headers(conn, Web.CSP.headers())
-
-  # Browsers post what the Content-Security-Policy would block (Web.CSP). No session or
-  # CSRF token, and a content type of their own.
-  scope "/csp-reports", Web do
-    pipe_through :noindex
-
-    post "/", CSPReportController, :create
-  end
 
   scope "/api/v1", Web, host: "verify." do
     pipe_through [:verify_api, :noindex]
@@ -219,10 +209,8 @@ defmodule Web.Router do
       live "/replies/:token", ReplyLinkLive
       live "/reminders/:token", InvitationRemindersLive
       live "/cards/:token", CardLinkLive
-      # An ask for a photo's link (#1030): Add a photo for the member asked.
+      # An ask for a photo's link (#1030): Change photo, for the member asked.
       live "/photos/:token", MemberPhotoFormLive
-      # An ask for an activity's photos' link (#1034): Add photos, as the member asked.
-      live "/photos/activities/:token", ActivityPhotoFormLive
     end
 
     # The card page's badges: each builds its pass on the tap.
@@ -366,11 +354,9 @@ defmodule Web.Router do
       # The task leader signs it there when a team admin asked (#993); members reach it.
       live "/teams/:subdomain/activities/:id/forms/:form_id/sign", SignFormLive
 
-      # An exercise's or an event's photos (#1032), while the team has a file store.
-      live "/teams/:subdomain/activities/:id/photos", ActivityPhotosLive, :photos
+      # Add photos to an exercise or an event (#1032). Its photos are on its Overview,
+      # and one opens over it at `?photo=`.
       live "/teams/:subdomain/activities/:id/photos/new", ActivityPhotoFormLive
-      # A team admin asks everyone who attended for their photos (#1034).
-      live "/teams/:subdomain/activities/:id/photos/ask", ActivityPhotoAskLive
 
       live "/teams/:subdomain/templates", TemplateCollectionLive
       live "/teams/:subdomain/templates/new", TemplateFormLive, :new
@@ -427,21 +413,6 @@ defmodule Web.Router do
       live "/teams/:subdomain/qualifications/:id/edit", TitledRecordFormLive, :edit_qualification
 
       live "/teams/:subdomain/milestones", MilestoneCollectionLive
-      # Photos (#1028). A member's photo is under /photos/members, which leaves
-      # /photos/:id for an activity's. `:id` is a photo a member added, which a team
-      # admin checks (#1029).
-      live "/teams/:subdomain/photos", PhotoCollectionLive
-      live "/teams/:subdomain/photos/members/new", MemberPhotoFormLive
-      live "/teams/:subdomain/photos/members/ask", PhotoAskLive
-      live "/teams/:subdomain/photos/members/:id", MemberPhotoCheckLive
-      # An accepted activity photo's page (#1033), and Add photos from Photos, which asks
-      # which activity.
-      live "/teams/:subdomain/photos/new", PhotoAddLive
-      live "/teams/:subdomain/photos/:id", ActivityPhotoLive
-      # A team admin edits an accepted photo (#1032, part 8).
-      live "/teams/:subdomain/photos/:id/edit", ActivityPhotoEditLive
-      # A team admin exports an accepted photo for a post (#1032, part 9).
-      live "/teams/:subdomain/photos/:id/export", ActivityPhotoExportLive
       live "/teams/:subdomain/certificates", CertificateCollectionLive
       live "/teams/:subdomain/certificates/new", CertificateFormLive, :new
       live "/teams/:subdomain/certificates/:id", CertificateLive
@@ -451,6 +422,10 @@ defmodule Web.Router do
       live "/teams/:subdomain/whiteboard", WhiteboardLive
       live "/teams/:subdomain/whiteboard/new", WhiteboardNoteFormLive, :new
       live "/teams/:subdomain/whiteboard/:id/edit", WhiteboardNoteFormLive, :edit
+      live "/teams/:subdomain/safety-reports", SafetyReportCollectionLive
+      live "/teams/:subdomain/safety-reports/new", SafetyReportFormLive, :new
+      live "/teams/:subdomain/safety-reports/:id", SafetyReportLive
+      live "/teams/:subdomain/safety-reports/:id/edit", SafetyReportFormLive, :edit
       live "/teams/:subdomain/chores/:id", ChoreLive
       live "/teams/:subdomain/chores/:id/edit", ChoreFormLive, :edit
       live "/teams/:subdomain/tax-credit-letters", TaxCreditLetterCollectionLive
@@ -490,6 +465,7 @@ defmodule Web.Router do
            Settings.ChoreCategoryFormLive,
            :edit
 
+      live "/teams/:subdomain/settings/safety-reports", Settings.SafetyReportsLive
       live "/teams/:subdomain/help", HelpLive
       # A Try a demo team's Outbox (#857): the email it kept instead of sending.
       live "/teams/:subdomain/outbox", OutboxLive
@@ -500,6 +476,8 @@ defmodule Web.Router do
       live "/teams/:subdomain/me/address", MeAddressLive
       live "/teams/:subdomain/me/emergency-contacts", MeEmergencyContactsLive
       live "/teams/:subdomain/me/fields", MeFieldsLive
+      # A member's own photo (#1029), which waits for a team admin.
+      live "/teams/:subdomain/me/photo", MePhotoLive
     end
 
     # A member's own downloads (#156). The member is always the person logged in.
@@ -521,9 +499,11 @@ defmodule Web.Router do
       get "/members/:id/image", MemberController, :image
       get "/members/:id/image/original", MemberController, :original_image
       get "/certificates/:id/file", CertificateController, :file
-      get "/photos/members/:id/file", MemberPhotoController, :file
+      get "/members/:id/photo/waiting", MemberPhotoController, :waiting
+      get "/safety-reports/:id/files/:file_id", SafetyReportController, :file
+      get "/safety-reports/:id/documents/:document_id", SafetyReportController, :document
       # An activity photo's file (#1032). A waiting one is its member's and team admins'.
-      get "/photos/:id/file", ActivityPhotoController, :file
+      get "/activities/:id/photos/:photo_id/file", ActivityPhotoController, :file
     end
 
     scope "/teams/:subdomain" do
@@ -531,8 +511,6 @@ defmodule Web.Router do
 
       get "/members/:id/certificates/:award_id", MemberController, :certificate
       get "/settings/logo/original", TeamController, :original_logo
-      # Export for a post's JPEG (#1032, part 9): nothing is saved.
-      get "/photos/:id/export/file", ActivityPhotoController, :export
       get "/tax-credit-letters/:year/members/:id/draft.png", TaxCreditLetterController, :draft
       # An organization's form on an activity (#950): posts its answers, gets the PDF.
       post "/activities/:id/forms/:form_id/pdf", ActivityFormPDFController, :create

@@ -266,6 +266,30 @@ defmodule Web.SearchTest do
     end
   end
 
+  describe "safety reports (#841)" do
+    test "a team admin finds the page and a report by its words; a member, neither report" do
+      team =
+        team_fixture()
+        |> Ecto.Changeset.change(safety_reports_enabled: true)
+        |> Repo.update!()
+
+      report = safety_report_fixture(team, %{description: "Slipped on scree near the saddle."})
+
+      assert page_hit(
+               team,
+               "safety reports",
+               @admin,
+               "/teams/#{team.subdomain}/safety-reports"
+             )
+
+      assert [%{kind: :safety_report, hits: [hit]}] = search(team, "scree", @admin)
+      assert hit.path == "/teams/#{team.subdomain}/safety-reports/#{report.id}"
+
+      team = team |> Ecto.Changeset.change(member_logins: true) |> Repo.update!()
+      assert search(team, "scree", @member) == []
+    end
+  end
+
   describe "recent/3" do
     test "the picks this person can still open, newest first, from untrusted keys" do
       team = team_fixture()

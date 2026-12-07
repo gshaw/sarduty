@@ -26,7 +26,8 @@ defmodule Web.Components.TeamSettingsTabs do
       :signer,
       :hours_tags,
       :places,
-      :chore_categories
+      :chore_categories,
+      :safety_reports
     ]
 
   def team_settings_tabs(assigns) do
@@ -76,11 +77,23 @@ defmodule Web.Components.TeamSettingsTabs do
 
   # The tabs a feature turns on.
   defp optional(team) do
-    if Team.chores?(team),
-      do: [
-        tab(:chore_categories, "Chore categories", ~p"/teams/#{team}/settings/chore-categories")
-      ],
-      else: []
+    chores =
+      if Team.chores?(team),
+        do: [
+          tab(:chore_categories, "Chore categories", ~p"/teams/#{team}/settings/chore-categories")
+        ],
+        else: []
+
+    safety_reports =
+      if Team.safety_reports?(team),
+        do: [
+          tab(:safety_reports, "Safety reports", ~p"/teams/#{team}/settings/safety-reports",
+            words: ~w(fields filled reporter)
+          )
+        ],
+        else: []
+
+    chores ++ safety_reports
   end
 
   defp tab(key, label, path, opts \\ []),

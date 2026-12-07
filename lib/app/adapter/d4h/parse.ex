@@ -18,9 +18,6 @@ defmodule App.Adapter.D4H.Parse do
   def member_id(%{"resourceType" => "Member", "id" => id}), do: id
   def member_id(%{}), do: nil
 
-  def role_id(%{"resourceType" => "Role", "id" => id}), do: id
-  def role_id(%{}), do: nil
-
   def tag_id(%{"resourceType" => "Tag", "id" => id}), do: id
   def tag_id(%{}), do: nil
 

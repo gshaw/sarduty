@@ -7,6 +7,8 @@ defmodule App.ViewModel.MilestoneFilterViewModel do
 
   use App, :view_model
 
+  import Service.Convert, only: [local_date: 2]
+
   @primary_key false
   embedded_schema do
     field :member, :integer
@@ -90,9 +92,6 @@ defmodule App.ViewModel.MilestoneFilterViewModel do
 
     &(Date.compare(&1, first) != :lt and Date.compare(&1, last) != :gt)
   end
-
-  defp local_date(datetime, timezone),
-    do: datetime |> DateTime.shift_zone!(timezone) |> DateTime.to_date()
 
   @doc "One page of 50, as `App.Page`."
   def page(milestones, page_number) do

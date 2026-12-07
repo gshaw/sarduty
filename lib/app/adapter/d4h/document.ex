@@ -11,6 +11,7 @@ defmodule App.Adapter.D4H.Document do
     %__MODULE__{
       d4h_document_id: record["id"],
       d4h_target_id: get_in(record, ["targetResource", "id"]),
+      title: record["title"],
       file_extension: record["fileExt"],
       file_size: record["fileSize"],
       file_type: record["fileType"],

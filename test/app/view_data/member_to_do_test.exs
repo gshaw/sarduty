@@ -70,6 +70,15 @@ defmodule App.ViewData.MemberToDoTest do
              []
   end
 
+  test "declined safety reports are one item until the member deletes them (#841)" do
+    reports = [%{status: :declined, id: 1}, %{status: :waiting, id: 2}]
+
+    assert [%{key: :declined_safety_reports, safety_reports: [%{id: 1}]}] =
+             MemberToDo.items(nil, false, [], safety_reports: reports)
+
+    assert MemberToDo.items(nil, false, [], safety_reports: [%{status: :accepted, id: 3}]) == []
+  end
+
   test "a waiting certificate takes its qualification off; a declined one is an item (#493)" do
     rows = [
       %{status: :expiring, award: %{qualification_id: 7}, days_left: 19},

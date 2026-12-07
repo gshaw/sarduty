@@ -92,6 +92,49 @@ doesn't; it doesn't roll back. `fly checks list` shows the current state. Health
 through the sync's ping every 10 minutes, still alerts when the app or Oban is down
 ([d4h-sync.md](d4h-sync.md#monitoring)).
 
+## Clustering
+
+Two app servers must cluster: `Phoenix.PubSub` broadcasts reach only the server that
+sent them, and `:global.trans` locks only its own server, without one (#1127).
+[rel/env.sh.eex](../rel/env.sh.eex) sets it up before every `bin/sarduty` command, in
+one of three modes:
+
+- **On Fly**, when `FLY_APP_NAME` and `FLY_PRIVATE_IP` are both set: Fly's private IPv6
+  network, the DNS name `sarduty.internal`, and a node name per image. It replaces
+  `DNS_CLUSTER_QUERY`, ignores `NODE_IP`, and uses `RELEASE_COOKIE` when it's set,
+  else the image's own cookie.
+- **One node**, when `DNS_CLUSTER_QUERY` and `NODE_IP` are both unset or empty: the
+  release's own node name and cookie, and no DNS lookups. A single server, or lagoon when
+  Fly is down. `bin/sarduty rpc` still reaches it.
+- **A cluster off Fly**, when both are set. Each server is `sarduty@<NODE_IP>`, so
+  servers running different builds still join.
+
+A cluster off Fly needs three variables on every server:
+
+| Variable            | Value                                                      |
+| ------------------- | ---------------------------------------------------------- |
+| `DNS_CLUSTER_QUERY` | A private DNS name that gives every app server's address.  |
+| `NODE_IP`           | The address that name gives for this server.               |
+| `RELEASE_COOKIE`    | One secret, the same on every server. Without it, no boot. |
+
+One without the other stops the boot, rather than running servers that each hold their
+own locks. Write `NODE_IP` the way Erlang writes the address: IPv6 lowercase and
+compressed, `fd00::5`, never `FD00:0:0:0:0:0:0:5`. An address with a `:` runs
+distribution over IPv6. Every server uses the same IP family.
+
+Servers talk on port 4369, Erlang's port mapper, and the distribution port 9100. Open both only between
+the app servers on the private network, never to the internet: anyone holding the
+cookie and reaching those ports runs code on every server. `RELEASE_COOKIE` is a
+secret.
+
+To check a running cluster, on each server:
+
+```sh
+bin/sarduty rpc 'IO.inspect(Node.list())'
+```
+
+It names every other server. `[]` means this one is alone.
+
 ## Database and backups
 
 - **Litestream** replicates the database continuously to Cloudflare R2

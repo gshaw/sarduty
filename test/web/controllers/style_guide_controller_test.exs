@@ -85,15 +85,14 @@ defmodule Web.StyleGuideControllerTest do
     end
   end
 
-  test "Activity photo tile shows the app's tile: stars, one starred, and one waiting", %{
-    conn: conn
-  } do
-    html = html_response(get(conn, "/styles/activity-photo-tile"), 200)
+  test "Activity photos shows the app's own photos, Waiting, and viewer", %{conn: conn} do
+    html = html_response(get(conn, "/styles/activity-photos"), 200)
 
-    assert html =~ ~s(id="activity-photo-tile-demo-1-tile-stars")
-    assert html =~ ~s(class="activity-photo-stars is-starred")
-    assert html =~ "Waiting"
-    refute html =~ ~s(id="activity-photo-tile-demo-3-tile-stars")
+    assert html =~ ~s(id="activity-photos" class="activity-photos is-3")
+    assert html =~ "All 3 photos"
+    assert html =~ ~s(id="photos-waiting-grid")
+    assert html =~ "Photo 2 of 3"
+    assert html =~ ~s(id="photo-viewer-first")
   end
 
   test "the Icons page lists every icon in assets/icons, and the app uses each one" do

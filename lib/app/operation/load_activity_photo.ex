@@ -2,7 +2,7 @@ defmodule App.Operation.LoadActivityPhoto do
   @moduledoc """
   One of an activity photo's files, from the file store (#1032), for the route that
   serves it. Who may see the photo is decided before this:
-  App.Model.ActivityPhoto.find_visible!/3.
+  App.Model.ActivityPhoto.find_visible!/4.
   """
 
   alias App.Adapter.FileStore

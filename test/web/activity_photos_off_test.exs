@@ -9,11 +9,10 @@ defmodule Web.ActivityPhotosOffTest do
   alias App.Model.Activity
   alias App.Operation.AddActivityPhotos
 
-  # With no file store, a team has no activity photos anywhere (#1032): no tab, no
-  # pages, no file, and no counts.
-  # Member photos (#1028) go on as before.
+  # With no file store, a team has no activity photos anywhere (#1032): none on an
+  # Overview, no Add photos, no file, and no row in Needs attention.
   setup %{conn: conn} do
-    team = member_logins_team_fixture(%{photos_enabled: true})
+    team = member_logins_team_fixture(%{activity_photos_enabled: true})
     admin = user_fixture()
     manager_fixture(team, %{email: admin.email})
     cam = member_fixture(team, %{name: "Cameron Ruiz", d4h_permission: 2})
@@ -46,89 +45,40 @@ defmodule Web.ActivityPhotosOffTest do
     refute AddActivityPhotos.may_add?(team, activity, %{team_admin?: false, member: cam}, now)
   end
 
-  test "an activity has no Photos tab, and its pages are not found", ctx do
+  test "an activity's Overview shows no photos, no link, and no Add photos", ctx do
     %{team: team, activity: activity} = ctx
-    tab = ~p"/teams/#{team}/activities/#{activity.id}/photos"
 
     for conn <- [ctx.admin, ctx.member] do
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities/#{activity.id}")
-      refute has_element?(lv, ~s|nav.tabs a[href="#{tab}"]|)
-      refute has_element?(lv, "nav.tabs a", "Photos")
+      refute has_element?(lv, "#activity-photos")
+      refute has_element?(lv, "#activity-photos-row")
+      refute has_element?(lv, "#photos-waiting")
+      refute has_element?(lv, "#photos-own")
 
-      assert_error_sent 404, fn -> get(conn, tab) end
-      assert_error_sent 404, fn -> get(conn, tab <> "/new") end
-    end
-  end
+      # The viewer's address opens the Overview alone.
+      {:ok, lv, _html} =
+        live(conn, ~p"/teams/#{team}/activities/#{activity.id}?#{[photo: ctx.accepted.id]}")
 
-  test "no photo's file is served, waiting or accepted", ctx do
-    %{team: team} = ctx
+      refute has_element?(lv, "#photo-viewer")
 
-    for conn <- [ctx.admin, ctx.member], photo <- [ctx.waiting, ctx.accepted] do
-      assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/photos/#{photo.id}/file") end
-    end
-  end
-
-  test "nothing counts a waiting photo: not Needs attention, not Photos", ctx do
-    %{team: team, cam: cam} = ctx
-
-    {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{team}")
-    refute has_element?(lv, "#attention-photos")
-
-    {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{team}/photos?view=waiting")
-    assert has_element?(lv, "#photos-view-waiting", "0")
-    assert has_element?(lv, "#no-photos-waiting", "Photos members add of themselves show here")
-    refute has_element?(lv, "#activity-photo-#{ctx.waiting.id}")
-
-    # A member's own photo still waits and still counts.
-    member_photo_fixture(cam)
-    {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{team}")
-    assert has_element?(lv, "#attention-photos", "1 photo waiting")
-    assert has_element?(lv, "#attention-photos", "Check it, then accept or decline it.")
-  end
-
-  # Photos as it was before activity photos (#1033): the members' three views for a team
-  # admin, and a member's own photo alone, with no counts.
-  test "Photos has none of the activity photo views, and opens as before", ctx do
-    %{team: team} = ctx
-
-    {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{team}/photos")
-    assert has_element?(lv, "#photos-view-members[aria-current=page]")
-
-    for view <- ~w(best activities stars yours),
-        do: refute(has_element?(lv, "#photos-view-#{view}"))
-
-    assert has_element?(lv, "#photo-add", "Add a photo")
-    refute has_element?(lv, "#photos-add")
-
-    {:ok, lv, _html} = live(ctx.member, ~p"/teams/#{team}/photos")
-    assert has_element?(lv, "#your-photo h2", "Your photo")
-    refute has_element?(lv, "#photos-switch")
-    refute has_element?(lv, "#photos-added")
-    refute has_element?(lv, "#photos-add")
-
-    for conn <- [ctx.admin, ctx.member], view <- ~w(best activities stars) do
-      assert_raise Web.Status.NotFound, fn ->
-        live(conn, ~p"/teams/#{team}/photos?#{[view: view]}")
+      assert_error_sent 404, fn ->
+        get(conn, ~p"/teams/#{team}/activities/#{activity.id}/photos/new")
       end
     end
   end
 
-  test "a photo's page and Add photos are not found", ctx do
-    %{team: team} = ctx
+  test "no photo's file is served, waiting or accepted", ctx do
+    %{team: team, activity: activity} = ctx
 
-    for conn <- [ctx.admin, ctx.member] do
-      assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/photos/#{ctx.accepted.id}") end
-      assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/photos/new") end
+    for conn <- [ctx.admin, ctx.member], photo <- [ctx.waiting, ctx.accepted] do
+      assert_error_sent 404, fn ->
+        get(conn, ~p"/teams/#{team}/activities/#{activity.id}/photos/#{photo.id}/file")
+      end
     end
   end
 
-  test "an activity's Overview shows no photos, no link, and no Add photos", ctx do
-    ctx.accepted |> Ecto.Changeset.change(featured_at: DateTime.utc_now()) |> App.Repo.update!()
-
-    for conn <- [ctx.admin, ctx.member] do
-      {:ok, lv, _html} = live(conn, ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}")
-      refute has_element?(lv, "#activity-featured")
-      refute has_element?(lv, "#activity-photos-row")
-    end
+  test "Needs attention lists no photos waiting", ctx do
+    {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}")
+    refute has_element?(lv, "#attention-activity_photos-#{ctx.activity.id}")
   end
 end

@@ -7,14 +7,17 @@ defmodule Web.MemberCardLive do
   alias App.Model.Endorsement
   alias App.Model.Member
   alias App.Model.MemberCard
+  alias App.Model.MemberPhoto
   alias App.Model.PassRegistration
   alias App.Model.Team
+  alias App.Operation.AcceptMemberPhoto
   alias App.Operation.AskForPhoto
   alias App.Operation.BuildApplePass
   alias App.Operation.BuildCardQualifications
   alias App.Operation.BuildGooglePass
   alias App.Operation.CancelMemberCard
   alias App.Operation.CheckMemberPhoto
+  alias App.Operation.DeclineMemberPhoto
   alias App.Operation.IssueMemberCard
   alias App.Operation.RefreshMemberCard
   alias App.Operation.SendMemberCard
@@ -43,10 +46,30 @@ defmodule Web.MemberCardLive do
       |> assign_card(MemberCard.find_current(team, member))
       |> assign(:qualifications, BuildCardQualifications.call(team, member, now))
       |> assign(:endorsements_on_card?, Endorsement.any_on_card?(team.id))
-      # The member's open ask for a photo (#1030), so two team admins do not both ask.
-      |> assign(:ask, AskForPhoto.open_for(team, member, now))
+      |> assign(:now, now)
+      |> assign(:declining?, false)
+      |> assign_photo()
 
     {:noreply, socket}
+  end
+
+  # With Member photos on (#1028), the tab is the home of the member's photo: the one
+  # they added that waits for a check (#1029), their open ask (#1030), so two team admins
+  # do not both ask, and whether they can be asked.
+  defp assign_photo(socket) do
+    %{current_team: team, member: member, now: now} = socket.assigns
+
+    if Team.member_photos?(team) do
+      [ask_row] = AskForPhoto.load_plan(team, [member], now)
+
+      assign(socket,
+        waiting: MemberPhoto.waiting_for_member(member),
+        ask: AskForPhoto.open_for(team, member, now),
+        ask_row: ask_row
+      )
+    else
+      assign(socket, waiting: nil, ask: nil, ask_row: nil)
+    end
   end
 
   # Issue ID card, for a member with no card: a new code, and its email queued. The page
@@ -113,6 +136,74 @@ defmodule Web.MemberCardLive do
     {:noreply, reload_card(socket)}
   end
 
+  # Accept photo (#1029), where the member placed it. Fix the framing opens Change photo
+  # to move it first.
+  def handle_event("accept-photo", _params, %{assigns: %{waiting: %MemberPhoto{}}} = socket) do
+    %{current_team: team, current_user: user, waiting: photo} = socket.assigns
+    placed = MemberPhoto.placed(photo)
+
+    socket =
+      case AcceptMemberPhoto.call(team, photo, placed, photo.clean_up, user, DateTime.utc_now()) do
+        {:ok, _accepted} ->
+          put_flash(socket, :info, "Photo accepted.")
+
+        {:error, :decided} ->
+          put_flash(socket, :error, no_longer_waiting())
+
+        # The team's records refused it: the photo stays waiting.
+        {:error, text} when is_binary(text) ->
+          put_flash(socket, :error, text)
+
+        {:error, _reason} ->
+          put_flash(socket, :error, "SAR Duty cannot read this photo. Decline it instead.")
+      end
+
+    {:noreply, reload_photo(socket)}
+  end
+
+  # Decline photo asks first, in a dialog that takes a message for the member.
+  def handle_event("decline-photo", _params, socket),
+    do: {:noreply, assign(socket, :declining?, true)}
+
+  def handle_event("close-decline", _params, socket),
+    do: {:noreply, assign(socket, :declining?, false)}
+
+  def handle_event("decline", params, %{assigns: %{waiting: %MemberPhoto{}}} = socket) do
+    %{current_team: team, current_user: user, waiting: photo} = socket.assigns
+
+    socket =
+      case DeclineMemberPhoto.call(team, photo, params["message"], user, DateTime.utc_now()) do
+        {:ok, _declined} ->
+          put_flash(socket, :info, "Photo declined.")
+
+        {:error, :decided} ->
+          put_flash(socket, :error, no_longer_waiting())
+
+        {:error, _changeset} ->
+          put_flash(socket, :error, "Keep the message under 300 characters.")
+      end
+
+    {:noreply, socket |> assign(:declining?, false) |> reload_photo()}
+  end
+
+  # Ask for a photo (#1030). Who can be asked is worked out again, never taken from the
+  # page.
+  def handle_event("ask-photo", _params, socket) do
+    %{current_team: team, current_user: user, member: member} = socket.assigns
+
+    socket =
+      case AskForPhoto.call(team, user, [member.id], DateTime.utc_now()) do
+        {:ok, [_ask]} -> put_flash(socket, :info, "Asked #{member.name} for a photo.")
+        {:ok, []} -> put_flash(socket, :error, "#{member.name} cannot be asked.")
+      end
+
+    {:noreply, reload_photo(socket)}
+  end
+
+  # A photo event with nothing waiting: decided in another tab since this one rendered.
+  def handle_event(event, _params, socket) when event in ["accept-photo", "decline"],
+    do: {:noreply, socket |> put_flash(:error, no_longer_waiting()) |> reload_photo()}
+
   def handle_info(message, socket)
       when message in [:pass_fetched, :wallet_changed, :card_changed],
       do: {:noreply, reload_card(socket)}
@@ -128,6 +219,24 @@ defmodule Web.MemberCardLive do
 
   # No words name D4H or Records, so one sentence fits both kinds of team.
   defp no_photo(member), do: "#{member.name} has no photo. Add one, then try again."
+
+  defp no_longer_waiting,
+    do:
+      "This photo is no longer waiting. Another team admin decided it, or the member added another."
+
+  # After a photo is decided or asked for: the member, whose photo may be new, the tab's
+  # count, the card, and what waits now.
+  defp reload_photo(socket) do
+    %{current_team: team, member: member} = socket.assigns
+    member = team |> Member.find!(member.id) |> Repo.preload([:team])
+
+    socket
+    |> assign_member(member)
+    |> load_sidebar()
+    |> assign(:now, DateTime.utc_now())
+    |> assign_photo()
+    |> reload_card()
+  end
 
   # The member, and whether they are in good standing.
   defp assign_member(socket, member),
@@ -166,7 +275,15 @@ defmodule Web.MemberCardLive do
       fields?={@fields?}
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
+      photo_waiting?={@photo_waiting?}
     >
+      <.waiting_photo
+        :if={@waiting}
+        photo={@waiting}
+        member={@member}
+        service={@service}
+        timezone={@current_team.timezone}
+      />
       <.banner
         :if={!@current_team.id_cards_enabled}
         id="id-cards-off"
@@ -188,28 +305,147 @@ defmodule Web.MemberCardLive do
         revoked_at={@revoked_at}
         every_member_card?={@current_team.every_member_card}
         member_logins?={@current_team.member_logins}
-        photos?={Team.photos?(@current_team)}
+        photos?={Team.member_photos?(@current_team)}
+        ask={ask_attrs(assigns)}
         service={@service}
       />
-      <.add_photo
-        :if={!@current_team.id_cards_enabled and Team.photos?(@current_team) and !@member.has_photo}
-        member={@member}
-      />
+      <div :if={!@current_team.id_cards_enabled and Team.member_photos?(@current_team)}>
+        <.add_photo :if={!@member.has_photo} member={@member} ask={ask_attrs(assigns)} />
+        <.ask_button :if={@member.has_photo} ask={ask_attrs(assigns)} />
+      </div>
       <p :if={@ask} id="photo-asked" class="hint mt-4">
-        {@ask.asked_by} asked on {Service.Format.date_short(
-          @ask.ask.asked_at,
-          @current_team.timezone
-        )}. No photo yet.
+        {asked_text(@ask, @current_team.timezone)}
         <span :if={@ask.ask.email_status == :failed} id="photo-ask-failed">
           The email did not send. Ask again.
         </span>
       </p>
+      <p :if={@ask_row && @ask_row.reason == :no_email} id="ask-photo-why" class="hint mt-4">
+        {@member.name} {Web.PhotoAsk.why_not(@ask_row)}.
+      </p>
+      <.confirm_dialog
+        :if={@declining?}
+        id="decline-photo-dialog"
+        phx-hook="AskDialog"
+        phx-mounted={JS.ignore_attributes(["open"])}
+        data-confirm-event="decline"
+        data-cancel-event="close-decline"
+        question={"Decline #{@member.name}'s photo?"}
+        body={decline_body(@member)}
+        action="Decline photo"
+        variant={:danger}
+      >
+        <div class="confirm-dialog-field">
+          <label for="decline-message">A message (optional)</label>
+          <textarea id="decline-message" name="message" rows="3" maxlength="300"></textarea>
+        </div>
+      </.confirm_dialog>
     </.member_page>
     """
   end
 
-  # A member with no photo, on a team with Photos on (#1028): the line, and the buttons
-  # that open Change photo and Ask for a photo (#1030) for them.
+  # What the Ask for a photo button needs, or nil where there is none: with Member photos
+  # off, and for a member nobody asks, who is retiring, retired, or not a person.
+  defp ask_attrs(%{ask_row: %{reason: reason} = row} = assigns) when reason in [nil, :no_email] do
+    %{
+      disabled?: reason != nil,
+      confirm: Web.PhotoAsk.confirm([row], assigns.now, assigns.current_team.timezone)
+    }
+  end
+
+  defp ask_attrs(_assigns), do: nil
+
+  # Who asked and when, or who declined: a decline asks for another photo (#1028).
+  defp asked_text(%{ask: %{declined: true} = ask, asked_by: who}, timezone),
+    do:
+      "#{who} declined their photo on #{Service.Format.date_short(ask.asked_at, timezone)}, and asked for another."
+
+  defp asked_text(%{ask: ask, asked_by: who}, timezone),
+    do: "#{who} asked for a photo on #{Service.Format.date_short(ask.asked_at, timezone)}."
+
+  # Where the decline reaches the member: an email with a link, or their own pages.
+  defp decline_body(%Member{email: email} = member) when email in [nil, ""],
+    do:
+      "#{Member.first_name(member)} has no email, so sees it on their Dashboard and Your membership."
+
+  defp decline_body(member),
+    do: "#{Member.first_name(member)} gets an email with a link to add another. No login needed."
+
+  attr :photo, :map, required: true
+  attr :member, :map, required: true
+  attr :service, :string, required: true
+  attr :timezone, :string, required: true
+
+  # The photo the member added (#1029), beside the one on their card now. Accept sends
+  # it as they placed it; Fix the framing opens it in Change photo first.
+  defp waiting_photo(assigns) do
+    ~H"""
+    <.banner id="photo-waiting" class="mb-6" title="A new photo is waiting">
+      <div class="flex flex-wrap items-start gap-6">
+        <div id="photo-compare" class="photo-compare">
+          <figure :if={@member.has_photo}>
+            <img id="photo-on-card" src={Web.MemberPhoto.path(@member.team, @member)} alt="" />
+            <figcaption>On the card now</figcaption>
+          </figure>
+          <figure>
+            <img
+              id="photo-new"
+              src={Web.MemberPhoto.waiting_path(@member.team, @photo, :placed)}
+              alt=""
+            />
+            <figcaption>New</figcaption>
+          </figure>
+        </div>
+        <div class="measure">
+          <p id="photo-waiting-text">
+            {Member.first_name(@member)} added it on {Service.Format.date_short(
+              @photo.inserted_at,
+              @timezone
+            )}. Accept it and it becomes their photo in {@service}, and on their ID card.
+          </p>
+          <div class="flex flex-wrap items-center gap-3">
+            <.button
+              id="photo-accept"
+              variant={:success}
+              phx-click="accept-photo"
+              phx-disable-with="Accepting…"
+            >
+              Accept photo
+            </.button>
+            <.button id="photo-decline" phx-click="decline-photo">Decline photo</.button>
+            <.a
+              id="photo-fix"
+              navigate={Web.MemberPhotoLive.waiting_path(@member.team, @member)}
+            >Fix the framing</.a>
+          </div>
+        </div>
+      </div>
+    </.banner>
+    """
+  end
+
+  attr :ask, :any, required: true, doc: "from ask_attrs/1, or nil for no button"
+
+  # Ask for a photo (#1030), in the confirm: no page of its own.
+  defp ask_button(assigns) do
+    ~H"""
+    <.button
+      :if={@ask}
+      id="ask-photo"
+      phx-click="ask-photo"
+      phx-disable-with="Asking…"
+      disabled={@ask.disabled?}
+      {if @ask.disabled?, do: %{}, else: @ask.confirm}
+    >
+      Ask for a photo
+    </.button>
+    """
+  end
+
+  attr :member, :map, required: true
+  attr :ask, :any, required: true
+
+  # A member with no photo, on a team with Member photos on (#1028): the line, and the
+  # buttons that open Change photo and ask them for one (#1030).
   defp add_photo(assigns) do
     ~H"""
     <div id="no-photo">
@@ -222,9 +458,7 @@ defmodule Web.MemberCardLive do
         >
           Add a photo
         </.button>
-        <.button id="ask-photo" navigate={Web.PhotoAskLive.path(@member.team, @member)}>
-          Ask for a photo
-        </.button>
+        <.ask_button ask={@ask} />
       </div>
     </div>
     """
@@ -241,11 +475,11 @@ defmodule Web.MemberCardLive do
     """
   end
 
-  # No card and no photo, with Photos on: Add a photo comes before Issue ID card, which
+  # No card and no photo, with Member photos on: Add a photo comes before Issue ID card, which
   # would only refuse.
   defp card_content(%{card: nil, photos?: true, member: %{has_photo: false}} = assigns) do
     ~H"""
-    <.add_photo member={@member} />
+    <.add_photo member={@member} ask={@ask} />
     """
   end
 
@@ -261,9 +495,12 @@ defmodule Web.MemberCardLive do
           )}.
         </span>
       </p>
-      <.button id="issue" variant={:primary} phx-click="issue" phx-disable-with="Issuing…">
-        Issue ID card
-      </.button>
+      <div class="flex flex-wrap gap-2">
+        <.button id="issue" variant={:primary} phx-click="issue" phx-disable-with="Issuing…">
+          Issue ID card
+        </.button>
+        <.ask_button :if={@photos?} ask={@ask} />
+      </div>
     </div>
     """
   end
@@ -342,13 +579,7 @@ defmodule Web.MemberCardLive do
         >
           Add a photo
         </.button>
-        <.button
-          :if={@photos? and !@member.has_photo}
-          id="ask-photo"
-          navigate={Web.PhotoAskLive.path(@member.team, @member)}
-        >
-          Ask for a photo
-        </.button>
+        <.ask_button :if={@photos?} ask={@ask} />
         <.button
           id="cancel-card"
           variant={:danger}
