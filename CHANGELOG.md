@@ -20,6 +20,12 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 - Ask for photos: check who to ask among members without a photo, read the email, and
   send. Anyone asked in the last 7 days starts unchecked, and asking them again is an
   exception you confirm. Each gets an email with a link to add one, no login needed.
+- ⭐ Activity photos, on a team with Photos on: members add their photos of an exercise
+  or an event they attended, and a team admin accepts them on the activity's new Photos
+  tab. Everyone on the team sees the accepted ones, stars their favourites, and finds
+  Best of the year on Photos. A team admin features up to 2 on the activity's Overview,
+  asks everyone who attended for theirs by email, straightens or turns one, and exports
+  one in a post's shape.
 
 ## Nov 23–29
 

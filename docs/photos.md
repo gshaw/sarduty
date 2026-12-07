@@ -15,8 +15,8 @@ accepted ones [the team's photos](#the-teams-photos) (#1033): a page for each, s
 featured photos on the activity's Overview, and Best of the year on Photos. In part 7 a
 team admin [asks everyone who attended](#asking-everyone-who-attended). In part 8 a
 team admin [edits one](#edit-photo), and in part 9 [exports it for a
-post](#export-for-a-post). They need a file store, which production does not have yet,
-so no team has them today.
+post](#export-for-a-post). Their files are in the file store ([files.md](files.md)),
+so every team with Photos on has them.
 
 ## The switch
 
