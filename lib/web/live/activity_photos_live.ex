@@ -35,11 +35,11 @@ defmodule Web.ActivityPhotosLive do
 
   def handle_params(params, uri, socket) do
     {:noreply, socket} = ActivityLive.handle_params(params, uri, socket)
-    {:noreply, load(socket)}
+    {:noreply, socket |> assign(photo_ticks: nil) |> load()}
   end
 
-  # The photos the viewer sees, the most stars first, with every waiting one checked,
-  # and the tab's count.
+  # The photos the viewer sees, the most stars first, and the tab's count. Every waiting
+  # one starts checked; after an action, only those still checked stay so.
   defp load(socket) do
     %{activity: activity, team_admin?: team_admin?, current_user: user} = socket.assigns
     viewer = %{team_admin?: team_admin?, member: socket.assigns.current_member}
@@ -53,9 +53,15 @@ defmodule Web.ActivityPhotosLive do
     waiting =
       if team_admin?, do: for(%{status: :waiting} = photo <- photos, do: photo.id), else: []
 
+    ticks =
+      case socket.assigns[:photo_ticks] do
+        nil -> MapSet.new(waiting)
+        kept -> MapSet.intersection(kept, MapSet.new(waiting))
+      end
+
     assign(socket,
       photos: photos,
-      photo_ticks: MapSet.new(waiting),
+      photo_ticks: ticks,
       photos_waiting: length(waiting)
     )
   end
@@ -112,12 +118,7 @@ defmodule Web.ActivityPhotosLive do
            Enum.find(socket.assigns.photos, &(to_string(&1.id) == id)),
          {:ok, _photo} <- FeatureActivityPhoto.call(photo, featured?, DateTime.utc_now()) do
       text = if featured?, do: "Photo featured.", else: "Photo no longer featured."
-      ticks = socket.assigns.photo_ticks
-      socket = load(socket)
-
-      socket
-      |> assign(photo_ticks: MapSet.intersection(ticks, socket.assigns.photo_ticks))
-      |> put_flash(:info, text)
+      socket |> load() |> put_flash(:info, text)
     else
       nil -> socket
       {:error, reason} -> put_flash(socket, :error, FeatureActivityPhoto.error_text(reason))

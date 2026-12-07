@@ -149,9 +149,10 @@ defmodule Web.ActivityPhotosLiveTest do
       assert status(second) == :waiting
       assert status(third) == :accepted
 
-      # The one left is checked again, and the tab counts it.
+      # The one set aside stays unchecked, and the tab counts it.
       assert count(lv, "#photos-waiting-grid > li") == 1
-      assert has_element?(lv, "#photo-#{second.id}-check[checked]")
+      refute has_element?(lv, "#photo-#{second.id}-check[checked]")
+      assert has_element?(lv, "#photos-accept[disabled]")
       assert has_element?(lv, "#photos-count", "2 photos")
       assert has_element?(lv, ~s|nav.tabs a[aria-current=page] .badge|, "1")
     end
