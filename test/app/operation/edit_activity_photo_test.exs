@@ -98,6 +98,38 @@ defmodule App.Operation.EditActivityPhotoTest do
     end
   end
 
+  # The first save lands while the second waits on Clean up, having read the row before.
+  test "the row holds the last save's settings with its files", ctx do
+    CleanUpStandIn.turn_on(
+      answer: fn jpeg, :activity ->
+        {:ok, _turned} =
+          EditActivityPhoto.call(
+            ctx.team,
+            ctx.photo,
+            %{turns: 1, angle: 0, clean_up: false},
+            ctx.user,
+            @now
+          )
+
+        {:ok, %{bytes: jpeg}}
+      end
+    )
+
+    assert {:ok, _saved} =
+             EditActivityPhoto.call(
+               ctx.team,
+               ctx.photo,
+               %{turns: 0, angle: 2, clean_up: true},
+               ctx.user,
+               @now
+             )
+
+    photo = Repo.reload!(ctx.photo)
+    assert {photo.turns, photo.angle, photo.clean_up} == {0, 2.0, true}
+    {width, height} = photo |> ActivityPhoto.key(:show) |> file() |> size()
+    assert width > height
+  end
+
   test "Revert to original clears the edit and brings the copies back", ctx do
     before = files(ctx.photo)
 

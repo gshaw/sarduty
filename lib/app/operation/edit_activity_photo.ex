@@ -68,14 +68,21 @@ defmodule App.Operation.EditActivityPhoto do
   defp save(photo, token, settings, user, now) do
     edited? = Service.ActivityPhoto.plan(settings, {photo.width, photo.height}) != []
 
-    changeset =
-      photo
-      |> Ecto.Changeset.change(Map.take(settings, [:turns, :angle, :clean_up]))
-      |> Ecto.Changeset.change(
+    fields =
+      settings
+      |> Map.take([:turns, :angle, :clean_up])
+      |> Map.merge(%{
         file_token: token,
         edited_by_user_id: if(edited?, do: user && user.id),
         edited_at: if(edited?, do: now)
-      )
+      })
+
+    # Forced, each one: a field the same as the row read may be another save's since,
+    # and the row must hold this save's settings with this save's files.
+    changeset =
+      Enum.reduce(fields, Ecto.Changeset.change(photo), fn {field, value}, changeset ->
+        Ecto.Changeset.force_change(changeset, field, value)
+      end)
 
     with {:ok, saved} <- Repo.update(changeset) do
       delete_old(photo)
