@@ -11,7 +11,8 @@ defmodule App.Operation.RestoreTeam do
 
   The team's logo comes back with its next refresh. Its files do not come back: the
   delete took them from the file store, and the copy holds rows only. So rows that name
-  a file, an activity's photos (DeleteTeam.file_tables/0), are left out (#1032).
+  a file, an activity's photos and a form draft with its PDFs (DeleteTeam.file_rows/0),
+  are left out (#1032).
   """
 
   alias App.Operation.DeleteTeam
@@ -78,7 +79,7 @@ defmodule App.Operation.RestoreTeam do
 
     for {table, where} <- team_id |> DeleteTeam.scopes("copy") |> Enum.reverse(),
         table in copy_tables,
-        table not in DeleteTeam.file_tables(),
+        where = restore_where(table, where),
         into: %{} do
       columns = table |> shared_columns() |> Enum.map_join(", ", &~s|"#{&1}"|)
 
@@ -90,6 +91,16 @@ defmodule App.Operation.RestoreTeam do
       {table, count}
     end
     |> Map.reject(fn {_table, count} -> count == 0 end)
+  end
+
+  # The rows of `table` to put back: `where`, less the ones that name a file, or nil.
+  @doc false
+  def restore_where(table, where) do
+    case DeleteTeam.file_rows()[table] do
+      nil -> where
+      :all -> nil
+      files -> "(#{where}) AND NOT (#{files})"
+    end
   end
 
   defp tables(schema) do

@@ -364,7 +364,7 @@ as activity photos are.
   files go first, then the row, and its stars with it, for good. Deleting the photos
   that wait on a tab goes through the same operation.
 - **Deleting a team** takes the stars with the photos, and a restore leaves both out
-  (`DeleteTeam.file_tables/0`).
+  (`DeleteTeam.file_rows/0`).
 
 ## Asking everyone who attended
 

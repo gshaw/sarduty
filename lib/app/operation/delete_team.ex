@@ -82,13 +82,18 @@ defmodule App.Operation.DeleteTeam do
   @doc false
   def child_tables, do: @child_tables
 
-  # Tables whose rows name files in the file store (#1032), and the rows that hang off
-  # them, such as a photo's stars (#1033). The files go with the team and no copy keeps
-  # them, so App.Operation.RestoreTeam leaves these rows out.
-  @file_tables ~w(activity_photos activity_photo_stars)
+  # Rows that name files in the file store, and the rows that hang off them: an
+  # activity's photos (#1032) and their stars (#1033), and a form draft's PDFs (#1089).
+  # The files go with the team and no copy keeps them, so App.Operation.RestoreTeam
+  # leaves these rows out: a whole table, or the rows that match.
+  @file_rows %{
+    "activity_photos" => :all,
+    "activity_photo_stars" => :all,
+    "ai_drafts" => "files_token IS NOT NULL"
+  }
 
   @doc false
-  def file_tables, do: @file_tables
+  def file_rows, do: @file_rows
 
   def snapshot_days, do: @snapshot_days
 
@@ -321,7 +326,7 @@ defmodule App.Operation.DeleteTeam do
 
   # The team's files in the file store (#1032), such as its activities' photos: every
   # key under its prefix, once its rows are gone. The snapshot holds rows only, so a
-  # restore brings back no file (`file_tables/0`).
+  # restore brings back no file (`file_rows/0`).
   defp remove_files(%Team{id: team_id}) do
     if FileStore.available?() do
       case FileStore.delete_all(:teams, team_id) do

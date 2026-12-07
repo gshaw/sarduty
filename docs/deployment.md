@@ -125,7 +125,8 @@ through the sync's ping every 10 minutes, still alerts when the app or Oban is d
   row came back the same. A Records team is held in Records for the same 7 days: switch
   it on in Records' admin first, then restore. The team's files in the
   [file store](files.md) go with its rows and no copy keeps
-  them, so a restore brings back no activity photo (#1032).
+  them, so a restore brings back no activity photo (#1032) and no form draft
+  with a PDF.
 
 ## Changing production data
 
