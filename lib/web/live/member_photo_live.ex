@@ -72,6 +72,7 @@ defmodule Web.MemberPhotoLive do
           upload={@uploads.photo}
           label="New photo"
           kinds="a JPEG, PNG, or WebP"
+          button="Add photo"
         >
           A JPEG, PNG, or WebP of the member's face, under 10 MB. Their ID card shows it.
         </.file_drop>

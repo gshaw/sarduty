@@ -115,6 +115,7 @@ defmodule Web.CertificateFormLive do
         upload={@uploads.certificate}
         label="Certificate"
         kinds="a photo or a PDF"
+        button="Add certificate"
         errors={Enum.map(@form[:file_name].errors, &translate_error/1)}
       >
         A photo or a PDF, up to {Format.file_size(Service.MemberFile.max_bytes())}.

@@ -668,6 +668,7 @@ defmodule Web.FormChangeLive do
             upload={@uploads.page}
             label="The agency's new PDF"
             kinds="a PDF"
+            button="Add PDF"
             errors={List.wrap(@page_error)}
           >
             The blank form, as the agency gives it. A scan has no text to read.

@@ -49,6 +49,7 @@ defmodule Web.Org.SettingsLive do
         upload={@uploads.logo}
         label="Logo"
         kinds="a PNG or JPEG"
+        button="Add logo"
         errors={for {message, _opts} <- @form[:logo].errors, do: message}
       >
         PNG or JPEG, square or wide. Shown on its verify page, never on a team's ID card.
