@@ -793,6 +793,17 @@ defmodule Web.MemberCollectionLiveTest do
       refute has_element?(lv, "#member_collection", "Avery Chen")
     end
 
+    test "under Waiting a member opens their ID card tab, where the photo is checked", ctx do
+      member_photo_fixture(ctx.quinn)
+      page = "/teams/#{ctx.team.subdomain}/members/#{ctx.quinn.id}"
+
+      {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/members?photo=waiting")
+      assert has_element?(lv, ~s|#member_collection a[href="#{page}/card"]|, "Quinn Laval")
+
+      {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/members")
+      assert has_element?(lv, ~s|#member_collection a[href="#{page}"]|, "Quinn Laval")
+    end
+
     test "with no groups kept by hand, Ask for a photo is the one choice", ctx do
       {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/members")
 

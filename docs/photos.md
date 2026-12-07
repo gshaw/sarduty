@@ -39,7 +39,7 @@ adds their own photo. Activity photos has its own switch.
   card section of Your membership. It is always the photo of the person logged in.
 - **Members** has a Photo filter for team admins, No photo and Waiting
   (`App.Report.Lists.members/0`), and Ask for a photo among the choices for the checked
-  members.
+  members. Under Waiting a member's name opens their ID card tab.
 
 The three Change photo pages are one LiveView,
 [Web.MemberPhotoFormLive](../lib/web/live/member_photo_form_live.ex), with Check a

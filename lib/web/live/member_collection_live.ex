@@ -424,7 +424,7 @@ defmodule Web.MemberCollectionLive do
           member={row.member}
           team={@team}
           standing={unless_tile(row.standing, @view.switch.picked)}
-          path={~p"/teams/#{@team}/members/#{row.member.id}"}
+          path={member_path(@team, row.member, picked(@view, "photo"))}
           you={@current_member != nil and @current_member.id == row.member.id}
         />
       </:col>
@@ -489,6 +489,10 @@ defmodule Web.MemberCollectionLive do
     </.table>
     """
   end
+
+  # Under Waiting the photo to check is on the member's ID card tab (docs/photos.md).
+  defp member_path(team, member, "waiting"), do: ~p"/teams/#{team}/members/#{member.id}/card"
+  defp member_path(team, member, _photo), do: ~p"/teams/#{team}/members/#{member.id}"
 
   defp picked(view, name), do: Enum.find_value(view.filters, &(&1.name == name && &1.picked))
 
