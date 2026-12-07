@@ -83,9 +83,6 @@ defmodule App.Model.ActivityPhoto do
   def shown_size(%ActivityPhoto{width: width, height: height, turns: turns}),
     do: Service.ActivityPhoto.turned_size(turns, {width, height})
 
-  @doc "A new `file_token`: random, so a key says nothing and is never used twice."
-  def new_token, do: 16 |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower)
-
   @doc "The file store's key for one of the photo's files, under its team's prefix."
   def key(%ActivityPhoto{team_id: team_id, file_token: token}, size)
       when size in @sizes and is_binary(token),

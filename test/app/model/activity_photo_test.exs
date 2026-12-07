@@ -131,6 +131,5 @@ defmodule App.Model.ActivityPhotoTest do
 
     keys = for size <- ActivityPhoto.sizes(), do: ActivityPhoto.key(ctx.waiting, size)
     assert length(Enum.uniq(keys)) == 3
-    assert ActivityPhoto.new_token() != ActivityPhoto.new_token()
   end
 end

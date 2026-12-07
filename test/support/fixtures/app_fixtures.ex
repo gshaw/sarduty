@@ -858,7 +858,7 @@ defmodule App.DataFixtures do
       %ActivityPhoto{
         team_id: activity.team_id,
         activity_id: activity.id,
-        file_token: ActivityPhoto.new_token(),
+        file_token: FileStore.new_token(),
         width: files.width,
         height: files.height
       }

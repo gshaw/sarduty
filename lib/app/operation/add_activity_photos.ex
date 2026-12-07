@@ -179,7 +179,7 @@ defmodule App.Operation.AddActivityPhotos do
     with {:ok, bytes} <- File.read(path),
          {:ok, files} <- Service.ActivityPhoto.prepare(bytes) do
       keep(
-        %{row | file_token: ActivityPhoto.new_token(), width: files.width, height: files.height},
+        %{row | file_token: FileStore.new_token(), width: files.width, height: files.height},
         files
       )
     else
