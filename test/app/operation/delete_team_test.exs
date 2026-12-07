@@ -97,7 +97,6 @@ defmodule App.Operation.DeleteTeamTest do
     assert theirs |> activity_photo_files() |> Enum.all?(&match?({:ok, _bytes}, &1))
   end
 
-  # A store that refuses leaves the job to try again, so the files never stay behind.
   test "queues the files' delete with the rows'", %{admin: admin, team: team} do
     Oban.Testing.with_testing_mode(:manual, fn ->
       assert {:ok, _result} = DeleteTeam.call(team, team.name, admin)

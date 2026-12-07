@@ -38,8 +38,6 @@ defmodule Web.ActivityPhotosLive do
     {:noreply, socket |> assign(photo_ticks: nil) |> load()}
   end
 
-  # The photos the viewer sees, the most stars first, and the tab's count. Every waiting
-  # one starts checked; after an action, only those still checked stay so.
   defp load(socket) do
     %{activity: activity, team_admin?: team_admin?, current_user: user} = socket.assigns
     viewer = %{team_admin?: team_admin?, member: socket.assigns.current_member}
