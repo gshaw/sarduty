@@ -43,19 +43,22 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     :d4h_kind_id
   ]
 
-  # D4H's PATCH sets these. It retires an item only in its web app.
-  @d4h_statuses ~w(operational unserviceable lost)
+  # The statuses a form sets, on both kinds of team (#1149). Retire item retires, and
+  # Return to service undoes it, since a status leaves D4H's retired date and reason
+  # behind. D4H's Inactive and Wishlist are in no form.
+  @form_statuses ~w(operational unserviceable lost)
 
   def types, do: @types
-  def statuses, do: EquipmentItem.statuses()
 
-  @doc "The statuses a team in `service` sets from the form."
-  def statuses(:records), do: statuses()
-  def statuses(:d4h), do: Enum.filter(statuses(), &(elem(&1, 1) in @d4h_statuses))
+  @doc "The statuses Change item and Add item offer: In service, Unserviceable, and Lost."
+  def statuses, do: Enum.filter(EquipmentItem.statuses(), &(elem(&1, 1) in @form_statuses))
 
-  @doc "Whether the form changes `item`'s status, which D4H does only from these."
-  def status_changes?(_item, :records), do: true
-  def status_changes?(%EquipmentItem{status: status}, :d4h), do: status in @d4h_statuses
+  @doc """
+  Whether a save may change `item`'s status: never a retired one's, nor one D4H marks
+  Inactive or Wishlist.
+  """
+  def status_changes?(nil), do: true
+  def status_changes?(%EquipmentItem{status: status}), do: status in @form_statuses
 
   @doc "The form for an item, in the team's time zone, or an empty one."
   def from_item(nil, _timezone), do: %__MODULE__{adding: true}
@@ -66,11 +69,7 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
       item_type: item.item_type,
       brand: item.brand,
       model: item.model,
-      status:
-        if(item.status in Enum.map(statuses(), &elem(&1, 1)),
-          do: item.status,
-          else: "operational"
-        ),
+      status: if(status_changes?(item), do: item.status, else: "operational"),
       place: place(item),
       barcode: item.barcode,
       serial: item.serial,
@@ -168,7 +167,7 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     |> validate_required([:title], message: "Enter a name.")
     |> validate_length(:title, max: 100)
     |> validate_inclusion(:item_type, Enum.map(@types, &elem(&1, 1)))
-    |> validate_inclusion(:status, Enum.map(statuses(), &elem(&1, 1)))
+    |> validate_inclusion(:status, @form_statuses, message: "Choose a status from the list.")
     |> validate_length(:brand, max: 80)
     |> validate_length(:model, max: 80)
     |> validate_model_brand(service)

@@ -3,10 +3,10 @@ defmodule App.RecordsStub do
   Stands in for SAR Duty Records (docs/records.md) in tests, through the D4H adapter's
   `Req.Test` stub. Each write goes to `reply.(method, path, body)`, which returns
   `{status, json}`, and the test receives `{:records, method, path, body}` with the path
-  after `/v3/team/<id>`. A read of a path in `reads` gets that list as a page; every other
-  read gets an empty one, so the sync after an edit finds nothing to copy. A member's
-  photo not in `reads` is none, a 404, as Records answers: Change photo asks for it as it
-  opens (#1028).
+  after `/v3/team/<id>`. A read of a path in `reads` gets that list as a page, or that map
+  as one record; every other read gets an empty page, so the sync after an edit finds
+  nothing to copy. A member's photo not in `reads` is none, a 404, as Records answers:
+  Change photo asks for it as it opens (#1028).
   """
 
   def stub(reply, reads \\ %{}) do
@@ -19,9 +19,17 @@ defmodule App.RecordsStub do
         if path =~ ~r{^/members/\d+/image$} and !Map.has_key?(reads, path) do
           Plug.Conn.send_resp(conn, 404, "")
         else
-          results = Map.get(reads, path, [])
+          case Map.get(reads, path, []) do
+            %{} = record ->
+              Req.Test.json(conn, record)
 
-          Req.Test.json(conn, %{"results" => results, "totalSize" => length(results), "page" => 0})
+            results ->
+              Req.Test.json(conn, %{
+                "results" => results,
+                "totalSize" => length(results),
+                "page" => 0
+              })
+          end
         end
 
       conn ->

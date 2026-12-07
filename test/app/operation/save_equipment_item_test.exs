@@ -98,4 +98,31 @@ defmodule App.Operation.SaveEquipmentItemTest do
       assert new == %{"notes" => "Dented", "barcode" => "R2"}
     end
   end
+
+  describe "a retired item's status (#1149)" do
+    test "no save changes it, on either kind of team" do
+      retired = %{@radio | status: "retired"}
+
+      for service <- [:records, :d4h] do
+        values =
+          retired
+          |> EquipmentItemFormViewModel.from_item(@tz)
+          |> Map.merge(%{status: "lost", barcode: "R2"})
+
+        assert %ChangeSetRow{new_value: %{"barcode" => "R2"} = new} =
+                 SaveEquipmentItem.plan(retired, values, @tz, service)
+
+        refute Map.has_key?(new, "status")
+      end
+    end
+
+    test "without_status/1 drops it, and a row of only a status is no change" do
+      row = plan(%{status: "lost", barcode: "R2"})
+
+      assert %ChangeSetRow{new_value: %{"barcode" => "R2"}, old_value: %{"barcode" => "R1"}} =
+               SaveEquipmentItem.without_status(row)
+
+      assert %{status: "lost"} |> plan() |> SaveEquipmentItem.without_status() == :unchanged
+    end
+  end
 end

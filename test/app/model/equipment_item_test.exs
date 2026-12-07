@@ -44,6 +44,21 @@ defmodule App.Model.EquipmentItemTest do
     end
   end
 
+  test "inside/2 finds the items inside at any depth, and stops on a loop (#1149)" do
+    chain = for id <- 1..12, do: %EquipmentItem{d4h_equipment_id: id, d4h_container_id: id - 1}
+    [top | _rest] = chain
+
+    assert chain |> EquipmentItem.inside(top) |> Enum.map(& &1.d4h_equipment_id) ==
+             Enum.to_list(2..12)
+
+    loop = [
+      %EquipmentItem{d4h_equipment_id: 1, d4h_container_id: 2},
+      %EquipmentItem{d4h_equipment_id: 2, d4h_container_id: 1}
+    ]
+
+    assert loop |> EquipmentItem.inside(hd(loop)) |> Enum.map(& &1.d4h_equipment_id) == [2]
+  end
+
   # One word on every page (#1014): the glossary's "in service", never D4H's operational.
   test "status_label/1 names D4H's statuses as people read them" do
     assert EquipmentItem.status_label("operational") == "In service"

@@ -56,6 +56,8 @@ defmodule App.Model.ChangeSetRow do
         :create_equipment_item,
         :update_equipment_item,
         :delete_equipment_item,
+        :retire_equipment_item,
+        :return_equipment_item,
         :create_whiteboard_note,
         :update_whiteboard_note,
         :delete_whiteboard_note,

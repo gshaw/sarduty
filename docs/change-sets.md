@@ -28,14 +28,16 @@ new kind of write is a new row action there, not a new call from a page or an op
   member's, or equipment item's custom fields on any D4H team, from its Change fields
   page ([custom-fields.md](custom-fields.md#changing-them)), a member's details on any
   D4H team, from Change member ([members.md](members.md#changing-a-members-details)), or
-  an item's status, barcode, and notes, from Change item, and adding and deleting items
+  an item's status, barcode, and notes, from Change item, and adding, deleting,
+  retiring, and returning items
   ([equipment.md](equipment.md#changing-an-item-on-a-d4h-team)). Adding or
   removing many members from the Members list (#547) is one `edit` set with a row each,
   applied by SetGroupMembers, not ApplyEdit.
   [ApplyEdit](../lib/app/operation/apply_edit.ex) proposes and applies it in one step,
   then runs the sync so the next page shows the change. A group's row skips the sync:
   its caller writes the copy, as group rules do. The row names only the fields
-  that changed, with their old values. Edits don't read D4H first.
+  that changed, with their old values. Edits don't read D4H first, but for an item save
+  that changes its status, which reads the item to keep a retired one's status put.
 - **A team's own fields are an `edit` set** (#1056 step 4), on D4H and Records alike,
   sent with `ApplyEdit.call_rows/4`: `create_custom_field`, `update_custom_field`
   (settings, archive and restore, and order), `delete_custom_field`,

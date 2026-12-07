@@ -43,6 +43,7 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/equipment/:id/fields/edit",
     "/teams/:subdomain/equipment/:id/edit",
     "/teams/:subdomain/equipment/:id/history",
+    "/teams/:subdomain/equipment/:id/retire",
     "/teams/:subdomain/templates/:id",
     "/teams/:subdomain/templates/:id/edit",
     "/teams/:subdomain/templates/:id/items/edit",
@@ -337,6 +338,9 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/equipment/:id/history", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}/history"
+
+  defp path_for("/teams/:subdomain/equipment/:id/retire", s, o),
+    do: ~p"/teams/#{s}/equipment/#{o.item.id}/retire"
 
   defp path_for("/teams/:subdomain/endorsements/:id", s, o),
     do: ~p"/teams/#{s}/endorsements/#{o.endorsement.id}"

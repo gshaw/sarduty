@@ -391,6 +391,30 @@ defmodule App.ViewData.ChangeHistoryTest do
                  "Notes cleared. Cost per hour cleared"
     end
 
+    test "a retire says its day, reason, and note, and a return says so (#1149)" do
+      retire = fn new ->
+        ChangeHistory.describe_row(
+          %ChangeSetRow{action: :retire_equipment_item, new_value: new, change_set: %{}},
+          :equipment_item,
+          @tz
+        )
+      end
+
+      assert retire.(%{
+               "retired_at" => "2026-12-03T07:00:00Z",
+               "reason" => "Expired",
+               "note" => "Cracked case"
+             }) == "Retired on Dec 3, 2026. Reason: Expired. Note: Cracked case"
+
+      assert retire.(%{"retired_at" => "2026-12-03T07:00:00Z"}) == "Retired on Dec 3, 2026"
+
+      assert ChangeHistory.describe_row(
+               %ChangeSetRow{action: :return_equipment_item, new_value: %{}},
+               :equipment_item,
+               @tz
+             ) == "Returned to service"
+    end
+
     test "an item added in D4H" do
       assert describe_change(%{record_kind: :equipment_item, action: :added}, :equipment_item) ==
                "Item added"

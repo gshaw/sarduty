@@ -20,6 +20,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   the team. Your own reports can read Years on the team and Months on the team too.
 - D4H teams can add and delete equipment items in SAR Duty, and every team can keep
   notes on an item.
+- Retire an equipment item from its page, with the day, a reason, and a note, and
+  return it to service the same way. Works on D4H teams too.
 
 ## Nov 30–Dec 6
 

@@ -68,6 +68,8 @@ defmodule App.Operation.ApplyEditTest do
 
     refute ApplyEdit.d4h_takes?(%{add | new_value: Map.put(add.new_value, "status", "lost")})
     assert ApplyEdit.d4h_takes?(%ChangeSetRow{action: :delete_equipment_item, new_value: %{}})
+    assert ApplyEdit.d4h_takes?(%ChangeSetRow{action: :retire_equipment_item, new_value: %{}})
+    assert ApplyEdit.d4h_takes?(%ChangeSetRow{action: :return_equipment_item, new_value: %{}})
   end
 
   test "a member's photo is set and removed in D4H (#1028)" do

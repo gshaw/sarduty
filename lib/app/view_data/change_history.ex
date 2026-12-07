@@ -72,6 +72,13 @@ defmodule App.ViewData.ChangeHistory do
     |> Enum.take(@limit)
   end
 
+  @item_row_actions [
+    :create_equipment_item,
+    :update_equipment_item,
+    :retire_equipment_item,
+    :return_equipment_item
+  ]
+
   @doc """
   An equipment item's history (#1014): SAR Duty's adds and changes, from its change set
   rows, and what the refresh saw change in D4H. Its use on activities is its Activities
@@ -86,7 +93,7 @@ defmodule App.ViewData.ChangeHistory do
     rows =
       ChangeSetRow
       |> where([r], r.team_id == ^team.id and r.d4h_record_id == ^item.d4h_equipment_id)
-      |> where([r], r.action in [:create_equipment_item, :update_equipment_item])
+      |> where([r], r.action in @item_row_actions)
       |> applied_rows()
       |> Enum.map(&item_row_words(&1, index, team))
 
@@ -543,6 +550,17 @@ defmodule App.ViewData.ChangeHistory do
       lines -> sentences(lines)
     end
   end
+
+  def describe_row(%ChangeSetRow{action: :retire_equipment_item, new_value: new}, _page, tz) do
+    sentences(
+      ["Retired on #{day(new["retired_at"], tz)}"] ++
+        if(new["reason"], do: ["Reason: #{new["reason"]}"], else: []) ++
+        if(new["note"], do: ["Note: #{new["note"]}"], else: [])
+    )
+  end
+
+  def describe_row(%ChangeSetRow{action: :return_equipment_item}, _page, _tz),
+    do: "Returned to service"
 
   def describe_row(%ChangeSetRow{} = row, page, _tz), do: describe_row(row, page)
 

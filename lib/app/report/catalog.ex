@@ -181,7 +181,7 @@ defmodule App.Report.Catalog do
           label: "Status",
           type: :choice,
           column: :status,
-          choices: fn _ -> EquipmentItemFormViewModel.statuses() end
+          choices: fn _ -> EquipmentItem.statuses() end
         },
         text(:barcode, "Barcode"),
         text(:serial, "Serial"),

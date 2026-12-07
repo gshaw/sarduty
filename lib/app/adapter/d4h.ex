@@ -1612,6 +1612,43 @@ defmodule App.Adapter.D4H do
         d4h_equipment_id
       end)
 
+  @doc """
+  One item as the service has it now, for a save that must not set a retired item's
+  status (#1149). `{:ok, item}` or `{:error, error}`.
+  """
+  def fetch_equipment_item(context, d4h_equipment_id) do
+    case Req.request(context, url: "/equipment/#{d4h_equipment_id}") do
+      {:ok, %{status: 200, body: %{} = body}} -> {:ok, D4H.EquipmentItem.build(body)}
+      {:ok, response} -> {:error, D4H.Error.exception(response)}
+      {:error, error} -> {:error, error |> Exception.message() |> D4H.Error.exception()}
+    end
+  end
+
+  @doc """
+  Retires an item on the day `retired_at` starts, with an optional reason and note
+  (#1149). D4H moves it and every item inside it to the team, and deletes its open
+  repairs. The note goes to the item's status history, never its notes.
+  """
+  def retire_equipment_item(context, d4h_equipment_id, attrs) do
+    json =
+      %{
+        "direction" => "RETIRE",
+        "date" => attrs["retired_at"],
+        "reasonId" => attrs["d4h_retired_reason_id"],
+        "statusChangeNote" => attrs["note"]
+      }
+      |> Map.reject(fn {_key, value} -> is_nil(value) end)
+
+    url = "/equipment/#{d4h_equipment_id}/retire"
+    write(context, :post, url, json, &D4H.EquipmentItem.build/1)
+  end
+
+  @doc "Returns a retired item to service, with the team, its date and reason cleared."
+  def return_equipment_item(context, d4h_equipment_id) do
+    url = "/equipment/#{d4h_equipment_id}/retire"
+    write(context, :post, url, %{"direction" => "UNRETIRE"}, &D4H.EquipmentItem.build/1)
+  end
+
   defp equipment_json(context, attrs) do
     json =
       attrs

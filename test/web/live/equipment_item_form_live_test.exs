@@ -216,6 +216,86 @@ defmodule Web.EquipmentItemFormLiveTest do
     assert has_element?(lv, "#activity-equipment-add")
   end
 
+  test "Status never offers Retired, and a save that sends it is refused (#1149)",
+       %{conn: conn, team: team} do
+    stub()
+    item = equipment_item_fixture(team, %{d4h_equipment_id: 14})
+
+    for path <- [~p"/teams/#{team}/equipment/new", ~p"/teams/#{team}/equipment/#{item.id}/edit"] do
+      {:ok, lv, _html} = live(conn, path)
+      assert has_element?(lv, ~s(#form_status option[value="lost"]))
+      refute has_element?(lv, ~s(#form_status option[value="retired"]))
+    end
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+    html = render_submit(lv, "save", %{"form" => %{"status" => "retired", "barcode" => "R1"}})
+    assert html =~ "Choose a status from the list."
+    refute_received {:records, _method, _path, _body}
+    assert Repo.all(ChangeSetRow) == []
+  end
+
+  test "Add item reads nothing first (#1149)", %{conn: conn, team: team} do
+    test = self()
+
+    Req.Test.stub(App.Adapter.D4H, fn
+      %{method: "GET"} = conn ->
+        send(test, {:read, String.replace(conn.request_path, ~r{^/v3/team/\d+}, "")})
+        Req.Test.json(conn, %{"results" => [], "totalSize" => 0, "page" => 0})
+
+      conn ->
+        Req.Test.json(conn, %{"id" => 99, "ref" => "GPS", "type" => "EQUIPMENT"})
+    end)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+
+    lv
+    |> form("#equipment-item-form", form: %{title: "GPS", item_type: "equipment"})
+    |> render_submit()
+
+    assert [%ChangeSetRow{action: :create_equipment_item, status: :applied}] =
+             Repo.all(ChangeSetRow)
+
+    refute_received {:read, "/equipment/" <> _id}
+  end
+
+  test "a form opened before the item was retired sends only what was changed (#1149)",
+       %{conn: conn, team: team} do
+    RecordsStub.stub(&reply/3, %{"/equipment/16" => %{"id" => 16, "status" => "RETIRED"}})
+
+    item =
+      equipment_item_fixture(team, %{
+        d4h_equipment_id: 16,
+        d4h_location_id: 3,
+        location_title: "Yard"
+      })
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+
+    item
+    |> Ecto.Changeset.change(status: "retired", d4h_location_id: nil, location_title: nil)
+    |> Repo.update!()
+
+    lv
+    |> form("#equipment-item-form", form: %{status: "lost", barcode: "R3"})
+    |> render_submit()
+
+    assert_received {:records, "PATCH", "/equipment/16", body}
+    assert body == %{"barcode" => "R3"}
+  end
+
+  test "a Records team's retired item has no Status, and saving it never changes it (#1149)",
+       %{conn: conn, team: team} do
+    stub()
+    item = equipment_item_fixture(team, %{d4h_equipment_id: 15, status: "retired"})
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+    refute has_element?(lv, "#form_status")
+
+    render_submit(lv, "save", %{"form" => %{"status" => "lost", "barcode" => "R2"}})
+
+    assert_received {:records, "PATCH", "/equipment/15", body}
+    assert body == %{"barcode" => "R2"}
+  end
+
   describe "on a D4H team" do
     setup %{conn: conn} do
       %{user: user, team: team} = user_with_team_fixture(%{team: %{d4h_access_key: "d4h_key"}})
@@ -447,6 +527,64 @@ defmodule Web.EquipmentItemFormLiveTest do
 
       assert_received {:records, "POST", "/equipment", body}
       assert body == %{"ref" => "Radio 1", "kindId" => 12, "categoryId" => 3, "brandId" => 7}
+    end
+
+    test "a form opened before the item was retired sends no status (#1149)",
+         %{conn: conn, team: team} do
+      RecordsStub.stub(&reply/3, %{"/equipment/27" => %{"id" => 27, "status" => "RETIRED"}})
+      item = equipment_item_fixture(team, %{d4h_equipment_id: 27})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+
+      item |> Ecto.Changeset.change(status: "retired") |> Repo.update!()
+
+      lv
+      |> form("#equipment-item-form", form: %{status: "lost", barcode: "R4"})
+      |> render_submit()
+
+      assert_received {:records, "PATCH", "/equipment/27", body}
+      assert body == %{"barcode" => "R4"}
+    end
+
+    test "a status save reads the item first, and leaves the status out when the service has it retired (#1149)",
+         %{conn: conn, team: team} do
+      RecordsStub.stub(
+        fn _method, _path, body -> {200, Map.merge(%{"id" => 28, "ref" => "GPS"}, body)} end,
+        %{"/equipment/28" => %{"id" => 28, "status" => "RETIRED"}}
+      )
+
+      item = equipment_item_fixture(team, %{d4h_equipment_id: 28, barcode: "OLD"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+
+      lv
+      |> form("#equipment-item-form", form: %{status: "lost", barcode: "R5"})
+      |> render_submit()
+
+      assert_received {:records, "PATCH", "/equipment/28", body}
+      assert body == %{"barcode" => "R5"}
+
+      [row] = Repo.all(ChangeSetRow)
+      assert {row.old_value, row.new_value} == {%{"barcode" => "OLD"}, %{"barcode" => "R5"}}
+
+      {:ok, history, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/history")
+      assert has_element?(history, "#item-history", "Barcode changed from OLD to R5")
+      refute has_element?(history, "#item-history", "Status")
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+      lv |> form("#equipment-item-form", form: %{status: "lost"}) |> render_submit()
+
+      refute_received {:records, _method, _path, _body}
+      assert Repo.aggregate(ChangeSetRow, :count) == 1
+    end
+
+    test "a status save the service can't read for sends nothing", %{conn: conn, team: team} do
+      Req.Test.stub(App.Adapter.D4H, fn conn -> Plug.Conn.send_resp(conn, 503, "") end)
+      item = equipment_item_fixture(team, %{d4h_equipment_id: 29})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+
+      lv |> form("#equipment-item-form", form: %{status: "lost"}) |> render_submit()
+
+      assert has_element?(lv, ".toast-error", "D4H did not answer. Try again.")
+      assert Repo.all(ChangeSetRow) == []
     end
 
     test "a retired item's status stays as D4H has it", %{conn: conn, team: team} do

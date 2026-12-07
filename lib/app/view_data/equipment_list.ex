@@ -23,6 +23,9 @@ defmodule App.ViewData.EquipmentList do
 
   @max_depth EquipmentItem.max_depth()
 
+  @doc "The place of an item in no location, inside no item, and with no member."
+  def no_location, do: @no_location
+
   # The page's stat switch. Who holds an item is the Where filter's "With members".
   def shows,
     do: [

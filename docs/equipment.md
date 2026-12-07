@@ -198,8 +198,14 @@ in its Actions (`/equipment/:id/edit`, decided 2026-10-29, notes with #1149). D4
 (spec 2026-10-29). So name, type, place, brand, model, serial, and expiry change in D4H,
 and the form says so.
 
-- **Status** is In service, Unserviceable, or Lost. D4H's PATCH has no `RETIRED`, so a
-  retired item's form has no Status, and retiring stays in D4H.
+- **Status** is In service, Unserviceable, or Lost, on both kinds of team. D4H's PATCH
+  has no `RETIRED`, and setting a retired item In service leaves its retired date and
+  reason behind, so a retired item's form has no Status and a save never changes it,
+  even from a form opened before the retire. A save that changes the status first reads
+  the item from the service (`D4H.fetch_equipment_item/2`), and leaves the status out
+  when the service has it retired though the copy doesn't know yet. A save whose only
+  change was that status sends nothing. [Retire and return](#retire-and-return) does
+  what Status can't.
 - **Barcode** is what a scan matches ([Scanning barcodes](#scanning-barcodes)), so
   giving an item one here makes it scannable after the next sync.
 - **Notes** keep their line breaks, and show on the item's page after Serial number.
@@ -221,11 +227,31 @@ and the form says so.
 - **Delete item** is in Actions on both kinds of team (#1149): D4H's API deletes items.
   Its confirm says to retire the item instead to keep its history.
 
+## Retire and return
+
+Retire item and Return to service are in an item's Actions on both kinds of team
+(#1149), as D4H's `POST /equipment/<id>/retire`, through
+[RetireEquipmentItem](../lib/app/operation/retire_equipment_item.ex).
+
+- **Retire item** (`/equipment/:id/retire`) takes Retired on, today or earlier, as the
+  day's start on the team's clock; an optional Reason from the team's D4H list, copied
+  by the sync; and an optional note, which goes to D4H's status history, never the
+  item's Notes. D4H moves the item to the team, and every item inside it, at any depth,
+  out to the team, where they keep their status. The page warns of that when something
+  is inside, and on every item that the retire deletes its open repairs, which D4H
+  does. SAR Duty Records keeps no repairs yet, so has none to delete.
+- **Return to service** is D4H's unretire: In service, still with the team, with the
+  date and reason cleared. A confirm comes first.
+- A retired item's page says Retired on and Reason, and its Where reads "The team".
+- Each is one `retire_equipment_item` or `return_equipment_item` row. The sync then
+  copies the item back, and its own write isn't recorded again as a change seen in D4H.
+
 ## History
 
 An item's History tab, `/equipment/:id/history` (#1014), lists Change item and Change
-fields saves, with what each field became, beside what the refresh saw change in D4H:
-name, category, status, a move, custom fields, and costs. Its use on activities stays on
+fields saves, with what each field became, and each retire, with its date, reason, and
+note, and return to service, beside what the refresh saw change in D4H: name, category,
+status, a move, custom fields, and costs. Its use on activities stays on
 its Activities tab. See [change-history.md](change-history.md).
 
 ## Teams on SAR Duty Records
@@ -237,7 +263,7 @@ else to keep its items, so its Change item has every field
 [SaveEquipmentItem](../lib/app/operation/save_equipment_item.ex)). Each change is an
 `:edit` change set row, as for members ([records.md](records.md)).
 
-- The form has a name, type (equipment, vehicle, or supply), status, brand, model, where
+- The form has a name, type (equipment, vehicle, or supply), status (not Retired), brand, model, where
   it is, barcode, serial, expiry, and notes. Kinds are left out for now; an item's type
   is set directly, which only Records takes.
 - **Where it is**: the team, one of the places items already sit in, inside another
@@ -246,7 +272,8 @@ else to keep its items, so its Change item has every field
   inside itself or anything inside it; the form leaves those out and Records refuses
   them too.
 - Deleting an item takes its usages. Records refuses one with items inside it, and the
-  page shows that. Retiring keeps its history.
+  page shows that. Retiring keeps its history, with Retire item as on D4H teams: the
+  form's Status has no Retired.
 
 ## Still to come from #271
 
