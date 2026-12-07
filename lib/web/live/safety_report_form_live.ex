@@ -236,14 +236,7 @@ defmodule Web.SafetyReportFormLive do
         First aid, a change of plan, an item taken out of use.
       </.input>
 
-      <section
-        :if={@choices.fields != [] or loose_errors(@form) != []}
-        id="safety-report-questions"
-        class="mt-8"
-      >
-        <div :if={loose_errors(@form) != []} id={@form[:custom_values].id}>
-          <.error :for={error <- loose_errors(@form)}>{translate_error(error)}</.error>
-        </div>
+      <section :if={@choices.fields != []} id="safety-report-questions" class="mt-8">
         <.custom_field_inputs
           fields={@choices.fields}
           values={@answers}
@@ -303,18 +296,13 @@ defmodule Web.SafetyReportFormLive do
         do: words[key]
   end
 
-  defp loose_errors(form), do: Enum.reject(form[:custom_values].errors, &field_error?/1)
-
   defp field_errors(form) do
-    form[:custom_values].errors
-    |> Enum.filter(&field_error?/1)
-    |> Enum.group_by(
+    Enum.group_by(
+      form[:custom_values].errors,
       fn {_message, opts} -> String.replace_prefix(opts[:input_id], "custom-field-", "") end,
       &translate_error/1
     )
   end
-
-  defp field_error?({_message, opts}), do: Keyword.has_key?(opts, :input_id)
 
   defp kept(report, removed), do: Enum.reject(report.files, &MapSet.member?(removed, &1.id))
 
