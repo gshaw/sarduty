@@ -241,29 +241,17 @@ defmodule App.Operation.SendSafetyReport do
     |> Ecto.Changeset.apply_action(:update)
   end
 
-  # D4H refuses a null activity on a report, and Records follows it. D4H refuses a null
-  # pin too, but Records takes one (#1160), so only a Records team's report loses its pin.
-  defp keep_in_d4h(changeset, current, team) do
-    service = D4H.service_name(team)
+  # D4H refuses a null activity on a report, and Records follows it (#841 live test 9).
+  defp keep_in_d4h(changeset, %SafetyReport{activity_id: nil}, _team), do: changeset
 
-    changeset =
-      refuse_clear(
-        changeset,
-        current.activity_id,
-        :activity_id,
-        :activity_id,
-        "#{service} can't take the activity off a report."
-      )
-
-    if D4H.records?(team),
+  defp keep_in_d4h(changeset, _current, team) do
+    if Ecto.Changeset.get_field(changeset, :activity_id),
       do: changeset,
       else:
-        refuse_clear(
+        Ecto.Changeset.add_error(
           changeset,
-          current.coordinate,
-          :coordinate,
-          :address,
-          "#{service} can't take the place off a report."
+          :activity_id,
+          "#{D4H.service_name(team)} can't take the activity off a report."
         )
   end
 
@@ -281,14 +269,6 @@ defmodule App.Operation.SendSafetyReport do
   end
 
   defp keep_answered(changeset, _report, _team), do: changeset
-
-  defp refuse_clear(changeset, nil, _field, _error_field, _text), do: changeset
-
-  defp refuse_clear(changeset, _old, field, error_field, text) do
-    if Ecto.Changeset.get_field(changeset, field),
-      do: changeset,
-      else: Ecto.Changeset.add_error(changeset, error_field, text)
-  end
 
   defp send_change(team, current, changed, user, now) do
     case change_rows(current, changed) do
