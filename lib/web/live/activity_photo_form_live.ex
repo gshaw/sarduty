@@ -94,7 +94,8 @@ defmodule Web.ActivityPhotoFormLive do
       done?: false
     )
     |> allow_upload(:photos,
-      accept: ~w(image/*),
+      # A browser that does not know HEIC sends it with no type: its name lets it in.
+      accept: ~w(image/* .heic .heif),
       max_entries: Service.ActivityPhoto.max_photos(),
       max_file_size: Service.ActivityPhoto.max_bytes(),
       auto_upload: true,

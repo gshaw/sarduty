@@ -105,7 +105,11 @@ defmodule Web.ActivityPhotoFormLiveTest do
            )
 
     assert has_element?(lv, "#photos-select[data-photo-pick=file]", "Select photos")
-    assert has_element?(lv, ~s|#photos-pick input[type=file][accept="image/*"][multiple]|)
+
+    assert has_element?(
+             lv,
+             ~s|#photos-pick input[type=file][accept="image/*,.heic,.heif"][multiple]|
+           )
 
     assert has_element?(lv, ~s|label[for="photos-caption"]|, "Caption (optional)")
     assert has_element?(lv, "#photos-form", "What is happening. The team may use it in a post.")
@@ -229,6 +233,17 @@ defmodule Web.ActivityPhotoFormLiveTest do
     ])
 
     assert toast(lv) == "notes.png: Select photos. SAR Duty cannot read this file."
+    assert count(lv, "#photos-picked > li") == 1
+    assert has_element?(lv, "#photos-save", "Add 1 photo")
+  end
+
+  test "a HEIC with no type uploads by its name", %{conn: conn, team: team, activity: activity} do
+    {:ok, lv, _html} = live(conn, add(team, activity))
+
+    heic = %{name: "IMG_2041.HEIC", content: png_fixture(90, 60), type: ""}
+    input = file_input(lv, "#photos-form", :photos, [heic])
+
+    assert render_upload(input, heic.name) =~ "IMG_2041.HEIC"
     assert count(lv, "#photos-picked > li") == 1
     assert has_element?(lv, "#photos-save", "Add 1 photo")
   end
