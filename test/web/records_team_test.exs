@@ -58,7 +58,7 @@ defmodule Web.RecordsTeamTest do
     assert has_element?(
              lv,
              "#feature-safety-reports-hint",
-             "Your SAR Duty Records safety reports"
+             "accept each report into SAR Duty Records"
            )
 
     lv |> element("#feature-safety-reports") |> render_click()

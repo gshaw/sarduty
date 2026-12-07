@@ -21,12 +21,16 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
   alias App.Model.SafetyReportCategory
   alias App.Model.SafetyReportSeverity
   alias App.Model.Team
+  alias App.Operation.SaveSafetyReport
   alias App.Repo
 
   require Logger
 
   @doc "Returns the team, with `d4h_safety_reports` as the read found it."
-  def call(d4h, %Team{} = team) do
+  def call(d4h, %Team{} = team),
+    do: SaveSafetyReport.team_locked(team, fn -> copy(d4h, team) end)
+
+  defp copy(d4h, team) do
     with {:ok, categories} <- D4H.fetch_safety_report_categories(d4h),
          {:ok, severities} <- D4H.fetch_safety_report_severities(d4h),
          {:ok, reports} <- D4H.fetch_safety_reports(d4h) do
@@ -96,6 +100,13 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
     |> Map.new()
   end
 
+  # Only what D4H holds, so a report keeps who wrote it, who accepted or declined it, and
+  # its send in SAR Duty (#841 step 2).
+  defp replaced([row | _rows]),
+    do: row |> Map.keys() |> List.delete(:team_id) |> List.delete(:inserted_at)
+
+  defp replaced([]), do: [:updated_at]
+
   # The delete touches only rows with a D4H id, so a report that hasn't reached D4H stays.
   defp replace(schema, team_id, key, rows, now) do
     rows =
@@ -106,7 +117,7 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
     # SQLite takes at most 32,766 parameters a statement, and a report has 16.
     for chunk <- Enum.chunk_every(rows, 1000) do
       Repo.insert_all(schema, chunk,
-        on_conflict: {:replace_all_except, [:id, :team_id, :inserted_at]},
+        on_conflict: {:replace, replaced(rows)},
         conflict_target: [:team_id, key]
       )
     end

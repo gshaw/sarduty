@@ -1,25 +1,27 @@
 # Safety reports
 
 A team's D4H health and safety reports (#841): a report of an injury, an illness, loss,
-damage, or a near miss. The design is on #841; it's built in four steps. Step 1, this
-one, copies the reports from D4H and shows the accepted ones to team admins. Nobody
-writes or accepts a report in SAR Duty yet.
+damage, or a near miss. The design is on #841; it's built in four steps. Step 1 copies
+the reports from D4H. Step 2 (#1152) lets members write them and team admins accept or
+decline them into D4H. Steps 2 and 3 ship together, so until step 3 nobody answers
+D4H's mandatory report fields, and D4H refuses to approve a report that leaves one out.
 
 ## Turning it on
 
 - Team settings' Features tab has a Safety reports switch, off on a new team
-  (`teams.safety_reports_enabled`). It doesn't need member logins.
+  (`teams.safety_reports_enabled`). It doesn't need member logins; members write
+  reports only while member logins are on.
 - Turning it on reads the reports from D4H at once, as the whiteboard's switch does. The
   read sets only whether D4H answers (`teams.d4h_safety_reports`), never the switch, so
   a switch turned off while it reads stays off.
 - D4H answers 403 when the team has its Health and Safety module off. The switch stays
-  on and says so, and the side navigation link and both pages go until D4H answers
+  on and says so, and the side navigation link and the pages go until D4H answers
   again. The night's refresh asks again every night.
-- A SAR Duty Records team gets the same switch and the same reads. Records serves D4H's
-  reports, categories, severities, and report fields in D4H's shapes and follows its
-  rules (sarduty-records #62), so SAR Duty has no Records exception here. Records'
-  categories and severities are D4H's six defaults, and its Health and Safety is always
-  on, so a Records team never sees the D4H-off line.
+- A SAR Duty Records team gets the same switch, reads, and writes. Records serves D4H's
+  reports, categories, severities, report fields, approval, and documents in D4H's
+  shapes and follows its rules (sarduty-records #62), so SAR Duty has no Records
+  exception here. Records' categories and severities are D4H's six defaults, and its
+  Health and Safety is always on, so a Records team never sees the D4H-off line.
 - Turning it off takes away the link and the pages and stops the reads. The copy stays.
 
 ## The copy
@@ -30,15 +32,53 @@ team, with when it happened, its category and severity, D4H's three texts
 (description, cause, measures), its address and pin, the activity it names, and its
 field values. How fresh it is: [d4h-sync.md](d4h-sync.md#safety-reports).
 
-- **Accepted** is a report D4H has approved, and **Waiting** one it hasn't. Waiting
-  reports are copied, and no page shows them until step 2.
+- **Accepted** is a report D4H has approved, and **Waiting** one it hasn't. A report
+  written in SAR Duty is in SAR Duty only until a team admin accepts it; **Declined**
+  never leaves SAR Duty.
+- The copy replaces only what it copies, so a report keeps who wrote it, who decided it
+  and when, and why it was declined.
 - D4H keeps neither who approved a report nor when: an approved report's `approvedAt` is
-  always 1970-01-01. Step 2 keeps who accepted one and when, for reports accepted in SAR
-  Duty.
+  always 1970-01-01. SAR Duty keeps who accepted one and when, for reports accepted in
+  SAR Duty.
 - The texts are kept as typed, line breaks and any HTML tags included, and shown as
   plain text.
 - A report's fields are D4H's `HealthSafetyReport` custom fields, copied with the team's
   other fields ([custom-fields.md](custom-fields.md)). They show only on a report's page.
+
+## Writing one
+
+- A member writes one from Safety reports' Write a report, or with `?activity=` from an
+  activity. They pick an activity from the last 60 days, or none, when it happened,
+  where, the category and severity, and D4H's three texts. Only what happened is asked
+  for besides the date, category, and severity. Nobody writes one anonymously.
+- Up to 5 photos or PDFs, each prepared as a certificate's is (`Service.MemberFile`): a
+  photo becomes a JPEG with its metadata gone. They're in the file store (kind `safety-report`, [files.md](files.md)), never SQLite, and only while the report
+  waits: accepting sends them to D4H as documents, and accepting or declining deletes
+  SAR Duty's copy.
+- The member changes or deletes their report while it waits, and deletes a declined
+  one. A team admin changes or deletes any waiting one written in SAR Duty.
+
+## Accepting and declining
+
+- Any team admin accepts a report, one at a time. There's no Accept all: each report
+  is read before it goes to D4H.
+- Accepting is one change set (source `safety_reports`,
+  [change-sets.md](change-sets.md)): create the report, attach each file, approve it.
+  The rows after create say `created_in_set` and get the new report's id as they apply.
+  A row that fails stops the rest, which fail saying a step before them didn't go.
+- When D4H took the report but a later step didn't go, the page says what's left and
+  offers Send again, which sends only those rows. When D4H never took it, nothing is
+  left and Accept sends it again as it is now.
+- A file the store lost before it was sent can't come back, so the send stops before
+  approving and names it. Accept without it sends the rest, and the page names the lost
+  files after. One the store can't read just now fails its row, for Send again.
+- A team admin's own report takes a box to accept it, and Needs attention leaves it
+  out unless no other team admin can accept it, as for chores (#697).
+- A report written in D4H and not approved is Waiting too. Accepting it only approves
+  it; it's never declined or deleted in SAR Duty.
+- Declining takes a reason, which the member sees.
+- Change report on an accepted report unapproves it in D4H, changes only what changed,
+  and approves it again. An accepted report is never declined or deleted in SAR Duty.
 
 ## The dev teams
 
@@ -51,22 +91,33 @@ Features to copy them.
 
 ## Who sees them
 
-Only team admins. Reports hold injuries and illness, so nothing about a report reaches
-a member, the Dashboard, an activity's page, an organization's space, an email, Reports,
-or AI writing. Every report column that holds what someone wrote, where, or a field's
-answer is `redact: true`, and a list read that fails never puts D4H's answer in its
-error.
+Team admins see every report. A member sees only their own, under Yours, and a team
+admin viewing as a member sees only that member's. Reports hold injuries and illness,
+so nothing about a report reaches an activity's page, an organization's space, an
+email, Reports, MCP, or AI writing. Every report column that holds what someone wrote,
+where, or a field's answer is `redact: true`, and a list read that fails never puts
+D4H's answer in its error.
+
+- The Dashboard's Needs attention counts the reports to accept, and a member's For you
+  to do lists their declined ones until they delete them.
+- Search finds a report by its texts, for team admins only ([search.md](search.md)).
 
 ## The pages
 
 - **Safety reports**, `/teams/:subdomain/safety-reports`, after Chores in the side
-  navigation: every accepted report, newest first by when it happened.
+  navigation. Team admins get Waiting (oldest first), Accepted, and Declined (newest
+  first by when it happened), and Yours; a member gets only Yours.
 - **A report**, `/teams/:subdomain/safety-reports/:id`, on the record layout: its facts
-  beside what happened, the cause, what was done, and its fields.
+  beside what happened, the cause, what was done, its photos while it waits, and its
+  fields, then Accept and Decline.
+- **Write or change one**, `/teams/:subdomain/safety-reports/new` and `/:id/edit`.
+- **A photo or PDF**, `/teams/:subdomain/safety-reports/:id/files/:file_id`, while the
+  report waits, with the same sandbox headers as a certificate (`Web.FileResponse`).
 
 ## The steps left
 
 1. Copy, and read the accepted reports. Built.
 2. Members write reports, and team admins accept or decline them into D4H, with photos.
+   Built.
 3. Team settings' Safety reports tab: who answers each field.
 4. The activity page's reports, and the email to team admins.

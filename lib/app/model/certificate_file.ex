@@ -6,7 +6,7 @@ defmodule App.Model.CertificateFile do
   alias App.Repo
 
   # A waiting certificate's file (#493), apart from the certificate so lists never load
-  # it. A photo is already re-encoded with its metadata gone (Service.CertificateFile).
+  # it. A photo is already re-encoded with its metadata gone (Service.MemberFile).
   # Deleted once the certificate is in D4H or declined.
   schema "certificate_files" do
     belongs_to :certificate, Certificate

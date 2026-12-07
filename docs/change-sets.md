@@ -101,6 +101,11 @@ new kind of write is a new row action there, not a new call from a page or an op
   the new activity's id as they apply, in order. Its rows also delete attendance
   (`delete_attendance`) and publish (`publish_activity`). D4H is read for ids only; SAR
   Duty owns the event. See [chores.md](chores.md).
+- **A safety report is a set per accept or change** (source `safety_reports`, #1152):
+  accepting creates the report, attaches each photo or PDF as a document, and approves
+  it, the rows after create saying `created_in_set`. Changing an accepted one unapproves,
+  updates only what changed, and approves again. A row that fails stops the rest. See
+  [safety-reports.md](safety-reports.md).
 - **A certificate is a set of two rows** (source `certificates`, #493): a member's
   certificate a team admin accepts. `award_qualification` gives the award, then
   `attach_award_document` uploads the file to it (`D4H.upload_document/3`): that row says

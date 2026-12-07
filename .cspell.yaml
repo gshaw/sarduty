@@ -23,6 +23,8 @@ words:
   - typst # makes tax credit letters as PDFs (#918)
   - mupdf # the PDF library whose mutool reads a team form's page (#1083)
   - mutool # MuPDF's command line program (Service.PDFGeometry, #1083)
+  - unapprove # D4H takes a safety report's approval back before a change (#1152)
+  - unapproves
   - moveto # MuPDF's trace output: a path's points (Service.PDFGeometry and its test)
   - lineto # MuPDF's trace output: a path's points (Service.PDFGeometry and its test)
   - Arimo # the letters' font, Helvetica's widths (#918)

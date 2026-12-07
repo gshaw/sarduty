@@ -1303,6 +1303,102 @@ defmodule App.Adapter.D4H do
     end
   end
 
+  @doc """
+  Writes a health and safety report (#841), not approved. `attrs` has string keys:
+  `d4h_category_id` and `d4h_severity_id` (both required), `starts_at` (ISO 8601),
+  `description`, `cause`, `measures`, `place` (the address as one line), `location`
+  ("lat,lng" or nil), and the activity as `target_kind` ("incident", "exercise", or
+  "event") with `d4h_activity_id`. D4H keeps the texts as sent, so they go as plain
+  text. `{:ok, %D4H.SafetyReport{}}`.
+  """
+  def create_safety_report(context, attrs),
+    do:
+      write(
+        context,
+        :post,
+        "/health-safety-reports",
+        safety_report_json(attrs),
+        &D4H.SafetyReport.build/1
+      )
+
+  @doc """
+  Changes a report with the fields `attrs` names, as create_safety_report/2's. D4H
+  refuses a change to an approved report (live test 6), so unapprove it first.
+  """
+  def update_safety_report(context, d4h_safety_report_id, attrs) do
+    url = "/health-safety-reports/#{d4h_safety_report_id}"
+    write(context, :patch, url, safety_report_json(attrs), &D4H.SafetyReport.build/1)
+  end
+
+  @doc """
+  Approves a report, or takes the approval back with `false`. D4H answers 409 when a
+  mandatory report field is empty (live test 3).
+  """
+  def approve_safety_report(context, d4h_safety_report_id, approved)
+      when is_boolean(approved) do
+    url = "/health-safety-reports/#{d4h_safety_report_id}/approval"
+    write(context, :post, url, %{approved: approved}, &D4H.SafetyReport.build/1)
+  end
+
+  @doc """
+  Attaches a photo or PDF to a report (#841 live test 4): `file` is `%{title:, bytes:,
+  filename:, content_type:}`. Only the team's admins see it in D4H. `{:ok,
+  %D4H.Document{}}`.
+  """
+  def upload_safety_report_document(context, d4h_safety_report_id, file) do
+    form = [
+      title: file.title,
+      targetResourceType: "HealthSafetyReport",
+      targetResourceId: to_string(d4h_safety_report_id),
+      restricted: "RESTRICTED",
+      file: {file.bytes, filename: file.filename, content_type: file.content_type}
+    ]
+
+    write(context, :post, "/documents", {:form, form}, &D4H.Document.build/1)
+  end
+
+  @safety_report_fields %{
+    "d4h_category_id" => :categoryId,
+    "d4h_severity_id" => :severityId,
+    "starts_at" => :startsAt,
+    "description" => :description,
+    "cause" => :cause,
+    "measures" => :measures
+  }
+
+  # The place is the whole address, as an activity's. No pin is left out: D4H's answer to
+  # a null location on a report is untried, and the activity goes only when there is one,
+  # since D4H takes its type and id together.
+  defp safety_report_json(attrs) do
+    json = rename(attrs, @safety_report_fields)
+
+    json =
+      if Map.has_key?(attrs, "place"),
+        do:
+          Map.put(json, :address, %{
+            street: attrs["place"] || "",
+            town: "",
+            region: "",
+            postcode: "",
+            country: ""
+          }),
+        else: json
+
+    json =
+      case Coordinate.build(attrs["location"]) do
+        {lat, lng} -> Map.put(json, :location, %{lat: lat, lng: lng})
+        nil -> json
+      end
+
+    case attrs do
+      %{"target_kind" => kind, "d4h_activity_id" => id} when is_integer(id) ->
+        Map.merge(json, %{targetResourceType: String.capitalize(kind), targetResourceId: id})
+
+      _none ->
+        json
+    end
+  end
+
   defp whiteboard_json(attrs) do
     attrs
     |> rename(%{

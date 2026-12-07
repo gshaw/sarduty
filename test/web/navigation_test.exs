@@ -155,7 +155,7 @@ defmodule Web.NavigationTest do
       end
     end
 
-    test "Safety reports follow Chores for team admins only, while D4H has them on (#841)" do
+    test "Safety reports follow Chores, for team admins and members, while D4H has them on (#841)" do
       team = %{@team | safety_reports_enabled: true}
       sections = team_sections("/teams/squamish", [team_admin?: true], team)
       assert ["equipment", "safety-reports"] in keys(sections)
@@ -165,7 +165,7 @@ defmodule Web.NavigationTest do
       assert ["equipment", "chores", "safety-reports"] in keys(sections)
 
       member_keys = "/teams/squamish" |> team_sections([member?: true], team) |> keys()
-      refute "safety-reports" in List.flatten(member_keys)
+      assert ["chores", "safety-reports"] in member_keys
 
       for team <- [%{team | safety_reports_enabled: false}, %{team | d4h_safety_reports: false}] do
         keys = "/teams/squamish" |> team_sections([team_admin?: true], team) |> keys()
