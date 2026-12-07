@@ -26,7 +26,7 @@ defmodule App.ViewData.TeamAttentionTest do
         group_change_count: 0,
         chore_count: 0,
         certificate_count: 0,
-        photo_count: 0,
+        member_photos: [],
         chores_to_send: 0,
         attendance_to_send: [],
         no_shows: [],
@@ -104,7 +104,7 @@ defmodule App.ViewData.TeamAttentionTest do
           group_change_count: 1,
           chore_count: 1,
           certificate_count: 1,
-          photo_count: 1,
+          member_photos: [%{member_id: 1, member: %{name: "Avery Chen"}}],
           chores_to_send: 1,
           attendance_to_send: [%{id: 1, title: "Training"}],
           no_shows: [%{id: 2, title: "Rope", count: 1}],
@@ -127,10 +127,12 @@ defmodule App.ViewData.TeamAttentionTest do
                             retiring_clear untagged two_hours_tags)a)
 
       assert cannot_snooze |> keys() |> Enum.sort() ==
-               Enum.sort(~w(refresh retiring_access group_changes chores certificates photos
+               Enum.sort(
+                 ~w(refresh retiring_access group_changes chores certificates member_photos
                             chores_to_send attendance_to_send no_shows untagged_last_year
                             two_hours_tags_last_year letters letter_settings
-                            long_abbreviated_name team_contacts)a)
+                            long_abbreviated_name team_contacts)a
+               )
 
       for item <- can_snooze do
         assert TeamAttention.back_sooner(item) =~ ~r/^It comes back sooner if another .+\.$/
@@ -181,16 +183,22 @@ defmodule App.ViewData.TeamAttentionTest do
   end
 
   # Photos members added of themselves (#1029). A member's ID card waits on it, so it
-  # leads the warnings, after a refresh that failed.
-  test "photos waiting ask a team admin to check them" do
-    assert [one] = items(%{photo_count: 1}, @october)
-    assert %{key: :photos, level: :warning, title: "1 photo waiting"} = one
-    assert one.detail == "Check it, then accept or decline it."
+  # leads the warnings, after a refresh that failed. One names its member, whose ID card
+  # tab it opens; more open Members at Photo, Waiting.
+  test "member photos waiting ask a team admin to check them" do
+    waiting = fn id, name -> %{member_id: id, member: %{name: name}} end
+
+    assert [one] = items(%{member_photos: [waiting.(7, "Avery Chen")]}, @october)
+    assert %{key: :member_photos, level: :warning, title: "1 member photo waiting"} = one
+    assert one.detail == "Avery Chen. Check it, then accept or decline it."
+    assert one.member_id == 7
     refute TeamAttention.can_snooze?(one)
 
-    assert [many, %{key: :drafts}] = items(%{photo_count: 3, draft_ids: ids(2)}, @october)
-    assert many.title == "3 photos waiting"
+    photos = [waiting.(7, "Avery Chen"), waiting.(8, "Jordan Lee"), waiting.(9, "Sam Roy")]
+    assert [many, %{key: :drafts}] = items(%{member_photos: photos, draft_ids: ids(2)}, @october)
+    assert many.title == "3 member photos waiting"
     assert many.detail == "Check them, then accept or decline them."
+    assert many.member_id == nil
   end
 
   test "a chore activity whose send did not go through is a warning" do

@@ -133,6 +133,43 @@ defmodule App.Report.ListsTest do
       view
     end
 
+    # Member photos (#1029): who has no photo, to ask, and whose waits, to check. Both
+    # are a team admin's, on a team with the switch on.
+    test "Photo filters to no photo, or one waiting, with Member photos on" do
+      team = team_fixture(%{member_photos_enabled: true})
+      none = member_fixture(team, %{name: "Avery Chen", has_photo: false})
+      waiting = member_fixture(team, %{name: "Quinn Laval", has_photo: false})
+      member_photo_fixture(waiting)
+      replacing = member_fixture(team, %{name: "Sam Rivera", has_photo: true})
+      member_photo_fixture(replacing)
+      member_fixture(team, %{name: "Robin Tse", has_photo: true})
+
+      ids = fn params ->
+        team
+        |> members_page(params)
+        |> Map.fetch!(:result)
+        |> Map.fetch!(:rows)
+        |> Enum.map(&hd/1)
+      end
+
+      assert ids.(%{"photo" => "none"}) == [none.id]
+
+      assert %{"photo" => "waiting"} |> ids.() |> Enum.sort() ==
+               Enum.sort([waiting.id, replacing.id])
+
+      [photo] =
+        team |> members_page(%{}) |> Map.fetch!(:filters) |> Enum.filter(&(&1.name == "photo"))
+
+      assert photo.options |> Enum.map(&elem(&1, 0)) |> tl() == ["No photo", "Waiting"]
+
+      # A member never gets it, and nor does a team with the switch off.
+      names = fn view -> Enum.map(view.filters, & &1.name) end
+      member_view = members_page(team, %{}, team_admin?: false)
+      refute "photo" in names.(member_view)
+      off_view = members_page(team_fixture(), %{})
+      refute "photo" in names.(off_view)
+    end
+
     test "Attended offers every time frame a team can watch, as Home's link names it" do
       team = team_fixture()
       [attended] = Enum.filter(members_page(team, %{}).filters, &(&1.name == "attended"))

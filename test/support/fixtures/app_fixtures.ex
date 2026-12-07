@@ -51,7 +51,7 @@ defmodule App.DataFixtures do
     {travel_enabled, attrs} = Map.pop(attrs, :travel_enabled, true)
     {every_member_card, attrs} = Map.pop(attrs, :every_member_card, false)
     # Off, as on a new team: the Photos tests turn it on (#1028).
-    {photos_enabled, attrs} = Map.pop(attrs, :photos_enabled, false)
+    {member_photos_enabled, attrs} = Map.pop(attrs, :member_photos_enabled, false)
 
     name = Map.get(attrs, :name, "Team #{unique}")
 
@@ -79,7 +79,7 @@ defmodule App.DataFixtures do
       whiteboard_enabled: whiteboard_enabled,
       travel_enabled: travel_enabled,
       every_member_card: every_member_card,
-      photos_enabled: photos_enabled
+      member_photos_enabled: member_photos_enabled
     )
     |> Repo.update!()
   end

@@ -28,6 +28,8 @@ defmodule Web.PhotoAskLinks do
     end
   end
 
-  defp open(%PhotoAsk{team: team} = ask), do: if(Team.photos?(team), do: {:ok, ask}, else: :ended)
+  defp open(%PhotoAsk{team: team} = ask),
+    do: if(Team.member_photos?(team), do: {:ok, ask}, else: :ended)
+
   defp open(nil), do: :ended
 end

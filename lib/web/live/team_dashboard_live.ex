@@ -163,7 +163,7 @@ defmodule Web.TeamDashboardLive do
   # A team admin's ask for a photo (#1030), until one is added, and the photo they added
   # that a team admin declined (#1029), until they add another.
   defp photos(%{team: team} = member, now) do
-    if Team.photos?(team) do
+    if Team.member_photos?(team) do
       [
         photo_ask: AskForPhoto.open_for(team, member, now),
         declined_photo: MemberPhoto.declined_for_member(member)
@@ -634,8 +634,11 @@ defmodule Web.TeamDashboardLive do
 
   defp attention_path(team, %{key: :certificates}), do: ~p"/teams/#{team}/certificates"
 
-  defp attention_path(team, %{key: :photos}),
-    do: Web.PhotoCollectionLive.view_path(team, :waiting)
+  defp attention_path(team, %{key: :member_photos, member_id: nil}),
+    do: ~p"/teams/#{team}/members?#{[photo: "waiting"]}"
+
+  defp attention_path(team, %{key: :member_photos, member_id: member_id}),
+    do: ~p"/teams/#{team}/members/#{member_id}/card"
 
   defp attention_path(team, %{key: key}) when key in [:chores, :chores_to_send],
     do: ~p"/teams/#{team}/chores"
@@ -787,14 +790,10 @@ defmodule Web.TeamDashboardLive do
     ~H"""
     <li id="to-do-photo-ask" class="py-3">
       <.a
-        navigate={Web.PhotoCollectionLive.add_path(@team, nil)}
+        navigate={Web.MePhotoLive.path(@team)}
         class="font-semibold"
       >Add a photo for your ID card</.a>
-      <span class="hint block">
-        {if @item.ask.message,
-          do: "#{@item.asked_by} asked: “#{@item.ask.message}”",
-          else: "#{@item.asked_by} asked."}
-      </span>
+      <span class="hint block">{@item.asked_by} asked.</span>
     </li>
     """
   end
@@ -809,7 +808,7 @@ defmodule Web.TeamDashboardLive do
     ~H"""
     <li id="to-do-declined-photo" class="py-3">
       <.a
-        navigate={Web.PhotoCollectionLive.add_path(@team, nil)}
+        navigate={Web.MePhotoLive.path(@team)}
         class="font-semibold"
       >Your photo was declined</.a>
       <span class="hint block">{if @message, do: "#{@message} Add another.", else: "Add another."}</span>

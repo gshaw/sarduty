@@ -7,7 +7,7 @@ defmodule App.Model.PhotoAsk do
   alias App.Model.Team
   alias App.Repo
 
-  # A team admin asking a member for a photo (#1030): who asked, when, and their message.
+  # A team admin asking a member for a photo (#1030): who asked and when.
   # It is open until the member's photo is added, by them or a team admin, which sets
   # `closed_at`. A member has one open ask: asking again moves its date and sends another
   # email. `email_status` is how the last email went, for its job,
@@ -17,7 +17,7 @@ defmodule App.Model.PhotoAsk do
     belongs_to :team, Team
     belongs_to :member, Member
     belongs_to :asked_by_user, User
-    # The team admin's own words, in the email.
+    # A decline's own words, in its email (#1028). Nil on a team admin's ask.
     field :message, :string, redact: true
     field :declined, :boolean, default: false
     field :asked_at, :utc_datetime_usec

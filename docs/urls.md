@@ -31,12 +31,12 @@ enforces the top-level list and the held URLs.
   it too, such as `/members/ask` (#766, #895, #920). The tab and its steps keep its filters
   in the query, `?group=`, `?status=` (the reply tile, such as `no-reply`), and `?q=`
   (the name search), so Cancel opens the tab as it was (#920).
-- **A member's photo is under `/photos/members`** (#1028): Add a photo is
-  `/photos/members/new`. A team admin's Change photo for one member is
-  `/members/:id/photo`, with `?from=photos` or `?from=card` for where it goes back to. That leaves `/photos/:id`
-  for an activity's photo. A photo a member added is `/photos/members/:id`, its check
-  page, and `/photos/members/:id/file` while SAR Duty keeps it (#1029). Ask for a photo
-  is `/photos/members/ask`, with `?member=<id>` for one member (#1030).
+- **A member's photo is under the member** (#1028): a team admin's Change photo is
+  `/members/:id/photo`, with `?from=card` when it goes back to the ID card tab, and
+  `&waiting=1` to open the photo the member added (#1029), whose file is
+  `/members/:id/photo/waiting` while SAR Duty keeps it. A member's own Change photo is
+  `/me/photo`. No `/photos` page under a team: the email's link, `/photos/:token`, is
+  the only one.
 - **Team pages live under `/teams/:subdomain`**, including the team's settings
   (`/teams/:subdomain/settings`, `/settings/admins`). General only shows the team, so
   its form is Change team, `/settings/edit`, its logo's `/settings/logo` (#1075), and

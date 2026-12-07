@@ -95,7 +95,7 @@ defmodule App.ViewData.TeamAttention do
   defp count_items(rows) do
     [
       refresh_item(rows.refresh, rows.service),
-      photos_item(rows.photo_count),
+      member_photos_item(rows.member_photos),
       drafts_item(rows.draft_ids, rows.service),
       missing_fields_item(rows.missing_fields_ids, rows.service),
       expiring_item(rows.expiring_ids, rows.expiring_days, rows.service),
@@ -408,21 +408,32 @@ defmodule App.ViewData.TeamAttention do
     }
   end
 
-  defp photos_item(0), do: nil
+  defp member_photos_item([]), do: nil
 
   # Photos members added of themselves wait for a team admin to check them (#1029). A
-  # member's ID card keeps its old photo until then, so it leads the warnings.
-  defp photos_item(count) do
+  # member's ID card keeps its old photo until then, so it leads the warnings. One names
+  # its member and opens their ID card tab; more open Members at Photo, Waiting.
+  defp member_photos_item([photo]) do
     %{
-      key: :photos,
+      key: :member_photos,
       level: :warning,
-      title: Format.count(count, one: "%d photo waiting", many: "%d photos waiting"),
-      detail:
-        Format.count(count,
-          one: "Check it, then accept or decline it.",
-          many: "Check them, then accept or decline them."
-        ),
-      action: "Check photos"
+      title: "1 member photo waiting",
+      detail: "#{photo.member.name}. Check it, then accept or decline it.",
+      action: "Check photo",
+      member_id: photo.member_id
+    }
+  end
+
+  defp member_photos_item(photos) do
+    count = length(photos)
+
+    %{
+      key: :member_photos,
+      level: :warning,
+      title: Format.count(count, one: "%d member photo", many: "%d member photos") <> " waiting",
+      detail: "Check them, then accept or decline them.",
+      action: "Check photos",
+      member_id: nil
     }
   end
 

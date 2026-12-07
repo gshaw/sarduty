@@ -43,7 +43,6 @@ defmodule Web.StyleGuideHTML do
   import Web.Components.WalletBadges
 
   alias App.Mailer.ActivityMailer
-  alias App.Mailer.PhotoAskMailer
   alias Web.StyleGuideHTML.SampleData
 
   # Pages take a suffix, so the Button page doesn't clash with <.button>.
@@ -146,8 +145,6 @@ defmodule Web.StyleGuideHTML do
       {:patterns, "Patterns", "Whole screens from the app, built from the components.",
        [
          {:build_a_group_rule, "Build a group rule", "An editor inside a page."},
-         {:email_members, "Email members",
-          "Check who, pick what, read the email, confirm, for an email a team admin sends."},
          {:filter_a_list, "Filter a list", "Filters, a summary line, a table, and pages."},
          {:fix_form_errors, "Fix form errors", "A settings form after a failed save."}
        ]}
@@ -258,7 +255,7 @@ defmodule Web.StyleGuideHTML do
       {"menu", "Open the top bar's menu on a phone"},
       {"x", "Close a toast, remove a chip, close the phone menu"},
       {"circle-check", "Success banners, toasts, and bands"},
-      {"check", "The example that works, in Add a photo's guide"},
+      {"check", "The example that works, in Change photo's guide"},
       {"info", "Info banners and bands"},
       {"triangle-alert", "Warning banners, warning text, and bands"},
       {"circle-alert", "Danger banners, error toasts, and bands"},
@@ -285,7 +282,6 @@ defmodule Web.StyleGuideHTML do
       {"scan-line", "Start scanning, on the QR scanner"},
       {"rotate-ccw-square", "Rotate left, a certificate photo or a member's photo"},
       {"rotate-cw-square", "Rotate right, a certificate photo or a member's photo"},
-      {"camera", "Add a photo, on a Photos tile for a member with none"},
       {"bold", "Bold, in rich text"},
       {"italic", "Italic, in rich text"},
       {"link", "Link, in rich text"},
@@ -451,60 +447,6 @@ defmodule Web.StyleGuideHTML do
       %{name: "Avery Chen", email: "avery@example.com"},
       "Bring your harness and helmet. We meet at the Murrin Park lot, not the hall.",
       :signed_up
-    )
-  end
-
-  # Members without a photo, for Email members' table: one asked lately, unchecked, and
-  # one with no email, who cannot be.
-  def email_members_rows do
-    [
-      %{
-        id: 1,
-        name: "Eli Haddad",
-        asked: "Nov 7",
-        recent: nil,
-        email: "eli.haddad@example.com",
-        checked: true,
-        why: nil
-      },
-      %{
-        id: 2,
-        name: "Jordan Lee",
-        asked: "Nov 28",
-        recent: "2 days ago",
-        email: "jordan.lee@example.com",
-        checked: false,
-        why: nil
-      },
-      %{
-        id: 3,
-        name: "Quinn Laval",
-        asked: nil,
-        recent: nil,
-        email: nil,
-        checked: false,
-        why: "No email, so cannot be asked"
-      },
-      %{
-        id: 4,
-        name: "Riley Okafor",
-        asked: nil,
-        recent: nil,
-        email: "riley.okafor@example.com",
-        checked: true,
-        why: nil
-      }
-    ]
-  end
-
-  # An ask for a photo as Ask for photos shows it, for Email members.
-  def sample_photo_ask_email do
-    PhotoAskMailer.preview(
-      %{name: "Riley Okafor"},
-      SampleData.sample_team(),
-      %{name: "Alex Chen", email: "alex.chen@example.com"},
-      nil,
-      false
     )
   end
 

@@ -53,8 +53,8 @@ defmodule Web.RouterTest do
   # serves a member's own downloads, ActivityCalendarController Add to calendar,
   # MemberController's image the photo on a member's page (#440) and original_image the
   # same photo at full size (#1028), CertificateController's file a member's own sent
-  # certificate (#645), and MemberPhotoController's file the photo they added that waits
-  # (#1029).
+  # certificate (#645), and MemberPhotoController's waiting the photo they added that
+  # waits (#1029).
   # Opening a page to members means changing this list on purpose. Web.TeamScopingTest
   # checks every other team route 404s for a member.
   @member_routes [
@@ -79,11 +79,10 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/chores",
     "/teams/:subdomain/chores/:id/edit",
     "/teams/:subdomain/chores/new",
-    # Photos (#1029): a member's own photo, Add a photo for themselves, and the file of
-    # the one they added while it waits. The check page stays team admins'.
-    "/teams/:subdomain/photos",
-    "/teams/:subdomain/photos/members/:id/file",
-    "/teams/:subdomain/photos/members/new",
+    # A member's own photo (#1029): Change photo for themselves, and the file of the
+    # one they added while it waits, which only they and team admins get.
+    "/teams/:subdomain/me/photo",
+    "/teams/:subdomain/members/:id/photo/waiting",
     "/teams/:subdomain/take-attendance",
     "/teams/:subdomain/whiteboard",
     "/teams/:subdomain/help",
@@ -128,7 +127,9 @@ defmodule Web.RouterTest do
     do: action in [:image, :original_image]
 
   defp member_route?(%{plug: Web.CertificateController, plug_opts: action}), do: action == :file
-  defp member_route?(%{plug: Web.MemberPhotoController, plug_opts: action}), do: action == :file
+
+  defp member_route?(%{plug: Web.MemberPhotoController, plug_opts: action}),
+    do: action == :waiting
 
   defp member_route?(%{plug: plug}),
     do: plug in [Web.MeController, Web.ActivityCalendarController]

@@ -47,7 +47,6 @@ defmodule Web.Search do
       Web.ReportLive => "Reports lists every report on one page.",
       Web.FormLive => "A team's own forms are few, all on its Forms page.",
       Web.GroupRuleLive => "A group rule: find the group, then its rule.",
-      Web.MemberPhotoCheckLive => "A photo waiting for a check: Photos lists them under Waiting.",
       Web.OutboxLive => "Only a demo has an Outbox, and its banner links it."
     }
 

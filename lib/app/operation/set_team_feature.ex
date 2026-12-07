@@ -10,8 +10,8 @@ defmodule App.Operation.SetTeamFeature do
   - `:travel` (#230), on incidents only (App.Model.Activity.travel?/2).
   - `:whiteboard` (#515). Once it's on, the page calls read_whiteboard/1, so its notes
     show at once and the page can say when D4H has the module off.
-  - `:photos` (#1028), which needs no member logins. Once it's on, the page calls
-    check_photos/2, so Photos knows who has one without waiting for the night's check.
+  - `:member_photos` (#1028), which needs no member logins. Once it's on, the page calls
+    check_photos/2, so Members knows who has one without waiting for the night's check.
   """
 
   alias App.Accounts.User
@@ -30,7 +30,7 @@ defmodule App.Operation.SetTeamFeature do
     certificates: :certificates_enabled,
     whiteboard: :whiteboard_enabled,
     travel: :travel_enabled,
-    photos: :photos_enabled
+    member_photos: :member_photos_enabled
   }
 
   def features, do: Map.keys(@fields)
@@ -70,7 +70,7 @@ defmodule App.Operation.SetTeamFeature do
   def read_whiteboard(team), do: team
 
   @doc """
-  Checks who has a photo, for a team that just turned Photos on (#1028). A team with ID
+  Checks who has a photo, for a team that just turned Member photos on (#1028). A team with ID
   cards has it from the night's check; any other team has never been asked. `:ok`.
   """
   def check_photos(%Team{d4h_access_key: key} = team, now) when key not in [nil, ""],

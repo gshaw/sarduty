@@ -6,6 +6,8 @@ defmodule Web.MeLiveTest do
 
   alias App.AccountsFixtures
   alias App.Model.NoShow
+  alias App.Model.PhotoAsk
+  alias App.Operation.AskForPhoto
   alias App.Operation.SetTeamFeature
   alias App.Repo
   alias Web.Components.WalletBadges
@@ -223,6 +225,78 @@ defmodule Web.MeLiveTest do
 
       [_, token] = Regex.run(~r{href="/cards/([^"]+)"}, render(lv))
       assert Web.CardLinks.find_card(token).id == card.id
+    end
+
+    # No Photos page (#1029): the member's own photo lives with the card it is for.
+    test "the member's own photo, with Member photos on: its state, and Change photo", %{
+      conn: conn,
+      team: team,
+      member: member
+    } do
+      lv = open(conn, ~p"/teams/#{team}/me")
+      refute has_element?(lv, "#change-photo")
+
+      team = team |> Ecto.Changeset.change(member_photos_enabled: true) |> Repo.update!()
+      member = member |> Ecto.Changeset.change(has_photo: false) |> Repo.update!()
+      change = ~p"/teams/#{team}/me/photo"
+
+      lv = open(conn, ~p"/teams/#{team}/me")
+      assert has_element?(lv, "#own-photo-none", "You have no photo yet. An ID card needs one.")
+      assert has_element?(lv, ~s|#card-actions #change-photo[href="#{change}"]|, "Add a photo")
+
+      # A team admin asked for one.
+      asker = App.AccountsFixtures.user_fixture()
+      manager_fixture(team, %{email: asker.email, name: "Alex Chen"})
+      {:ok, [_ask]} = AskForPhoto.call(team, asker, [member.id], DateTime.utc_now())
+
+      lv = open(conn, ~p"/teams/#{team}/me")
+      assert has_element?(lv, "#own-photo-asked", "Alex Chen asked for a photo.")
+      refute has_element?(lv, "#own-photo-none")
+
+      # They add one, and it waits: the page shows it, and they can change it.
+      photo = member_photo_fixture(member)
+      PhotoAsk.close_for_member(member, DateTime.utc_now())
+      lv = open(conn, ~p"/teams/#{team}/me")
+      waiting = ~p"/teams/#{team}/members/#{member.id}/photo/waiting"
+
+      assert has_element?(
+               lv,
+               "#own-photo-waiting",
+               "Your new photo is waiting for a team admin."
+             )
+
+      assert has_element?(lv, ~s|#own-photo-waiting-image[src^="#{waiting}?shape=placed"]|)
+      assert has_element?(lv, "#change-photo", "Change photo")
+      refute has_element?(lv, "#own-photo-asked")
+
+      # A team admin declines it, with a message.
+      photo
+      |> Ecto.Changeset.change(
+        status: :declined,
+        decline_message: "Hat off, please.",
+        decided_at: DateTime.utc_now()
+      )
+      |> Repo.update!()
+
+      lv = open(conn, ~p"/teams/#{team}/me")
+      assert has_element?(lv, "#own-photo-declined", "Your last photo was declined.")
+      assert has_element?(lv, "#own-photo-declined-message", "Hat off, please.")
+      refute has_element?(lv, "#own-photo-waiting")
+    end
+
+    test "the photo is there with ID cards off, since the team's records hold it too", %{
+      conn: conn,
+      team: team
+    } do
+      team
+      |> Ecto.Changeset.change(member_photos_enabled: true, id_cards_enabled: false)
+      |> Repo.update!()
+
+      lv = open(conn, ~p"/teams/#{team}/me")
+      assert has_element?(lv, "#id-card h2", "Photo")
+      assert has_element?(lv, "#id-card #change-photo")
+      refute has_element?(lv, "#show-id-card")
+      refute has_element?(lv, "#no-card")
     end
 
     # The card's page shows the card, to save or print, so the link stays with no Wallet

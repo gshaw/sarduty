@@ -6,8 +6,8 @@ defmodule Web.TableColumnsTest do
   @hidden %{
     {"lib/web/live/group_live.ex", "!@ruled?"} =>
       "Remove buttons: a group with rules has its members picked by the rules",
-    {"lib/web/live/member_collection_live.ex", "@group_form?"} =>
-      "checkboxes add members to a group, for team admins on a team with groups to add to",
+    {"lib/web/live/member_collection_live.ex", "@change_form?"} =>
+      "checkboxes for the checked members' choices, for team admins on a team with groups to add to or Member photos on",
     {"lib/web/components/equipment.ex", "@where?"} =>
       "nothing the member holds is inside a kit, so every Where is blank",
     {"lib/web/live/activity_members_live.ex", "@changeable?"} =>

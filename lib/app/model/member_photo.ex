@@ -115,15 +115,22 @@ defmodule App.Model.MemberPhoto do
   def unanswered?(%MemberPhoto{}, _changed_at), do: false
 
   @doc """
-  The team's photos waiting for a team admin, oldest first, each with its member: Photos'
-  Waiting view, and the count Needs attention shows. Only a counted, current member's,
-  as Photos lists members, so a retiring member's does not count.
+  The team's photos waiting for a team admin, oldest first, each with its member: what
+  Needs attention counts and names. Only a counted, current member's, so a retiring
+  member's does not count.
   """
   def get_waiting(%Team{} = team, now), do: team |> waiting_query(now) |> Repo.all()
 
-  @doc "How many `get_waiting/2` lists."
-  def count_waiting(%Team{} = team, now),
-    do: team |> waiting_query(now) |> exclude(:preload) |> Repo.aggregate(:count)
+  @doc "Whether `member` has a photo that `get_waiting/2` lists: their ID card tab's count."
+  def waiting?(%Team{} = team, %Member{id: member_id}, now),
+    do: team |> waiting_query(now) |> where([p], p.member_id == ^member_id) |> Repo.exists?()
+
+  @doc "The ids of the team's members with a photo that waits: Members' Photo filter."
+  def waiting_member_ids_query(%Team{id: team_id}) do
+    MemberPhoto
+    |> where([p], p.team_id == ^team_id and p.status == :waiting)
+    |> select([p], p.member_id)
+  end
 
   defp waiting_query(%Team{id: team_id}, now) do
     members =
@@ -139,15 +146,4 @@ defmodule App.Model.MemberPhoto do
     |> order_by([p], asc: p.inserted_at, asc: p.id)
     |> preload(:member)
   end
-
-  @doc "One of the team's photos, with its member and who decided it."
-  def find!(%Team{} = team, id) do
-    MemberPhoto
-    |> Repo.get_by!(id: id, team_id: team.id)
-    |> Repo.preload([:member, :decided_by_user])
-  end
-
-  @doc "One of the member's own photos."
-  def find_for_member!(%Member{} = member, id),
-    do: Repo.get_by!(MemberPhoto, id: id, team_id: member.team_id, member_id: member.id)
 end

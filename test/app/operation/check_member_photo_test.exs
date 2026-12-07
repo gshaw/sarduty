@@ -64,8 +64,8 @@ defmodule App.Operation.CheckMemberPhotoTest do
   end
 
   # Photos shows who has one (#1028), so a team with it on is checked with or without ID cards.
-  test "the nightly check covers a team with Photos on and ID cards off" do
-    team = team_fixture(%{id_cards_enabled: false, photos_enabled: true})
+  test "the nightly check covers a team with Member photos on and ID cards off" do
+    team = team_fixture(%{id_cards_enabled: false, member_photos_enabled: true})
     member = member_fixture(team)
     answer(204)
 

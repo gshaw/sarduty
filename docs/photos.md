@@ -2,59 +2,67 @@
 
 A member's photo is on their ID card, and a checker compares it with the person holding
 the card ([member-cards.md](member-cards.md#a-photo-before-a-card)). D4H's web app was
-the only way to set one. Photos (#1028) lets a team admin add or change any member's
-photo in SAR Duty, on a D4H team and on a Records team. A member adds their own, and a
-team admin checks it first (#1029). A team admin asks a member for one by email (#1030).
-[Clean up](#clean-up) removes the background and centres the face (#1031), once its
-function exists: until then it is off, and a stand-in runs in dev. These are parts 1 to
-4 of the photos stack (#1023).
+the only way to set one. Member photos (#1028) lets a team admin add or change any
+member's photo in SAR Duty, on a D4H team and on a Records team. A member adds their
+own, and a team admin checks it first (#1029). A team admin asks a member for one by
+email (#1030). [Clean up](#clean-up) removes the background and centres the face
+(#1031), once its function exists: until then it is off, and a stand-in runs in dev.
+These are parts 1 to 4 of the photos stack (#1023).
+
+Member photos has no page of its own, and no link in the side navigation. A member's
+photo lives where their ID card does: a team admin's on the member's ID card tab, and a
+member's own on Your membership. Members finds who has none.
 
 ## The switch
 
-`teams.photos_enabled`, off on a new team, set on the Features tab through
-`SetTeamFeature`. `Team.photos?/1` is the one test. It needs no member logins. With it
-off the two pages are not found, and nothing links to them. Coast Range SAR has it on,
-so a Try a demo visitor adds their own photo.
+`teams.member_photos_enabled`, off on a new team, set on the Features tab as Member
+photos, through `SetTeamFeature`. `Team.member_photos?/1` is the one test. It needs no
+member logins. With it off, a member's own Change photo is not found, the email's link
+no longer works, and nobody is asked. Coast Range SAR has it on, so a Try a demo visitor
+adds their own photo. Activity photos has its own switch.
 
 ## The pages
 
-- **Photos**, `/teams/:subdomain/photos`, one page for everyone
-  ([navigation.md](navigation.md#where-a-feature-goes)). A team admin sees every
-  counted, current member (`Member.get_all_counted/2`) A to Z, with Members, Waiting,
-  and No photo counts that filter. A member sees only [their own](#a-members-own-photo).
-  It is the last link of the side navigation's first section and never moves.
+- **A member's ID card tab**, `/teams/:subdomain/members/:id/card`, for team admins,
+  is the photo's home: Add a photo for a member with none, Ask for a photo, and the
+  [photo that waits](#a-members-own-photo). While one waits, the tab's name carries a
+  count on every tab of the member's page (`MemberSidebar.photo_waiting?/2`). The tab
+  is there with ID cards off too.
 - **Change photo**, `/teams/:subdomain/members/:id/photo`
-  ([Web.MemberPhotoLive](../lib/web/live/member_photo_live.ex)), a team admin's,
-  on every team, Photos on or off: from the member's Actions, their ID Card tab
-  (`?from=card`), and a Photos tile (`?from=photos`). Saving and Cancel go back there.
-  ([members.md](members.md#changing-a-members-photo)).
-- **Add a photo**, `/teams/:subdomain/photos/members/new`, the same page: a member's own,
-  always theirs whatever the URL says, or a team admin's with a Member box. A member's
-  photo is under `/photos/members`, which leaves `/photos/:id` for an activity's.
-- **Check a photo**, `/teams/:subdomain/photos/members/:id`, for team admins: a photo a
-  member added.
+  ([Web.MemberPhotoLive](../lib/web/live/member_photo_live.ex)), a team admin's, on
+  every team, Member photos on or off: from the member's Actions and their ID card tab
+  (`?from=card`). Saving and Cancel go back there
+  ([members.md](members.md#changing-a-members-photo)). With `&waiting=1` it opens the
+  photo the member added: [Fix the framing](#a-members-own-photo).
+- **A member's own Change photo**, `/teams/:subdomain/me/photo`
+  ([Web.MePhotoLive](../lib/web/live/me_photo_live.ex)), the same page, from the ID
+  card section of Your membership. It is always the photo of the person logged in.
+- **Members** has a Photo filter for team admins, No photo and Waiting
+  (`App.Report.Lists.members/0`), and Ask for a photo among the choices for the checked
+  members.
 
-Change photo, Add a photo, and Check a photo share one layout, Check a certificate's: the
-photo on the left, in the same 26rem square, with its tools in a list under it, and a
-panel on the right. Before a photo is in, the square is a box that takes one dropped,
-pasted, or picked, and the panel holds the photo on the ID card now (Download original
-photo, Remove photo) and the guide; on a phone the guide comes first and the box is Take
-a photo and Select a photo. After, the panel holds the square as the card will show it
-and Save photo. The email's link (#1030) is the same page on the narrow layout, one
-column.
+The three Change photo pages are one LiveView,
+[Web.MemberPhotoFormLive](../lib/web/live/member_photo_form_live.ex), with Check a
+certificate's layout: the photo on the left, in a 26rem square, with its tools in a
+list under it, and a panel on the right. Before a photo is in, the square is a box that
+takes one dropped, pasted, or picked, and the panel holds the photo on the ID card now
+(Download original photo, Remove photo) and the guide; on a phone the guide comes first
+and the box is Take a photo and Select a photo. After, the panel holds the square as
+the card will show it and Save photo. The email's link (#1030) is the same page on the
+narrow layout, one column.
 
 ## Who has a photo
 
-Photos never asks the team's records who has one. It reads `members.has_photo`
+Nothing asks the team's records who has a photo as a list loads. Pages read
+`members.has_photo`
 ([CheckMemberPhoto](../lib/app/operation/check_member_photo.ex)), which the night's
-refresh checks for a team with ID cards or Photos on, and which turning Photos on checks
-at once, behind a spinner on the switch. A member without one shows their initials and
-asks for nothing.
+refresh checks for a team with ID cards or Member photos on, and which turning Member
+photos on checks at once, behind a spinner on the switch. Members' No photo is a member
+with `has_photo` false and no photo waiting, so the list is who to ask.
 
-A member with one loads `/members/:id/image`, lazily, as the tile scrolls into view. The
-route answers `private, max-age=3600`, so a team of 85 calls the team's records at most
-once an hour for each browser, not on each visit.
-[Web.MemberPhoto](../lib/web/member_photo.ex) builds the path, with
+A member with one loads `/members/:id/image`. The route answers
+`private, max-age=3600`, so a browser calls the team's records at most once an hour for
+each member. [Web.MemberPhoto](../lib/web/member_photo.ex) builds the path, with
 `members.photo_changed_at` as `?v=`: when SAR Duty last set or removed the photo. So a
 photo just saved shows at once, past the cached one. A photo changed in D4H's web app
 shows within the hour.
@@ -92,96 +100,95 @@ shows within the hour.
 ## A member's own photo
 
 As Brad asks in #1023, a member never changes their own photo without a team admin
-(#1029). On a team with member logins and Photos on, a member's Photos shows **Your
-photo**: the photo, or "You have no photo yet.", where it stands, and Add a photo or
-Change photo. A team admin who is also a member sees the team's views, and their own Add
-a photo needs no check.
+(#1029). On a team with member logins and Member photos on, the ID card section of Your
+membership has Change photo, or Add a photo, and says where their photo stands: one
+that waits, shown small; a decline, with its message; a team admin's ask; or none yet.
+With ID cards off the section is Photo. A team admin who is also a member checks
+photos, so their own waits for nobody.
 
 - **It waits.** [AddOwnPhoto](../lib/app/operation/add_own_photo.ex) makes a
   `member_photos` row, [MemberPhoto](../lib/app/model/member_photo.ex): Waiting, with
   where the member placed it (`turns`, `x`, `y`, `side`). The photo as taken, the 3200 px
   copy from step 2, is a `member_photo_files` row, kept the way a certificate's file
-  is. Nothing reaches the team's records, and the ID card keeps its photo: while one
-  waits, On your ID card now shows it. A new photo replaces a waiting one.
-- **A team admin checks it.** Photos counts them under Waiting, oldest first, and badges
-  the member in the grid, New photo waiting. Needs attention has one row, "1 photo
-  waiting", that opens Waiting. Only a counted, current member's count
-  (`MemberPhoto.get_waiting/2`), so a retiring member's does not. The check page shows
-  the square where the member placed it, with step 3's tools, so the team admin fixes
-  the framing rather than declining for it. Compare shows the photo as taken and the
-  one on the card now.
+  is. Nothing reaches the team's records, and the ID card keeps its photo. A new photo
+  replaces a waiting one.
+- **A team admin checks it on the member's ID card tab.** A banner, A new photo is
+  waiting, shows it as the member placed it beside the one on the card now, with who
+  added it and when. Needs attention has one row: one photo names its member and opens
+  their ID card tab, and more open Members at Photo, Waiting. Only a counted, current
+  member's count (`MemberPhoto.get_waiting/2`), so a retiring member's does not.
 - **Accept photo** ([AcceptMemberPhoto](../lib/app/operation/accept_member_photo.ex))
-  cuts the square as it is placed now and sends it through SetMemberPhoto, as step 4
-  does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`).
+  cuts the square where the member placed it and sends it through SetMemberPhoto, as
+  step 4 does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`).
+- **Fix the framing** opens the waiting photo in Change photo (`&waiting=1`), where the
+  member placed it, with step 3's tools, so a team admin moves it rather than declining
+  for it. Its button is Accept photo, and saving accepts it as placed now. No other
+  photo can be picked there.
 - **Decline photo** ([DeclineMemberPhoto](../lib/app/operation/decline_member_photo.ex))
-  takes an optional message, up to 300 characters, and no reason from a list: the real
-  reason is rarely on one, and few photos get declined (#1028). It asks the member for
-  another (`AskForPhoto.ask_after_decline/5`): their ask, marked `declined`, emails
-  "Coast Range SAR needs another photo for your ID card", who checked it, the message,
-  and Add another photo, a link with no login. So a member who added it from an email's
-  link hears too. One with no email gets no ask. The member's Dashboard says "Your photo
-  was declined" under For you to do, with the message as "Alex Chen: “…”", once, not
-  beside the ask; Photos and Add a photo show it too. It goes when they add another, or
-  when a team admin sets their photo (`MemberPhoto.declined_for_member/1`).
-- **Next.** Accept and Decline open the next photo waiting, oldest first, or Waiting
-  when none is left.
+  asks first, in a confirm that takes an optional message, up to 300 characters, and no
+  reason from a list: the real reason is rarely on one, and few photos get declined
+  (#1028). It asks the member for another (`AskForPhoto.ask_after_decline/5`): their
+  ask, marked `declined`, emails "Coast Range SAR needs another photo for your ID
+  card", who checked it, the message, and Add another photo, a link with no login. So a
+  member who added it from an email's link hears too. One with no email gets no ask.
+  The member's Dashboard says "Your photo was declined" under For you to do, with the
+  message as "Alex Chen: “…”", once, not beside the ask; Your membership and Change
+  photo show it too. It goes when they add another, or when a team admin sets their
+  photo (`MemberPhoto.declined_for_member/1`).
 - **What is kept.** The file is deleted when the photo is accepted or declined. The row
   stays, with who decided, when, and their message. While it waits,
-  `/photos/members/:id/file` serves it to team admins and to its own member only:
+  `/members/:id/photo/waiting` serves it to team admins and to its own member only:
   `?shape=placed` is the square the member placed, and without it the photo as taken.
 - **One at a time.** The member adding another, an accept, and a decline take one lock
   for the member (`MemberPhoto.locked/2`), so an accept that is sending never loses the
-  photo under it.
+  photo under it. One decided in another tab says so, and the banner goes.
 
 ## Asking for a photo
 
-A team admin asks a member for a photo, or everyone with no photo at once (#1030). SAR
-Duty asks nobody by itself and sends no reminders: a team admin asks again.
+A team admin asks a member for a photo, or the members checked on Members at once
+(#1030). SAR Duty asks nobody by itself and sends no reminders: a team admin asks again.
 
-- **The page.** Ask for a photo, `/teams/:subdomain/photos/members/ask`, the Email
-  members pattern (/styles/email-members): Members without a photo, a check box each with
-  Select all and when each was last asked; an optional message of up to 300 characters;
-  What they get, the email as the first member checked gets it; and one send, "Ask 3
-  members". `?member=<id>` asks that member, checked, from their ID Card tab, or Actions
-  when they have a photo: for a first photo, a new one, or again. Without it, Ask for
-  photos on Photos lists every counted, current member with no photo. A member with no
-  email is a row with no check box, saying why; one retiring or not a person is not
-  listed.
-- **Asked lately.** A member asked in the last 7 days starts unchecked, and a line under
-  the table says who, named up to 3, then counted. Checking them anyway is an exception:
-  the confirm says who was asked lately on its own line and waits on "I know members
-  asked in the last 7 days should not be asked again. I'm making an exception."
-  (/styles/confirm-dialog#exception, `send_confirm/4`). From 10 members it takes the place
-  of the box that names the count.
-- **Who is asked** is [AskForPhoto.plan/5](../lib/app/operation/ask_for_photo.ex), pure:
-  the rows, why a row cannot be asked, and which start checked. Sending makes the plan
-  again and asks only the checked rows it can (`call/6`).
+- **Ask for a photo is a confirm**, with no page and no message to write: "Ask Riley
+  Okafor for a photo? Riley gets an email with a link to add one. No login needed." The
+  button is on the member's ID card tab, for a first photo or a new one. On Members it
+  is a choice for the checked members, "Ask 3 members", and the Photo filter's No photo
+  lists who to check.
+- **Who is asked** is [AskForPhoto.plan/4](../lib/app/operation/ask_for_photo.ex),
+  pure: a row for each member, and why one cannot be asked. A member with no email is
+  not, and the page says why; nobody asks one who is retiring, retired, or not a
+  person. Asking makes the plan again from the ids, and asks only who it can
+  (`call/4`).
+- **Asked lately.** Asking a member asked in the last 7 days is an exception: the
+  confirm says who was asked lately on its own line and waits on "I know members asked
+  in the last 7 days should not be asked again. I'm making an exception."
+  (/styles/confirm-dialog#exception, `send_confirm/4`). From 10 members it takes the
+  place of the box that names the count. [Web.PhotoAsk](../lib/web/photo_ask.ex) builds
+  the confirm for both pages.
 - **The ask** is a `photo_asks` row, [PhotoAsk](../lib/app/model/photo_ask.ex): who
-  asked, when, and the message. A member has one open ask. Asking again moves its date
-  and sends another email.
+  asked and when. A member has one open ask. Asking again moves its date and sends
+  another email. Its `message` is a decline's own words, and nil for an ask.
 - **It closes** when the member's photo is added: by them (AddOwnPhoto), by a team admin
   (SetMemberPhoto), or in the team's records, when the night's check finds a photo where
   there was none (CheckMemberPhoto). A decline opens it again, by email, as
   [above](#a-members-own-photo).
 - **The email** is one `SendPhotoAskWorker` job per ask, queued in the ask's
-  transaction, with the ask's id as its args. It comes from SAR Duty, and a reply goes to
-  the team admin who asked, under the team's name. A send that fails every try marks the
-  ask, and the member's ID Card tab says "The email did not send. Ask again."
+  transaction, with the ask's id as its args. It comes from SAR Duty, says who asked,
+  and a reply goes to them, under the team's name. A send that fails every try marks
+  the ask, and the member's ID card tab says "The email did not send. Ask again."
 - **The link** is `/photos/:token` ([Web.PhotoAskLinks](../lib/web/photo_ask_links.ex)),
   a signed token naming the ask. It opens Add a photo for that member with no login, on
   a team with member logins off too, and nothing else. It works for 30 days from its
   email, and only while the ask is open, so once. After that it says "This link no
   longer works".
 - **What people see.** The member's Dashboard has "Add a photo for your ID card" under
-  For you to do, with who asked and their message. Their ID Card tab says who asked and
-  when, so two team admins do not both ask. Photos shows "Asked Nov 9" under the member
-  in place of Add a photo and Ask for a photo.
+  For you to do, with who asked, and Your membership says so too. Their ID card tab
+  says who asked and when, so two team admins do not both ask.
 
 ## Clean up
 
 Clean up removes a photo's background and centres the face (#1031). It will run on a
 function in Calgary that does not exist yet, so it is **off in production**, and with it
-off no page mentions it: everything above is how Photos works today.
+off no page mentions it: everything above is how Member photos works today.
 [App.Adapter.CleanUp](../lib/app/adapter/clean_up.ex) is the only module that will know
 the function. Its modes, and the variable that turns the stand-in on in dev, are in
 [external-services.md](external-services.md#clean-up). `CleanUpPhoto.available?/0` is
@@ -215,9 +222,10 @@ While Clean up is available:
   which says which photo `x`, `y`, and `side` are on. `?shape=cleaned` serves the
   cleaned-up photo, and `?shape=placed` cuts the square from the one the switch showed.
   A team admin's own Add a photo waits for nobody, so it keeps neither.
-- **Check a photo** gets the switch, where the member left it, for a photo with a
+- **Fix the framing** gets the switch, where the member left it, for a photo with a
   cleaned-up copy. The photo the member placed starts where they placed it, and the other
-  from the middle square. Accept photo sends what the switch shows.
+  from the middle square. Saving sends what the switch shows, and Accept photo on the
+  tab what the member's switch showed.
 
 The stand-in cuts the photo to a centred square and reports 1 face, where the oval is,
 so dev shows every step but removes no background. A test gives it another answer

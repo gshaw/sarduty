@@ -219,7 +219,7 @@ defmodule Web.Router do
       live "/replies/:token", ReplyLinkLive
       live "/reminders/:token", InvitationRemindersLive
       live "/cards/:token", CardLinkLive
-      # An ask for a photo's link (#1030): Add a photo for the member asked.
+      # An ask for a photo's link (#1030): Change photo, for the member asked.
       live "/photos/:token", MemberPhotoFormLive
     end
 
@@ -419,13 +419,6 @@ defmodule Web.Router do
       live "/teams/:subdomain/qualifications/:id/edit", TitledRecordFormLive, :edit_qualification
 
       live "/teams/:subdomain/milestones", MilestoneCollectionLive
-      # Photos (#1028). A member's photo is under /photos/members, which leaves
-      # /photos/:id for an activity's. `:id` is a photo a member added, which a team
-      # admin checks (#1029).
-      live "/teams/:subdomain/photos", PhotoCollectionLive
-      live "/teams/:subdomain/photos/members/new", MemberPhotoFormLive
-      live "/teams/:subdomain/photos/members/ask", PhotoAskLive
-      live "/teams/:subdomain/photos/members/:id", MemberPhotoCheckLive
       live "/teams/:subdomain/certificates", CertificateCollectionLive
       live "/teams/:subdomain/certificates/new", CertificateFormLive, :new
       live "/teams/:subdomain/certificates/:id", CertificateLive
@@ -484,6 +477,8 @@ defmodule Web.Router do
       live "/teams/:subdomain/me/address", MeAddressLive
       live "/teams/:subdomain/me/emergency-contacts", MeEmergencyContactsLive
       live "/teams/:subdomain/me/fields", MeFieldsLive
+      # A member's own photo (#1029), which waits for a team admin.
+      live "/teams/:subdomain/me/photo", MePhotoLive
     end
 
     # A member's own downloads (#156). The member is always the person logged in.
@@ -505,7 +500,7 @@ defmodule Web.Router do
       get "/members/:id/image", MemberController, :image
       get "/members/:id/image/original", MemberController, :original_image
       get "/certificates/:id/file", CertificateController, :file
-      get "/photos/members/:id/file", MemberPhotoController, :file
+      get "/members/:id/photo/waiting", MemberPhotoController, :waiting
     end
 
     scope "/teams/:subdomain" do

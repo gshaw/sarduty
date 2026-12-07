@@ -17,7 +17,7 @@ defmodule App.Operation.AskForPhotoTest do
   defp member(id, name, attrs \\ %{}),
     do: struct(%Member{id: id, name: name, email: "m#{id}@example.com"}, attrs)
 
-  describe "plan/5" do
+  describe "plan/4" do
     setup do
       members = [
         member(1, "Avery Chen", %{has_photo: true}),
@@ -27,7 +27,8 @@ defmodule App.Operation.AskForPhotoTest do
         member(5, "Sam Rivera"),
         member(6, "Team Phone", %{not_a_person: true}),
         member(7, "Blank Email", %{email: ""}),
-        member(8, "Quinn Laval")
+        member(8, "Quinn Laval"),
+        member(9, "Robin Tse", %{left_at: DateTime.add(@now, -30, :day)})
       ]
 
       # Riley asked 2 days ago, Quinn 23 days ago.
@@ -36,39 +37,27 @@ defmodule App.Operation.AskForPhotoTest do
       %{members: members, asks: [asked, old], retiring: MapSet.new([5])}
     end
 
-    defp rows(plan), do: Enum.map(plan, &{&1.member.name, &1.reason, &1.recent?, &1.checked?})
-
-    test "everyone: the members with no photo, checked but for one asked in the last 7 days",
+    test "a row for each member, in their order: who can be asked, and who was asked lately",
          %{members: members, asks: asks, retiring: retiring} do
-      plan = AskForPhoto.plan(members, asks, retiring, :everyone, @now)
+      plan = AskForPhoto.plan(members, asks, retiring, @now)
 
-      # A photo, retiring, and not a person are not listed. No email is, with why.
-      assert rows(plan) == [
-               {"Eli Haddad", nil, false, true},
-               {"Jordan Lee", :no_email, false, false},
-               {"Riley Okafor", nil, true, false},
-               {"Blank Email", :no_email, false, false},
-               {"Quinn Laval", nil, false, true}
+      # A member with a photo is asked too, for a new one.
+      assert Enum.map(plan, &{&1.member.name, &1.reason, &1.recent?}) == [
+               {"Avery Chen", nil, false},
+               {"Eli Haddad", nil, false},
+               {"Jordan Lee", :no_email, false},
+               {"Riley Okafor", nil, true},
+               {"Sam Rivera", :retiring, false},
+               {"Team Phone", :not_a_person, false},
+               {"Blank Email", :no_email, false},
+               {"Quinn Laval", nil, false},
+               {"Robin Tse", :left, false}
              ]
 
       assert Enum.find(plan, &(&1.member.name == "Riley Okafor")).ask == hd(asks)
-    end
 
-    test "one member: a photo or a recent ask does not stop a team admin asking", %{
-      members: [avery, _eli, jordan, riley, sam, phone | _rest],
-      asks: asks,
-      retiring: retiring
-    } do
-      assert [%{member: ^avery, ask: nil, reason: nil, checked?: true}] =
-               AskForPhoto.plan([avery], asks, retiring, :one, @now)
-
-      assert [%{member: ^riley, recent?: true, checked?: true}] =
-               AskForPhoto.plan([riley], asks, retiring, :one, @now)
-
-      for {member, reason} <- [{jordan, :no_email}, {sam, :retiring}, {phone, :not_a_person}] do
-        assert [%{reason: ^reason, checked?: false}] =
-                 AskForPhoto.plan([member], asks, retiring, :one, @now)
-      end
+      assert plan |> AskForPhoto.askable() |> Enum.map(& &1.member.name) ==
+               ["Avery Chen", "Eli Haddad", "Riley Okafor", "Quinn Laval"]
     end
 
     test "recent means asked within the last 7 days" do
@@ -78,10 +67,10 @@ defmodule App.Operation.AskForPhotoTest do
     end
   end
 
-  describe "call/5" do
+  describe "call/4" do
     setup do
       %{user: user, team: team} =
-        user_with_team_fixture(%{team: %{name: "Coast Range SAR", photos_enabled: true}})
+        user_with_team_fixture(%{team: %{name: "Coast Range SAR", member_photos_enabled: true}})
 
       Member
       |> Repo.get_by!(team_id: team.id, email: user.email)
@@ -94,10 +83,9 @@ defmodule App.Operation.AskForPhotoTest do
 
     test "the ask and its job go in together, with ids as the job's args", ctx do
       Oban.Testing.with_testing_mode(:manual, fn ->
-        assert {:ok, [ask]} =
-                 AskForPhoto.call(ctx.team, ctx.user, ctx.riley, " Sunglasses.\r\n ", @now)
+        assert {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
 
-        assert %PhotoAsk{message: "Sunglasses.", asked_at: @now, closed_at: nil} = ask
+        assert %PhotoAsk{message: nil, declined: false, asked_at: @now, closed_at: nil} = ask
         assert ask.member_id == ctx.riley.id
         assert ask.asked_by_user_id == ctx.user.id
         assert ask.email_status == :queued
@@ -107,9 +95,9 @@ defmodule App.Operation.AskForPhotoTest do
       end)
     end
 
-    test "the email has the message, the Reply-To, and the link to Add a photo for that member",
+    test "the email says who asked, with the Reply-To and the link to Add a photo for that member",
          ctx do
-      assert {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, ctx.riley, "Sunglasses.", @now)
+      assert {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
 
       assert_email_sent(fn email ->
         assert email.to == [{"Riley Okafor", ctx.riley.email}]
@@ -121,8 +109,8 @@ defmodule App.Operation.AskForPhotoTest do
         assert email.text_body =~
                  "Coast Range SAR needs a new photo for your ID card. Take one with your phone: it takes a minute."
 
-        assert email.text_body =~ "Alex Chen: “Sunglasses.”"
-        assert email.html_body =~ "Alex Chen: “Sunglasses.”"
+        assert email.text_body =~ "Alex Chen asked. A reply to this email goes to them."
+        assert email.html_body =~ "Alex Chen asked. A reply to this email goes to them."
         assert email.text_body =~ "Coast Range SAR, through SAR Duty"
 
         [_all, token] = Regex.run(~r{Add a photo:\n\S+/photos/(\S+)}, email.text_body)
@@ -135,67 +123,41 @@ defmodule App.Operation.AskForPhotoTest do
       assert Repo.reload!(ask).email_status == :sent
     end
 
-    test "with no message the email has none", ctx do
-      assert {:ok, [_ask]} = AskForPhoto.call(ctx.team, ctx.user, ctx.riley, "  ", @now)
-
-      assert_email_sent(fn email ->
-        assert not (email.text_body =~ "Alex Chen")
-        assert not (email.html_body =~ "“")
-      end)
-    end
-
-    test "a message over 300 characters asks nobody", ctx do
-      long = String.duplicate("a", 301)
-
-      assert AskForPhoto.call(ctx.team, ctx.user, ctx.riley, long, @now) ==
-               {:error, :message_too_long}
-
-      assert Repo.all(PhotoAsk) == []
-      assert_no_email_sent()
-    end
-
     test "asking again moves the ask's date and sends another email", ctx do
-      {:ok, [first]} = AskForPhoto.call(ctx.team, ctx.user, ctx.riley, "First.", @now)
+      {:ok, [first]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
       later = DateTime.add(@now, 3, :day)
-      {:ok, [again]} = AskForPhoto.call(ctx.team, ctx.user, ctx.riley, nil, later)
+      {:ok, [again]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], later)
 
       assert again.id == first.id
-      assert %PhotoAsk{asked_at: ^later, message: nil} = Repo.reload!(again)
+      assert %PhotoAsk{asked_at: ^later} = Repo.reload!(again)
       assert [_one_row] = Repo.all(PhotoAsk)
       assert_email_sent(subject: "Coast Range SAR needs a photo for your ID card")
       assert_email_sent(subject: "Coast Range SAR needs a photo for your ID card")
     end
 
-    test "everyone: each current member with no photo and an email, but for one asked lately",
+    # The checked members of Members (#1030): the plan is made again from the ids, never
+    # taken from the page.
+    test "many: each member who can be asked, with a photo or not, and never another team's",
          ctx do
       eli = member_fixture(ctx.team, %{name: "Eli Haddad", has_photo: false})
-      member_fixture(ctx.team, %{name: "Jordan Lee", has_photo: false, email: nil})
-      member_fixture(ctx.team, %{name: "Team Phone", has_photo: false, not_a_person: true})
-      member_fixture(ctx.team, %{name: "Avery Chen"})
+      avery = member_fixture(ctx.team, %{name: "Avery Chen", has_photo: true})
+      jordan = member_fixture(ctx.team, %{name: "Jordan Lee", has_photo: false, email: nil})
+      phone = member_fixture(ctx.team, %{name: "Team Phone", not_a_person: true})
 
-      member_fixture(ctx.team, %{
-        name: "Gone Member",
-        has_photo: false,
-        left_at: DateTime.add(@now, -30, :day)
-      })
+      gone =
+        member_fixture(ctx.team, %{name: "Gone Member", left_at: DateTime.add(@now, -30, :day)})
 
-      {:ok, [_riley]} = AskForPhoto.call(ctx.team, ctx.user, ctx.riley, nil, @now)
-      {:ok, asks} = AskForPhoto.call(ctx.team, ctx.user, :everyone, nil, @now)
+      theirs = member_fixture(team_fixture(%{member_photos_enabled: true}))
+      ids = Enum.map([eli, avery, jordan, phone, gone, theirs], & &1.id)
 
-      assert Enum.map(asks, & &1.member_id) == [eli.id]
-      assert {:ok, []} = AskForPhoto.call(ctx.team, ctx.user, :everyone, nil, @now)
+      assert {:ok, asks} = AskForPhoto.call(ctx.team, ctx.user, ids, @now)
+      assert asks |> Enum.map(& &1.member_id) |> Enum.sort() == Enum.sort([eli.id, avery.id])
 
-      # Checked by id, one asked lately is asked again; a member with a photo is not.
-      avery = Repo.get_by!(Member, team_id: ctx.team.id, name: "Avery Chen")
-
-      assert {:ok, [again]} =
-               AskForPhoto.call(ctx.team, ctx.user, :everyone, [eli.id, avery.id], nil, @now)
-
-      assert again.member_id == eli.id
+      assert {:ok, []} = AskForPhoto.call(ctx.team, ctx.user, [jordan.id, theirs.id], @now)
     end
 
     test "the job sends nothing for an ask that closed, or one already sent", ctx do
-      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, ctx.riley, nil, @now)
+      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
       assert_email_sent()
 
       # Already sent: a job that runs twice sends one email.
@@ -209,7 +171,7 @@ defmodule App.Operation.AskForPhotoTest do
 
     test "a member adding their photo closes the ask, and so does one found in the team's records",
          ctx do
-      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, ctx.riley, nil, @now)
+      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
       assert AskForPhoto.open_for(ctx.team, ctx.riley, @now).asked_by == "Alex Chen"
 
       {:ok, taken} = 800 |> png_fixture(600) |> Service.MemberPhoto.prepare()
@@ -219,7 +181,7 @@ defmodule App.Operation.AskForPhotoTest do
       assert AskForPhoto.open_for(ctx.team, ctx.riley, @now) == nil
 
       # The night's check finds a photo added in the team's records.
-      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, ctx.riley, nil, @now)
+      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
 
       Req.Test.stub(App.Adapter.D4H, fn conn ->
         conn

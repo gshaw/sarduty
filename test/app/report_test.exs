@@ -28,7 +28,7 @@ defmodule App.ReportTest do
 
   describe "the catalog" do
     test "every field has a label and a type, and every subject runs" do
-      team = team_fixture()
+      team = team_fixture(%{member_photos_enabled: true})
 
       for subject <- Catalog.subjects() do
         assert subject.label != nil and subject.one != nil and subject.many != nil
@@ -72,7 +72,7 @@ defmodule App.ReportTest do
     # A source selects only the columns a report reads, with only their joins (#784), so a
     # column whose join is missing from its `needs` fails here, alone, and not beside others.
     test "every field runs alone" do
-      team = team_fixture()
+      team = team_fixture(%{member_photos_enabled: true})
 
       for subject <- Catalog.subjects(), field <- subject.fields, field.args == [] do
         assert {:ok, %{rows: rows}} =

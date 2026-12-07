@@ -6,9 +6,13 @@ defmodule Web.MemberCardLiveTest do
   import Swoosh.TestAssertions
 
   alias App.Model.MemberCard
+  alias App.Model.MemberPhoto
   alias App.Model.PassRegistration
+  alias App.Model.PhotoAsk
+  alias App.Operation.AskForPhoto
   alias App.Operation.IssueEveryMemberCard
   alias App.Operation.IssueMemberCard
+  alias App.RecordsStub
   alias App.Repo
   alias App.ViewData.ChangeHistory
 
@@ -53,9 +57,9 @@ defmodule Web.MemberCardLiveTest do
     assert has_element?(lv, "#issue")
   end
 
-  describe "with Photos on (#1028)" do
+  describe "with Member photos on (#1028)" do
     setup %{team: team} do
-      %{team: team |> Ecto.Changeset.change(photos_enabled: true) |> Repo.update!()}
+      %{team: team |> Ecto.Changeset.change(member_photos_enabled: true) |> Repo.update!()}
     end
 
     defp add_photo_path(team, member),
@@ -107,12 +111,295 @@ defmodule Web.MemberCardLiveTest do
     end
   end
 
-  test "with Photos off, the tab has no Add a photo", %{conn: conn, team: team} do
+  test "with Member photos off, the tab has no Add a photo, no ask, and no photo to check", %{
+    conn: conn,
+    team: team
+  } do
     riley = member_fixture(team, %{name: "Riley Okafor", has_photo: false})
+    member_photo_fixture(riley)
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{riley.id}/card")
 
     assert has_element?(lv, "#issue")
     refute has_element?(lv, "#add-photo")
+    refute has_element?(lv, "#ask-photo")
+    refute has_element?(lv, "#photo-waiting")
+    refute has_element?(lv, "#card-tab-count")
+  end
+
+  # The photo a member added (#1029) is checked where their card is: no page of its own.
+  describe "a photo that waits (#1029)" do
+    setup %{team: team} do
+      team =
+        team
+        |> Ecto.Changeset.change(member_photos_enabled: true, d4h_access_key: "team-key")
+        |> Repo.update!()
+
+      cam = member_fixture(team, %{name: "Cameron Ruiz", has_photo: true})
+
+      photo =
+        member_photo_fixture(cam, %{
+          turns: 1,
+          x: 0.5,
+          y: 0.4,
+          side: 0.5,
+          inserted_at: ~U[2026-11-12 20:34:00.000000Z]
+        })
+
+      %{team: team, cam: cam, photo: photo}
+    end
+
+    defp stub_documents do
+      RecordsStub.stub(fn _method, _path, _body ->
+        {200, %{"id" => 9, "targetResource" => %{"id" => 70}}}
+      end)
+    end
+
+    test "every tab counts it on ID card, and the tab shows it beside the one on the card", %{
+      conn: conn,
+      team: team,
+      cam: cam,
+      member: member
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}")
+      assert has_element?(lv, "#card-tab-count", "1 photo waiting")
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+      assert has_element?(lv, "#card-tab-count")
+      assert has_element?(lv, "#photo-waiting", "A new photo is waiting")
+
+      image = ~p"/teams/#{team}/members/#{cam.id}/image"
+      assert has_element?(lv, ~s|#photo-compare #photo-on-card[src^="#{image}"]|)
+      waiting = ~p"/teams/#{team}/members/#{cam.id}/photo/waiting"
+      assert has_element?(lv, ~s|#photo-compare #photo-new[src^="#{waiting}?shape=placed"]|)
+
+      assert has_element?(
+               lv,
+               "#photo-waiting-text",
+               "Cameron added it on Nov 12, 2026. Accept it and it becomes their photo in D4H, and on their ID card."
+             )
+
+      fix = ~p"/teams/#{team}/members/#{cam.id}/photo?#{[from: "card", waiting: 1]}"
+      assert has_element?(lv, ~s|#photo-fix[href="#{fix}"]|, "Fix the framing")
+
+      # A member with nothing waiting has neither.
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/card")
+      refute has_element?(lv, "#card-tab-count")
+      refute has_element?(lv, "#photo-waiting")
+    end
+
+    test "a member with no photo yet has nothing on the card to compare", %{
+      conn: conn,
+      team: team,
+      cam: cam
+    } do
+      cam |> Ecto.Changeset.change(has_photo: false) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+
+      assert has_element?(lv, "#photo-new")
+      refute has_element?(lv, "#photo-on-card")
+    end
+
+    test "Accept photo sends it as the member placed it, and the banner and the count go", %{
+      conn: conn,
+      team: team,
+      cam: cam,
+      photo: photo,
+      user: user
+    } do
+      stub_documents()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+
+      lv |> element("#photo-accept") |> render_click()
+
+      assert has_element?(lv, "#flash-info", "Photo accepted.")
+      refute has_element?(lv, "#photo-waiting")
+      refute has_element?(lv, "#card-tab-count")
+      assert_received {:records, "POST", "/documents", {:multipart, _body}}
+
+      accepted = Repo.reload!(photo)
+      assert accepted.status == :accepted
+      assert accepted.decided_by_user_id == user.id
+      assert Repo.reload!(cam).photo_changed_at
+    end
+
+    test "a refusal from the team's records keeps it waiting, and says why", %{
+      conn: conn,
+      team: team,
+      cam: cam,
+      photo: photo
+    } do
+      RecordsStub.stub(fn _method, _path, _body -> {403, %{"message" => "Forbidden"}} end)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+
+      lv |> element("#photo-accept") |> render_click()
+
+      assert has_element?(lv, "#flash-error")
+      assert has_element?(lv, "#photo-waiting")
+      assert Repo.reload!(photo).status == :waiting
+    end
+
+    test "Decline photo asks first, takes a message, and emails a link to add another", %{
+      conn: conn,
+      team: team,
+      cam: cam,
+      photo: photo,
+      user: user
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+      refute has_element?(lv, "#decline-photo-dialog")
+
+      lv |> element("#photo-decline") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#decline-photo-dialog[phx-hook=AskDialog]",
+               "Decline Cameron Ruiz's photo?"
+             )
+
+      assert has_element?(
+               lv,
+               "#decline-photo-dialog",
+               "Cameron gets an email with a link to add another. No login needed."
+             )
+
+      assert has_element?(lv, "#decline-photo-dialog label", "A message (optional)")
+
+      # Cancel or Escape: AskDialog sends the cancel event, and the photo still waits.
+      render_hook(lv, "close-decline", %{})
+      refute has_element?(lv, "#decline-photo-dialog")
+      assert Repo.reload!(photo).status == :waiting
+
+      # Decline photo: AskDialog sends the confirm event with the dialog's field.
+      lv |> element("#photo-decline") |> render_click()
+      render_hook(lv, "decline", %{"message" => " Try by the hall's white wall. "})
+
+      assert has_element?(lv, "#flash-info", "Photo declined.")
+      refute has_element?(lv, "#decline-photo-dialog")
+      refute has_element?(lv, "#photo-waiting")
+      refute has_element?(lv, "#card-tab-count")
+
+      declined = Repo.reload!(photo)
+      assert declined.status == :declined
+      assert declined.decline_message == "Try by the hall's white wall."
+      assert declined.decided_by_user_id == user.id
+
+      assert %PhotoAsk{declined: true, message: "Try by the hall's white wall."} =
+               Repo.get_by!(PhotoAsk, member_id: cam.id)
+
+      assert_email_sent(subject: "#{team.name} needs another photo for your ID card")
+      assert has_element?(lv, "#photo-asked", "declined their photo on")
+    end
+
+    test "a message over 300 characters declines nothing", %{
+      conn: conn,
+      team: team,
+      cam: cam,
+      photo: photo
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+      lv |> element("#photo-decline") |> render_click()
+      render_hook(lv, "decline", %{"message" => String.duplicate("a", 301)})
+
+      assert has_element?(lv, "#flash-error", "Keep the message under 300 characters.")
+      assert Repo.reload!(photo).status == :waiting
+    end
+
+    test "one decided in another tab says so, and the banner goes", %{
+      conn: conn,
+      team: team,
+      cam: cam,
+      photo: photo
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+      photo |> Ecto.Changeset.change(status: :declined) |> Repo.update!()
+
+      lv |> element("#photo-accept") |> render_click()
+
+      assert has_element?(lv, "#flash-error")
+      refute has_element?(lv, "#photo-waiting")
+      assert MemberPhoto |> Repo.all() |> Enum.map(& &1.status) == [:declined]
+    end
+  end
+
+  # Ask for a photo (#1030) is a confirm on the tab: no page, and no message to write.
+  describe "Ask for a photo (#1030)" do
+    setup %{team: team} do
+      team = team |> Ecto.Changeset.change(member_photos_enabled: true) |> Repo.update!()
+      riley = member_fixture(team, %{name: "Riley Okafor", has_photo: false})
+      %{team: team, riley: riley}
+    end
+
+    test "asks in a confirm, emails the link, and says who asked", %{
+      conn: conn,
+      team: team,
+      riley: riley
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{riley.id}/card")
+
+      assert has_element?(
+               lv,
+               ~s|#no-photo #ask-photo[data-confirm="Ask Riley Okafor for a photo? Riley gets an email with a link to add one. No login needed."]|,
+               "Ask for a photo"
+             )
+
+      refute has_element?(lv, "#ask-photo[data-confirm-check]")
+      refute has_element?(lv, "#photo-asked")
+
+      lv |> element("#ask-photo") |> render_click()
+
+      assert has_element?(lv, "#flash-info", "Asked Riley Okafor for a photo.")
+
+      assert %PhotoAsk{declined: false, message: nil} =
+               Repo.get_by!(PhotoAsk, member_id: riley.id)
+
+      assert_email_sent(subject: "#{team.name} needs a photo for your ID card")
+      assert has_element?(lv, "#photo-asked", "asked for a photo on")
+
+      # Asked in the last 7 days: asking again is an exception the confirm waits on.
+      assert has_element?(
+               lv,
+               ~s|#ask-photo[data-confirm-check="I know members asked in the last 7 days should not be asked again. I'm making an exception."]|
+             )
+
+      assert has_element?(lv, ~s|#ask-photo[data-confirm-warning^="Riley Okafor was asked"]|)
+    end
+
+    test "a member with a photo is asked for a new one, beside Issue ID card", %{
+      conn: conn,
+      team: team,
+      member: member
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/card")
+      assert has_element?(lv, "#issue")
+      assert has_element?(lv, "#ask-photo", "Ask for a photo")
+    end
+
+    test "a member with no email cannot be asked, and the tab says why", %{conn: conn, team: team} do
+      eli = member_fixture(team, %{name: "Eli Haddad", email: nil, has_photo: false})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{eli.id}/card")
+
+      assert has_element?(lv, "#ask-photo[disabled]")
+      assert has_element?(lv, "#ask-photo-why", "Eli Haddad has no email, so cannot be asked.")
+    end
+
+    test "nobody asks a member who is retired, or not a person", %{conn: conn, team: team} do
+      old = member_fixture(team, %{name: "Old Timer", left_at: ~U[2020-01-01 00:00:00Z]})
+      truck = member_fixture(team, %{name: "Truck 1", not_a_person: true})
+
+      for member <- [old, truck] do
+        {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/card")
+        refute has_element?(lv, "#ask-photo")
+        refute has_element?(lv, "#ask-photo-why")
+      end
+    end
+
+    test "an email that did not send says so", %{conn: conn, team: team, riley: riley, user: user} do
+      {:ok, [ask]} = AskForPhoto.call(team, user, [riley.id], DateTime.utc_now())
+      PhotoAsk.set_email_status!(ask, :failed)
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{riley.id}/card")
+      assert has_element?(lv, "#photo-ask-failed", "The email did not send. Ask again.")
+    end
   end
 
   # A lost phone: Cancel, then Issue, which the tab shows next.

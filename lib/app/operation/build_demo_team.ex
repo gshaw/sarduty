@@ -63,7 +63,7 @@ defmodule App.Operation.BuildDemoTeam do
     :id_cards_enabled,
     :whiteboard_enabled,
     :travel_enabled,
-    :photos_enabled
+    :member_photos_enabled
   ]
 
   @doc "The settings a demo copies from Coast Range SAR."

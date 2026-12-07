@@ -1,7 +1,7 @@
 defmodule App.Mailer.PhotoAskMailer do
   @moduledoc """
   The email that asks a member for a photo (#1030): from SAR Duty, with replies going to
-  the team admin who asked, under the team's name. Its button opens Add a photo for the
+  the team admin who asked, under the team's name. Its button opens Change photo for the
   member with no login (Web.PhotoAskLinks).
   """
   import Swoosh.Email
@@ -16,8 +16,8 @@ defmodule App.Mailer.PhotoAskMailer do
   @doc """
   Emails `member` the ask: `kind` is `:ask`, or `:declined` for the ask a decline made
   (#1028), which says the photo they added was declined. `asker` is `%{name:, email:}`,
-  the team admin who asked or declined, or nil when their login is gone; `message` their
-  own words, or nil; `url` the link; and `clean_up?` whether Clean up is available
+  the team admin who asked or declined, or nil when their login is gone; `message` the
+  decline's own words, or nil; `url` the link; and `clean_up?` whether Clean up is available
   (#1031), so any background works.
   """
   def deliver(kind, member, team, asker, message, url, clean_up?)
@@ -45,19 +45,10 @@ defmodule App.Mailer.PhotoAskMailer do
   def subject_line(:declined, team), do: "#{team.name} needs another photo for your ID card"
 
   @doc """
-  Pure. The email as Ask for photos shows it, for `member`: `%{subject:, html:}`, with a
-  button that goes nowhere.
-  """
-  def preview(member, team, asker, message, clean_up?) do
-    paragraphs = paragraphs(:ask, member, team, asker, message, "#", clean_up?)
-    %{subject: subject_line(:ask, team), html: Enum.map_join(paragraphs, "\n", &html/1)}
-  end
-
-  @doc """
   Pure. The email as plain paragraphs and `{:button, label, url}`, so its text and HTML
   can't drift apart.
   """
-  def paragraphs(:ask, member, team, asker, message, url, clean_up?) do
+  def paragraphs(:ask, member, team, asker, _message, url, clean_up?) do
     take_one =
       if clean_up?,
         do: "Take one with your phone: it takes a minute, and any background works.",
@@ -67,8 +58,8 @@ defmodule App.Mailer.PhotoAskMailer do
       [
         "Hi #{member.name},",
         "#{team.name} needs a new photo for your ID card. #{take_one}",
-        message && "#{asker_name(asker)}: “#{message}”",
         {:button, "Add a photo", url},
+        asker && "#{asker.name} asked. A reply to this email goes to them.",
         "#{team.name}, through SAR Duty"
       ],
       &is_nil/1

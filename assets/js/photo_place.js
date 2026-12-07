@@ -1,5 +1,5 @@
-// Change photo (#1028, Web.MemberPhotoFormLive), and a team admin's check of a photo a
-// member added (#1029, Web.MemberPhotoCheckLive).
+// Change photo (#1028, Web.MemberPhotoFormLive), where a team admin also fixes the
+// framing of a photo a member added (#1029).
 //
 // PhotoPick: Take a photo and Select a photo, and their "another" twins once a photo is
 // in, open the page's one file input. Take a photo asks for the camera facing the person

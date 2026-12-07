@@ -19,7 +19,7 @@ defmodule Web.MemberPagesTest do
       |> Ecto.Changeset.change(
         id_cards_enabled: true,
         certificates_enabled: true,
-        photos_enabled: true
+        member_photos_enabled: true
       )
       |> Repo.update!()
 
@@ -54,7 +54,7 @@ defmodule Web.MemberPagesTest do
     chore = chore_fixture(sam, chore_category_fixture(team))
     tax_credit_letter_fixture(sam)
     certificate = certificate_fixture(sam, qualification_fixture(team))
-    # A photo of their own that waits (#1029), so Photos shows it and the one on the card.
+    # A photo of their own that waits (#1029), so Your membership shows it.
     member_photo_fixture(sam)
 
     # A request to sign that ended (#993), so its page shows without printing.
@@ -101,8 +101,7 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/chores/new",
       "/teams/#{s}/chores/#{chore.id}/edit",
       "/teams/#{s}/whiteboard",
-      "/teams/#{s}/photos",
-      "/teams/#{s}/photos/members/new",
+      "/teams/#{s}/me/photo",
       "/teams/#{s}/help",
       "/teams/#{s}/me",
       "/teams/#{s}/me/activities",

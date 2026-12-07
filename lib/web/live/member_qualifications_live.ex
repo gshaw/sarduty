@@ -135,6 +135,7 @@ defmodule Web.MemberQualificationsLive do
       fields?={@fields?}
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
+      photo_waiting?={@photo_waiting?}
     >
       <.qualifications_content
         member={@member}

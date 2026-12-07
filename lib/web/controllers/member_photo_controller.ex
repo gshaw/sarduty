@@ -1,24 +1,27 @@
 defmodule Web.MemberPhotoController do
   use Web, :controller
 
+  alias App.Model.Member
   alias App.Model.MemberPhoto
   alias App.Model.MemberPhotoFile
   alias App.Model.Team
 
-  # A photo a member added (#1029), while it waits and SAR Duty keeps it: one URL for
-  # everyone, as a certificate's file has. A team admin gets any of the team's; anyone
-  # else only their own, so a team admin viewing as a member gets the member's.
+  # The photo a member added that waits (#1029), while SAR Duty keeps it: one URL for
+  # everyone, as a certificate's file has. A team admin gets any member's; anyone else
+  # only their own, so a team admin viewing as a member gets the member's.
   # `?shape=placed` is the square the member placed, as their ID card would show it,
   # cut from the photo their Clean up switch showed (#1031); `?shape=cleaned` the
   # cleaned-up photo, for one that has it; and without either, the photo as taken.
-  def file(conn, %{"id" => id} = params) do
-    %{current_team: team, current_member: member, team_admin?: team_admin?} = conn.assigns
-    if !Team.photos?(team), do: raise(Web.Status.NotFound)
+  def waiting(conn, %{"id" => id} = params) do
+    %{current_team: team, current_member: current, team_admin?: team_admin?} = conn.assigns
+    if !Team.member_photos?(team), do: raise(Web.Status.NotFound)
 
-    photo =
-      if team_admin?,
-        do: MemberPhoto.find!(team, id),
-        else: MemberPhoto.find_for_member!(member, id)
+    member = Member.find!(team, id)
+
+    if !team_admin? and (current == nil or current.id != member.id),
+      do: raise(Web.Status.NotFound)
+
+    photo = MemberPhoto.waiting_for_member(member) || raise(Web.Status.NotFound)
 
     case jpeg(photo, params["shape"]) do
       {:ok, jpeg} ->

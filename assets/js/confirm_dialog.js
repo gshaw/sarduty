@@ -51,7 +51,7 @@ export const AskDialog = {
       if (event) this.pushEventTo(this.el, event, values)
     })
     this.el.showModal()
-    const field = this.el.querySelector("[data-part=fields] input:not([type=hidden])")
+    const field = this.el.querySelector("[data-part=fields] :is(input:not([type=hidden]), textarea)")
     ;(field || this.el.querySelector("button[value=cancel]")).focus()
   },
 }
