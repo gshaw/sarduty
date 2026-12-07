@@ -9,6 +9,7 @@ defmodule Web.MemberPhotoFormLiveTest do
   alias App.Model.MemberPhoto
   alias App.Model.MemberPhotoFile
   alias App.Model.PhotoAsk
+  alias App.Operation.AddOwnPhoto
   alias App.Operation.AskForPhoto
   alias App.RecordsStub
   alias App.Repo
@@ -688,6 +689,17 @@ defmodule Web.MemberPhotoFormLiveTest do
 
       assert html =~ "This link no longer works"
       assert Repo.all(MemberPhoto) == []
+    end
+
+    test "two saves that both read the ask open keep the first photo", %{riley: riley, ask: ask} do
+      {:ok, photo} = 800 |> png_fixture(600) |> Service.MemberPhoto.prepare()
+      placed = {0, %{x: 0.5, y: 0.5, side: 1.0}}
+      ask = PhotoAsk.get_open(ask.id)
+
+      assert {:ok, first} = AddOwnPhoto.call(riley, photo, placed, nil, ask)
+      assert AddOwnPhoto.call(riley, photo, placed, nil, ask) == {:error, :ended}
+      assert [%MemberPhoto{id: id}] = Repo.all(MemberPhoto)
+      assert id == first.id
     end
 
     test "a link over 30 days old no longer works, and one that was never a link is not found",

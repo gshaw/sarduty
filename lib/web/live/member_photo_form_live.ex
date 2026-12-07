@@ -322,14 +322,13 @@ defmodule Web.MemberPhotoFormLive do
   # From the ask's link: the ask is read again, since it may have closed while the page
   # was open. The photo waits, and the page says so, with nowhere to go without a login.
   defp save(%{assigns: %{token: token}} = socket, _member, photo, placed) when is_binary(token) do
-    case PhotoAskLinks.find_ask(token) do
-      {:ok, ask} ->
-        {:ok, _waiting} = AddOwnPhoto.call(ask.member, photo, placed, kept_clean_up(socket))
-
-        socket
-        |> assign(page_title: "Photo added", done?: true, photo: nil)
-        |> assign_no_clean_up()
-
+    with {:ok, ask} <- PhotoAskLinks.find_ask(token),
+         {:ok, _waiting} <-
+           AddOwnPhoto.call(ask.member, photo, placed, kept_clean_up(socket), ask) do
+      socket
+      |> assign(page_title: "Photo added", done?: true, photo: nil)
+      |> assign_no_clean_up()
+    else
       _ended ->
         socket
         |> assign(page_title: "This link no longer works", ended?: true, photo: nil)

@@ -27,10 +27,19 @@ defmodule App.Operation.AddOwnPhoto do
   App.Operation.CleanUpPhoto gives it, and whether the Clean up switch was on, so
   whether `placed` is on the cleaned-up photo. Both photos are kept. It is nil with
   Clean up off, or when it did not answer. `{:ok, member_photo}`.
-  """
-  def call(member, photo, placed, clean_up \\ nil)
 
-  def call(%Member{} = member, %{bytes: bytes, width: width, height: height}, placed, clean_up)
+  `ask` is the ask whose link they came from, or nil for a member logged in. The link
+  adds one photo: `{:error, :ended}` when the ask closed first, and nothing is kept.
+  """
+  def call(member, photo, placed, clean_up \\ nil, ask \\ nil)
+
+  def call(
+        %Member{} = member,
+        %{bytes: bytes, width: width, height: height},
+        placed,
+        clean_up,
+        ask
+      )
       when is_binary(bytes) do
     {turns, square} = Service.MemberPhoto.normalize(placed)
     {cleaned, on?} = clean_up || {%{bytes: nil, width: nil, height: nil}, false}
@@ -50,15 +59,20 @@ defmodule App.Operation.AddOwnPhoto do
     }
 
     MemberPhoto.locked(member.id, fn ->
-      Repo.transaction(fn ->
-        delete_waiting(member)
-        photo = Repo.insert!(row)
-        MemberPhotoFile.put!(photo, bytes, cleaned.bytes)
-        # They answered a team admin's ask (#1030), so its link stops working.
-        PhotoAsk.close_for_member(member, DateTime.utc_now())
-        photo
-      end)
+      Repo.transaction(fn -> add(member, row, bytes, cleaned.bytes, ask) end)
     end)
+  end
+
+  defp add(member, row, bytes, cleaned_bytes, ask) do
+    now = DateTime.utc_now()
+    # Read under the member's lock, so two saves from one link never both pass.
+    if ask && !PhotoAsk.close(ask, now), do: Repo.rollback(:ended)
+    delete_waiting(member)
+    photo = Repo.insert!(row)
+    MemberPhotoFile.put!(photo, bytes, cleaned_bytes)
+    # They answered a team admin's ask (#1030), so its link stops working.
+    PhotoAsk.close_for_member(member, now)
+    photo
   end
 
   # The photo that waited goes, with its file: it was never decided, so nothing is lost.

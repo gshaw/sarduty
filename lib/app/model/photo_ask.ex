@@ -55,6 +55,16 @@ defmodule App.Model.PhotoAsk do
     |> Repo.one()
   end
 
+  @doc "Closes `ask`, and says whether it was still open: its link adds one photo."
+  def close(%PhotoAsk{id: id}, now) do
+    {closed, _rows} =
+      PhotoAsk
+      |> where([a], a.id == ^id and is_nil(a.closed_at))
+      |> Repo.update_all(set: [closed_at: now, updated_at: now])
+
+    closed == 1
+  end
+
   @doc "Closes the member's open ask, if they have one: their photo was added."
   def close_for_member(%Member{} = member, now) do
     PhotoAsk
