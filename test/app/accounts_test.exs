@@ -68,6 +68,11 @@ defmodule App.AccountsTest do
       assert [%Member{}] = Member.get_logins("member@example.com", @now)
       assert Member.current_email?("member@example.com", @now)
       assert %Member{} = Member.find_by_email(team, "member@example.com", @now)
+
+      code = login_code_fixture("member@example.com")
+
+      assert {:ok, %User{email: "member@example.com"}} =
+               Accounts.log_in_with_code("member@example.com", code)
     end
 
     test "an organization admin's email may, with no D4H match (#512)" do
