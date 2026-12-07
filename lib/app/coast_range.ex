@@ -101,6 +101,7 @@ defmodule App.CoastRange do
   alias App.Model.Organization
   alias App.Model.Qualification
   alias App.Model.RouteDistance
+  alias App.Model.SafetyReport
   alias App.Model.Tag
   alias App.Model.Team
   alias App.Model.Template
@@ -504,7 +505,8 @@ defmodule App.CoastRange do
   Pure. Coast Range SAR as of `now`: rows `{kind, key, struct, links}` in the order they
   insert. `links` names each foreign key's row as `{field, {kind, key}}`; every row but
   the team's also gets the team's id. `visitor: %{name:, email:}` adds a demo's visitor
-  as a member, `{:member, :visitor}`.
+  as a member, `{:member, :visitor}`. `safety_reports: true` adds BCSARA's report fields
+  to WESARA and four safety reports (#841), for the dev teams only.
   """
   def build(%DateTime{} = now, opts \\ []) do
     now = DateTime.truncate(now, :second)
@@ -525,7 +527,8 @@ defmodule App.CoastRange do
       away_periods(today),
       chores(activities, today),
       staged(now),
-      travel(people, activities, attendances, now)
+      travel(people, activities, attendances, now),
+      if(opts[:safety_reports], do: safety_report_rows(activities, today), else: [])
     ])
   end
 
@@ -788,6 +791,185 @@ defmodule App.CoastRange do
       )
 
     {:custom_field, id, field, []}
+  end
+
+  # BCSARA's 20 safety report fields (#841), as D4H gives every BC team its
+  # organization's, in D4H's order from 9_400_601, with BCSARA's titles and short hints.
+  # 10 are mandatory: D4H won't approve a report with one empty. Three share a title.
+  @yes_no ["YES", "NO", "N/A"]
+  @report_positions [
+    "SAR Manager",
+    "Team Leader",
+    "Society Executive Member",
+    "Safety Officer",
+    "Safety Committee Chair",
+    "Safety Committee Member",
+    "Other"
+  ]
+  @report_fields [
+    {"Type of incident definitions: See hint box on the right", "single_choice", false,
+     ["Please leave blank"],
+     "NEAR MISS: Incidents where no property was damaged and no personal injury sustained."},
+    {"Was the incident reported to EMBC?", "single_choice", true, @yes_no, nil},
+    {"If YES, what date/time was the incident reported to EMBC?", "datetime", false, [], nil},
+    {"Was a WorkSafe BC form 7 completed?", "single_choice", true, @yes_no, nil},
+    {"If YES what date was the Form 7 submitted?", "date", false, [], nil},
+    {"Were safe work practices established and available?", "single_choice", true, @yes_no,
+     "Provincial Operating Guidelines, or guidelines established by the SAR group."},
+    {"If NO, what action is required?", "text", false, [],
+     "What is recommended to mitigate the risk of this incident recurring?"},
+    {"Were the safe work practices adequate?", "single_choice", true, @yes_no, nil},
+    {"If NO, what action is required?", "text", false, [],
+     "What is recommended to mitigate the risk of this incident recurring?"},
+    {"Were the safe work practices applied to training?", "single_choice", true, @yes_no, nil},
+    {"If NO, what action is required?", "text", false, [],
+     "What is recommended to mitigate the risk of this incident recurring?"},
+    {"Report compiled by", "text", true, [], "Enter name of person who compiled the report"},
+    {"Contact phone number of person who compiled the report", "text", true, [],
+     "Enter contact phone number of person who compiled the report"},
+    {"E-mail of person who compiled the report", "text", true, [], nil},
+    {"Position of person who compiled the report", "multiple_choice", true, @report_positions,
+     "List more than one position where applicable"},
+    {"Completed report sent to", "multiple_choice", true,
+     [
+       "Joint Health & Safety Committee (BCSARA/EMCR)",
+       "EMCR Regional Office",
+       "BCSARA Regional Director",
+       "Other"
+     ], nil},
+    {"Report approved by (if applicable)", "text", false, [],
+     "Name of person who approved the report (if applicable)"},
+    {"Contact phone number of person who approved the report (if applicable)", "text", false, [],
+     nil},
+    {"E-mail of person who approved the report (if applicable)", "text", false, [], nil},
+    {"Position of person who approved the report (if applicable)", "multiple_choice", false,
+     @report_positions, nil}
+  ]
+
+  defp report_fields do
+    for {{title, type, required, labels, hint}, i} <- Enum.with_index(@report_fields) do
+      id = 9_400_601 + i
+      options = for {label, j} <- Enum.with_index(labels), do: {label, id * 100 + j}
+
+      field =
+        custom_field(id, "safety_report", title, type,
+          required: required,
+          restricted: i == 0,
+          hint: hint,
+          ordering: i,
+          owner_type: "Organisation",
+          owner_id: @bcsara_owner
+        )
+
+      with_options(field, options)
+    end
+  end
+
+  # A report's answers, by the field's place in @report_fields: an option's label for a
+  # choice, a list of labels for a multiple choice, or the text.
+  defp report_values(answers) do
+    for {i, answer} <- answers, into: %{} do
+      {_title, _type, _required, labels, _hint} = Enum.at(@report_fields, i)
+      id = 9_400_601 + i
+      {"#{id}", report_value(labels, id, answer)}
+    end
+  end
+
+  defp report_value(labels, id, list) when is_list(list),
+    do: Enum.map(list, &report_option(labels, id, &1))
+
+  defp report_value([], _id, text), do: text
+  defp report_value(labels, id, label), do: [report_option(labels, id, label)]
+
+  defp report_option(labels, id, label) do
+    case Enum.find_index(labels, &(&1 == label)) do
+      nil -> raise ArgumentError, "No option #{label} on report field #{id}"
+      j -> id * 100 + j
+    end
+  end
+
+  # Every mandatory field answered, as a report needs before it is accepted: Priya Nair
+  # compiles it as first aid lead, and Alex Chen approves it.
+  defp accepted_values(extra) do
+    report_values(
+      [
+        {1, "NO"},
+        {3, "N/A"},
+        {5, "YES"},
+        {7, "YES"},
+        {9, "YES"},
+        {11, "Priya Nair"},
+        {12, "604-555-0130"},
+        {13, email("Priya Nair")},
+        {14, ["Safety Officer"]},
+        {15, ["BCSARA Regional Director"]},
+        {16, "Alex Chen"},
+        {17, "604-555-0112"},
+        {18, email("Alex Chen")},
+        {19, ["Team Leader"]}
+      ] ++ extra
+    )
+  end
+
+  # Coast Range's safety reports (#841), D4H's categories and severities as SAR Duty
+  # Records gives every team: three accepted, and one from this week still waiting.
+  defp safety_report_rows(activities, today) do
+    incident = fn title -> Enum.find(activities, &(&1.title == title)) end
+    rows = report_rows(incident, today)
+    report_fields() ++ for {row, n} <- Enum.with_index(rows, 1), do: safety_report(row, n, today)
+  end
+
+  defp report_rows(incident, today) do
+    [
+      {incident.("Injured mountain biker"), :accepted, 5, 4, 2,
+       "Rolled an ankle on loose scree during the stretcher carry-out. Taped on scene and finished the shift.",
+       "Loose scree on the descent, in the dark, with a heavy load.",
+       "Swapped carriers every 10 minutes on loose ground. Spare headlamps go in every team pack.",
+       accepted_values([])},
+      {incident.("Fallen climber"), :accepted, 1, 5, 1,
+       "A rock about the size of a fist fell past the belay station during the lower.\nNobody was hit.",
+       "A rope running over the ledge above knocked it loose.",
+       "Helmets on for everyone below the edge. Edge protection goes on before the first lower.",
+       accepted_values([{7, "NO"}, {8, "Rig edge protection before any rope runs over a ledge."}])},
+      {nil, :accepted, 2, 1, nil,
+       "Heat exhaustion on the summer navigation exercise. Cooled in the shade and walked out with support.",
+       "A hot afternoon, and less water carried than the route needed.",
+       "Three litres each on summer exercises, and a water check at every leg.",
+       accepted_values([{4, today |> Date.add(-120) |> Date.to_iso8601()}, {3, "YES"}])},
+      {incident.("Missing hiker"), :waiting, 1, 4, 3,
+       "Slipped on wet roots near the ridge trail while bringing the subject down.",
+       "Wet roots on the steep section.", nil,
+       report_values([{11, "Cameron Ruiz"}, {12, "604-555-0122"}])}
+    ]
+  end
+
+  # One with no activity happened on a summer afternoon, 120 days back.
+  defp safety_report({nil, _status, _category, _severity, nil, _d, _c, _m, _v} = row, n, today),
+    do: safety_report(row, n, today |> Date.add(-120) |> local(15), [])
+
+  defp safety_report({activity, _status, _cat, _sev, hours, _d, _c, _m, _v} = row, n, _today) do
+    starts_at = DateTime.add(activity.started_at, hours, :hour)
+    safety_report(row, n, starts_at, activity_id: {:activity, activity.d4h_activity_id})
+  end
+
+  defp safety_report(row, n, starts_at, links) do
+    {activity, status, category, severity, _hours, description, cause, measures, values} = row
+
+    report = %SafetyReport{
+      d4h_safety_report_id: 9_600_000 + n,
+      status: status,
+      d4h_category_id: category,
+      d4h_severity_id: severity,
+      starts_at: starts_at,
+      address: activity && activity.address,
+      coordinate: activity && activity.coordinate,
+      description: description,
+      cause: cause,
+      measures: measures,
+      custom_values: values
+    }
+
+    {:safety_report, 9_600_000 + n, report, links}
   end
 
   defp agency_option("Police"), do: 9_400_101

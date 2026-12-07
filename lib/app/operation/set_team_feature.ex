@@ -35,15 +35,9 @@ defmodule App.Operation.SetTeamFeature do
 
   def features, do: Map.keys(@fields)
 
-  @doc "`{:ok, team}`, or `{:error, :records}` for safety reports on a Records team."
+  @doc "`{:ok, team}`."
   def call(%Team{} = team, feature, enabled, %User{} = user)
       when is_map_key(@fields, feature) and is_boolean(enabled) do
-    if feature == :safety_reports and D4H.records?(team),
-      do: {:error, :records},
-      else: set(team, feature, enabled, user)
-  end
-
-  defp set(team, feature, enabled, user) do
     {:ok, team} =
       Repo.transaction(fn ->
         team = team |> Ecto.Changeset.change([{@fields[feature], enabled}]) |> Repo.update!()
@@ -81,9 +75,7 @@ defmodule App.Operation.SetTeamFeature do
   was: the next sync or the night's refresh reads it.
   """
   def read_safety_reports(%Team{d4h_access_key: key} = team) when key not in [nil, ""] do
-    if D4H.records?(team),
-      do: team,
-      else: team |> D4H.build_context_from_team() |> UpsertSafetyReports.call(team)
+    team |> D4H.build_context_from_team() |> UpsertSafetyReports.call(team)
   rescue
     error in D4H.Error ->
       Logger.warning(
