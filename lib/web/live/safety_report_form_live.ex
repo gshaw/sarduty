@@ -254,6 +254,7 @@ defmodule Web.SafetyReportFormLive do
         upload={@uploads.files}
         label="Photos (optional)"
         kinds="photos or PDFs"
+        button="Add photo"
         errors={Enum.map(@form[:files].errors, &translate_error/1)}
       >
         Photos or PDFs, up to {SafetyReportFile.max()}, {Format.file_size(
