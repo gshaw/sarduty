@@ -19,6 +19,9 @@ defmodule App.AI.Tool.CheckReport do
   end
 
   @impl App.AI.Tool
+  def checked(args), do: args["query"]
+
+  @impl App.AI.Tool
   def input_schema do
     %{
       "type" => "object",
