@@ -1,5 +1,6 @@
 defmodule Web.MemberPhotoFormLiveTest do
   use Web.ConnCase
+  use Oban.Testing, repo: App.Repo, engine: Oban.Engines.Lite
 
   import App.DataFixtures
   import Phoenix.LiveViewTest
@@ -9,10 +10,13 @@ defmodule Web.MemberPhotoFormLiveTest do
   alias App.Model.Member
   alias App.Model.MemberPhoto
   alias App.Model.PhotoAsk
+  alias App.Operation.AcceptMemberPhoto
   alias App.Operation.AddOwnPhoto
   alias App.Operation.AskForPhoto
+  alias App.Operation.DeclineMemberPhoto
   alias App.RecordsStub
   alias App.Repo
+  alias App.Worker.DeleteFilesWorker
   alias Web.PhotoAskLinks
 
   # Change photo (#1028): a team admin takes or selects a member's photo, places it, and
@@ -529,6 +533,44 @@ defmodule Web.MemberPhotoFormLiveTest do
     assert html =~ "Photo saved."
     assert Repo.reload!(alex).has_photo
     assert Repo.all(MemberPhoto) == []
+  end
+
+  defp queues_delete(photo, fun) do
+    keys = for shape <- [:taken, :cleaned], do: MemberPhoto.file_key(photo, shape)
+
+    Oban.Testing.with_testing_mode(:manual, fn ->
+      fun.()
+      assert_enqueued(worker: DeleteFilesWorker, args: %{keys: keys})
+    end)
+
+    assert is_binary(AddOwnPhoto.bytes(photo))
+    assert :ok = perform_job(DeleteFilesWorker, %{keys: keys})
+    assert AddOwnPhoto.bytes(photo) == nil
+  end
+
+  test "a replaced, declined, or accepted photo queues its files' delete", %{
+    team: team,
+    riley: riley
+  } do
+    user = App.AccountsFixtures.user_fixture()
+    now = DateTime.utc_now()
+    {:ok, taken} = 800 |> png_fixture(600) |> Service.MemberPhoto.prepare()
+    placed = {0, %{x: 0.5, y: 0.5, side: 1.0}}
+
+    first = member_photo_fixture(riley)
+    queues_delete(first, fn -> assert {:ok, _} = AddOwnPhoto.call(riley, taken, placed) end)
+
+    second = MemberPhoto.waiting_for_member(riley)
+
+    queues_delete(second, fn ->
+      assert {:ok, _} = DeclineMemberPhoto.call(team, second, nil, user, now)
+    end)
+
+    third = member_photo_fixture(riley)
+
+    queues_delete(third, fn ->
+      assert {:ok, _} = AcceptMemberPhoto.call(team, third, placed, false, user, now)
+    end)
   end
 
   # Fix the framing (#1029), from the ID card tab's banner: the photo a member added

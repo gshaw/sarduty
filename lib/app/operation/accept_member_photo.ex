@@ -72,21 +72,23 @@ defmodule App.Operation.AcceptMemberPhoto do
   end
 
   defp accepted(current, turns, square, clean_up?, user, now) do
-    accepted =
-      current
-      |> Ecto.Changeset.change(
-        status: :accepted,
-        turns: turns,
-        x: square.x,
-        y: square.y,
-        side: square.side,
-        clean_up: clean_up?,
-        decided_by_user_id: user.id,
-        decided_at: now
-      )
-      |> Repo.update!()
+    Repo.transaction(fn ->
+      accepted =
+        current
+        |> Ecto.Changeset.change(
+          status: :accepted,
+          turns: turns,
+          x: square.x,
+          y: square.y,
+          side: square.side,
+          clean_up: clean_up?,
+          decided_by_user_id: user.id,
+          decided_at: now
+        )
+        |> Repo.update!()
 
-    AddOwnPhoto.delete_files(accepted)
-    {:ok, accepted}
+      AddOwnPhoto.delete_files(accepted)
+      accepted
+    end)
   end
 end

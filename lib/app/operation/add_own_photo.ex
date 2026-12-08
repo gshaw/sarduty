@@ -42,8 +42,8 @@ defmodule App.Operation.AddOwnPhoto do
     row = row(member, photo, placed, cleaned, on?)
 
     MemberPhoto.locked(member.id, fn ->
-      with :ok <- put_files(row, bytes, cleaned.bytes) do
-        add(member, row, ask)
+      with {:ok, keys} <- put_files(row, bytes, cleaned.bytes) do
+        add(member, row, keys, ask)
       end
     end)
   end
@@ -72,28 +72,25 @@ defmodule App.Operation.AddOwnPhoto do
   defp put_files(row, bytes, cleaned_bytes) do
     files = [{:taken, bytes}] ++ if(cleaned_bytes, do: [{:cleaned, cleaned_bytes}], else: [])
 
-    Enum.reduce_while(files, :ok, fn {shape, bytes}, :ok ->
-      case row |> MemberPhoto.file_key(shape) |> FileStore.put(bytes, "image/jpeg") do
+    Enum.reduce_while(files, {:ok, []}, fn {shape, bytes}, {:ok, keys} ->
+      key = MemberPhoto.file_key(row, shape)
+
+      case FileStore.put(key, bytes, "image/jpeg") do
         :ok ->
-          {:cont, :ok}
+          {:cont, {:ok, [key | keys]}}
 
         {:error, reason} ->
           Logger.warning("Member photo not stored: #{inspect(reason)}")
-          delete_files(row)
+          FileStore.delete_later(keys)
           {:halt, {:error, :not_kept}}
       end
     end)
   end
 
-  defp add(member, row, ask) do
-    case Repo.transaction(fn -> insert(member, row, ask) end) do
-      {:ok, {photo, replaced}} ->
-        Enum.each(replaced, &delete_files/1)
-        {:ok, photo}
-
-      {:error, reason} ->
-        delete_files(row)
-        {:error, reason}
+  defp add(member, row, keys, ask) do
+    with {:error, reason} <- Repo.transaction(fn -> insert(member, row, ask) end) do
+      FileStore.delete_later(keys)
+      {:error, reason}
     end
   end
 
@@ -101,11 +98,11 @@ defmodule App.Operation.AddOwnPhoto do
     now = DateTime.utc_now()
     # Read under the member's lock, so two saves from one link never both pass.
     if ask && !PhotoAsk.close(ask, now), do: Repo.rollback(:ended)
-    replaced = delete_waiting(member)
+    member |> delete_waiting() |> Enum.each(&delete_files/1)
     photo = Repo.insert!(row)
     # They answered a team admin's ask (#1030), so its link stops working.
     PhotoAsk.close_for_member(member, now)
-    {photo, replaced}
+    photo
   end
 
   defp delete_waiting(member) do
@@ -132,15 +129,8 @@ defmodule App.Operation.AddOwnPhoto do
     end
   end
 
-  @doc "Deletes the photo's files from the store, once it is decided or replaced. `:ok`."
+  @doc "Queues the photo's files' delete, in the transaction that decides or replaces it. `:ok`."
   def delete_files(%MemberPhoto{} = photo) do
-    for shape <- [:taken, :cleaned] do
-      case photo |> MemberPhoto.file_key(shape) |> FileStore.delete() do
-        :ok -> :ok
-        {:error, reason} -> Logger.warning("Member photo not deleted: #{inspect(reason)}")
-      end
-    end
-
-    :ok
+    [:taken, :cleaned] |> Enum.map(&MemberPhoto.file_key(photo, &1)) |> FileStore.delete_later()
   end
 end
