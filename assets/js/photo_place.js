@@ -5,7 +5,7 @@
 // taken is not. No camera, or no permission: the server says so in a toast and the file
 // picker opens, if the browser still lets it. LiveView takes a dropped photo itself
 // (phx-drop-target); this adds paste, as the file drop does (file_drop.js).
-const inPageCamera = () => !matchMedia("(pointer: coarse)").matches && !!navigator.mediaDevices?.getUserMedia
+const onComputer = () => !matchMedia("(pointer: coarse)").matches
 
 export const PhotoPick = {
   mounted() {
@@ -20,7 +20,9 @@ export const PhotoPick = {
       const input = this.input()
       if (!button || !input) return
       const camera = button.dataset.photoPick === "camera"
-      if (camera && this.camera && inPageCamera()) return this.openCamera()
+      if (camera && this.camera && onComputer()) {
+        return navigator.mediaDevices?.getUserMedia ? this.openCamera() : this.cameraFailed()
+      }
       if (camera) input.setAttribute("capture", "user")
       else input.removeAttribute("capture")
       input.click()
@@ -81,11 +83,15 @@ export const PhotoPick = {
   },
 
   // A browser opens a file picker only soon after a click, and a refused permission
-  // can come later than that.
+  // can come later than that: then Select a photo waits for the next click.
   cameraFailed() {
     this.pushEvent("camera-failed", {})
     const input = this.input()
-    if (!input || navigator.userActivation?.isActive === false) return
+    if (!input) return
+    if (navigator.userActivation?.isActive === false) {
+      this.el.querySelector("[data-photo-pick=file]")?.focus()
+      return
+    }
     input.removeAttribute("capture")
     input.click()
   },
