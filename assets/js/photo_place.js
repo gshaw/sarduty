@@ -1,10 +1,6 @@
-// Take a photo asks for the camera facing the person. A phone honours capture="user" on
-// the file input and opens its camera app; a computer ignores it and opens the file
-// picker, so on a computer, told apart by a fine pointer rather than the browser's name,
-// the camera opens here, behind the oval. The preview is mirrored like a mirror; the photo
-// taken is not. No camera, or no permission: the server says so in a toast and the file
-// picker opens, if the browser still lets it. LiveView takes a dropped photo itself
-// (phx-drop-target); this adds paste, as the file drop does (file_drop.js).
+// A phone opens its camera app for capture="user" on the file input; a computer ignores
+// it and opens the file picker, so a computer's camera opens in the page instead.
+// LiveView takes a dropped photo itself (phx-drop-target); this adds paste.
 const onComputer = () => !matchMedia("(pointer: coarse)").matches
 
 export const PhotoPick = {

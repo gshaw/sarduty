@@ -62,8 +62,6 @@
   .photo-drop > svg ellipse { fill: none; stroke: var(--border); stroke-width: 2; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
   .photo-drop-body { position: relative; display: grid; justify-items: center; gap: var(--sp-3); }
   .phx-drop-target-active .photo-drop { border-color: var(--primary); background: var(--shade-1); }
-  /* Take a photo on a computer: the camera in the page, in the drop box's square, with
-     the placing square's oval. Everything else in the column waits while it is open. */
   .photo-pick:has(.photo-camera:not([hidden])) > :not(#photo-camera) { display: none; }
   .photo-camera-picture { position: relative; max-width: 26rem; aspect-ratio: 1; overflow: hidden; border-radius: var(--radius); background: #000; }
   .photo-camera-video { display: block; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }

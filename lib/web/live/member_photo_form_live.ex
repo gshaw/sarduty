@@ -740,8 +740,6 @@ defmodule Web.MemberPhotoFormLive do
       <.spinner :if={@upload.entries != []} id="photo-reading" class="block mt-4">
         Reading the photo…
       </.spinner>
-      <%!-- Every button opens this one input, or a Take button on a computer the camera
-        above (PhotoPick in assets/js/photo_place.js). --%>
       <.live_file_input :if={!@waiting} upload={@upload} class="hidden" />
     </div>
     """

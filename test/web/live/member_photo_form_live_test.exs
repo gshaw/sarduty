@@ -131,8 +131,6 @@ defmodule Web.MemberPhotoFormLiveTest do
     refute has_element?(lv, "#photo-place-1-taken")
   end
 
-  # On a computer Take a photo opens the camera in the page (PhotoPick in
-  # assets/js/photo_place.js), which sends its frame as the upload's JPEG.
   test "Take a photo on a computer: the camera, its frame placed like any photo", %{
     conn: conn,
     team: team,
