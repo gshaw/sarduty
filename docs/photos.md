@@ -164,12 +164,12 @@ A team admin asks a member for a photo, or the members checked on Members at onc
   not, and the page says why; nobody asks one who is retiring, retired, or not a
   person. Asking makes the plan again from the ids, and asks only who it can
   (`call/4`). A decline's ask and the job that sends an email go by the same rule.
-- **Asked lately.** Asking a member asked in the last 7 days is an exception: the
-  confirm says who was asked lately on its own line and waits on "I know members asked
-  in the last 7 days should not be asked again. I'm making an exception."
-  (/styles/confirm-dialog#exception, `send_confirm/4`). From 10 members it takes the
-  place of the box that names the count. [Web.PhotoAsk](../lib/web/photo_ask.ex) builds
-  the confirm for both pages.
+- **Asked lately.** Asking a member asked in the last 7 days is an exception, whether
+  they answered that ask or not: the confirm says who was asked lately on its own line
+  and waits on "I know members asked in the last 7 days should not be asked again. I'm
+  making an exception." (/styles/confirm-dialog#exception, `send_confirm/4`). From 10
+  members it takes the place of the box that names the count.
+  [Web.PhotoAsk](../lib/web/photo_ask.ex) builds the confirm for both pages.
 - **The ask** is a `photo_asks` row, [PhotoAsk](../lib/app/model/photo_ask.ex): who
   asked and when. A member has one open ask. Asking again moves its date and sends
   another email. Its `message` is a decline's own words, and nil for an ask.

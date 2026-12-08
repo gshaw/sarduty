@@ -403,6 +403,14 @@ defmodule Web.MemberCardLiveTest do
              )
 
       assert has_element?(lv, ~s|#ask-photo[data-confirm-warning^="Riley Okafor was asked"]|)
+
+      # The ask closes, as when they add one. Asking again this week is still an exception.
+      PhotoAsk.close_for_member(riley, DateTime.utc_now())
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{riley.id}/card")
+
+      refute has_element?(lv, "#photo-asked")
+      assert has_element?(lv, "#ask-photo[data-confirm-check]")
+      assert has_element?(lv, ~s|#ask-photo[data-confirm-warning^="Riley Okafor was asked"]|)
     end
 
     test "a member with a photo is asked for a new one, beside Issue ID card", %{

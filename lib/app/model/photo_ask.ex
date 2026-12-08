@@ -35,10 +35,11 @@ defmodule App.Model.PhotoAsk do
     |> Repo.one()
   end
 
-  @doc "The team's open asks."
-  def open_for_team(%Team{} = team) do
+  @doc "The team's asks a plan reads: each open one, and each made after `since`."
+  def open_or_since(%Team{} = team, since) do
     PhotoAsk
-    |> where([a], a.team_id == ^team.id and is_nil(a.closed_at))
+    |> where([a], a.team_id == ^team.id)
+    |> where([a], is_nil(a.closed_at) or a.asked_at > ^since)
     |> Repo.all()
   end
 

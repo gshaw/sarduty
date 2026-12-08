@@ -5,14 +5,14 @@ defmodule App.Operation.AskForPhoto do
   with no login (Web.PhotoAskLinks), and the photo they add waits for a team admin, as
   any member's own does (App.Operation.AddOwnPhoto).
 
-  plan/4 says who of `members` can be asked, pure, and who was asked in the last 7 days:
-  asking them again is an exception the confirm waits on. call/4 plans again, and saves
-  an ask per member it can ask (App.Model.PhotoAsk) and queues its email, in one
-  transaction each. App.Worker.SendPhotoAskWorker sends each with deliver/3. A decline's
-  ask and the job's send go by the same plan, so nobody it leaves out is emailed. The
-  ask is open until the member's photo is added, by them or a team admin. Asking a
-  member again moves their ask's date and sends another email. SAR Duty asks nobody by
-  itself, and sends no reminders.
+  plan/4 says who of `members` can be asked, pure, and who was asked in the last 7 days,
+  answered or not: asking them again is an exception the confirm waits on. call/4 plans
+  again, and saves an ask per member it can ask (App.Model.PhotoAsk) and queues its
+  email, in one transaction each. App.Worker.SendPhotoAskWorker sends each with
+  deliver/3. A decline's ask and the job's send go by the same plan, so nobody it leaves
+  out is emailed. The ask is open until the member's photo is added, by them or a team
+  admin. Asking a member again moves their ask's date and sends another email. SAR Duty
+  asks nobody by itself, and sends no reminders.
   """
   import Ecto.Query
 
@@ -32,26 +32,34 @@ defmodule App.Operation.AskForPhoto do
   @doc "How many days an ask stays recent: asking again within them is an exception."
   def recent_days, do: @recent_days
 
-  @doc "Whether `ask`, open or nil, was made within the last #{@recent_days} days."
+  @doc "Whether `asked_at`, a member's last ask or nil, is within the last #{@recent_days} days."
   def recent?(nil, _now), do: false
-  def recent?(%{asked_at: asked_at}, now), do: DateTime.diff(now, asked_at, :day) < @recent_days
+  def recent?(asked_at, now), do: DateTime.diff(now, asked_at, :day) < @recent_days
 
   @doc """
-  Pure. A row for each of `members`, in their order, from the team's open `asks` and its
-  retiring ids: `[%{member:, ask:, reason:, recent?:}]`. A member with a photo is asked
-  too, for a new one.
+  Pure. A row for each of `members`, in their order, from the team's `asks`, open and
+  answered, and its retiring ids: `[%{member:, ask:, asked_at:, reason:, recent?:}]`. A
+  member with a photo is asked too, for a new one.
 
-  `reason` is why a member cannot be asked, `:not_a_person`, `:retiring`, `:left`, or
-  `:no_email`, and nil for one who can. `recent?` is an open ask in the last
-  #{@recent_days} days.
+  `ask` is the member's open ask, which asking again moves, or nil. `asked_at` is when
+  they were last asked, answered or not, and `recent?` whether that is in the last
+  #{@recent_days} days. `reason` is why a member cannot be asked, `:not_a_person`,
+  `:retiring`, `:left`, or `:no_email`, and nil for one who can.
   """
   def plan(members, asks, retiring_ids, now) do
-    asks = Map.new(asks, &{&1.member_id, &1})
+    asks = Enum.group_by(asks, & &1.member_id)
 
     for member <- members do
-      ask = asks[member.id]
-      reason = reason(member, retiring_ids, now)
-      %{member: member, ask: ask, reason: reason, recent?: recent?(ask, now)}
+      theirs = Map.get(asks, member.id, [])
+      asked_at = theirs |> Enum.map(& &1.asked_at) |> Enum.max(DateTime, fn -> nil end)
+
+      %{
+        member: member,
+        ask: Enum.find(theirs, &is_nil(&1.closed_at)),
+        asked_at: asked_at,
+        reason: reason(member, retiring_ids, now),
+        recent?: recent?(asked_at, now)
+      }
     end
   end
 
@@ -66,8 +74,10 @@ defmodule App.Operation.AskForPhoto do
   end
 
   @doc "The plan for `members` of `team` as it stands now."
-  def load_plan(%Team{} = team, members, now) when is_list(members),
-    do: plan(members, PhotoAsk.open_for_team(team), Standing.retiring_ids(team), now)
+  def load_plan(%Team{} = team, members, now) when is_list(members) do
+    asks = PhotoAsk.open_or_since(team, DateTime.add(now, -@recent_days, :day))
+    plan(members, asks, Standing.retiring_ids(team), now)
+  end
 
   @doc "The rows of a plan that can be asked."
   def askable(rows), do: Enum.filter(rows, &is_nil(&1.reason))

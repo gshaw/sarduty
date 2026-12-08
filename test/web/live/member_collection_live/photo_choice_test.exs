@@ -7,7 +7,13 @@ defmodule Web.MemberCollectionLive.PhotoChoiceTest do
   alias Web.MemberCollectionLive.PhotoChoice
 
   defp row(id, name, reason \\ nil),
-    do: %{member: %Member{id: id, name: name}, ask: nil, reason: reason, recent?: false}
+    do: %{
+      member: %Member{id: id, name: name},
+      ask: nil,
+      asked_at: nil,
+      reason: reason,
+      recent?: false
+    }
 
   defp avery, do: row(1, "Avery Chen")
   defp cameron, do: row(2, "Cameron Ruiz")

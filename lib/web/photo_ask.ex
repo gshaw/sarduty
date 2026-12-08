@@ -51,7 +51,7 @@ defmodule Web.PhotoAsk do
 
   # "2 days ago", "yesterday", "3 hours ago".
   defp asked_when(row, now, timezone) do
-    {first, rest} = row.ask.asked_at |> Format.time_ago(now, timezone) |> String.split_at(1)
+    {first, rest} = row.asked_at |> Format.time_ago(now, timezone) |> String.split_at(1)
     String.downcase(first) <> rest
   end
 

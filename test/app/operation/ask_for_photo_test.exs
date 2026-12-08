@@ -31,10 +31,19 @@ defmodule App.Operation.AskForPhotoTest do
         member(9, "Robin Tse", %{left_at: DateTime.add(@now, -30, :day)})
       ]
 
-      # Riley asked 2 days ago, Quinn 23 days ago.
+      # Riley asked 2 days ago, Quinn 23 days ago. Eli was asked 3 days ago and added a
+      # photo the next day, which closed the ask.
       asked = %PhotoAsk{id: 9, member_id: 4, asked_at: DateTime.add(@now, -2, :day)}
       old = %PhotoAsk{id: 10, member_id: 8, asked_at: DateTime.add(@now, -23, :day)}
-      %{members: members, asks: [asked, old], retiring: MapSet.new([5])}
+
+      answered = %PhotoAsk{
+        id: 11,
+        member_id: 2,
+        asked_at: DateTime.add(@now, -3, :day),
+        closed_at: DateTime.add(@now, -2, :day)
+      }
+
+      %{members: members, asks: [asked, old, answered], retiring: MapSet.new([5])}
     end
 
     test "a row for each member, in their order: who can be asked, and who was asked lately",
@@ -44,7 +53,7 @@ defmodule App.Operation.AskForPhotoTest do
       # A member with a photo is asked too, for a new one.
       assert Enum.map(plan, &{&1.member.name, &1.reason, &1.recent?}) == [
                {"Avery Chen", nil, false},
-               {"Eli Haddad", nil, false},
+               {"Eli Haddad", nil, true},
                {"Jordan Lee", :no_email, false},
                {"Riley Okafor", nil, true},
                {"Sam Rivera", :retiring, false},
@@ -56,14 +65,19 @@ defmodule App.Operation.AskForPhotoTest do
 
       assert Enum.find(plan, &(&1.member.name == "Riley Okafor")).ask == hd(asks)
 
+      # An answered ask is asked lately too, and is not the ask that moves.
+      eli = Enum.find(plan, &(&1.member.name == "Eli Haddad"))
+      assert eli.ask == nil
+      assert eli.asked_at == DateTime.add(@now, -3, :day)
+
       assert plan |> AskForPhoto.askable() |> Enum.map(& &1.member.name) ==
                ["Avery Chen", "Eli Haddad", "Riley Okafor", "Quinn Laval"]
     end
 
     test "recent means asked within the last 7 days" do
       refute AskForPhoto.recent?(nil, @now)
-      assert AskForPhoto.recent?(%{asked_at: DateTime.add(@now, -6, :day)}, @now)
-      refute AskForPhoto.recent?(%{asked_at: DateTime.add(@now, -7, :day)}, @now)
+      assert @now |> DateTime.add(-6, :day) |> AskForPhoto.recent?(@now)
+      refute @now |> DateTime.add(-7, :day) |> AskForPhoto.recent?(@now)
     end
   end
 
