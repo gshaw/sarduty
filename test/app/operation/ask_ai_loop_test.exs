@@ -40,8 +40,6 @@ defmodule App.Operation.AskAILoopTest do
     refute_received {:claude, _choice}
   end
 
-  # What a tool call on the ask's row may hold (#1178). Never the tool's answer: its
-  # rows, a member, or a record.
   @tool_call_keys ~w(request tool text passed mistake)
 
   test "each request's tool calls go on the ask's row as it returns, and never an answer" do

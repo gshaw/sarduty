@@ -209,7 +209,6 @@ defmodule App.Operation.AskAI do
     }
   end
 
-  # The tool's answer for Claude, and what the ask's row keeps of the call.
   defp run_tool(%{"id" => id, "name" => name} = use, job, request) do
     tool = Enum.find(job.tools, &(&1.name() == name))
     args = if is_map(use["input"]), do: use["input"], else: %{}

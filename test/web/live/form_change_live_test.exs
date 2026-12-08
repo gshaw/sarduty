@@ -195,7 +195,6 @@ defmodule Web.FormChangeLiveTest do
     assert has_element?(lv, "#form-ai-asks")
     assert Repo.aggregate(AIAsk, :count) == 1
 
-    # The ask's row keeps its check_form call and the text it checked (#1178).
     assert [%{"request" => 1, "tool" => "check_form", "text" => text, "passed" => true}] =
              AIAsk |> select([a], a.tool_calls) |> Repo.one!()
 

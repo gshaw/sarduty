@@ -43,7 +43,6 @@ defmodule App.Model.AIAskTest do
              10 |> AIAsk.get_recent() |> Enum.map(&AIAsk.owner_name/1)
   end
 
-  # The words and the tool calls can hold what a team admin typed (#1178); the numbers stay.
   test "after 90 days an ask's words and tool calls go, and its numbers stay" do
     team = team_fixture()
     user = user_fixture()
