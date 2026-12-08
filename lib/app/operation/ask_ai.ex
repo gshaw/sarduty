@@ -93,7 +93,6 @@ defmodule App.Operation.AskAI do
       acc = %{
         usage: %{input: 0, cache_write: 0, cache_read: 0, output: 0},
         requests: 0,
-        tool_calls: [],
         row: row,
         started: System.monotonic_time(:millisecond)
       }
@@ -148,8 +147,7 @@ defmodule App.Operation.AskAI do
 
   defp answer({:tools, uses}, settings, job, history, acc, retried) do
     {results, calls} = uses |> Enum.map(&run_tool(&1, job, acc.requests)) |> Enum.unzip()
-    tool_calls = acc.tool_calls ++ calls
-    acc = %{acc | tool_calls: tool_calls, row: AIAsk.update!(acc.row, tool_calls: tool_calls)}
+    acc = %{acc | row: AIAsk.update!(acc.row, tool_calls: acc.row.tool_calls ++ calls)}
     loop(settings, job, [%{"role" => "user", "content" => results} | history], acc, retried)
   end
 
