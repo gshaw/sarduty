@@ -50,6 +50,9 @@ Only `FileStore.key/5` makes a key. A string that starts a key anywhere else fai
 
 Coming, each in its own PR: activity photos and videos, certificates, letters, forms,
 equipment photos, imports and exports (`expires=7d`). The layout a year out is in #1067.
+Certificates, letters, forms, and the Outbox's attachments still keep their bytes in
+SQLite until then, and nothing new joins them: a new `:binary` schema field fails
+`App.Adapter.FileStorePayloadTest`.
 
 Team logos are not here yet: they are files on the volume (`Team.logo_file/1`), written
 by the D4H refresh.
