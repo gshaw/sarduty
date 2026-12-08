@@ -124,7 +124,9 @@ photos, so their own waits for nobody.
   member's count (`MemberPhoto.get_waiting/2`), so a retiring member's does not.
 - **Accept photo** ([AcceptMemberPhoto](../lib/app/operation/accept_member_photo.ex))
   cuts the square where the member placed it and sends it through SetMemberPhoto, as
-  step 4 does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`).
+  step 4 does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`). So
+  does a store that does not give the file: the team admin is told to try again, here
+  and in Fix the framing.
 - **Fix the framing** opens the waiting photo in Change photo (`&waiting=1`), where the
   member placed it, with step 3's tools, so a team admin moves it rather than declining
   for it. Its button is Accept photo, and saving accepts it as placed now. No other

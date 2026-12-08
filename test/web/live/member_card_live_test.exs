@@ -256,6 +256,23 @@ defmodule Web.MemberCardLiveTest do
       assert Repo.reload!(photo).status == :waiting
     end
 
+    test "a store that does not give the photo keeps it waiting, to try again", %{
+      conn: conn,
+      team: team,
+      cam: cam,
+      photo: photo
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+      App.FileStoreOff.turn_off()
+
+      lv |> element("#photo-accept") |> render_click()
+
+      assert has_element?(lv, "#flash-error", "SAR Duty could not read the photo. Try again.")
+      assert has_element?(lv, "#photo-waiting")
+      assert Repo.reload!(photo).status == :waiting
+      refute_received {:records, _method, _path, _body}
+    end
+
     test "Decline photo asks first, takes a message, and emails a link to add another", %{
       conn: conn,
       team: team,

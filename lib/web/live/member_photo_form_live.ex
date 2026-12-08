@@ -148,24 +148,31 @@ defmodule Web.MemberPhotoFormLive do
   # The photo the member added that waits (#1029), in the square where they placed it,
   # with the cleaned-up one beside it while Clean up is available. Each side of the
   # switch starts where the member left it, or in the middle. Decided since the tab
-  # showed it, back to the tab.
+  # showed it, or a store that does not give it, back to the tab.
   defp assign_waiting(socket, nil), do: socket
 
   defp assign_waiting(socket, _waiting) do
-    %{member: member, back: back, clean_up_available?: available?} = socket.assigns
-
-    with %MemberPhoto{} = waiting <- MemberPhoto.waiting_for_member(member),
-         taken when is_binary(taken) <- AddOwnPhoto.bytes(waiting, :taken) do
-      cleaned = if available?, do: waiting_side(waiting, :cleaned)
-
-      socket
-      |> assign(page_title: "#{member.name}'s new photo", waiting: waiting, photo_count: 1)
-      |> assign(photo: waiting_side(waiting, :taken, taken), cleaned: cleaned)
-      |> assign(clean_up?: cleaned != nil and waiting.clean_up)
+    with %MemberPhoto{} = waiting <- MemberPhoto.waiting_for_member(socket.assigns.member),
+         {:read, taken} when is_binary(taken) <- {:read, AddOwnPhoto.bytes(waiting, :taken)} do
+      assign_waiting(socket, waiting, taken)
     else
-      _decided -> socket |> put_flash(:error, no_longer_waiting()) |> push_navigate(to: back)
+      {:read, nil} -> back_with_error(socket, AcceptMemberPhoto.not_read())
+      nil -> back_with_error(socket, no_longer_waiting())
     end
   end
+
+  defp assign_waiting(socket, waiting, taken) do
+    %{member: member, clean_up_available?: available?} = socket.assigns
+    cleaned = if available?, do: waiting_side(waiting, :cleaned)
+
+    socket
+    |> assign(page_title: "#{member.name}'s new photo", waiting: waiting, photo_count: 1)
+    |> assign(photo: waiting_side(waiting, :taken, taken), cleaned: cleaned)
+    |> assign(clean_up?: cleaned != nil and waiting.clean_up)
+  end
+
+  defp back_with_error(socket, text),
+    do: socket |> put_flash(:error, text) |> push_navigate(to: socket.assigns.back)
 
   defp waiting_side(waiting, :cleaned) do
     with true <- MemberPhoto.cleaned?(waiting),
@@ -357,7 +364,7 @@ defmodule Web.MemberPhotoFormLive do
         socket |> put_flash(:info, "Photo accepted.") |> push_navigate(to: back)
 
       {:error, :decided} ->
-        socket |> put_flash(:error, no_longer_waiting()) |> push_navigate(to: back)
+        back_with_error(socket, no_longer_waiting())
 
       {:error, text} when is_binary(text) ->
         put_flash(socket, :error, text)

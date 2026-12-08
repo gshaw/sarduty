@@ -608,6 +608,26 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert Phoenix.Flash.get(flash, :error) =~ "This photo is no longer waiting."
     end
 
+    test "a store that does not give the photo says to try again, and the photo waits", %{
+      conn: conn,
+      team: team,
+      cam: cam,
+      photo: photo,
+      path: path
+    } do
+      {:ok, lv, _html} = live(conn, path)
+      App.FileStoreOff.turn_off()
+
+      lv |> form("#photo-form") |> render_submit()
+
+      assert has_element?(lv, "#flash-error", "SAR Duty could not read the photo. Try again.")
+      assert Repo.reload!(photo).status == :waiting
+
+      card = ~p"/teams/#{team}/members/#{cam.id}/card"
+      assert {:error, {:live_redirect, %{to: ^card, flash: flash}}} = live(conn, path)
+      assert Phoenix.Flash.get(flash, :error) == "SAR Duty could not read the photo. Try again."
+    end
+
     test "one decided while the page is open is not accepted", %{
       conn: conn,
       team: team,

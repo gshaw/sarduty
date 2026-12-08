@@ -7,7 +7,7 @@ defmodule App.Operation.AcceptMemberPhoto do
   deletes its copy of the photo, and the row stays with who accepted it and when.
 
   A send the team's records refuse leaves the photo waiting, with its file, to try
-  again.
+  again. So does a store that does not give the file: that is no decision.
   """
 
   alias App.Accounts.User
@@ -18,13 +18,19 @@ defmodule App.Operation.AcceptMemberPhoto do
   alias App.Operation.SetMemberPhoto
   alias App.Repo
 
+  @not_read "SAR Duty could not read the photo. Try again."
+
+  @doc "What a team admin reads when the store does not give a waiting photo's file."
+  def not_read, do: @not_read
+
   @doc """
   `placed` is where the team admin left the square, as Service.MemberPhoto.placement/1
   reads the form, and `clean_up?` where they left the Clean up switch (#1031): on, the
   square is cut from the cleaned-up photo, and off, or for a photo with no cleaned-up
   copy, from the photo as taken. `{:ok, member_photo}`; `{:error, :decided}` once it is
   accepted, declined, or replaced by the member; `{:error, text}` when the send was
-  refused; or `{:error, reason}` for a photo that cannot be cut.
+  refused or the store did not give the photo, which stays waiting; or `{:error, reason}`
+  for a photo that cannot be cut.
   """
   def call(
         %Team{} = team,
@@ -57,9 +63,10 @@ defmodule App.Operation.AcceptMemberPhoto do
     with %MemberPhoto{status: :waiting} = current <-
            Repo.get_by(MemberPhoto, id: photo.id, team_id: team.id),
          shape = MemberPhoto.shape(current, clean_up?),
-         bytes when is_binary(bytes) <- AddOwnPhoto.bytes(current, shape) do
+         {:read, bytes} when is_binary(bytes) <- {:read, AddOwnPhoto.bytes(current, shape)} do
       {:ok, current, shape, bytes}
     else
+      {:read, nil} -> {:error, @not_read}
       _decided -> {:error, :decided}
     end
   end

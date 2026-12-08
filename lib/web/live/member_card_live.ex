@@ -150,7 +150,8 @@ defmodule Web.MemberCardLive do
         {:error, :decided} ->
           put_flash(socket, :error, no_longer_waiting())
 
-        # The team's records refused it: the photo stays waiting.
+        # The team's records refused it, or the store did not give it: the photo stays
+        # waiting.
         {:error, text} when is_binary(text) ->
           put_flash(socket, :error, text)
 
