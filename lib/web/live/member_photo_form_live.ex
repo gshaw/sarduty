@@ -363,7 +363,7 @@ defmodule Web.MemberPhotoFormLive do
 
     case AcceptMemberPhoto.call(team, waiting, placed, clean_up?, user, DateTime.utc_now()) do
       {:ok, _accepted} ->
-        socket |> put_flash(:info, "Photo accepted.") |> push_navigate(to: back)
+        socket |> put_flash(:info, "Photo accepted.") |> push_navigate(to: back <> "?decided=1")
 
       {:error, :decided} ->
         back_with_error(socket, no_longer_waiting())

@@ -51,6 +51,8 @@ defmodule Web.MemberCardLive do
       |> assign(:next_photos, [])
       |> assign_photo()
 
+    # Fix the framing accepts on its own page, then comes back here to the queue.
+    socket = if params["decided"], do: assign_next_photos(socket), else: socket
     {:noreply, socket}
   end
 
