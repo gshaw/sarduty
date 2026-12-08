@@ -78,7 +78,7 @@ defmodule Web.MemberPhotoFormLive do
   ]
 
   # Each route's module says whose page this is, never the params: a query string can
-  # add an `id` to any URL. A token that was never one is not found.
+  # add an `id` to any URL.
   def mount(%{"token" => token}, _session, socket) do
     socket =
       case PhotoAskLinks.find_ask(token) do
@@ -167,7 +167,6 @@ defmodule Web.MemberPhotoFormLive do
     end
   end
 
-  # The cleaned-up copy, for a photo that has one.
   defp waiting_side(waiting, :cleaned) do
     with true <- MemberPhoto.cleaned?(waiting),
          bytes when is_binary(bytes) <- AddOwnPhoto.bytes(waiting, :cleaned) do
@@ -221,8 +220,6 @@ defmodule Web.MemberPhotoFormLive do
   defp back(team, member, "card"), do: ~p"/teams/#{team}/members/#{member.id}/card"
   defp back(team, member, _from), do: ~p"/teams/#{team}/members/#{member.id}"
 
-  # The photo has uploaded: read it into the copy the page places. One picked while
-  # another is in replaces it, and Clean up starts again.
   defp handle_progress(:file, %{done?: true} = entry, socket) do
     bytes = consume_uploaded_entry(socket, entry, fn %{path: path} -> {:ok, File.read!(path)} end)
 
@@ -245,7 +242,6 @@ defmodule Web.MemberPhotoFormLive do
 
   defp handle_progress(:file, _entry, socket), do: {:noreply, socket}
 
-  # A photo the page can show and place: its bytes as the `src`, and where it starts.
   defp showable(photo, placed) do
     Map.merge(photo, %{
       src: "data:image/jpeg;base64," <> Base.encode64(photo.bytes),
@@ -262,7 +258,6 @@ defmodule Web.MemberPhotoFormLive do
 
   defp clean_up(socket, _photo), do: socket
 
-  # The cleaned-up photo arrives placed, with the switch on.
   def handle_async(:clean_up, {:ok, {:ok, result}}, %{assigns: %{cleaning?: true}} = socket) do
     {:noreply,
      assign(socket,
@@ -282,7 +277,6 @@ defmodule Web.MemberPhotoFormLive do
      socket |> assign_no_clean_up() |> put_flash(:error, "Clean up did not answer. #{place}")}
   end
 
-  # An answer for a photo the person has left.
   def handle_async(:clean_up, _late, socket), do: {:noreply, socket}
 
   def handle_event("validate", _params, socket), do: {:noreply, refuse_upload(socket)}
@@ -392,8 +386,6 @@ defmodule Web.MemberPhotoFormLive do
     end
   end
 
-  # The photo in the square: the cleaned-up one with the Clean up switch on, or the photo
-  # as taken.
   defp shown(%{cleaned: %{} = cleaned, clean_up?: true}), do: cleaned
   defp shown(%{photo: photo}), do: photo
 
