@@ -299,10 +299,25 @@ requests:
 
 Never the tool's answer: try_report's rows are Coast Range SAR's, and still stay out.
 `App.Operation.AskAILoopTest` fails on any other key. Adminland's list doesn't load the
-column; read one ask's with [`bin/prod query`](production.md#query):
+column. [`bin/prod query`](production.md#query) reads it, but cuts each cell at 80
+characters, so read one call per row, with whether its text is the call before's:
 
 ```sh
-bin/prod query "select tool_calls from ai_asks where id = 123" --why "#1178 re-checks"
+bin/prod query "select json_extract(c.value, '\$.request') as request,
+  json_extract(c.value, '\$.tool') as tool, json_extract(c.value, '\$.passed') as passed,
+  json_extract(c.value, '\$.text') is lag(json_extract(c.value, '\$.text'))
+    over (order by c.key) as same_text,
+  length(json_extract(c.value, '\$.text')) as length,
+  json_extract(c.value, '\$.mistake') as mistake
+  from ai_asks a, json_each(a.tool_calls) c where a.id = 123" --why "#1178 re-checks"
+```
+
+A call's whole text comes 79 characters at a time, by its place in the list from 0.
+The third call's second piece:
+
+```sh
+bin/prod query "select substr(json_extract(c.value, '\$.text'), 80, 79) as text
+  from ai_asks a, json_each(a.tool_calls) c where a.id = 123 and c.key = 2" --why "#1178"
 ```
 
 Adminland › AI writing shows this month's cost against the budget, with asks and History
