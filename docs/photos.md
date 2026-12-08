@@ -144,7 +144,8 @@ photos, so their own waits for nobody.
   photo show it too. It goes when they add another, or when a team admin sets their
   photo (`MemberPhoto.declined_for_member/1`).
 - **What is kept.** The files are deleted when the photo is accepted or declined, and
-  with the team. The row stays, with who decided, when, and their message. While it waits,
+  with the team, once no snapshot can restore it ([files.md](files.md)). The row stays,
+  with who decided, when, and their message. While it waits,
   `/members/:id/photo/waiting` serves it to team admins and to its own member only:
   `?shape=placed` is the square the member placed, and without it the photo as taken.
 - **One at a time.** The member adding another, an accept, and a decline take one lock
