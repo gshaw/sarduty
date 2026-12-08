@@ -442,8 +442,34 @@ defmodule Web.MemberCardLiveTest do
       end
     end
 
+    test "asked by someone else since the tab opened: nobody is asked, and the confirm now waits",
+         %{conn: conn, team: team, riley: riley} do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{riley.id}/card")
+      refute has_element?(lv, "#ask-photo[data-confirm-check]")
+
+      other = App.AccountsFixtures.user_fixture()
+      {:ok, [_ask]} = AskForPhoto.call(team, other, [riley.id], [], DateTime.utc_now())
+      assert_email_sent()
+
+      lv |> element("#ask-photo") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#flash-error",
+               "Riley Okafor was asked since this page opened, so nobody was asked. Ask again to make an exception."
+             )
+
+      assert_no_email_sent()
+      assert has_element?(lv, "#ask-photo[data-confirm-check]")
+
+      # The confirm named them this time.
+      lv |> element("#ask-photo") |> render_click()
+      assert has_element?(lv, "#flash-info", "Asked Riley Okafor for a photo.")
+      assert_email_sent()
+    end
+
     test "an email that did not send says so", %{conn: conn, team: team, riley: riley, user: user} do
-      {:ok, [ask]} = AskForPhoto.call(team, user, [riley.id], DateTime.utc_now())
+      {:ok, [ask]} = AskForPhoto.call(team, user, [riley.id], [], DateTime.utc_now())
       PhotoAsk.set_email_status!(ask, :failed)
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{riley.id}/card")

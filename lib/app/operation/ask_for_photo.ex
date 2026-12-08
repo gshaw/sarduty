@@ -6,13 +6,14 @@ defmodule App.Operation.AskForPhoto do
   any member's own does (App.Operation.AddOwnPhoto).
 
   plan/4 says who of `members` can be asked, pure, and who was asked in the last 7 days,
-  answered or not: asking them again is an exception the confirm waits on. call/4 plans
+  answered or not: asking them again is an exception the confirm waits on. call/5 plans
   again, and saves an ask per member it can ask (App.Model.PhotoAsk) and queues its
-  email, in one transaction each. App.Worker.SendPhotoAskWorker sends each with
-  deliver/3. A decline's ask and the job's send go by the same plan, so nobody it leaves
-  out is emailed. The ask is open until the member's photo is added, by them or a team
-  admin. Asking a member again moves their ask's date and sends another email. SAR Duty
-  asks nobody by itself, and sends no reminders.
+  email, in one transaction each. It asks nobody when someone asked one of them since
+  the page planned, so the confirm never missed an exception. SendPhotoAskWorker sends
+  each with deliver/3. A decline's ask and the job's send go by the same plan, so nobody
+  it leaves out is emailed. The ask is open until the member's photo is added, by them
+  or a team admin. Asking a member again moves their ask's date and sends another email.
+  SAR Duty asks nobody by itself, and sends no reminders.
   """
   import Ecto.Query
 
@@ -83,16 +84,32 @@ defmodule App.Operation.AskForPhoto do
   def askable(rows), do: Enum.filter(rows, &is_nil(&1.reason))
 
   @doc """
+  Pure. The rows asked lately that the page's confirm did not name, where `acknowledged`
+  is the ids of the members it did: someone else asked them since the page planned.
+  """
+  def asked_since(rows, acknowledged),
+    do: Enum.filter(rows, &(&1.recent? and &1.member.id not in acknowledged))
+
+  @doc """
   Asks the team's members with an id in `member_ids`, from `user`. Only a member who can
   be asked is: the plan is made again, never taken from the page. `{:ok, asks}`, which is
   `[]` when there is nobody to ask.
+
+  `acknowledged` is the ids of the members the page's confirm said were asked lately,
+  which its check box waited on. One asked lately that it did not name asks nobody,
+  `{:error, {:asked_since, rows}}`, so the page plans again and its confirm says so.
   """
-  def call(%Team{} = team, %User{} = user, member_ids, now) when is_list(member_ids) do
+  def call(%Team{} = team, %User{} = user, member_ids, acknowledged, now)
+      when is_list(member_ids) and is_list(acknowledged) do
     members =
       Member |> where([m], m.team_id == ^team.id and m.id in ^member_ids) |> Repo.all()
 
     rows = team |> load_plan(members, now) |> askable()
-    {:ok, Enum.map(rows, &ask(&1, team, user, nil, now))}
+
+    case asked_since(rows, acknowledged) do
+      [] -> {:ok, Enum.map(rows, &ask(&1, team, user, nil, now))}
+      since -> {:error, {:asked_since, since}}
+    end
   end
 
   @doc """

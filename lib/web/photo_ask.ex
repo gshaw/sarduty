@@ -23,6 +23,18 @@ defmodule Web.PhotoAsk do
     send_confirm(length(rows), question(rows), [gets(rows)], again(recent, now, timezone))
   end
 
+  @doc "The ids of the members confirm/3 says were asked lately, for AskForPhoto.call/5."
+  def acknowledged(rows),
+    do: for(%{recent?: true, member: member} <- AskForPhoto.askable(rows), do: member.id)
+
+  @doc "What the page says when AskForPhoto.call/5 asked nobody: who was asked since it planned."
+  def asked_since(rows) do
+    who = rows |> Enum.map(& &1.member.name) |> names_or_count(members(length(rows)))
+    was = if length(rows) == 1, do: "was", else: "were"
+
+    "#{who} #{was} asked since this page opened, so nobody was asked. Ask again to make an exception."
+  end
+
   defp question(rows) do
     who = rows |> Enum.map(& &1.member.name) |> names_or_count(members(length(rows)))
     "Ask #{who} for a photo?"

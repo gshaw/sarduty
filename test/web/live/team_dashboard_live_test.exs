@@ -864,7 +864,7 @@ defmodule Web.TeamDashboardLiveTest do
       manager_fixture(team, %{email: asker.email, name: "Alex Chen"})
       now = DateTime.utc_now()
 
-      {:ok, [_ask]} = AskForPhoto.call(team, asker, [member.id], now)
+      {:ok, [_ask]} = AskForPhoto.call(team, asker, [member.id], [], now)
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
       add = ~p"/teams/#{team}/me/photo"

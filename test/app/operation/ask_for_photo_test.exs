@@ -74,6 +74,16 @@ defmodule App.Operation.AskForPhotoTest do
                ["Avery Chen", "Eli Haddad", "Riley Okafor", "Quinn Laval"]
     end
 
+    test "asked since: asked lately, and not named by the page's confirm",
+         %{members: members, asks: asks, retiring: retiring} do
+      rows = members |> AskForPhoto.plan(asks, retiring, @now) |> AskForPhoto.askable()
+
+      # Riley and Eli were asked lately. A confirm that named Riley alone planned before
+      # Eli was asked.
+      assert rows |> AskForPhoto.asked_since([4]) |> Enum.map(& &1.member.name) == ["Eli Haddad"]
+      assert AskForPhoto.asked_since(rows, [4, 2]) == []
+    end
+
     test "recent means asked within the last 7 days" do
       refute AskForPhoto.recent?(nil, @now)
       assert @now |> DateTime.add(-6, :day) |> AskForPhoto.recent?(@now)
@@ -81,7 +91,7 @@ defmodule App.Operation.AskForPhotoTest do
     end
   end
 
-  describe "call/4" do
+  describe "call/5" do
     setup do
       %{user: user, team: team} =
         user_with_team_fixture(%{team: %{name: "Coast Range SAR", member_photos_enabled: true}})
@@ -97,7 +107,7 @@ defmodule App.Operation.AskForPhotoTest do
 
     test "the ask and its job go in together, with ids as the job's args", ctx do
       Oban.Testing.with_testing_mode(:manual, fn ->
-        assert {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
+        assert {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], [], @now)
 
         assert %PhotoAsk{message: nil, declined: false, asked_at: @now, closed_at: nil} = ask
         assert ask.member_id == ctx.riley.id
@@ -111,7 +121,7 @@ defmodule App.Operation.AskForPhotoTest do
 
     test "the email says who asked, with the Reply-To and the link to Add a photo for that member",
          ctx do
-      assert {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
+      assert {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], [], @now)
 
       assert_email_sent(fn email ->
         assert email.to == [{"Riley Okafor", ctx.riley.email}]
@@ -138,15 +148,32 @@ defmodule App.Operation.AskForPhotoTest do
     end
 
     test "asking again moves the ask's date and sends another email", ctx do
-      {:ok, [first]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
+      {:ok, [first]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], [], @now)
       later = DateTime.add(@now, 3, :day)
-      {:ok, [again]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], later)
+      {:ok, [again]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], [ctx.riley.id], later)
 
       assert again.id == first.id
       assert %PhotoAsk{asked_at: ^later} = Repo.reload!(again)
       assert [_one_row] = Repo.all(PhotoAsk)
       assert_email_sent(subject: "Coast Range SAR needs a photo for your ID card")
       assert_email_sent(subject: "Coast Range SAR needs a photo for your ID card")
+    end
+
+    test "a member asked since the page planned is not asked without the confirm's check",
+         ctx do
+      eli = member_fixture(ctx.team, %{name: "Eli Haddad", has_photo: false})
+      {:ok, [first]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], [], @now)
+      assert_email_sent()
+
+      # A page that planned before then names nobody asked lately, and asks nobody.
+      later = DateTime.add(@now, 1, :hour)
+
+      assert {:error, {:asked_since, [%{member: %{name: "Riley Okafor"}}]}} =
+               AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id, eli.id], [], later)
+
+      assert_no_email_sent()
+      assert [%PhotoAsk{asked_at: @now}] = Repo.all(PhotoAsk)
+      assert first.member_id == ctx.riley.id
     end
 
     # The checked members of Members (#1030): the plan is made again from the ids, never
@@ -164,14 +191,14 @@ defmodule App.Operation.AskForPhotoTest do
       theirs = member_fixture(team_fixture(%{member_photos_enabled: true}))
       ids = Enum.map([eli, avery, jordan, phone, gone, theirs], & &1.id)
 
-      assert {:ok, asks} = AskForPhoto.call(ctx.team, ctx.user, ids, @now)
+      assert {:ok, asks} = AskForPhoto.call(ctx.team, ctx.user, ids, [], @now)
       assert asks |> Enum.map(& &1.member_id) |> Enum.sort() == Enum.sort([eli.id, avery.id])
 
-      assert {:ok, []} = AskForPhoto.call(ctx.team, ctx.user, [jordan.id, theirs.id], @now)
+      assert {:ok, []} = AskForPhoto.call(ctx.team, ctx.user, [jordan.id, theirs.id], [], @now)
     end
 
     test "the job sends nothing for an ask that closed, or one already sent", ctx do
-      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
+      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], [], @now)
       assert_email_sent()
 
       # Already sent: a job that runs twice sends one email.
@@ -192,7 +219,7 @@ defmodule App.Operation.AskForPhotoTest do
         |> Repo.update!()
 
       Oban.Testing.with_testing_mode(:manual, fn ->
-        {:ok, [ask]} = AskForPhoto.call(team, ctx.user, [ctx.riley.id], @now)
+        {:ok, [ask]} = AskForPhoto.call(team, ctx.user, [ctx.riley.id], [], @now)
 
         # Riley joins the Retiring group before the job runs.
         group_member_fixture(leavers, ctx.riley)
@@ -231,7 +258,7 @@ defmodule App.Operation.AskForPhotoTest do
 
     test "a member adding their photo closes the ask, and so does one found in the team's records",
          ctx do
-      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
+      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], [], @now)
       assert AskForPhoto.open_for(ctx.team, ctx.riley, @now).asked_by == "Alex Chen"
 
       {:ok, taken} = 800 |> png_fixture(600) |> Service.MemberPhoto.prepare()
@@ -241,7 +268,7 @@ defmodule App.Operation.AskForPhotoTest do
       assert AskForPhoto.open_for(ctx.team, ctx.riley, @now) == nil
 
       # The night's check finds a photo added in the team's records.
-      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], @now)
+      {:ok, [ask]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], [ctx.riley.id], @now)
 
       Req.Test.stub(App.Adapter.D4H, fn conn ->
         conn

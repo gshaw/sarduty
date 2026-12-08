@@ -577,15 +577,21 @@ defmodule Web.MemberCollectionLive do
         %{"change" => "ask"} = params,
         %{assigns: %{asks?: true}} = socket
       ) do
-    %{current_team: team, current_user: user} = socket.assigns
+    %{current_team: team, current_user: user, ask_rows: rows, selected: selected} = socket.assigns
+    shown = rows |> Map.take(MapSet.to_list(selected)) |> Map.values()
+    acknowledged = PhotoAsk.acknowledged(shown)
 
-    case AskForPhoto.call(team, user, ids(params), DateTime.utc_now()) do
+    case AskForPhoto.call(team, user, ids(params), acknowledged, DateTime.utc_now()) do
       {:ok, []} ->
         {:noreply, put_flash(socket, :error, "Nobody checked can be asked.")}
 
       {:ok, asks} ->
         socket = socket |> assign_list() |> assign(:choice, nil)
         {:noreply, put_flash(socket, :info, "Asked #{count_members(length(asks))} for a photo.")}
+
+      {:error, {:asked_since, since}} ->
+        socket = socket |> assign(:now, DateTime.utc_now()) |> assign_ask_rows()
+        {:noreply, put_flash(socket, :error, PhotoAsk.asked_since(since))}
     end
   end
 

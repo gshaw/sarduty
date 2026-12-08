@@ -758,6 +758,7 @@ defmodule Web.MemberCollectionLiveTest do
     import Swoosh.TestAssertions
 
     alias App.Model.PhotoAsk
+    alias App.Operation.AskForPhoto
 
     setup %{conn: conn} do
       %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
@@ -861,6 +862,41 @@ defmodule Web.MemberCollectionLiveTest do
                ~s|#member-change-send[data-confirm-check="I know members asked in the last 7 days should not be asked again. I'm making an exception."]|,
                "Ask 1 member"
              )
+    end
+
+    test "one asked by someone else since the page opened: nobody is asked, and the confirm now waits",
+         ctx do
+      {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/members")
+      ids = [ctx.avery.id, ctx.quinn.id]
+      check(lv, ids, "ask")
+      refute has_element?(lv, "#member-change-send[data-confirm-check]")
+
+      other = App.AccountsFixtures.user_fixture()
+      now = DateTime.utc_now()
+      {:ok, [_ask]} = AskForPhoto.call(ctx.team, other, [ctx.quinn.id], [], now)
+      assert_email_sent()
+
+      lv |> form("#member-group-form", %{member_ids: ids, change: "ask"}) |> render_submit()
+
+      assert has_element?(
+               lv,
+               "#flash-error",
+               "Quinn Laval was asked since this page opened, so nobody was asked. Ask again to make an exception."
+             )
+
+      assert_no_email_sent()
+      assert [%PhotoAsk{}] = Repo.all(PhotoAsk)
+
+      # The checks stay, and the confirm now names Quinn and waits on its box.
+      assert has_element?(lv, "#member-change-send[data-confirm-check]", "Ask 2 members")
+
+      assert has_element?(
+               lv,
+               ~s|#member-change-send[data-confirm-warning^="Quinn Laval was asked"]|
+             )
+
+      lv |> form("#member-group-form", %{member_ids: ids, change: "ask"}) |> render_submit()
+      assert has_element?(lv, "#flash-info", "Asked 2 members for a photo.")
     end
 
     test "with nobody checked who can be asked, the button waits and says why", ctx do

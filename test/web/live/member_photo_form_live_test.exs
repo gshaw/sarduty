@@ -636,7 +636,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       refute team.member_logins
       team = team |> Ecto.Changeset.change(name: "Coast Range SAR") |> Repo.update!()
       asker = App.AccountsFixtures.user_fixture()
-      {:ok, [ask]} = AskForPhoto.call(team, asker, [riley.id], DateTime.utc_now())
+      {:ok, [ask]} = AskForPhoto.call(team, asker, [riley.id], [], DateTime.utc_now())
       %{conn: build_conn(), team: team, ask: ask, link: PhotoAskLinks.path(ask)}
     end
 

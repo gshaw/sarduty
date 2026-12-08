@@ -247,7 +247,7 @@ defmodule Web.MeLiveTest do
       # A team admin asked for one.
       asker = App.AccountsFixtures.user_fixture()
       manager_fixture(team, %{email: asker.email, name: "Alex Chen"})
-      {:ok, [_ask]} = AskForPhoto.call(team, asker, [member.id], DateTime.utc_now())
+      {:ok, [_ask]} = AskForPhoto.call(team, asker, [member.id], [], DateTime.utc_now())
 
       lv = open(conn, ~p"/teams/#{team}/me")
       assert has_element?(lv, "#own-photo-asked", "Alex Chen asked for a photo.")

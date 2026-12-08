@@ -189,12 +189,19 @@ defmodule Web.MemberCardLive do
   # Ask for a photo (#1030). Who can be asked is worked out again, never taken from the
   # page.
   def handle_event("ask-photo", _params, socket) do
-    %{current_team: team, current_user: user, member: member} = socket.assigns
+    %{current_team: team, current_user: user, member: member, ask_row: row} = socket.assigns
+    acknowledged = row |> List.wrap() |> Web.PhotoAsk.acknowledged()
 
     socket =
-      case AskForPhoto.call(team, user, [member.id], DateTime.utc_now()) do
-        {:ok, [_ask]} -> put_flash(socket, :info, "Asked #{member.name} for a photo.")
-        {:ok, []} -> put_flash(socket, :error, "#{member.name} cannot be asked.")
+      case AskForPhoto.call(team, user, [member.id], acknowledged, DateTime.utc_now()) do
+        {:ok, [_ask]} ->
+          put_flash(socket, :info, "Asked #{member.name} for a photo.")
+
+        {:ok, []} ->
+          put_flash(socket, :error, "#{member.name} cannot be asked.")
+
+        {:error, {:asked_since, rows}} ->
+          put_flash(socket, :error, Web.PhotoAsk.asked_since(rows))
       end
 
     {:noreply, reload_photo(socket)}
