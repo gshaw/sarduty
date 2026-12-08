@@ -298,21 +298,25 @@ defmodule App.Operation.AskForPhotoTest do
 
       member_fixture(team, %{name: "Truck 1", has_photo: false, not_a_person: true})
       {:ok, [_ask]} = AskForPhoto.call(team, user, [riley.id], [], @now)
-      %{user: user, team: team, eli: eli, riley: riley, robin: robin}
+      # Asked, then their photo came and went within the week.
+      quinn = member_fixture(team, %{name: "Quinn Laval", has_photo: false})
+      {:ok, [_ask]} = AskForPhoto.call(team, user, [quinn.id], [], DateTime.add(@now, -2, :day))
+      PhotoAsk.close_for_member(quinn, DateTime.add(@now, -1, :day))
+      %{user: user, team: team, eli: eli, riley: riley, robin: robin, quinn: quinn}
     end
 
     test "lists who has no photo and none waiting, and who of them it asks", ctx do
       plan = AskForPhoto.load_missing(ctx.team, @now)
       names = &Enum.map(&1, fn row -> row.member.name end)
 
-      assert names.(plan.missing) == ["Eli Haddad", "Riley Okafor", "Robin Tse"]
-      assert names.(plan.asked) == ["Riley Okafor"]
+      assert names.(plan.missing) == ["Eli Haddad", "Quinn Laval", "Riley Okafor", "Robin Tse"]
+      assert names.(plan.asked) == ["Quinn Laval", "Riley Okafor"]
       assert names.(plan.to_ask) == ["Eli Haddad"]
       assert names.(plan.cannot) == ["Robin Tse"]
     end
 
     test "asks only who it still reaches, of the ids the page named", ctx do
-      ids = [ctx.eli.id, ctx.riley.id, ctx.robin.id]
+      ids = [ctx.eli.id, ctx.riley.id, ctx.robin.id, ctx.quinn.id]
       assert [ask] = AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now)
       assert ask.member_id == ctx.eli.id
       assert AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now) == []

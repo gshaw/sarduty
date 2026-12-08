@@ -174,7 +174,7 @@ would never go.
 - **Everyone at once is on the Features tab**, under the Member photos switch: "3
   members have no photo. Riley Okafor was asked 4 days ago.", the report's link, and
   Ask 2 members for a photo. It asks each counted, current member with no photo, none
-  waiting, and no open ask (`AskForPhoto.load_missing/2`, `ask_missing/4`). Its
+  waiting, and no ask open or made in the last 7 days (`AskForPhoto.load_missing/2`, `ask_missing/4`). Its
   confirm names up to 3, counts past that, and says who it leaves out
   (/styles/confirm-dialog#many). A member asked already is left out, so it has no 7-day
   check box; asking them again is on their ID card tab. Asking makes the plan again and

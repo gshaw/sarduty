@@ -115,11 +115,12 @@ defmodule App.Operation.AskForPhoto do
 
   @doc """
   Pure. The Features tab's ask, from the plan/4 rows of the members with no photo:
-  `asked`, the rows with an open ask, which it leaves out; `to_ask`, the rest it can ask;
-  and `cannot`, the rest it cannot, with why.
+  `asked`, the rows with an open ask or one in the last #{@recent_days} days, which it
+  leaves out, so it makes no exception; `to_ask`, the rest it can ask; and `cannot`, the
+  rest it cannot, with why.
   """
   def missing(rows) do
-    {asked, rest} = Enum.split_with(rows, & &1.ask)
+    {asked, rest} = Enum.split_with(rows, &(&1.ask || &1.recent?))
     %{missing: rows, asked: asked, to_ask: askable(rest), cannot: Enum.filter(rest, & &1.reason)}
   end
 
