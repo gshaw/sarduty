@@ -1,11 +1,15 @@
 defmodule App.Operation.SaveSafetyReportTest do
   use App.DataCase
+  use Oban.Testing, repo: App.Repo, engine: Oban.Engines.Lite
 
   import App.DataFixtures
 
+  alias App.Adapter.FileStore
   alias App.Model.Member
+  alias App.Model.SafetyReportFile
   alias App.Operation.SaveSafetyReport
   alias App.Operation.SaveTeamNotification
+  alias App.Worker.DeleteFilesWorker
   alias App.Worker.SendSafetyReportEmailWorker
 
   setup do
@@ -155,5 +159,75 @@ defmodule App.Operation.SaveSafetyReportTest do
 
     assert SaveSafetyReport.email_to([twin, alex], writer) == [alex]
     assert SaveSafetyReport.email_to([alex], %Member{id: 4, email: nil}) == [alex]
+  end
+
+  defp params(c) do
+    activity = activity_fixture(c.team, %{title: "Missing hiker"})
+
+    %{
+      "activity_id" => to_string(activity.id),
+      "starts_at_local" => "2026-10-30T16:20",
+      "d4h_category_id" => to_string(c.category.d4h_category_id),
+      "d4h_severity_id" => to_string(c.severity.d4h_severity_id),
+      "description" => "Cameron twisted an ankle on the scree."
+    }
+  end
+
+  defp with_file(c) do
+    files = [%{bytes: "%PDF-1.7 slope", file_name: "slope.pdf"}]
+
+    {:ok, report} =
+      SaveSafetyReport.write(c.writer, params(c), files, SaveSafetyReport.choices(c.team))
+
+    report = Repo.preload(report, :files, force: true)
+    [file] = report.files
+    {report, file, SafetyReportFile.key(report, file)}
+  end
+
+  defp queues_delete(report, key, fun) do
+    Oban.Testing.with_testing_mode(:manual, fn ->
+      fun.()
+      assert_enqueued(worker: DeleteFilesWorker, args: %{keys: [key]})
+    end)
+
+    assert Repo.all(SafetyReportFile) == []
+    assert {:ok, "%PDF-1.7 slope"} = FileStore.get(key)
+    assert :ok = perform_job(DeleteFilesWorker, %{keys: [key]})
+    assert {:error, :not_found} = FileStore.get(key)
+    report
+  end
+
+  test "decline, delete, and a removed file queue the files' delete", c do
+    user = App.AccountsFixtures.user_fixture()
+    now = DateTime.utc_now()
+
+    {report, _file, key} = with_file(c)
+
+    queues_delete(report, key, fn ->
+      assert {:ok, _} = SaveSafetyReport.decline(c.team, report, "A duplicate.", user, now)
+    end)
+
+    {report, _file, key} = with_file(c)
+    queues_delete(report, key, fn -> assert :ok = SaveSafetyReport.delete(c.team, report) end)
+
+    {report, _file, key} = with_file(c)
+
+    queues_delete(report, key, fn ->
+      assert :ok = SaveSafetyReport.delete_own(c.writer, report)
+    end)
+
+    {report, file, key} = with_file(c)
+
+    queues_delete(report, key, fn ->
+      assert {:ok, _} =
+               SaveSafetyReport.change(
+                 c.team,
+                 report,
+                 params(c),
+                 [],
+                 [file.id],
+                 SaveSafetyReport.choices(c.team, report, [])
+               )
+    end)
   end
 end
