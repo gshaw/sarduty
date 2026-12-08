@@ -1,21 +1,39 @@
-// Take a photo asks for the camera facing the person (capture="user"), which a phone
-// honours and a computer ignores. LiveView takes a dropped photo itself
+// Take a photo asks for the camera facing the person. A phone honours capture="user" on
+// the file input and opens its camera app; a computer ignores it and opens the file
+// picker, so on a computer, told apart by a fine pointer rather than the browser's name,
+// the camera opens here, behind the oval. The preview is mirrored like a mirror; the photo
+// taken is not. No camera, or no permission: the server says so in a toast and the file
+// picker opens, if the browser still lets it. LiveView takes a dropped photo itself
 // (phx-drop-target); this adds paste, as the file drop does (file_drop.js).
+const inPageCamera = () => !matchMedia("(pointer: coarse)").matches && !!navigator.mediaDevices?.getUserMedia
+
 export const PhotoPick = {
   mounted() {
+    this.camera = this.el.querySelector("[data-camera]")
+
     this.el.addEventListener("click", event => {
+      const action = event.target.closest("[data-camera-action]")?.dataset.cameraAction
+      if (action === "shoot") return this.shoot()
+      if (action === "cancel") return this.closeCamera()
+
       const button = event.target.closest("[data-photo-pick]")
-      const input = this.el.querySelector("input[type=file]")
+      const input = this.input()
       if (!button || !input) return
-      if (button.dataset.photoPick === "camera") input.setAttribute("capture", "user")
+      const camera = button.dataset.photoPick === "camera"
+      if (camera && this.camera && inPageCamera()) return this.openCamera()
+      if (camera) input.setAttribute("capture", "user")
       else input.removeAttribute("capture")
       input.click()
     })
+
+    this.onKey = event => event.key === "Escape" && this.stream && this.closeCamera()
+    window.addEventListener("keydown", this.onKey)
 
     this.onPaste = event => {
       const files = [...(event.clipboardData?.files || [])]
       if (files.length === 0) return
       event.preventDefault()
+      this.closeCamera()
       this.upload("file", files.slice(0, 1))
     }
     window.addEventListener("paste", this.onPaste)
@@ -23,6 +41,69 @@ export const PhotoPick = {
 
   destroyed() {
     window.removeEventListener("paste", this.onPaste)
+    window.removeEventListener("keydown", this.onKey)
+    this.closeCamera()
+  },
+
+  input() {
+    return this.el.querySelector("input[type=file]")
+  },
+
+  // A webcam gives 640×480 unless asked for more; ideal takes what it has.
+  async openCamera() {
+    if (this.starting || this.stream) return
+    this.starting = true
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        video: {facingMode: "user", width: {ideal: 1920}, height: {ideal: 1080}},
+      })
+      const video = document.createElement("video")
+      video.className = "photo-camera-video"
+      video.muted = true
+      video.playsInline = true
+      video.srcObject = this.stream
+      this.camera.querySelector("video").replaceWith(video)
+      this.video = video
+      await video.play()
+    } catch (_error) {
+      this.closeCamera()
+      this.cameraFailed()
+      return
+    } finally {
+      this.starting = false
+    }
+    this.camera.hidden = false
+    this.camera.querySelector("[data-camera-action=shoot]").focus()
+  },
+
+  // A browser opens a file picker only soon after a click, and a refused permission
+  // can come later than that.
+  cameraFailed() {
+    this.pushEvent("camera-failed", {})
+    const input = this.input()
+    if (!input || navigator.userActivation?.isActive === false) return
+    input.removeAttribute("capture")
+    input.click()
+  },
+
+  shoot() {
+    const video = this.video
+    if (!video?.videoWidth) return
+    const canvas = document.createElement("canvas")
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    canvas.getContext("2d").drawImage(video, 0, 0)
+    this.closeCamera()
+    canvas.toBlob(blob => {
+      if (blob) this.upload("file", [new File([blob], "camera.jpg", {type: "image/jpeg"})])
+    }, "image/jpeg", 0.92)
+  },
+
+  closeCamera() {
+    this.stream?.getTracks().forEach(track => track.stop())
+    this.stream = null
+    if (this.video) this.video.srcObject = null
+    if (this.camera) this.camera.hidden = true
   },
 }
 

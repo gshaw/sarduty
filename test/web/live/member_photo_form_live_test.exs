@@ -131,6 +131,64 @@ defmodule Web.MemberPhotoFormLiveTest do
     refute has_element?(lv, "#photo-place-1-taken")
   end
 
+  # On a computer Take a photo opens the camera in the page (PhotoPick in
+  # assets/js/photo_place.js), which sends its frame as the upload's JPEG.
+  test "Take a photo on a computer: the camera, its frame placed like any photo", %{
+    conn: conn,
+    team: team,
+    riley: riley
+  } do
+    {:ok, lv, _html} = live(conn, add_path(team, riley))
+
+    assert has_element?(
+             lv,
+             ~s|#photo-pick[phx-hook="PhotoPick"] #photo-camera[phx-update=ignore]|
+           )
+
+    assert has_element?(lv, "#photo-camera [data-camera][hidden] video[playsinline][muted]")
+    assert has_element?(lv, "#photo-camera .photo-place-oval")
+
+    assert has_element?(
+             lv,
+             "#photo-camera-hint",
+             "Have them face the camera, with their face in the oval."
+           )
+
+    assert has_element?(lv, "#photo-camera-shoot[data-camera-action=shoot]", "Take photo")
+    assert has_element?(lv, "#photo-camera-cancel[data-camera-action=cancel]", "Cancel")
+
+    frame = 1920 |> Image.new!(1080, color: :steelblue) |> Image.write!(:memory, suffix: ".jpg")
+
+    lv
+    |> file_input("#photo-form", :file, [
+      %{name: "camera.jpg", content: frame, type: "image/jpeg"}
+    ])
+    |> render_upload("camera.jpg")
+
+    assert has_element?(lv, ~s|#photo-placed .photo-place img[width="1920"][height="1080"]|)
+    assert has_element?(lv, "#photo-camera [data-camera][hidden]")
+
+    lv
+    |> form("#photo-form")
+    |> render_submit()
+    |> follow_redirect(conn, ~p"/teams/#{team}/members/#{riley.id}/card")
+
+    assert Repo.reload!(riley).has_photo
+  end
+
+  test "no camera, or no permission: a toast, and Select a photo", %{
+    conn: conn,
+    team: team,
+    riley: riley
+  } do
+    {:ok, lv, _html} = live(conn, add_path(team, riley))
+    render_hook(lv, "camera-failed", %{})
+
+    assert has_element?(lv, "#flash-error", "The camera did not start.")
+    assert has_element?(lv, "#flash-error", "Select a photo instead.")
+    assert has_element?(lv, "#photo-select", "Select a photo")
+  end
+
   test "Save photo sends a D4H team's as the member's profile document, and the ID Card tab shows it",
        %{conn: conn, team: team, riley: riley} do
     stub_ok()
@@ -284,6 +342,23 @@ defmodule Web.MemberPhotoFormLiveTest do
       |> form("#photo-form")
       |> render_submit(%{"photo" => placed})
       |> follow_redirect(conn, ~p"/teams/#{team}/me")
+    end
+
+    test "the camera speaks to them, and a camera that fails says so", %{
+      conn: conn,
+      team: team
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/photo")
+
+      assert has_element?(
+               lv,
+               "#photo-camera-hint",
+               "Face the camera, with your face in the oval."
+             )
+
+      assert has_element?(lv, "#photo-camera-shoot", "Take photo")
+      render_hook(lv, "camera-failed", %{})
+      assert has_element?(lv, "#flash-error", "The camera did not start.")
     end
 
     test "the page is theirs: no Member box, and their own words", %{conn: conn, team: team} do
@@ -479,7 +554,13 @@ defmodule Web.MemberPhotoFormLiveTest do
     # The events a member may send are the page's listed ones (docs/members.md).
     test "the page is the member's own, and viewing as them only looks" do
       assert Web.UserAuth.page_access(Web.MePhotoLive) == :member
-      assert Web.UserAuth.view_events(Web.MePhotoLive) == ["validate", "clean-up"]
+
+      assert Web.UserAuth.view_events(Web.MePhotoLive) == [
+               "validate",
+               "clean-up",
+               "camera-failed"
+             ]
+
       assert Web.UserAuth.page_access(Web.MemberPhotoLive) == :admin
     end
   end
@@ -718,6 +799,15 @@ defmodule Web.MemberPhotoFormLiveTest do
              )
 
       assert has_element?(lv, "#photo-take", "Take a photo")
+
+      assert has_element?(
+               lv,
+               "#photo-camera-hint",
+               "Face the camera, with your face in the oval."
+             )
+
+      render_hook(lv, "camera-failed", %{})
+      assert has_element?(lv, "#flash-error", "The camera did not start.")
       # No Member box, no trail into the team, and nowhere for Cancel to go.
       refute has_element?(lv, "#photo-member")
       refute has_element?(lv, ".breadcrumbs")

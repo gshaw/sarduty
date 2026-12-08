@@ -62,13 +62,15 @@
   .photo-drop > svg ellipse { fill: none; stroke: var(--border); stroke-width: 2; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
   .photo-drop-body { position: relative; display: grid; justify-items: center; gap: var(--sp-3); }
   .phx-drop-target-active .photo-drop { border-color: var(--primary); background: var(--shade-1); }
-  /* Take a photo only means something on a phone; a computer opens a file either way. */
-  .photo-pick .photo-take { display: none; }
+  /* Take a photo on a computer: the camera in the page, in the drop box's square, with
+     the placing square's oval. Everything else in the column waits while it is open. */
+  .photo-pick:has(.photo-camera:not([hidden])) > :not(#photo-camera) { display: none; }
+  .photo-camera-picture { position: relative; max-width: 26rem; aspect-ratio: 1; overflow: hidden; border-radius: var(--radius); background: #000; }
+  .photo-camera-video { display: block; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 
   @media (pointer: coarse) {
     .photo-drop { display: block; aspect-ratio: auto; padding: 0; border: 0; background: none; text-align: left; }
     .photo-drop > svg, .photo-drop-text { display: none; }
     .photo-drop-body { justify-items: start; }
-    .photo-pick .photo-take { display: inline-flex; }
   }
 }

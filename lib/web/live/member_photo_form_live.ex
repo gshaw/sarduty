@@ -287,6 +287,9 @@ defmodule Web.MemberPhotoFormLive do
 
   def handle_event("validate", _params, socket), do: {:noreply, refuse_upload(socket)}
 
+  def handle_event("camera-failed", _params, socket),
+    do: {:noreply, put_flash(socket, :error, "The camera did not start. Select a photo instead.")}
+
   # The Clean up switch: which of the two photos the square shows.
   def handle_event("clean-up", _params, socket),
     do: {:noreply, update(socket, :clean_up?, &(!&1 and socket.assigns.cleaned != nil))}
@@ -616,9 +619,35 @@ defmodule Web.MemberPhotoFormLive do
       phx-hook={!@waiting && "PhotoPick"}
       phx-drop-target={!@waiting && @upload.ref}
     >
+      <div :if={!@waiting} id="photo-camera" phx-update="ignore">
+        <div data-camera class="photo-camera" hidden>
+          <p id="photo-camera-hint" class="hint mb-2">{camera_hint(@own?)}</p>
+          <div class="photo-camera-picture">
+            <video class="photo-camera-video" playsinline muted></video>
+            <svg class="photo-place-oval" viewBox="0 0 100 100" aria-hidden="true">
+              <ellipse class="photo-place-oval-edge" cx="50" cy="40" rx="21" ry="26" />
+              <ellipse class="photo-place-oval-line" cx="50" cy="40" rx="21" ry="26" />
+            </svg>
+          </div>
+          <div class="flex flex-wrap gap-2 mt-4">
+            <.button
+              id="photo-camera-shoot"
+              type="button"
+              variant={:success}
+              data-camera-action="shoot"
+            >
+              Take photo
+            </.button>
+            <.button id="photo-camera-cancel" type="button" data-camera-action="cancel">
+              Cancel
+            </.button>
+          </div>
+        </div>
+      </div>
+
       <div :if={!@photo}>
         <p id="photo-pick-hint" class="hint mb-2">
-          Take one with a phone, or select one. Next, you place the face in the oval.
+          Take one, or select one. Next, you place the face in the oval.
         </p>
         <div id="photo-drop" class="photo-drop">
           <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -631,7 +660,6 @@ defmodule Web.MemberPhotoFormLive do
                 id="photo-take"
                 type="button"
                 variant={:success}
-                class="photo-take"
                 data-photo-pick="camera"
               >
                 Take a photo
@@ -692,7 +720,6 @@ defmodule Web.MemberPhotoFormLive do
               id="photo-take-another"
               type="button"
               variant={if @warnings != [], do: :success, else: :default}
-              class="photo-take"
               data-photo-pick="camera"
             >
               Take another photo
@@ -713,8 +740,8 @@ defmodule Web.MemberPhotoFormLive do
       <.spinner :if={@upload.entries != []} id="photo-reading" class="block mt-4">
         Reading the photo…
       </.spinner>
-      <%!-- Every button opens this one input: a Take button with the camera asked for
-        (capture="user"), a Select button without. --%>
+      <%!-- Every button opens this one input, or a Take button on a computer the camera
+        above (PhotoPick in assets/js/photo_place.js). --%>
       <.live_file_input :if={!@waiting} upload={@upload} class="hidden" />
     </div>
     """
@@ -832,6 +859,9 @@ defmodule Web.MemberPhotoFormLive do
   defp clean_up_line(false),
     do:
       "SAR Duty cleans it up: it removes the background and centres the face. You see the result before you save it."
+
+  defp camera_hint(true), do: "Face the camera, with your face in the oval."
+  defp camera_hint(false), do: "Have them face the camera, with their face in the oval."
 
   defp place_hint(true, true), do: "Cleaned up. Move or zoom it if your face is not in the oval."
   defp place_hint(true, false), do: "Cleaned up. Move or zoom it if the face is not in the oval."

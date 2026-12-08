@@ -1,5 +1,7 @@
 defmodule Web.MePhotoLive do
-  use Web, {:live_view_app_layout, access: :member, view_events: ["validate", "clean-up"]}
+  use Web,
+      {:live_view_app_layout,
+       access: :member, view_events: ["validate", "clean-up", "camera-failed"]}
 
   # A member's own Change photo, /teams/:subdomain/me/photo, with Member photos on
   # (#1029): Web.MemberPhotoFormLive's page, the one a team admin's Change photo and the
