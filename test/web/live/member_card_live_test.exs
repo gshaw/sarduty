@@ -479,7 +479,6 @@ defmodule Web.MemberCardLiveTest do
       assert_no_email_sent()
       assert has_element?(lv, "#ask-photo[data-confirm-check]")
 
-      # The confirm named them this time.
       lv |> element("#ask-photo") |> render_click()
       assert has_element?(lv, "#flash-info", "Asked Riley Okafor for a photo.")
       assert_email_sent()

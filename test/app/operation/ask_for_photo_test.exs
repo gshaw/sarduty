@@ -78,8 +78,6 @@ defmodule App.Operation.AskForPhotoTest do
          %{members: members, asks: asks, retiring: retiring} do
       rows = members |> AskForPhoto.plan(asks, retiring, @now) |> AskForPhoto.askable()
 
-      # Riley and Eli were asked lately. A confirm that named Riley alone planned before
-      # Eli was asked.
       assert rows |> AskForPhoto.asked_since([4]) |> Enum.map(& &1.member.name) == ["Eli Haddad"]
       assert AskForPhoto.asked_since(rows, [4, 2]) == []
     end
@@ -165,7 +163,6 @@ defmodule App.Operation.AskForPhotoTest do
       {:ok, [first]} = AskForPhoto.call(ctx.team, ctx.user, [ctx.riley.id], [], @now)
       assert_email_sent()
 
-      # A page that planned before then names nobody asked lately, and asks nobody.
       later = DateTime.add(@now, 1, :hour)
 
       assert {:error, {:asked_since, [%{member: %{name: "Riley Okafor"}}]}} =

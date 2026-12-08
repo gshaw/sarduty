@@ -147,8 +147,7 @@ defmodule Web.MemberPhotoFormLive do
 
   # The photo the member added that waits (#1029), in the square where they placed it,
   # with the cleaned-up one beside it while Clean up is available. Each side of the
-  # switch starts where the member left it, or in the middle. Decided since the tab
-  # showed it, or a store that does not give it, back to the tab.
+  # switch starts where the member left it, or in the middle.
   defp assign_waiting(socket, nil), do: socket
 
   defp assign_waiting(socket, _waiting) do

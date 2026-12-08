@@ -887,7 +887,6 @@ defmodule Web.MemberCollectionLiveTest do
       assert_no_email_sent()
       assert [%PhotoAsk{}] = Repo.all(PhotoAsk)
 
-      # The checks stay, and the confirm now names Quinn and waits on its box.
       assert has_element?(lv, "#member-change-send[data-confirm-check]", "Ask 2 members")
 
       assert has_element?(
