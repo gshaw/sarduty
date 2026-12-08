@@ -14,13 +14,14 @@ export const PhotoPick = {
     this.el.addEventListener("click", event => {
       const action = event.target.closest("[data-camera-action]")?.dataset.cameraAction
       if (action === "shoot") return this.shoot()
-      if (action === "cancel") return this.closeCamera()
+      if (action === "cancel") return this.cancelCamera()
 
       const button = event.target.closest("[data-photo-pick]")
       const input = this.input()
       if (!button || !input) return
       const camera = button.dataset.photoPick === "camera"
       if (camera && this.camera && onComputer()) {
+        this.opener = button
         return navigator.mediaDevices?.getUserMedia ? this.openCamera() : this.cameraFailed()
       }
       if (camera) input.setAttribute("capture", "user")
@@ -28,7 +29,7 @@ export const PhotoPick = {
       input.click()
     })
 
-    this.onKey = event => event.key === "Escape" && this.stream && this.closeCamera()
+    this.onKey = event => event.key === "Escape" && this.stream && this.cancelCamera()
     window.addEventListener("keydown", this.onKey)
 
     this.onPaste = event => {
@@ -107,6 +108,11 @@ export const PhotoPick = {
     canvas.toBlob(blob => {
       if (blob) this.upload("file", [new File([blob], "camera.jpg", {type: "image/jpeg"})])
     }, "image/jpeg", 0.92)
+  },
+
+  cancelCamera() {
+    this.closeCamera()
+    if (this.opener?.isConnected) this.opener.focus()
   },
 
   closeCamera() {
