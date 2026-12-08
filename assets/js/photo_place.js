@@ -49,29 +49,33 @@ export const PhotoPick = {
     return this.el.querySelector("input[type=file]")
   },
 
-  // A webcam gives 640×480 unless asked for more; ideal takes what it has.
+  // A webcam gives 640×480 unless asked for more; ideal takes what it has. The
+  // permission can answer after Cancel or after the page has gone, and then nothing opens.
   async openCamera() {
-    if (this.starting || this.stream) return
-    this.starting = true
+    if (this.request || this.stream) return
+    const request = (this.request = {})
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: {facingMode: "user", width: {ideal: 1920}, height: {ideal: 1080}},
       })
+      if (this.request !== request) return stream.getTracks().forEach(track => track.stop())
+      this.stream = stream
       const video = document.createElement("video")
       video.className = "photo-camera-video"
       video.muted = true
       video.playsInline = true
-      video.srcObject = this.stream
+      video.srcObject = stream
       this.camera.querySelector("video").replaceWith(video)
       this.video = video
       await video.play()
     } catch (_error) {
+      if (this.request !== request) return
       this.closeCamera()
       this.cameraFailed()
       return
-    } finally {
-      this.starting = false
     }
+    if (this.request !== request) return
+    this.request = null
     this.camera.hidden = false
     this.camera.querySelector("[data-camera-action=shoot]").focus()
   },
@@ -100,6 +104,7 @@ export const PhotoPick = {
   },
 
   closeCamera() {
+    this.request = null
     this.stream?.getTracks().forEach(track => track.stop())
     this.stream = null
     if (this.video) this.video.srcObject = null
