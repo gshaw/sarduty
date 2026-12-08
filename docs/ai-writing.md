@@ -312,8 +312,10 @@ bin/prod query "select json_extract(c.value, '\$.request') as request,
   from ai_asks a, json_each(a.tool_calls) c where a.id = 123" --why "#1178 re-checks"
 ```
 
-A call's whole text comes 79 characters at a time, by its place in the list from 0.
-The third call's second piece:
+`same_text` compares the stored text in SQL, so it's exact. The cells collapse runs of
+spaces, which doesn't matter for reading. A long text or mistake comes 79 characters at a
+time, by the call's place in the list from 0; `'\$.mistake'` in place of `'\$.text'` reads
+the mistake. The third call's second piece:
 
 ```sh
 bin/prod query "select substr(json_extract(c.value, '\$.text'), 80, 79) as text
