@@ -10,7 +10,7 @@ defmodule App.ViewData.ActivityTravelTest do
 
   @team %Team{
     subdomain: "coastrange",
-    d4h_api_host: "api.ca.d4h.org",
+    d4h_api_host: "api.team-manager.ca.d4h.com",
     timezone: "America/Vancouver"
   }
   @activity %Activity{

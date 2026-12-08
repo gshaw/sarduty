@@ -12,7 +12,7 @@ defmodule App.Adapter.D4HTest do
       do: D4H.build_context(access_key: "key", api_host: api_host, d4h_team_id: 1)
 
     test "reads every note, the newest first, from D4H and from Records" do
-      for host <- ["api.ca.d4h.org", D4H.records_host()] do
+      for host <- ["api.team-manager.ca.d4h.com", D4H.records_host()] do
         Req.Test.stub(App.Adapter.D4H, fn conn ->
           conn = Plug.Conn.fetch_query_params(conn)
           assert conn.request_path == "/v3/team/1/whiteboard"
@@ -41,7 +41,7 @@ defmodule App.Adapter.D4HTest do
         |> Req.Test.json(%{"title" => "Forbidden"})
       end)
 
-      context = whiteboard_context("api.ca.d4h.org")
+      context = whiteboard_context("api.team-manager.ca.d4h.com")
       assert D4H.fetch_whiteboard_notes(context) == :off
 
       Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, 401, ""))
@@ -111,12 +111,14 @@ defmodule App.Adapter.D4HTest do
 
       attrs = %{"place" => nil, "location" => nil}
 
-      for host <- ["api.ca.d4h.org", D4H.records_host()] do
+      for host <- ["api.team-manager.ca.d4h.com", D4H.records_host()] do
         context = D4H.build_context(access_key: "key", api_host: host, d4h_team_id: 1)
         assert {:ok, _report} = D4H.update_safety_report(context, 5, attrs)
       end
 
-      assert_received {:patch, "api.ca.d4h.org", %{"location" => %{"lat" => 0, "lng" => 0}}}
+      assert_received {:patch, "api.team-manager.ca.d4h.com",
+                       %{"location" => %{"lat" => 0, "lng" => 0}}}
+
       assert_received {:patch, _records, %{"location" => nil, "address" => %{"street" => ""}}}
     end
 
@@ -129,7 +131,13 @@ defmodule App.Adapter.D4HTest do
         Req.Test.json(conn, App.SafetyReportStub.report(5))
       end)
 
-      context = D4H.build_context(access_key: "key", api_host: "api.ca.d4h.org", d4h_team_id: 1)
+      context =
+        D4H.build_context(
+          access_key: "key",
+          api_host: "api.team-manager.ca.d4h.com",
+          d4h_team_id: 1
+        )
+
       assert {:ok, _report} = D4H.update_safety_report(context, 5, %{"location" => "nowhere"})
 
       assert_received {:patch, body}
@@ -152,7 +160,7 @@ defmodule App.Adapter.D4HTest do
     defp whoami, do: fetch_whoami([])
 
     defp fetch_whoami(opts),
-      do: D4H.fetch_whoami([access_key: "key", api_host: "api.ca.d4h.org"] ++ opts)
+      do: D4H.fetch_whoami([access_key: "key", api_host: "api.team-manager.ca.d4h.com"] ++ opts)
 
     test "a 401, a 403, or no team is a refused key" do
       for status <- [401, 403] do
@@ -327,9 +335,9 @@ defmodule App.Adapter.D4HTest do
   describe "services" do
     test "a team is on Records only at Records' host" do
       assert D4H.service(%App.Model.Team{d4h_api_host: "records.sarduty.com"}) == :records
-      assert D4H.service(%App.Model.Team{d4h_api_host: "api.ca.d4h.org"}) == :d4h
+      assert D4H.service(%App.Model.Team{d4h_api_host: "api.team-manager.ca.d4h.com"}) == :d4h
       assert D4H.records?("records.sarduty.com")
-      refute D4H.records?("api.d4h.org")
+      refute D4H.records?("api.team-manager.us.d4h.com")
     end
 
     test "the approved list is every D4H region, then Records" do
@@ -342,7 +350,7 @@ defmodule App.Adapter.D4HTest do
     test "the words people read name the service" do
       assert D4H.service_name(:records) == "SAR Duty Records"
       assert D4H.key_name("records.sarduty.com") == "Records access key"
-      assert D4H.key_name("api.ca.d4h.org") == "D4H access key"
+      assert D4H.key_name("api.team-manager.ca.d4h.com") == "D4H access key"
     end
 
     test "an error names who refused or did not answer" do
@@ -503,7 +511,12 @@ defmodule App.Adapter.D4HTest do
 
   describe "a member's photo on D4H (#1028)" do
     defp d4h_context,
-      do: D4H.build_context(access_key: "key", api_host: "api.ca.d4h.org", d4h_team_id: 1)
+      do:
+        D4H.build_context(
+          access_key: "key",
+          api_host: "api.team-manager.ca.d4h.com",
+          d4h_team_id: 1
+        )
 
     # Each request goes to the test as {method, path, query, body}. The list of profile
     # documents answers `old_ids`, and `reply` answers every write.

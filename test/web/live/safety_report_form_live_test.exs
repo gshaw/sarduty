@@ -558,7 +558,10 @@ defmodule Web.SafetyReportFormLiveTest do
            }
   end
 
-  for {service, host} <- [{"D4H", "api.ca.d4h.org"}, {"SAR Duty Records", D4H.records_host()}] do
+  for {service, host} <- [
+        {"D4H", "api.team-manager.ca.d4h.com"},
+        {"SAR Duty Records", D4H.records_host()}
+      ] do
     test "a change on #{service} takes the pin away, never the activity", _ctx do
       %{user: user, team: team} = user_with_team_fixture()
 

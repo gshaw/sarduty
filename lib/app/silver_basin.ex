@@ -105,7 +105,7 @@ defmodule App.SilverBasin do
       abbreviated_name: "SBSAR",
       subdomain: "silverbasin",
       d4h_team_id: @d4h_team_id,
-      d4h_api_host: "api.ca.d4h.org",
+      d4h_api_host: "api.team-manager.ca.d4h.com",
       mailing_address: "200 Example Road",
       city: "Silver Basin BC",
       postal_code: "V0E 2A0",

@@ -9,7 +9,13 @@ defmodule App.Adapter.D4HRateLimitTest do
   alias App.Model.Team
 
   test "records a 429 that Req's retry then gets past" do
-    team = %Team{id: nil, d4h_access_key: "key", d4h_api_host: "api.ca.d4h.org", d4h_team_id: 1}
+    team = %Team{
+      id: nil,
+      d4h_access_key: "key",
+      d4h_api_host: "api.team-manager.ca.d4h.com",
+      d4h_team_id: 1
+    }
+
     {:ok, attempts} = Agent.start_link(fn -> 0 end)
 
     Req.Test.stub(App.Adapter.D4H, fn conn ->
