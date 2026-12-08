@@ -16,7 +16,7 @@ defmodule App.ViewData.MemberToDo do
     admin's ask or a decline takes its place.
   - `:photo_ask`: a team admin's ask for a photo (#1030), until a photo is added.
   - `:declined_photo`: the photo they added that a team admin declined (#1029), until
-    they add another (`MemberPhoto.declined_for_member/1`).
+    they add another (`MemberPhoto.declined_for_member/1`). It takes an ask's place.
   - `:travel`: each activity whose travel a team admin set for them (#230), until they
     check it, or that they attended with no travel set, until they set it. Either way
     only until the activity is published.
@@ -54,18 +54,17 @@ defmodule App.ViewData.MemberToDo do
       declined_safety_report_items(Keyword.get(extras, :safety_reports, []))
   end
 
-  # A team admin's ask for a photo, then the photo of theirs that was declined. The ask a
-  # decline made (#1028) is the decline itself, so it shows once, as the decline. With
-  # neither, a member with no photo adds one unasked.
+  # One photo item at most. An unanswered decline keeps its message in view, so it stands
+  # in for any ask, its own (#1028) or a team admin's after it.
   defp photo_items(extras) do
-    asked = Keyword.get(extras, :photo_ask)
     declined = Keyword.get(extras, :declined_photo)
-    asked = if declined && asked && asked.ask.declined, do: nil, else: asked
+    asked = Keyword.get(extras, :photo_ask)
 
-    case List.wrap(asked && Map.put(asked, :key, :photo_ask)) ++
-           List.wrap(declined && %{key: :declined_photo, photo: declined}) do
-      [] -> if Keyword.get(extras, :no_photo?, false), do: [%{key: :add_photo}], else: []
-      items -> items
+    cond do
+      declined -> [%{key: :declined_photo, photo: declined}]
+      asked -> [Map.put(asked, :key, :photo_ask)]
+      Keyword.get(extras, :no_photo?, false) -> [%{key: :add_photo}]
+      true -> []
     end
   end
 
