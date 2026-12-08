@@ -371,8 +371,6 @@ defmodule Web.MemberCardLive do
   defp asked_text(%{ask: ask, asked_by: who}, timezone),
     do: "#{who} asked for a photo on #{Service.Format.date_short(ask.asked_at, timezone)}."
 
-  # Where the decline reaches the member: an email with a link, their own pages, or
-  # nowhere for a member nobody asks.
   defp decline_body(%{reason: nil, member: member}),
     do: "#{Member.first_name(member)} gets an email with a link to add another. No login needed."
 

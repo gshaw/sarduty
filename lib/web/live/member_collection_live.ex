@@ -490,7 +490,6 @@ defmodule Web.MemberCollectionLive do
     """
   end
 
-  # Under Waiting the photo to check is on the member's ID card tab (docs/photos.md).
   defp member_path(team, member, "waiting"), do: ~p"/teams/#{team}/members/#{member.id}/card"
   defp member_path(team, member, _photo), do: ~p"/teams/#{team}/members/#{member.id}"
 

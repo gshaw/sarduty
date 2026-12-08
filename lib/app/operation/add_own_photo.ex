@@ -85,8 +85,6 @@ defmodule App.Operation.AddOwnPhoto do
     end)
   end
 
-  # The store has the new files. The rows change together, then the files of whichever
-  # photo lost go: the one that waited, or the new one when its ask had closed.
   defp add(member, row, ask) do
     case Repo.transaction(fn -> insert(member, row, ask) end) do
       {:ok, {photo, replaced}} ->
@@ -110,7 +108,6 @@ defmodule App.Operation.AddOwnPhoto do
     {photo, replaced}
   end
 
-  # The photo that waited goes: it was never decided, so nothing is lost.
   defp delete_waiting(member) do
     waiting =
       MemberPhoto

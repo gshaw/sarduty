@@ -756,7 +756,6 @@ defmodule Web.MemberPhotoFormLive do
     """
   end
 
-  # A team with ID cards off has no card to promise: there the words say photo.
   defp cards?(%Team{id_cards_enabled: cards?}), do: cards?
 
   # A photo that waits, on the email's link and on a member's own page.
