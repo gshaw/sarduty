@@ -4,7 +4,8 @@ defmodule App.Worker.PruneEventsWorker do
   asks after 90 days, and snoozes a day after they end, once a night (App.Model.Event,
   App.Model.D4HChange, App.Model.AIAsk, App.Model.AttentionSnooze). Also reports deleted
   30 days ago with their versions (#834), AI writing drafts unchanged for 30 days with
-  their PDFs (#1089), and database copies a team delete took 7 days ago.
+  their PDFs (#1089), and database copies a team delete took 7 days ago, with those
+  teams' files in the store.
   """
 
   use Oban.Worker, queue: :default, max_attempts: 3

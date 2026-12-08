@@ -72,7 +72,9 @@ which is the 30-day promise. Short-lived files are tagged, not put in a folder:
 - Put the file first, then save the row. A store that refuses the file leaves the row
   as it was.
 - A file people see goes through the app, never a public bucket URL.
-- Deleting a team or an organization deletes its prefix.
+- Deleting a team or an organization deletes its prefix. A team deleted with a snapshot
+  keeps its files as long as the snapshot, 7 days, so a restore has them; they go when
+  the snapshot does (`DeleteTeam.prune_snapshots/2`).
 
 ## Adding a kind
 

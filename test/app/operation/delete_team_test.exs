@@ -1,11 +1,14 @@
 defmodule App.Operation.DeleteTeamTest do
-  use App.DataCase, async: true
+  # Not async: the snapshot and store tests change the app's config.
+  use App.DataCase, async: false
 
   import App.AccountsFixtures
   import App.DataFixtures
   import Swoosh.TestAssertions
 
   alias App.Adapter.D4H
+  alias App.Adapter.FileStore
+  alias App.FileStoreOff
   alias App.Model.Event
   alias App.Model.PublishedPDF
   alias App.Model.Team
@@ -130,6 +133,69 @@ defmodule App.Operation.DeleteTeamTest do
 
     assert AddOwnPhoto.bytes(photo) == nil
     assert is_binary(AddOwnPhoto.bytes(kept))
+  end
+
+  describe "a delete with a snapshot" do
+    @describetag :tmp_dir
+    @now ~U[2026-12-07 12:00:00Z]
+    @old @now |> DateTime.add(-8, :day) |> DateTime.to_unix()
+
+    test "keeps the team's files, so a restore has them", %{team: team, tmp_dir: dir} do
+      config = Application.get_env(:sarduty, DeleteTeam, [])
+      Application.put_env(:sarduty, DeleteTeam, Keyword.put(config, :snapshot_dir, dir))
+      on_exit(fn -> Application.put_env(:sarduty, DeleteTeam, config) end)
+      photo = member_photo_fixture(member_fixture(team))
+
+      {:ok, %{snapshot: snapshot}} = DeleteTeam.purge(team, reason: :admin, snapshot: true)
+
+      assert File.exists?(snapshot)
+      assert is_binary(AddOwnPhoto.bytes(photo))
+    end
+
+    test "its files go with the snapshot, unless the team is back or a newer one holds it",
+         %{team: back, tmp_dir: dir} do
+      [gone, twice] = [9_000_001, 9_000_002]
+      snapshot!(dir, "gone.db", gone, @old)
+      snapshot!(dir, "back.db", back.id, @old)
+      snapshot!(dir, "twice-old.db", twice, @old)
+      snapshot!(dir, "twice-new.db", twice, DateTime.to_unix(@now))
+      [gone_file, back_file, twice_file] = Enum.map([gone, back.id, twice], &file!/1)
+
+      assert DeleteTeam.prune_snapshots(@now, dir) == 3
+
+      assert File.ls!(dir) == ["twice-new.db"]
+      assert FileStore.get(gone_file) == {:error, :not_found}
+      assert {:ok, _bytes} = FileStore.get(back_file)
+      assert {:ok, _bytes} = FileStore.get(twice_file)
+    end
+
+    test "a snapshot whose files the store refuses to delete waits", %{tmp_dir: dir} do
+      snapshot!(dir, "gone.db", 9_000_001, @old)
+      FileStoreOff.use_s3()
+
+      Req.Test.stub(
+        FileStore,
+        &Plug.Conn.send_resp(&1, 403, "<Error><Code>AccessDenied</Code></Error>")
+      )
+
+      assert DeleteTeam.prune_snapshots(@now, dir) == 0
+      assert File.ls!(dir) == ["gone.db"]
+    end
+
+    defp snapshot!(dir, name, team_id, mtime) do
+      path = Path.join(dir, name)
+      {:ok, copy} = Exqlite.Sqlite3.open(path)
+      :ok = Exqlite.Sqlite3.execute(copy, "CREATE TABLE teams (id INTEGER PRIMARY KEY)")
+      :ok = Exqlite.Sqlite3.execute(copy, "INSERT INTO teams VALUES (#{team_id})")
+      :ok = Exqlite.Sqlite3.close(copy)
+      File.touch!(path, mtime)
+    end
+
+    defp file!(team_id) do
+      key = FileStore.key(:teams, team_id, :member_photo, FileStore.new_token(), "taken.jpg")
+      :ok = FileStore.put(key, "photo", "image/jpeg")
+      key
+    end
   end
 
   describe "a team on SAR Duty Records" do
