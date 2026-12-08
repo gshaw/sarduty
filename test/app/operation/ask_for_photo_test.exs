@@ -317,14 +317,23 @@ defmodule App.Operation.AskForPhotoTest do
 
     test "asks only who it still reaches, of the ids the page named", ctx do
       ids = [ctx.eli.id, ctx.riley.id, ctx.robin.id, ctx.quinn.id]
-      assert [ask] = AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now)
+      assert {:ok, [ask]} = AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now)
       assert ask.member_id == ctx.eli.id
-      assert AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now) == []
+      assert {:ok, []} = AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now)
 
       # One the page did not name is not asked.
       late = member_fixture(ctx.team, %{name: "Jordan Lee", has_photo: false})
-      assert AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now) == []
-      assert [_ask] = AskForPhoto.ask_missing(ctx.team, ctx.user, [late.id], @now)
+      assert {:ok, []} = AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now)
+      assert {:ok, [_ask]} = AskForPhoto.ask_missing(ctx.team, ctx.user, [late.id], @now)
+    end
+
+    test "asks nobody once another team admin turned Member photos off", ctx do
+      ctx.team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
+
+      assert {:error, :member_photos_off} =
+               AskForPhoto.ask_missing(ctx.team, ctx.user, [ctx.eli.id], @now)
+
+      refute Repo.get_by(PhotoAsk, member_id: ctx.eli.id)
     end
   end
 end

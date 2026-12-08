@@ -7,6 +7,7 @@ defmodule Web.Settings.FeaturesLive do
   alias App.Operation.AskForPhoto
   alias App.Operation.IssueEveryMemberCard
   alias App.Operation.SetTeamFeature
+  alias App.Repo
   alias App.Report.BuiltIn
   alias Web.PhotoAsk
 
@@ -83,8 +84,16 @@ defmodule Web.Settings.FeaturesLive do
 
     socket =
       case AskForPhoto.ask_missing(team, user, ids, DateTime.utc_now()) do
-        [] -> put_flash(socket, :error, "Everyone with no photo was asked already.")
-        asks -> put_flash(socket, :info, "Asked #{PhotoAsk.members(length(asks))} for a photo.")
+        {:ok, []} ->
+          put_flash(socket, :error, "Everyone with no photo was asked already.")
+
+        {:ok, asks} ->
+          put_flash(socket, :info, "Asked #{PhotoAsk.members(length(asks))} for a photo.")
+
+        {:error, :member_photos_off} ->
+          socket
+          |> assign(current_team: Repo.reload!(team))
+          |> put_flash(:error, "Member photos is turned off, so nobody was asked.")
       end
 
     {:noreply, assign_photo_asks(socket)}

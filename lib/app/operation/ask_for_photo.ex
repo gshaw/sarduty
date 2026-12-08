@@ -144,14 +144,21 @@ defmodule App.Operation.AskForPhoto do
   @doc """
   Asks each member in `member_ids`, from `user`, whom the Features tab's ask still
   reaches: missing/1's `to_ask`, made again, never taken from the page. Someone asked
-  since the page planned is left out, as the confirm said. The asks, `[]` for none.
+  since the page planned is left out, as the confirm said. `{:ok, asks}`, `[]` for
+  none, or `{:error, :member_photos_off}` once another team admin turned it off.
   """
-  def ask_missing(%Team{} = team, %User{} = user, member_ids, now) when is_list(member_ids) do
-    %{to_ask: rows} = load_missing(team, now)
+  def ask_missing(%Team{id: team_id}, %User{} = user, member_ids, now)
+      when is_list(member_ids) do
+    team = Repo.get!(Team, team_id)
 
-    for %{member: member} = row <- rows,
-        member.id in member_ids,
-        do: ask(row, team, user, nil, now)
+    if Team.member_photos?(team) do
+      %{to_ask: rows} = load_missing(team, now)
+
+      {:ok,
+       for(%{member: m} = row <- rows, m.id in member_ids, do: ask(row, team, user, nil, now))}
+    else
+      {:error, :member_photos_off}
+    end
   end
 
   @doc """

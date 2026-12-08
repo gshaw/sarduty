@@ -221,6 +221,13 @@ defmodule Web.Settings.FeaturesLiveTest do
       refute has_element?(lv, "#photo-asks-report")
       assert has_element?(lv, "#ask-photos", "Ask 1 member for a photo")
 
+      # Another team admin turns it off while this page is open.
+      team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
+      lv |> element("#ask-photos") |> render_click()
+      assert has_element?(lv, "#flash-error", "Member photos is turned off, so nobody was asked.")
+      refute has_element?(lv, "#ask-photos")
+      assert Repo.all(PhotoAsk) == []
+
       team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
       {:ok, lv, _html} = open(conn, team)
       refute has_element?(lv, "#photo-asks")
