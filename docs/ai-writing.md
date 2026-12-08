@@ -220,8 +220,10 @@ or form, and one per person per team for a new report ([App.Model.AIDraft](../li
    with the visit's earlier asks and AI's notes in its prompt, oldest first. Only the
    words go back: the query is the state.
 6. **The row**: every ask that passed the checks is an `ai_asks` row (below), written
-   as it starts, as stopped, and updated as each request returns. The end sets how it
-   ended. Stop kills the ask's task, so its row stays stopped with what it spent.
+   as it starts, as stopped, and updated as each request returns. Its `tool_calls`
+   grows once each request's tools have run, before the next request (#1178). The end
+   sets how it ended. Stop kills the ask's task, so its row stays stopped with what it
+   spent and the calls it made.
 
 There is no server-side refusal fallback. Its rules for replaying a fallback in the
 middle of an answer don't fit this loop, and report queries rarely trip a refusal. A
@@ -281,9 +283,27 @@ Months and days are BC time.
 kind (`report`, `form`, or `history_line` with the report's name as its words), the ask's
 words, model, tokens in, cache written, cache read, and out, the cost in millionths of
 a dollar from the model's price, requests, time taken, and how it ended (used, nothing
-changed, failed SAR Duty's checks, declined, failed, stopped). The words are
-`redact: true` and `PruneEventsWorker` clears them after 90 days; the numbers stay.
-Delete team deletes a team's rows.
+changed, failed SAR Duty's checks, declined, failed, stopped), and its tool calls. The
+words and the tool calls are `redact: true` and `PruneEventsWorker` clears them after 90
+days; the numbers stay. Delete team deletes a team's rows.
+
+`tool_calls` is a JSON list, one entry per call Claude made, in order
+(`AskAI.tool_call/4`, #1178), to see what Claude re-checks when an ask uses all 6
+requests:
+
+- `request`: which request asked for it, from 1.
+- `tool`: `check_report`, `try_report`, `check_form`, or a name Claude made up.
+- `text`: the query or the form's text it was given.
+- `passed`: whether the tool answered rather than failing.
+- `mistake`: when it failed, SAR Duty's own words, such as a compiler mistake.
+
+Never the tool's answer: try_report's rows are Coast Range SAR's, and still stay out.
+`App.Operation.AskAILoopTest` fails on any other key. Adminland's list doesn't load the
+column; read one ask's with [`bin/prod query`](production.md#query):
+
+```sh
+bin/prod query "select tool_calls from ai_asks where id = 123" --why "#1178 re-checks"
+```
 
 Adminland › AI writing shows this month's cost against the budget, with asks and History
 lines counted apart ("3 asks, 1 History line"), the cost by team or organization and

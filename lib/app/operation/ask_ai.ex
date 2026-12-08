@@ -10,12 +10,14 @@ defmodule App.Operation.AskAI do
   and this month's
   asks cost less than the budget. The ask's row is written as it starts and its usage as
   each request returns, so Stop, which kills the ask's task, still counts what it spent.
-  Each ask sends the text as it stands, with the job's earlier asks in its prompt. At
+  Each request's tool calls go on the row once they've run (`tool_call/4`). Each ask
+  sends the text as it stands, with the job's earlier asks in its prompt. At
   most 6 requests per ask; the last can't call a tool, so it answers. A mistake in the
   answer goes back once, unseen, while a request is left; a second keeps the text as it
   was.
 
-  `request/4`, `next_step/1`, and `usage/1` are pure, for tests. `call/4` runs the loop.
+  `request/4`, `next_step/1`, `usage/1`, and `tool_call/4` are pure, for tests. `call/4`
+  runs the loop.
   """
 
   alias App.Accounts.User
@@ -91,6 +93,7 @@ defmodule App.Operation.AskAI do
       acc = %{
         usage: %{input: 0, cache_write: 0, cache_read: 0, output: 0},
         requests: 0,
+        tool_calls: [],
         row: row,
         started: System.monotonic_time(:millisecond)
       }
@@ -144,7 +147,9 @@ defmodule App.Operation.AskAI do
   end
 
   defp answer({:tools, uses}, settings, job, history, acc, retried) do
-    results = Enum.map(uses, &run_tool(&1, job))
+    {results, calls} = uses |> Enum.map(&run_tool(&1, job, acc.requests)) |> Enum.unzip()
+    tool_calls = acc.tool_calls ++ calls
+    acc = %{acc | tool_calls: tool_calls, row: AIAsk.update!(acc.row, tool_calls: tool_calls)}
     loop(settings, job, [%{"role" => "user", "content" => results} | history], acc, retried)
   end
 
@@ -206,23 +211,50 @@ defmodule App.Operation.AskAI do
     }
   end
 
-  defp run_tool(%{"id" => id, "name" => name, "input" => input}, job) do
-    result =
-      case Enum.find(job.tools, &(&1.name() == name)) do
-        nil ->
-          {:error, "There is no tool #{name}."}
+  # The tool's answer for Claude, and what the ask's row keeps of the call.
+  defp run_tool(%{"id" => id, "name" => name} = use, job, request) do
+    tool = Enum.find(job.tools, &(&1.name() == name))
+    args = if is_map(use["input"]), do: use["input"], else: %{}
 
-        tool ->
-          args = if is_map(input), do: input, else: %{}
-          call_tool(tool, job.context, args)
+    result =
+      if tool,
+        do: call_tool(tool, job.context, args),
+        else: {:error, "There is no tool #{name}."}
+
+    block =
+      case result do
+        {:ok, output} ->
+          %{"type" => "tool_result", "tool_use_id" => id, "content" => Jason.encode!(output)}
+
+        {:error, message} ->
+          %{
+            "type" => "tool_result",
+            "tool_use_id" => id,
+            "content" => message,
+            "is_error" => true
+          }
       end
 
-    case result do
-      {:ok, output} ->
-        %{"type" => "tool_result", "tool_use_id" => id, "content" => Jason.encode!(output)}
+    {block, tool_call(request, name, tool && tool.checked(args), result)}
+  end
 
-      {:error, message} ->
-        %{"type" => "tool_result", "tool_use_id" => id, "content" => message, "is_error" => true}
+  @doc """
+  What `ai_asks.tool_calls` keeps of one call (#1178): the request it came in, the tool's
+  name, the query or text it checked, and whether it passed, with the mistake when it
+  didn't, which is SAR Duty's own words. Never the tool's answer, which can hold Coast
+  Range SAR's rows. App.Operation.AskAILoopTest holds its keys.
+  """
+  def tool_call(request, name, checked, result) do
+    call = %{
+      "request" => request,
+      "tool" => name,
+      "text" => if(is_binary(checked), do: checked),
+      "passed" => match?({:ok, _output}, result)
+    }
+
+    case result do
+      {:error, message} -> Map.put(call, "mistake", message)
+      _ok -> call
     end
   end
 

@@ -13,8 +13,13 @@ defmodule App.Model.AIAsk do
   in a report's History after a save (App.Worker.WriteHistoryLineWorker): it counts
   toward the budget, never the daily limit, and Adminland counts it apart from asks.
 
-  The ask's words can hold whatever a team admin typed, so they are redacted from error
-  reports and cleared after 90 days; the numbers stay. Deleting a team or an organization
+  `tool_calls` lists each tool call Claude made, as `App.Operation.AskAI.tool_call/4`
+  records it: the request it came in, the tool, the query or form text it checked, and
+  whether it passed, with the mistake when it didn't (#1178). Never the tool's answer.
+
+  The ask's words, and the text its tool calls checked, can hold whatever a team admin
+  typed, so they are redacted from error reports and cleared after 90 days; the numbers
+  stay. Deleting a team or an organization
   deletes its asks.
   """
   use App, :model
@@ -46,6 +51,9 @@ defmodule App.Model.AIAsk do
     field :output_tokens, :integer, default: 0
     field :cost_microdollars, :integer, default: 0
     field :turns, :integer, default: 0
+    # A form ask's calls can hold its whole text several times, so Adminland's list of
+    # asks doesn't load them; read them with `bin/prod query`.
+    field :tool_calls, {:array, :map}, default: [], redact: true, load_in_query: false
     field :duration_ms, :integer
     field :outcome, Ecto.Enum, values: @outcomes
     field :asked_at, :utc_datetime_usec
@@ -170,14 +178,19 @@ defmodule App.Model.AIAsk do
     |> Repo.all()
   end
 
-  @doc "Clears the words of asks older than #{@words_days} days. Returns how many."
+  @doc """
+  Clears the words and tool calls of asks older than #{@words_days} days. Returns how
+  many.
+  """
   def prune_words(now) do
     cutoff = DateTime.add(now, -@words_days, :day)
 
     {count, _} =
       AIAsk
-      |> where([a], a.asked_at < ^cutoff and not is_nil(a.ask))
-      |> Repo.update_all(set: [ask: nil])
+      |> where([a], a.asked_at < ^cutoff and (not is_nil(a.ask) or not is_nil(a.tool_calls)))
+      # A nil list would go in as JSON `null`, which is_nil misses.
+      |> update([a], set: [ask: nil, tool_calls: fragment("NULL")])
+      |> Repo.update_all([])
 
     count
   end

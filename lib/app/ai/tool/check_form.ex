@@ -20,6 +20,9 @@ defmodule App.AI.Tool.CheckForm do
   end
 
   @impl App.AI.Tool
+  def checked(args), do: args["text"]
+
+  @impl App.AI.Tool
   def input_schema do
     %{
       "type" => "object",
