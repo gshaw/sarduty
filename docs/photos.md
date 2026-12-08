@@ -180,8 +180,9 @@ A team admin asks a member for a photo, or the members checked on Members at onc
 - **The email** is one `SendPhotoAskWorker` job per ask, queued in the ask's
   transaction, with the ask's id as its args. It comes from SAR Duty, says who asked,
   and a reply goes to them, under the team's name. A send that fails every try marks
-  the ask, and the member's ID card tab says "The email did not send. Ask again." So
-  does a member who can no longer be asked when the job runs, without "Ask again."
+  the ask, and the member's ID card tab says "The email did not send. Ask again." A
+  member who can no longer be asked when the job runs gets no email, and the tab says
+  "The email did not send."
 - **The link** is `/photos/:token` ([Web.PhotoAskLinks](../lib/web/photo_ask_links.ex)),
   a signed token naming the ask. It opens Add a photo for that member with no login, on
   a team with member logins off too, and nothing else. It works for 30 days from its
