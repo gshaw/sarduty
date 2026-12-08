@@ -473,7 +473,6 @@ defmodule App.Report.Catalog do
   defp id_cards?(%Context{team: team} = context),
     do: team.id_cards_enabled and team_admin?(context)
 
-  # Whether a member has a photo, for a team with ID cards or Member photos (#1028).
   defp photo_fields do
     [
       %{

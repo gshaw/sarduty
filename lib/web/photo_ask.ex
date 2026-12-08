@@ -39,10 +39,7 @@ defmodule Web.PhotoAsk do
     do:
       "#{row.member.name} was asked since this page opened, so nobody was asked. Ask again to make an exception."
 
-  @doc """
-  The Features tab's line under Member photos: how many have no photo, who of them was
-  asked already, and who cannot be asked.
-  """
+  @doc "The Features tab's line under Member photos."
   def missing_text(%{missing: missing, asked: asked, cannot: cannot}, now, timezone) do
     count = missing |> length() |> Format.count(one: "%d member has", many: "%d members have")
     Enum.join(["#{count} no photo." | left_out(asked, cannot, now, timezone, "")], " ")
@@ -52,9 +49,8 @@ defmodule Web.PhotoAsk do
   def missing_button(%{to_ask: rows}), do: "Ask #{members(length(rows))} for a photo"
 
   @doc """
-  The `data-confirm` attributes of the Features tab's ask: who gets an email, named up to
-  3, then who it leaves out (/styles/confirm-dialog#many). A member with an open ask is
-  left out, so it has no exception to confirm.
+  The `data-confirm` attributes of the Features tab's ask (/styles/confirm-dialog#many).
+  It leaves out whoever was asked lately, so it has no exception to confirm.
   """
   def missing_confirm(%{to_ask: rows, asked: asked, cannot: cannot}, now, timezone) do
     lines = [gets(rows) | left_out(asked, cannot, now, timezone, ", so this leaves them out")]
@@ -75,7 +71,6 @@ defmodule Web.PhotoAsk do
       else: "Each gets #{@gets}"
   end
 
-  # Who was asked already, then who cannot be asked: a line for each that has anyone.
   defp left_out(asked, cannot, now, timezone, so) do
     Enum.reject([asked_text(asked, now, timezone, so), cannot_text(cannot)], &is_nil/1)
   end

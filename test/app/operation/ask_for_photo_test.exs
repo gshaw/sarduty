@@ -278,8 +278,6 @@ defmodule App.Operation.AskForPhotoTest do
     end
   end
 
-  # The Features tab asks everyone with no photo at once. A member with an open ask is
-  # left out, so it has no exception to confirm.
   describe "load_missing/2 and ask_missing/4" do
     setup do
       %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
@@ -298,7 +296,6 @@ defmodule App.Operation.AskForPhotoTest do
 
       member_fixture(team, %{name: "Truck 1", has_photo: false, not_a_person: true})
       {:ok, [_ask]} = AskForPhoto.call(team, user, [riley.id], [], @now)
-      # Asked, then their photo came and went within the week.
       quinn = member_fixture(team, %{name: "Quinn Laval", has_photo: false})
       {:ok, [_ask]} = AskForPhoto.call(team, user, [quinn.id], [], DateTime.add(@now, -2, :day))
       PhotoAsk.close_for_member(quinn, DateTime.add(@now, -1, :day))
@@ -321,7 +318,6 @@ defmodule App.Operation.AskForPhotoTest do
       assert ask.member_id == ctx.eli.id
       assert {:ok, []} = AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now)
 
-      # One the page did not name is not asked.
       late = member_fixture(ctx.team, %{name: "Jordan Lee", has_photo: false})
       assert {:ok, []} = AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now)
       assert {:ok, [_ask]} = AskForPhoto.ask_missing(ctx.team, ctx.user, [late.id], @now)

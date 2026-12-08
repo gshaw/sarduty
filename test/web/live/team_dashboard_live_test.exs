@@ -907,12 +907,10 @@ defmodule Web.TeamDashboardLiveTest do
                "It goes on your ID card once a team admin accepts it."
              )
 
-      # A photo that waits counts as added.
       photo = member_photo_fixture(member)
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
       refute has_element?(lv, "#to-do-add-photo")
 
-      # A decline takes its place, and so does a photo in the team's records.
       Repo.delete!(photo)
       member_photo_fixture(member, %{status: :declined, decided_at: DateTime.utc_now()})
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")

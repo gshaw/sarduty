@@ -241,7 +241,6 @@ defmodule Web.MemberCardLiveTest do
       refute has_element?(lv, "#photo-next")
     end
 
-    # Checking photos is a short queue: each decided one links to the oldest still waiting.
     test "once decided, the tab links to the next photo that waits", %{
       conn: conn,
       team: team,

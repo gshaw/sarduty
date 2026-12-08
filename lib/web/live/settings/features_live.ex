@@ -18,8 +18,7 @@ defmodule Web.Settings.FeaturesLive do
   # or off; a team asks for ID cards. Team forms shows only once on, so no other team
   # learns of it while it's tried. Every member gets a card (#893) sits under ID cards,
   # for a team admin. Member photos (#1028) needs no member logins. Safety reports (#841)
-  # aren't offered on SAR Duty Records, which has none. Under Member photos, a team admin
-  # asks everyone with no photo at once (#1030).
+  # aren't offered on SAR Duty Records, which has none.
   def mount(_params, _session, socket) do
     socket
     |> assign(
@@ -33,7 +32,6 @@ defmodule Web.Settings.FeaturesLive do
     |> then(&{:ok, &1})
   end
 
-  # Who has no photo, who of them was asked, and who the ask reaches, with Member photos on.
   defp assign_photo_asks(%{assigns: %{current_team: team}} = socket) do
     if Team.member_photos?(team) do
       now = DateTime.utc_now()
@@ -76,8 +74,6 @@ defmodule Web.Settings.FeaturesLive do
     end
   end
 
-  # Asks only who the confirm named that can still be asked: AskForPhoto makes the plan
-  # again.
   def handle_event("ask-photos", _params, %{assigns: %{photo_asks: %{to_ask: rows}}} = socket) do
     %{current_team: team, current_user: user} = socket.assigns
     ids = Enum.map(rows, & &1.member.id)
@@ -418,8 +414,6 @@ defmodule Web.Settings.FeaturesLive do
   attr :team, :map, required: true
   attr :now, :any, required: true
 
-  # Who has no photo, and one button that asks everyone the ask reaches. Both go once
-  # nobody is left to ask.
   defp photo_asks(assigns) do
     ~H"""
     <span id="photo-asks" class="block">

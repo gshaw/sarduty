@@ -164,8 +164,6 @@ defmodule Web.Settings.FeaturesLiveTest do
       refute Repo.reload!(team).member_photos_enabled
     end
 
-    # Asking everyone with no photo lives where the rollout does (#1030). Anyone with an
-    # open ask is left out, so the confirm has no 7-day check box.
     test "asks everyone with no photo whom nobody asked, in one confirm",
          %{conn: conn, team: team, user: user} do
       team =
@@ -203,7 +201,6 @@ defmodule Web.Settings.FeaturesLiveTest do
       assert_email_sent(to: [{"Eli Haddad", eli.email}])
       assert_email_sent(to: [{"Jordan Lee", jordan.email}])
 
-      # Nobody is left to ask, so the line and the button go.
       refute has_element?(lv, "#photo-asks")
       refute has_element?(lv, "#ask-photos")
     end
@@ -221,7 +218,6 @@ defmodule Web.Settings.FeaturesLiveTest do
       refute has_element?(lv, "#photo-asks-report")
       assert has_element?(lv, "#ask-photos", "Ask 1 member for a photo")
 
-      # Another team admin turns it off while this page is open.
       team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
       lv |> element("#ask-photos") |> render_click()
       assert has_element?(lv, "#flash-error", "Member photos is turned off, so nobody was asked.")
