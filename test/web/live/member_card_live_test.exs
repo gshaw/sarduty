@@ -108,6 +108,24 @@ defmodule Web.MemberCardLiveTest do
 
       assert has_element?(lv, "#id-cards-off")
       assert has_element?(lv, "#no-photo #add-photo")
+      assert has_element?(lv, "#no-photo p", "Riley Okafor has no photo.")
+      refute has_element?(lv, "#no-photo", "An ID card needs one.")
+    end
+
+    test "with ID cards off a photo that waits is checked with no card named", %{
+      conn: conn,
+      team: team
+    } do
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      cam = member_fixture(team, %{name: "Cameron Ruiz", has_photo: true})
+      member_photo_fixture(cam, %{inserted_at: ~U[2026-11-12 20:34:00.000000Z]})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+
+      assert lv |> element("#photo-waiting-text") |> render() =~
+               "Accept it and it becomes their photo in D4H."
+
+      assert has_element?(lv, "#photo-compare figcaption", "Now")
+      refute lv |> element("#photo-waiting") |> render() =~ "ID card"
     end
   end
 

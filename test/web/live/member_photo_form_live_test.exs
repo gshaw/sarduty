@@ -6,6 +6,7 @@ defmodule Web.MemberPhotoFormLiveTest do
 
   alias App.Adapter.D4H
   alias App.Model.ChangeSetRow
+  alias App.Model.Member
   alias App.Model.MemberPhoto
   alias App.Model.PhotoAsk
   alias App.Operation.AddOwnPhoto
@@ -446,6 +447,31 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert has_element?(lv, "#photo-now-image[alt='Your photo']")
     end
 
+    test "on a team with ID cards off the page promises no card", %{conn: conn, team: team} do
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/photo")
+
+      assert has_element?(
+               lv,
+               "#photo-lead",
+               "Coast Range SAR uses it as your photo. A team admin checks it first."
+             )
+
+      assert has_element?(lv, "#photo-now h2", "Photo now")
+
+      pick(lv, png_fixture(800, 600))
+      assert has_element?(lv, "#photo-preview-section h2", "New photo")
+      assert has_element?(lv, "#photo-preview-section", "How your photo will look.")
+
+      assert has_element?(
+               lv,
+               "#photo-save-section",
+               "A team admin checks it before it becomes your photo."
+             )
+
+      refute lv |> element("#photo-form") |> render() =~ "ID card"
+    end
+
     # The events a member may send are the page's listed ones (docs/members.md).
     test "the page is the member's own, and viewing as them only looks" do
       assert Web.UserAuth.page_access(Web.MePhotoLive) == :member
@@ -634,6 +660,30 @@ defmodule Web.MemberPhotoFormLiveTest do
       refute has_element?(lv, "#photo-member")
       refute has_element?(lv, ".breadcrumbs")
       refute has_element?(lv, "#photo-cancel")
+    end
+
+    test "on a team with ID cards off the link and its last page promise no card", %{
+      conn: conn,
+      team: team,
+      link: link
+    } do
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, link)
+
+      assert has_element?(
+               lv,
+               "#photo-lead",
+               "Coast Range SAR uses it as your photo. A team admin checks it first."
+             )
+
+      pick(lv, png_fixture(800, 600))
+      lv |> form("#photo-form") |> render_submit()
+
+      assert has_element?(
+               lv,
+               "#photo-link-done",
+               "A team admin checks it before it becomes your photo."
+             )
     end
 
     test "the photo waits for a team admin, is that member's whatever the form says, and the ask closes",
@@ -1267,8 +1317,8 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert %DateTime{} = saved.photo_changed_at
     end
 
-    test "the page asks the team's records for the photo, then has its original and Remove photo",
-         %{conn: conn, team: team, member: member} do
+    # The team's records have a photo of the member.
+    defp stub_photo(member) do
       path = "/members/#{member.d4h_member_id}/image"
 
       Req.Test.stub(D4H, fn
@@ -1280,7 +1330,11 @@ defmodule Web.MemberPhotoFormLiveTest do
         conn ->
           Req.Test.json(conn, RecordsStub.member_json(77))
       end)
+    end
 
+    test "the page asks the team's records for the photo, then has its original and Remove photo",
+         %{conn: conn, team: team, member: member} do
+      stub_photo(member)
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/photo")
 
       assert Repo.reload!(member).has_photo
@@ -1291,6 +1345,25 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert has_element?(lv, ~s|#download-photo[href="#{original}"]|)
       # Red: it deletes the photo from the team's records.
       assert has_element?(lv, "#remove-photo.btn-danger")
+    end
+
+    test "on a team with ID cards off the page names no card", %{
+      conn: conn,
+      team: team,
+      member: member
+    } do
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      stub_photo(member)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/photo")
+      first = Member.first_name(member)
+
+      assert has_element?(lv, "#photo-now h2", "Photo now")
+      assert has_element?(lv, ~s|#remove-photo[data-confirm="Remove #{member.name}'s photo?"]|)
+
+      pick(lv, png_fixture(800, 600))
+      assert has_element?(lv, "#photo-preview-section", "How #{first}'s photo will look.")
+      assert has_element?(lv, "#photo-save-section", "It becomes #{first}'s photo.")
+      refute lv |> element("#photo-form") |> render() =~ "ID card"
     end
 
     test "a team admin removes a photo, and back to the member's page", %{

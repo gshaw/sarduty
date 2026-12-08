@@ -463,7 +463,11 @@ defmodule Web.MeLive do
       </div>
       <div>
         <span class="block">Your new photo is waiting for a team admin.</span>
-        <span class="hint block">Your ID card shows it once they accept it.</span>
+        <span class="hint block">
+          {if @team.id_cards_enabled,
+            do: "Your ID card shows it once they accept it.",
+            else: "It becomes your photo once they accept it."}
+        </span>
       </div>
     </div>
     <.warning_text :if={@photo.declined && !@photo.waiting} id="own-photo-declined" class="mb-3">

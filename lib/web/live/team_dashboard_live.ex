@@ -811,7 +811,7 @@ defmodule Web.TeamDashboardLive do
       <.a
         navigate={Web.MePhotoLive.path(@team)}
         class="font-semibold"
-      >Add a photo for your ID card</.a>
+      >{if @team.id_cards_enabled, do: "Add a photo for your ID card", else: "Add a photo"}</.a>
       <span class="hint block">{@item.asked_by} asked.</span>
     </li>
     """

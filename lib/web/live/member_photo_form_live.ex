@@ -430,7 +430,7 @@ defmodule Web.MemberPhotoFormLive do
   def render(%{done?: true} = assigns) do
     ~H"""
     <h1 class="title">Photo added</h1>
-    <p id="photo-link-done">A team admin checks it before your ID card shows it.</p>
+    <p id="photo-link-done">{save_hint(true, @member, @team)}</p>
     """
   end
 
@@ -488,9 +488,7 @@ defmodule Web.MemberPhotoFormLive do
         </div>
         <aside :if={!@placed?} class="cert-layout-panel photo-guide-first">
           <section :if={@member.has_photo} id="photo-now" class="mb-8">
-            <h2 class="subheading">
-              {if @own?, do: "On your ID card now", else: "On the ID card now"}
-            </h2>
+            <h2 class="subheading">{now_heading(@own?, @team)}</h2>
             <div class="photo-card">
               <img
                 id="photo-now-image"
@@ -516,7 +514,7 @@ defmodule Web.MemberPhotoFormLive do
                 variant={:danger}
                 phx-click="remove-photo"
                 phx-disable-with="Removing…"
-                data-confirm={"Remove #{@member.name}'s photo? Their ID card shows a placeholder until you add one."}
+                data-confirm={remove_question(@member, @team)}
               >
                 Remove photo
               </.button>
@@ -525,12 +523,12 @@ defmodule Web.MemberPhotoFormLive do
         </aside>
         <aside :if={@placed?} class="cert-layout-panel">
           <section id="photo-preview-section">
-            <h2 class="subheading">On the ID card</h2>
+            <h2 class="subheading">{new_heading(@team)}</h2>
             <Web.MemberPhoto.preview id={"#{@place_id}-preview"} src={@shown.src} />
-            <p class="hint mt-2">{preview_hint(@own?, @member)}</p>
+            <p class="hint mt-2">{preview_hint(@own?, @member, @team)}</p>
           </section>
           <section :if={@waiting && @member.has_photo} id="photo-now" class="mt-8">
-            <h2 class="subheading">On the ID card now</h2>
+            <h2 class="subheading">{now_heading(false, @team)}</h2>
             <div class="photo-card">
               <img
                 id="photo-now-image"
@@ -541,7 +539,7 @@ defmodule Web.MemberPhotoFormLive do
             </div>
           </section>
           <section id="photo-save-section" class="mt-8">
-            <p class="hint mb-2">{save_hint(@waits?, @member)}</p>
+            <p class="hint mb-2">{save_hint(@waits?, @member, @team)}</p>
             <.form_actions>
               <.button
                 id="photo-save"
@@ -766,22 +764,59 @@ defmodule Web.MemberPhotoFormLive do
     """
   end
 
+  # A team with ID cards off has no card to promise: there the words say photo.
+  defp cards?(%Team{id_cards_enabled: cards?}), do: cards?
+
   # A photo that waits, on the email's link and on a member's own page.
-  defp lead(true, team), do: "#{team.name} puts it on your ID card. A team admin checks it first."
   defp lead(false, _team), do: nil
 
-  defp preview_hint(true, _member), do: "As your ID card and Wallet pass will show it."
+  defp lead(true, team) do
+    if cards?(team),
+      do: "#{team.name} puts it on your ID card. A team admin checks it first.",
+      else: "#{team.name} uses it as your photo. A team admin checks it first."
+  end
 
-  defp preview_hint(false, member),
-    do: "As #{Member.first_name(member)}'s ID card and Wallet pass will show it."
+  defp now_heading(own?, team) do
+    cond do
+      !cards?(team) -> "Photo now"
+      own? -> "On your ID card now"
+      true -> "On the ID card now"
+    end
+  end
+
+  defp new_heading(team), do: if(cards?(team), do: "On the ID card", else: "New photo")
+
+  defp preview_hint(own?, member, team) do
+    whose = if own?, do: "your", else: "#{Member.first_name(member)}'s"
+
+    if cards?(team),
+      do: "As #{whose} ID card and Wallet pass will show it.",
+      else: "How #{whose} photo will look."
+  end
 
   # `waits?`: a member's own, which a team admin checks. Otherwise it is the member's
   # photo at once, a team admin's own included.
-  defp save_hint(true, _member), do: "A team admin checks it before your ID card shows it."
+  defp save_hint(true, _member, team) do
+    if cards?(team),
+      do: "A team admin checks it before your ID card shows it.",
+      else: "A team admin checks it before it becomes your photo."
+  end
 
-  defp save_hint(false, member),
-    do:
-      "It becomes #{Member.first_name(member)}'s photo. Phones that hold their ID card get it within a minute."
+  defp save_hint(false, member, team) do
+    becomes = "It becomes #{Member.first_name(member)}'s photo."
+
+    if cards?(team),
+      do: "#{becomes} Phones that hold their ID card get it within a minute.",
+      else: becomes
+  end
+
+  defp remove_question(member, team) do
+    question = "Remove #{member.name}'s photo?"
+
+    if cards?(team),
+      do: "#{question} Their ID card shows a placeholder until you add one.",
+      else: question
+  end
 
   defp save_label(true, _waiting), do: "Add photo"
   defp save_label(false, %MemberPhoto{}), do: "Accept photo"

@@ -299,6 +299,27 @@ defmodule Web.MeLiveTest do
       refute has_element?(lv, "#no-card")
     end
 
+    test "with ID cards off a photo that waits promises no card", %{
+      conn: conn,
+      team: team,
+      member: member
+    } do
+      team
+      |> Ecto.Changeset.change(member_photos_enabled: true, id_cards_enabled: false)
+      |> Repo.update!()
+
+      member_photo_fixture(member)
+      lv = open(conn, ~p"/teams/#{team}/me")
+
+      assert has_element?(
+               lv,
+               "#own-photo-waiting",
+               "It becomes your photo once they accept it."
+             )
+
+      refute lv |> element("#id-card") |> render() =~ "ID card"
+    end
+
     # The card's page shows the card, to save or print, so the link stays with no Wallet
     # set up, and once the card is in one (#952). Verify your ID card moved there.
     test "Show ID card is always there, and Verify is on the card's page",

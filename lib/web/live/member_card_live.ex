@@ -390,7 +390,9 @@ defmodule Web.MemberCardLive do
         <div id="photo-compare" class="photo-compare">
           <figure :if={@member.has_photo}>
             <img id="photo-on-card" src={Web.MemberPhoto.path(@member.team, @member)} alt="" />
-            <figcaption>On the card now</figcaption>
+            <figcaption>
+              {if @member.team.id_cards_enabled, do: "On the card now", else: "Now"}
+            </figcaption>
           </figure>
           <figure>
             <img
@@ -406,7 +408,8 @@ defmodule Web.MemberCardLive do
             {Member.first_name(@member)} added it on {Service.Format.date_short(
               @photo.inserted_at,
               @timezone
-            )}. Accept it and it becomes their photo in {@service}, and on their ID card.
+            )}. Accept it and it becomes their photo in {@service}{if @member.team.id_cards_enabled,
+              do: ", and on their ID card"}.
           </p>
           <div class="flex flex-wrap items-center gap-3">
             <.button
@@ -455,7 +458,9 @@ defmodule Web.MemberCardLive do
   defp add_photo(assigns) do
     ~H"""
     <div id="no-photo">
-      <p>{@member.name} has no photo. An ID card needs one.</p>
+      <p>
+        {@member.name} has no photo.{if @member.team.id_cards_enabled, do: " An ID card needs one."}
+      </p>
       <div class="flex flex-wrap gap-2">
         <.button
           id="add-photo"

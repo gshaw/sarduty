@@ -877,6 +877,12 @@ defmodule Web.TeamDashboardLiveTest do
 
       assert has_element?(lv, "#to-do-photo-ask .hint", "Alex Chen asked.")
 
+      # A team with ID cards off has no card to name.
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      {:ok, cards_off, _html} = live(conn, ~p"/teams/#{team}")
+      assert has_element?(cards_off, "#to-do-photo-ask a", "Add a photo")
+      refute has_element?(cards_off, "#to-do-photo-ask", "ID card")
+
       # They add one, and it goes.
       member_photo_fixture(member)
       PhotoAsk.close_for_member(member, now)

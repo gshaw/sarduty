@@ -21,6 +21,11 @@ member logins. With it off, a member's own Change photo is not found, the email'
 no longer works, and nobody is asked. Coast Range SAR has it on, so a Try a demo visitor
 adds their own photo. Activity photos has its own switch.
 
+It needs no ID cards either. A team with ID cards off has no card to promise, so Change
+photo, the emails, the Dashboard, Your membership, and the ID card tab say photo there,
+never ID card: "Coast Range SAR needs a photo of you", "It becomes your photo once they
+accept it."
+
 ## The pages
 
 - **A member's ID card tab**, `/teams/:subdomain/members/:id/card`, for team admins,

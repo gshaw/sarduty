@@ -4,7 +4,7 @@ defmodule App.Mailer.PhotoAskMailerTest do
   alias App.Mailer.PhotoAskMailer
 
   @member %{name: "Cameron Ruiz"}
-  @team %{name: "Coast Range SAR"}
+  @team %{name: "Coast Range SAR", id_cards_enabled: true}
   @url "https://sarduty.test/photos/token"
 
   defp second(clean_up?) do
@@ -23,6 +23,30 @@ defmodule App.Mailer.PhotoAskMailerTest do
   test "while Clean up is available any background works" do
     assert second(true) ==
              "Coast Range SAR needs a new photo for your ID card. Take one with your phone: it takes a minute, and any background works."
+  end
+
+  test "a team with ID cards off is promised no card" do
+    team = %{name: "Coast Range SAR", id_cards_enabled: false}
+
+    assert PhotoAskMailer.subject_line(:ask, team) == "Coast Range SAR needs a photo of you"
+
+    assert PhotoAskMailer.subject_line(:declined, team) ==
+             "Coast Range SAR needs another photo of you"
+
+    for kind <- [:ask, :declined] do
+      paragraphs = PhotoAskMailer.paragraphs(kind, @member, team, nil, nil, @url, false)
+      refute Enum.any?(paragraphs, &(is_binary(&1) and &1 =~ "ID card"))
+    end
+
+    second = fn kind ->
+      kind |> PhotoAskMailer.paragraphs(@member, team, nil, nil, @url, false) |> Enum.at(1)
+    end
+
+    assert second.(:ask) ==
+             "Coast Range SAR needs a new photo of you. Take one with your phone: it takes a minute."
+
+    assert second.(:declined) ==
+             "A team admin checked the photo you added for Coast Range SAR, and needs another one."
   end
 
   test "the rest of the email is the same either way" do

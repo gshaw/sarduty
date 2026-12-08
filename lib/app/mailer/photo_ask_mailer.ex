@@ -40,9 +40,15 @@ defmodule App.Mailer.PhotoAskMailer do
     |> html_body(Enum.map_join(paragraphs, "\n", &html/1) <> "\n")
   end
 
-  @doc ~s(Pure. "Coast Range SAR needs a photo for your ID card", or "another photo".)
-  def subject_line(:ask, team), do: "#{team.name} needs a photo for your ID card"
-  def subject_line(:declined, team), do: "#{team.name} needs another photo for your ID card"
+  @doc """
+  Pure. "Coast Range SAR needs a photo for your ID card", or "another photo". A team
+  with ID cards off has no card to promise: "needs a photo of you".
+  """
+  def subject_line(:ask, team), do: "#{team.name} needs a photo #{purpose(team)}"
+  def subject_line(:declined, team), do: "#{team.name} needs another photo #{purpose(team)}"
+
+  defp purpose(%{id_cards_enabled: true}), do: "for your ID card"
+  defp purpose(_team), do: "of you"
 
   @doc """
   Pure. The email as plain paragraphs and `{:button, label, url}`, so its text and HTML
@@ -57,7 +63,7 @@ defmodule App.Mailer.PhotoAskMailer do
     Enum.reject(
       [
         "Hi #{member.name},",
-        "#{team.name} needs a new photo for your ID card. #{take_one}",
+        "#{team.name} needs a new photo #{purpose(team)}. #{take_one}",
         {:button, "Add a photo", url},
         asker && "#{asker.name} asked. A reply to this email goes to them.",
         "#{team.name}, through SAR Duty"
@@ -71,7 +77,7 @@ defmodule App.Mailer.PhotoAskMailer do
     Enum.reject(
       [
         "Hi #{member.name},",
-        "#{asker_name(asker)} checked the photo you added for your #{team.name} ID card, and needs another one.",
+        "#{asker_name(asker)} checked the photo you added for #{added_for(team)}, and needs another one.",
         message && "#{asker_name(asker)}: “#{message}”",
         {:button, "Add another photo", url},
         "It takes a minute, with your phone, and needs no login.",
@@ -80,6 +86,9 @@ defmodule App.Mailer.PhotoAskMailer do
       &is_nil/1
     )
   end
+
+  defp added_for(%{id_cards_enabled: true} = team), do: "your #{team.name} ID card"
+  defp added_for(team), do: team.name
 
   defp asker_name(nil), do: "A team admin"
   defp asker_name(asker), do: asker.name
