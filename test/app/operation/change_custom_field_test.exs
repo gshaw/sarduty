@@ -154,7 +154,7 @@ defmodule App.Operation.ChangeCustomFieldTest do
   end
 
   test "only the team's own fields change, and never a frozen one" do
-    team = %Team{id: 1, d4h_permissions: nil, d4h_api_host: "api.ca.d4h.org"}
+    team = %Team{id: 1, d4h_permissions: nil, d4h_api_host: "api.team-manager.ca.d4h.com"}
     assert ChangeCustomField.check(team, debrief()) == :ok
 
     assert {:error, "Only the organization can change its fields."} =

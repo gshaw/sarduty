@@ -58,7 +58,7 @@ defmodule App.Operation.ApplyEditTest do
   end
 
   test "a D4H team's member row with access goes nowhere and says where to change it" do
-    team = %Team{id: 1, d4h_api_host: "api.ca.d4h.org"}
+    team = %Team{id: 1, d4h_api_host: "api.team-manager.ca.d4h.com"}
     row = member_row(%{"position" => "MIT", "permission" => 0})
 
     assert ApplyEdit.call(team, %User{id: 1}, row, DateTime.utc_now()) ==

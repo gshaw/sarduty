@@ -63,7 +63,7 @@ defmodule Web.CardApiDoc do
       },
       "records": {
         "service": "d4h",
-        "api_url": "https://api.ca.d4h.org",
+        "api_url": "https://api.team-manager.ca.d4h.com",
         "team_id": 9100000,
         "member_id": 9110132
       }

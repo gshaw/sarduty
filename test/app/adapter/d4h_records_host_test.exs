@@ -17,7 +17,7 @@ defmodule App.Adapter.D4HRecordsHostTest do
 
   test "a Records host is Records with or without a port, and only with its own" do
     assert D4H.records?(D4H.records_host())
-    refute D4H.records?("api.ca.d4h.org")
+    refute D4H.records?("api.team-manager.ca.d4h.com")
 
     # A local Records in dev, as the dev teams use (docs/records.md).
     Application.put_env(:sarduty, :records_host, "sarduty-records.gshaw.ca:8443")
