@@ -1,7 +1,7 @@
 defmodule App.Operation.AskForPhoto do
   @moduledoc """
-  A team admin asks a member for a photo (#1030), from their ID card tab, or the members
-  checked on Members at once. The member gets an email whose button opens Change photo
+  A team admin asks a member for a photo (#1030), from their ID card tab, or everyone
+  with no photo at once, from the Features tab. The member gets an email whose button opens Change photo
   with no login (Web.PhotoAskLinks), and the photo they add waits for a team admin, as
   any member's own does (App.Operation.AddOwnPhoto).
 
@@ -20,6 +20,7 @@ defmodule App.Operation.AskForPhoto do
   alias App.Accounts.User
   alias App.Mailer.PhotoAskMailer
   alias App.Model.Member
+  alias App.Model.MemberPhoto
   alias App.Model.PhotoAsk
   alias App.Model.Standing
   alias App.Model.Team
@@ -110,6 +111,46 @@ defmodule App.Operation.AskForPhoto do
       [] -> {:ok, Enum.map(rows, &ask(&1, team, user, nil, now))}
       since -> {:error, {:asked_since, since}}
     end
+  end
+
+  @doc """
+  Pure. The Features tab's ask, from the plan/4 rows of the members with no photo:
+  `asked`, the rows with an open ask, which it leaves out; `to_ask`, the rest it can ask;
+  and `cannot`, the rest it cannot, with why.
+  """
+  def missing(rows) do
+    {asked, rest} = Enum.split_with(rows, & &1.ask)
+    %{missing: rows, asked: asked, to_ask: askable(rest), cannot: Enum.filter(rest, & &1.reason)}
+  end
+
+  @doc """
+  missing/1 for `team` as it stands now: its counted, current members with no photo at
+  the last check and none waiting, by name. A photo that waits counts as added.
+  """
+  def load_missing(%Team{} = team, now) do
+    members =
+      Member
+      |> where([m], m.team_id == ^team.id and not m.has_photo)
+      |> where([m], m.id not in subquery(MemberPhoto.waiting_member_ids_query(team)))
+      |> Member.counted_query()
+      |> Member.current_query(now)
+      |> order_by([m], m.name)
+      |> Repo.all()
+
+    team |> load_plan(members, now) |> missing()
+  end
+
+  @doc """
+  Asks each member in `member_ids`, from `user`, whom the Features tab's ask still
+  reaches: missing/1's `to_ask`, made again, never taken from the page. Someone asked
+  since the page planned is left out, as the confirm said. The asks, `[]` for none.
+  """
+  def ask_missing(%Team{} = team, %User{} = user, member_ids, now) when is_list(member_ids) do
+    %{to_ask: rows} = load_missing(team, now)
+
+    for %{member: member} = row <- rows,
+        member.id in member_ids,
+        do: ask(row, team, user, nil, now)
   end
 
   @doc """

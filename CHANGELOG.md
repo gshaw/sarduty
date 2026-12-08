@@ -9,13 +9,12 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   rotate, and place the face in the oval, with the ID card's square beside it. On a D4H
   team the photo becomes the member's D4H profile photo. Change photo works the same way
   on every team.
-- Members add their own photo from Your membership, and a team admin checks it on the
-  member's ID card tab: accept it, fix the framing first, or decline it with a message,
-  which emails the member a link to add another. The tab and Needs attention say when
-  one waits.
-- Ask for a photo from a member's ID card tab, or check members on Members and ask them
-  all at once. Each gets an email with a link to add one, no login needed. Members has
-  a Photo filter for who has none.
+- Members add their own photo, from their Dashboard or Your membership, and a team
+  admin checks it on the member's ID card tab: accept it, fix the framing first, or
+  decline it with a message, which emails the member a link to add another. Needs
+  attention says when one waits, and each one checked links to the next.
+- Ask for a photo from a member's ID card tab, or ask everyone with no photo at once
+  under Features. Each gets an email with a link to add one, no login needed.
 
 ## Nov 30–Dec 6
 

@@ -412,8 +412,8 @@ defmodule App.ViewData.TeamAttention do
   defp member_photos_item([]), do: nil
 
   # Photos members added of themselves wait for a team admin to check them (#1029). A
-  # member's ID card keeps its old photo until then, so it leads the warnings. One names
-  # its member and opens their ID card tab; more open Members at Photo, Waiting.
+  # member's ID card keeps its old photo until then, so it leads the warnings. It opens
+  # the oldest one's ID card tab, which links to the next once it is decided.
   defp member_photos_item([photo]) do
     %{
       key: :member_photos,
@@ -425,7 +425,7 @@ defmodule App.ViewData.TeamAttention do
     }
   end
 
-  defp member_photos_item(photos) do
+  defp member_photos_item([first | _rest] = photos) do
     count = length(photos)
 
     %{
@@ -434,7 +434,7 @@ defmodule App.ViewData.TeamAttention do
       title: Format.count(count, one: "%d member photo", many: "%d member photos") <> " waiting",
       detail: "Check them, then accept or decline them.",
       action: "Check photos",
-      member_id: nil
+      member_id: first.member_id
     }
   end
 

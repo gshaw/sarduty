@@ -11,7 +11,9 @@ These are parts 1 to 4 of the photos stack (#1023).
 
 Member photos has no page of its own, and no link in the side navigation. A member's
 photo lives where their ID card does: a team admin's on the member's ID card tab, and a
-member's own on Your membership. Members finds who has none.
+member's own on Your membership. Who has none, and the ask for everyone, are on the
+Features tab under the switch. Members says nothing about photos: an action on only some
+of its tabs would be a new kind of page (#1037).
 
 ## The switch
 
@@ -42,9 +44,10 @@ accept it."
 - **A member's own Change photo**, `/teams/:subdomain/me/photo`
   ([Web.MePhotoLive](../lib/web/live/me_photo_live.ex)), the same page, from the ID
   card section of Your membership. It is always the photo of the person logged in.
-- **Members** has a Photo filter for team admins, No photo and Waiting
-  (`App.Report.Lists.members/0`), and Ask for a photo among the choices for the checked
-  members. Under Waiting a member's name opens their ID card tab.
+- **The Features tab**, under the Member photos switch: how many members have no photo,
+  who of them was asked, who cannot be asked, a link to the Members without a photo
+  report (on a team with ID cards on, which it needs), and Ask 2 members for a photo.
+  See [Asking for a photo](#asking-for-a-photo).
 
 The three Change photo pages are one LiveView,
 [Web.MemberPhotoFormLive](../lib/web/live/member_photo_form_live.ex), with Check a
@@ -62,8 +65,9 @@ Nothing asks the team's records who has a photo as a list loads. Pages read
 `members.has_photo`
 ([CheckMemberPhoto](../lib/app/operation/check_member_photo.ex)), which the night's
 refresh checks for a team with ID cards or Member photos on, and which turning Member
-photos on checks at once, behind a spinner on the switch. Members' No photo is a member
-with `has_photo` false and no photo waiting, so the list is who to ask.
+photos on checks at once, behind a spinner on the switch. No photo, for the Features
+tab's ask and the member's Dashboard, is `has_photo` false and no photo waiting: one that
+waits counts as added.
 
 A member with one loads `/members/:id/image`. The route answers
 `private, max-age=3600`, so a browser calls the team's records at most once an hour for
@@ -122,9 +126,11 @@ photos, so their own waits for nobody.
   card keeps its photo. A new photo replaces a waiting one, files and all.
 - **A team admin checks it on the member's ID card tab.** A banner, A new photo is
   waiting, shows it as the member placed it beside the one on the card now, with who
-  added it and when. Needs attention has one row: one photo names its member and opens
-  their ID card tab, and more open Members at Photo, Waiting. Only a counted, current
-  member's count (`MemberPhoto.get_waiting/2`), so a retiring member's does not.
+  added it and when. Needs attention has one row, which opens the oldest one's ID card
+  tab; one photo names its member. Only a counted, current
+  member's count (`MemberPhoto.get_waiting/2`), so a retiring member's does not. Once
+  a photo is accepted or declined, a line on the tab links to the next one that waits,
+  oldest first, so checking them is a short queue with no list to go back to.
 - **Accept photo** ([AcceptMemberPhoto](../lib/app/operation/accept_member_photo.ex))
   cuts the square where the member placed it and sends it through SetMemberPhoto, as
   step 4 does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`). So
@@ -157,28 +163,36 @@ photos, so their own waits for nobody.
 
 ## Asking for a photo
 
-A team admin asks a member for a photo, or the members checked on Members at once
-(#1030). SAR Duty asks nobody by itself and sends no reminders: a team admin asks again.
+A team admin asks a member for a photo, or everyone with no photo at once (#1030).
+SAR Duty asks nobody by itself and sends no reminders: a team admin asks again. Needs
+attention has no row for members with no photo: a team may never get everyone's, so it
+would never go.
 
 - **Ask for a photo is a confirm**, with no page and no message to write: "Ask Riley
   Okafor for a photo? Riley gets an email with a link to add one. No login needed." The
-  button is on the member's ID card tab, for a first photo or a new one. On Members it
-  is a choice for the checked members, "Ask 3 members", and the Photo filter's No photo
-  lists who to check.
+  button is on the member's ID card tab, for a first photo or a new one.
+- **Everyone at once is on the Features tab**, under the Member photos switch: "3
+  members have no photo. Riley Okafor was asked 4 days ago.", the report's link, and
+  Ask 2 members for a photo. It asks each counted, current member with no photo, none
+  waiting, and no open ask (`AskForPhoto.load_missing/2`, `ask_missing/4`). Its
+  confirm names up to 3, counts past that, and says who it leaves out
+  (/styles/confirm-dialog#many). A member asked already is left out, so it has no 7-day
+  check box; asking them again is on their ID card tab. Asking makes the plan again and
+  asks only who the confirm named. The line and the button go once nobody is left to
+  ask.
 - **Who is asked** is [AskForPhoto.plan/4](../lib/app/operation/ask_for_photo.ex),
   pure: a row for each member, and why one cannot be asked. A member with no email is
   not, and the page says why; nobody asks one who is retiring, retired, or not a
   person. Asking makes the plan again from the ids, and asks only who it can
   (`call/5`). A decline's ask and the job that sends an email go by the same rule.
-- **Asked lately.** Asking a member asked in the last 7 days is an exception, whether
-  they answered that ask or not: the confirm says who was asked lately on its own line
-  and waits on "I know members asked in the last 7 days should not be asked again. I'm
-  making an exception." (/styles/confirm-dialog#exception, `send_confirm/4`). From 10
-  members it takes the place of the box that names the count.
-  [Web.PhotoAsk](../lib/web/photo_ask.ex) builds the confirm for both pages. The page
-  tells `call/5` who its confirm named. When someone else asked one of the members since
-  the page opened, nobody is asked: the page says who, plans again, and its confirm
-  waits on the box.
+- **Asked lately.** On the ID card tab, asking a member asked in the last 7 days is an
+  exception, whether they answered that ask or not: the confirm says when on its own
+  line and waits on "I know members asked in the last 7 days should not be asked again.
+  I'm making an exception." (/styles/confirm-dialog#exception, `send_confirm/4`).
+  [Web.PhotoAsk](../lib/web/photo_ask.ex) builds both pages' words. The tab tells
+  `call/5` whether its confirm said so. When someone else asked the member since the
+  tab opened, nobody is asked: the tab says who, plans again, and its confirm waits on
+  the box.
 - **The ask** is a `photo_asks` row, [PhotoAsk](../lib/app/model/photo_ask.ex): who
   asked and when. A member has one open ask. Asking again moves its date and sends
   another email. Its `message` is a decline's own words, and nil for an ask.
@@ -198,7 +212,9 @@ A team admin asks a member for a photo, or the members checked on Members at onc
   email, and only while the ask is open, so once. After that it says "This link no
   longer works".
 - **What people see.** The member's Dashboard has "Add a photo for your ID card" under
-  For you to do, with who asked, and Your membership says so too. Their ID card tab
+  For you to do, with who asked, and Your membership says so too. With no ask and no
+  decline, a member with no photo and none waiting has "Add your photo" there instead,
+  while Member photos is on: no ask is needed. Their ID card tab
   says who asked and when, so two team admins do not both ask.
 
 ## Clean up

@@ -191,8 +191,8 @@ defmodule App.ViewData.TeamAttentionTest do
   end
 
   # Photos members added of themselves (#1029). A member's ID card waits on it, so it
-  # leads the warnings, after a refresh that failed. One names its member, whose ID card
-  # tab it opens; more open Members at Photo, Waiting.
+  # leads the warnings, after a refresh that failed. It opens the oldest one's ID card
+  # tab, and one names its member.
   test "member photos waiting ask a team admin to check them" do
     waiting = fn id, name -> %{member_id: id, member: %{name: name}} end
 
@@ -206,7 +206,7 @@ defmodule App.ViewData.TeamAttentionTest do
     assert [many, %{key: :drafts}] = items(%{member_photos: photos, draft_ids: ids(2)}, @october)
     assert many.title == "3 member photos waiting"
     assert many.detail == "Check them, then accept or decline them."
-    assert many.member_id == nil
+    assert many.member_id == 7
   end
 
   test "a chore activity whose send did not go through is a warning" do

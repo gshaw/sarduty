@@ -277,4 +277,50 @@ defmodule App.Operation.AskForPhotoTest do
       assert Repo.reload!(ask).closed_at
     end
   end
+
+  # The Features tab asks everyone with no photo at once. A member with an open ask is
+  # left out, so it has no exception to confirm.
+  describe "load_missing/2 and ask_missing/4" do
+    setup do
+      %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
+      eli = member_fixture(team, %{name: "Eli Haddad", has_photo: false})
+      riley = member_fixture(team, %{name: "Riley Okafor", has_photo: false})
+      robin = member_fixture(team, %{name: "Robin Tse", has_photo: false, email: nil})
+      waiting = member_fixture(team, %{name: "Avery Chen", has_photo: false})
+      member_photo_fixture(waiting)
+      member_fixture(team, %{name: "Sam Rivera", has_photo: true})
+
+      member_fixture(team, %{
+        name: "Old Timer",
+        has_photo: false,
+        left_at: ~U[2020-01-01 00:00:00Z]
+      })
+
+      member_fixture(team, %{name: "Truck 1", has_photo: false, not_a_person: true})
+      {:ok, [_ask]} = AskForPhoto.call(team, user, [riley.id], [], @now)
+      %{user: user, team: team, eli: eli, riley: riley, robin: robin}
+    end
+
+    test "lists who has no photo and none waiting, and who of them it asks", ctx do
+      plan = AskForPhoto.load_missing(ctx.team, @now)
+      names = &Enum.map(&1, fn row -> row.member.name end)
+
+      assert names.(plan.missing) == ["Eli Haddad", "Riley Okafor", "Robin Tse"]
+      assert names.(plan.asked) == ["Riley Okafor"]
+      assert names.(plan.to_ask) == ["Eli Haddad"]
+      assert names.(plan.cannot) == ["Robin Tse"]
+    end
+
+    test "asks only who it still reaches, of the ids the page named", ctx do
+      ids = [ctx.eli.id, ctx.riley.id, ctx.robin.id]
+      assert [ask] = AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now)
+      assert ask.member_id == ctx.eli.id
+      assert AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now) == []
+
+      # One the page did not name is not asked.
+      late = member_fixture(ctx.team, %{name: "Jordan Lee", has_photo: false})
+      assert AskForPhoto.ask_missing(ctx.team, ctx.user, ids, @now) == []
+      assert [_ask] = AskForPhoto.ask_missing(ctx.team, ctx.user, [late.id], @now)
+    end
+  end
 end

@@ -50,6 +50,19 @@ defmodule App.ViewData.MemberToDoTest do
              MemberToDo.items(nil, false, [], declined_photo: photo, photo_ask: by_decline)
   end
 
+  test "Add your photo shows with no photo, unless an ask or a decline says it (#1028)" do
+    assert [%{key: :add_photo}] = MemberToDo.items(nil, false, [], no_photo?: true)
+    assert MemberToDo.items(nil, false, [], no_photo?: false) == []
+
+    asked = %{ask: %App.Model.PhotoAsk{id: 1}, asked_by: "Alex Chen"}
+
+    assert [%{key: :photo_ask}] =
+             MemberToDo.items(nil, false, [], no_photo?: true, photo_ask: asked)
+
+    assert [%{key: :declined_photo}] =
+             MemberToDo.items(nil, false, [], no_photo?: true, declined_photo: %{id: 3})
+  end
+
   test "items come card, then qualifications" do
     rows = [row(:expiring, "First Aid", 41)]
     items = MemberToDo.items(@card, false, rows)

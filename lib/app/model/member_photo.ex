@@ -132,7 +132,7 @@ defmodule App.Model.MemberPhoto do
   def waiting?(%Team{} = team, %Member{id: member_id}, now),
     do: team |> waiting_query(now) |> where([p], p.member_id == ^member_id) |> Repo.exists?()
 
-  @doc "The ids of the team's members with a photo that waits: Members' Photo filter."
+  @doc "The ids of the team's members with a photo that waits: they added one already."
   def waiting_member_ids_query(%Team{id: team_id}) do
     MemberPhoto
     |> where([p], p.team_id == ^team_id and p.status == :waiting)

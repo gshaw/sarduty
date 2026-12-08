@@ -12,6 +12,8 @@ defmodule App.ViewData.MemberToDo do
   - `:declined_certificates`: their declined certificates (#493), until they delete them.
   - `:declined_safety_reports`: their declined safety reports (#841), until they delete
     them.
+  - `:add_photo`: with no photo and none waiting (#1028), until they add one. A team
+    admin's ask or a decline takes its place.
   - `:photo_ask`: a team admin's ask for a photo (#1030), until a photo is added.
   - `:declined_photo`: the photo they added that a team admin declined (#1029), until
     they add another (`MemberPhoto.declined_for_member/1`).
@@ -28,8 +30,9 @@ defmodule App.ViewData.MemberToDo do
   activity (`Trip.unchecked_for_member/1`), `unset:` their attended rows with no trip
   (`Trip.unset_for_member/2`), `sign:` their open requests to sign, oldest first,
   each `%{request, asked_by}`: the request with its activity, and who asked's name,
-  `photo_ask:` their open ask for a photo as `%{ask, asked_by}`, or nil, and
-  `declined_photo:` their declined photo or nil.
+  `photo_ask:` their open ask for a photo as `%{ask, asked_by}`, or nil,
+  `declined_photo:` their declined photo or nil, and `no_photo?:` whether they have no
+  photo and none waiting.
   """
   def items(card, in_wallet?, rows, extras \\ []) do
     certificates = Keyword.get(extras, :certificates, [])
@@ -52,14 +55,18 @@ defmodule App.ViewData.MemberToDo do
   end
 
   # A team admin's ask for a photo, then the photo of theirs that was declined. The ask a
-  # decline made (#1028) is the decline itself, so it shows once, as the decline.
+  # decline made (#1028) is the decline itself, so it shows once, as the decline. With
+  # neither, a member with no photo adds one unasked.
   defp photo_items(extras) do
     asked = Keyword.get(extras, :photo_ask)
     declined = Keyword.get(extras, :declined_photo)
     asked = if declined && asked && asked.ask.declined, do: nil, else: asked
 
-    List.wrap(asked && Map.put(asked, :key, :photo_ask)) ++
-      List.wrap(declined && %{key: :declined_photo, photo: declined})
+    case List.wrap(asked && Map.put(asked, :key, :photo_ask)) ++
+           List.wrap(declined && %{key: :declined_photo, photo: declined}) do
+      [] -> if Keyword.get(extras, :no_photo?, false), do: [%{key: :add_photo}], else: []
+      items -> items
+    end
   end
 
   # One per activity, oldest first: `trips` a team admin set to check, and `unset` rows

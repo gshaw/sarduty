@@ -48,6 +48,7 @@ defmodule Web.MemberCardLive do
       |> assign(:endorsements_on_card?, Endorsement.any_on_card?(team.id))
       |> assign(:now, now)
       |> assign(:declining?, false)
+      |> assign(:next_photos, [])
       |> assign_photo()
 
     {:noreply, socket}
@@ -157,7 +158,7 @@ defmodule Web.MemberCardLive do
           put_flash(socket, :error, "SAR Duty cannot read this photo. Decline it instead.")
       end
 
-    {:noreply, reload_photo(socket)}
+    {:noreply, socket |> reload_photo() |> assign_next_photos()}
   end
 
   # Decline photo asks first, in a dialog that takes a message for the member.
@@ -182,14 +183,14 @@ defmodule Web.MemberCardLive do
           put_flash(socket, :error, "Keep the message under 300 characters.")
       end
 
-    {:noreply, socket |> assign(:declining?, false) |> reload_photo()}
+    {:noreply, socket |> assign(:declining?, false) |> reload_photo() |> assign_next_photos()}
   end
 
   # Ask for a photo (#1030). Who can be asked is worked out again, never taken from the
   # page.
   def handle_event("ask-photo", _params, socket) do
     %{current_team: team, current_user: user, member: member, ask_row: row} = socket.assigns
-    acknowledged = row |> List.wrap() |> Web.PhotoAsk.acknowledged()
+    acknowledged = Web.PhotoAsk.acknowledged(row)
 
     socket =
       case AskForPhoto.call(team, user, [member.id], acknowledged, DateTime.utc_now()) do
@@ -208,7 +209,9 @@ defmodule Web.MemberCardLive do
 
   # A photo event with nothing waiting: decided in another tab since this one rendered.
   def handle_event(event, _params, socket) when event in ["accept-photo", "decline"],
-    do: {:noreply, socket |> put_flash(:error, no_longer_waiting()) |> reload_photo()}
+    do:
+      {:noreply,
+       socket |> put_flash(:error, no_longer_waiting()) |> reload_photo() |> assign_next_photos()}
 
   def handle_info(message, socket)
       when message in [:pass_fetched, :wallet_changed, :card_changed],
@@ -242,6 +245,14 @@ defmodule Web.MemberCardLive do
     |> assign(:now, DateTime.utc_now())
     |> assign_photo()
     |> reload_card()
+  end
+
+  # Once a photo is decided, the others that wait, oldest first: checking them is a short
+  # queue with no list to go back to.
+  defp assign_next_photos(socket) do
+    %{current_team: team, member: member, now: now} = socket.assigns
+    waiting = team |> MemberPhoto.get_waiting(now) |> Enum.reject(&(&1.member_id == member.id))
+    assign(socket, :next_photos, waiting)
   end
 
   # The member, and whether they are in good standing.
@@ -289,6 +300,11 @@ defmodule Web.MemberCardLive do
         member={@member}
         service={@service}
         timezone={@current_team.timezone}
+      />
+      <.next_photo
+        :if={!@waiting && @next_photos != []}
+        team={@current_team}
+        photos={@next_photos}
       />
       <.banner
         :if={!@current_team.id_cards_enabled}
@@ -354,7 +370,7 @@ defmodule Web.MemberCardLive do
   defp ask_attrs(%{ask_row: %{reason: reason} = row} = assigns) when reason in [nil, :no_email] do
     confirm =
       if reason == nil,
-        do: Web.PhotoAsk.confirm([row], assigns.now, assigns.current_team.timezone),
+        do: Web.PhotoAsk.confirm(row, assigns.now, assigns.current_team.timezone),
         else: %{}
 
     %{disabled?: reason != nil, confirm: confirm}
@@ -433,6 +449,26 @@ defmodule Web.MemberCardLive do
         </div>
       </div>
     </.banner>
+    """
+  end
+
+  attr :team, :map, required: true
+  attr :photos, :list, required: true, doc: "the photos still waiting, oldest first"
+
+  defp next_photo(assigns) do
+    assigns = assign(assigns, :next, hd(assigns.photos))
+
+    ~H"""
+    <p id="photo-next" class="mb-6">
+      {Service.Format.count(length(@photos),
+        one: "%d more photo is waiting.",
+        many: "%d more photos are waiting."
+      )}
+      <.a
+        id="photo-next-link"
+        navigate={~p"/teams/#{@team}/members/#{@next.member_id}/card"}
+      >Check {@next.member.name}'s photo</.a>
+    </p>
     """
   end
 

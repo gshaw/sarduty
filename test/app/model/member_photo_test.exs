@@ -122,7 +122,7 @@ defmodule App.Model.MemberPhotoTest do
       assert {first.id, second.id} == {older.id, newer.id}
       assert first.member.name == "Sam Rivera"
 
-      # A member's ID card tab counts theirs; Members' Photo filter reads the ids.
+      # A member's ID card tab counts theirs, and nobody asks them for one.
       assert MemberPhoto.waiting?(team, cam, @now)
       refute MemberPhoto.waiting?(team, retired, @now)
       assert cam.id in (team |> MemberPhoto.waiting_member_ids_query() |> Repo.all())

@@ -55,7 +55,7 @@ defmodule App.Operation.CheckMemberPhoto do
 
   @doc """
   The nightly check, for a team with ID cards or Member photos on (#1028): each counted,
-  current member, card holders too, so Members' No photo lists a card already out with
+  current member, card holders too, so who has no photo counts a card already out with
   the placeholder. A card holder with a photo where there was none gets their card refreshed
   (RefreshMemberCard), so the placeholder leaves their phones the same night. Turning
   Member photos on runs it too (SetTeamFeature.check_photos/2).
