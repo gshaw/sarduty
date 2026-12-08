@@ -74,12 +74,15 @@ shows within the hour.
 
 ## From the phone to the team's records
 
-1. **Pick.** Take a photo and Select a photo open one file input; Take a photo sets
-   `capture="user"` first (`PhotoPick` in
-   [photo_place.js](../assets/js/photo_place.js)). On a computer the box also takes a
-   photo dropped on it or pasted. Images only, up to 10 MB. Once a photo is in, Take
-   another photo and Select another photo, or a photo dropped on it, replace it the same
-   way.
+1. **Pick.** Select a photo opens the file input. Take a photo on a phone, a coarse
+   pointer, opens the same input with `capture="user"`, so the phone opens its front
+   camera. On a computer, a fine pointer, which ignores `capture`, it opens the front
+   camera in the page behind the oval (`getUserMedia`), mirrored while it shows, and
+   uploads the frame as taken, not mirrored, as a JPEG (`PhotoPick` in
+   [photo_place.js](../assets/js/photo_place.js)). No camera, or no permission: a toast,
+   and the file picker. On a computer the box also takes a photo dropped on it or
+   pasted. Images only, up to 10 MB. Once a photo is in, Take another photo and Select
+   another photo, or a photo dropped on it, replace it the same way.
 2. **Read.** The photo uploads at once.
    [Service.MemberPhoto.prepare/1](../lib/service/member_photo.ex) reads it the way a
    certificate's photo is read (`Service.Image.jpeg/2`): HEIC too, turned the way the
