@@ -412,8 +412,7 @@ defmodule App.ViewData.TeamAttention do
   defp member_photos_item([]), do: nil
 
   # Photos members added of themselves wait for a team admin to check them (#1029). A
-  # member's ID card keeps its old photo until then, so it leads the warnings. One opens
-  # that member's ID card tab; more open the report that lists them.
+  # member's ID card keeps its old photo until then, so it leads the warnings.
   defp member_photos_item([member]) do
     %{
       key: :member_photos,

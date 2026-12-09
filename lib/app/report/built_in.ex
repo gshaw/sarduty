@@ -370,7 +370,6 @@ defmodule App.Report.BuiltIn do
       sort name 'Member' name
       """
     },
-    # Needs attention counts these and links here when more than one waits (#1028).
     %{
       slug: "members-with-a-photo-waiting",
       name: "Members with a photo waiting",

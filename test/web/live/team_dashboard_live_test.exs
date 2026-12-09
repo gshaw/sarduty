@@ -321,8 +321,6 @@ defmodule Web.TeamDashboardLiveTest do
     assert has_element?(lv, "#attention-certificates", "2 certificates to accept")
   end
 
-  # Photos members added of themselves (#1029): one row, for team admins. One opens its
-  # member's ID card tab, and more open Members with a photo waiting.
   test "member photos waiting need attention, but not a retiring member's", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
     leavers = group_fixture(team, %{title: "Leavers"})

@@ -191,8 +191,7 @@ defmodule App.ViewData.TeamAttentionTest do
   end
 
   # Photos members added of themselves (#1029). A member's ID card waits on it, so it
-  # leads the warnings, after a refresh that failed. One names its member and opens
-  # their ID card tab; more open the report that lists them.
+  # leads the warnings, after a refresh that failed.
   test "member photos waiting ask a team admin to check them" do
     waiting = fn id, name -> %{id: id, name: name} end
 
