@@ -72,7 +72,7 @@ defmodule App.Operation.AddActivityPhotosTest do
     end
   end
 
-  describe "call/6" do
+  describe "call/5" do
     setup do
       team = team_fixture(%{activity_photos_enabled: true})
       member = member_fixture(team)
@@ -95,7 +95,7 @@ defmodule App.Operation.AddActivityPhotosTest do
       paths = [photo_path(ctx.tmp_dir, "a"), photo_path(ctx.tmp_dir, "b")]
 
       assert {:ok, %{added: 2, unread: 0, unsaved: 0, waiting?: true}} =
-               AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, true, ctx.now)
+               AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, ctx.now)
 
       assert [first, second] = Repo.all(ActivityPhoto)
       assert first.file_token != second.file_token
@@ -116,17 +116,6 @@ defmodule App.Operation.AddActivityPhotosTest do
       end
     end
 
-    # Every photo is one the team may post, so a send without that said adds none.
-    @tag :tmp_dir
-    test "adds nothing unless the team may post the photos", ctx do
-      paths = [photo_path(ctx.tmp_dir, "a")]
-
-      assert AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, false, ctx.now) ==
-               {:error, :may_post}
-
-      assert Repo.all(ActivityPhoto) == []
-    end
-
     # A team admin is who would accept them, so theirs skip the wait.
     @tag :tmp_dir
     test "a team admin's photos are the team's at once", ctx do
@@ -134,7 +123,7 @@ defmodule App.Operation.AddActivityPhotosTest do
       paths = [photo_path(ctx.tmp_dir, "a")]
 
       assert {:ok, %{added: 1, waiting?: false} = result} =
-               AddActivityPhotos.call(ctx.team, ctx.activity, team_admin, paths, true, ctx.now)
+               AddActivityPhotos.call(ctx.team, ctx.activity, team_admin, paths, ctx.now)
 
       photo = Repo.one!(ActivityPhoto)
       assert photo.status == :accepted
@@ -149,7 +138,7 @@ defmodule App.Operation.AddActivityPhotosTest do
       paths = [photo_path(ctx.tmp_dir, "a", located_jpeg_fixture(800, 600))]
 
       assert {:ok, %{added: 1}} =
-               AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, true, ctx.now)
+               AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, ctx.now)
 
       photo = Repo.one!(ActivityPhoto)
 
@@ -166,7 +155,7 @@ defmodule App.Operation.AddActivityPhotosTest do
       paths = [photo_path(ctx.tmp_dir, "a"), photo_path(ctx.tmp_dir, "b", "%PDF-1.7")]
 
       assert {:ok, %{added: 1, unread: 1, unsaved: 0} = result} =
-               AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, true, ctx.now)
+               AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, ctx.now)
 
       assert [_photo] = Repo.all(ActivityPhoto)
 
@@ -177,7 +166,7 @@ defmodule App.Operation.AddActivityPhotosTest do
     @tag :tmp_dir
     test "refuses more than 20 photos, and no photo", ctx do
       path = photo_path(ctx.tmp_dir, "a")
-      call = &AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, &1, true, ctx.now)
+      call = &AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, &1, ctx.now)
 
       twenty = List.duplicate(path, 20)
 
@@ -193,7 +182,7 @@ defmodule App.Operation.AddActivityPhotosTest do
       absent = %{ctx.who | member: member_fixture(ctx.team)}
       paths = [photo_path(ctx.tmp_dir, "a")]
 
-      assert AddActivityPhotos.call(ctx.team, ctx.activity, absent, paths, true, ctx.now) ==
+      assert AddActivityPhotos.call(ctx.team, ctx.activity, absent, paths, ctx.now) ==
                {:error, :not_attended}
 
       # Another team's member who attended their own activity does not count here.
@@ -206,7 +195,6 @@ defmodule App.Operation.AddActivityPhotosTest do
                ctx.activity,
                %{ctx.who | member: stranger},
                paths,
-               true,
                ctx.now
              ) == {:error, :not_attended}
 
@@ -223,7 +211,6 @@ defmodule App.Operation.AddActivityPhotosTest do
                ctx.activity,
                ctx.who,
                [photo_path(ctx.tmp_dir, "a")],
-               false,
                ctx.now
              ) == {:error, :off}
     end

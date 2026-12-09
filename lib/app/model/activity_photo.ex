@@ -16,8 +16,8 @@ defmodule App.Model.ActivityPhoto do
   # route.
   #
   # `member` is who added it, or nil for a team admin with no member row, and
-  # `added_by_user` their login. The team may post every photo: Add photos takes none
-  # without that said.
+  # `added_by_user` their login. The team may post every photo: Add photos says so
+  # first.
   #
   # The files are in the file store, never here: `key/2` names each of the three, from
   # `file_token`. App.Operation.AddActivityPhotos puts them, and

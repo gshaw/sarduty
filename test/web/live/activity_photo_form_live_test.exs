@@ -76,7 +76,16 @@ defmodule Web.ActivityPhotoFormLiveTest do
            )
 
     assert has_element?(lv, "h2", "Before you add")
-    assert count(lv, "#photos-rules > li") == 3
+    assert count(lv, "#photos-rules > li") == 4
+
+    # The first rule: every photo is one the team may post. No box to check.
+    assert has_element?(
+             lv,
+             "#photos-rules li:first-child",
+             "Coast Range SAR may post these photos on its website and social media."
+           )
+
+    refute has_element?(lv, "#photos-form input[type=checkbox]")
 
     assert has_element?(
              lv,
@@ -110,21 +119,6 @@ defmodule Web.ActivityPhotoFormLiveTest do
 
     # No caption: a photo says what it shows.
     refute has_element?(lv, "#photos-caption")
-
-    # Permission to post starts unchecked.
-    refute has_element?(lv, "#photos-may-post[checked]")
-
-    assert has_element?(
-             lv,
-             ~s|label[for="photos-may-post"]|,
-             "Coast Range SAR may post these on its website and social media."
-           )
-
-    assert has_element?(
-             lv,
-             "#photos-form",
-             "Adding photos needs this. Leave out one the team cannot post."
-           )
 
     assert has_element?(lv, "#photos-save", "Add photos")
     assert has_element?(lv, ~s|#photos-cancel[href="#{overview(team, activity)}"]|, "Cancel")
@@ -160,7 +154,7 @@ defmodule Web.ActivityPhotoFormLiveTest do
     pick(lv, [entry("river.png"), entry("throw.png", located_jpeg_fixture(800, 600))])
 
     # The photos are read beside the page, which says so until they are in.
-    adding = lv |> form("#photos-form", %{"may_post" => "true"}) |> render_submit()
+    adding = lv |> form("#photos-form") |> render_submit()
 
     assert adding =~ "Adding 2 photos…"
     assert adding |> Floki.parse_fragment!() |> Floki.find("#photos-save[disabled]") != []
@@ -189,27 +183,6 @@ defmodule Web.ActivityPhotoFormLiveTest do
     {:ok, lv, _html} = live(conn, path)
     assert has_element?(lv, "#photos-own", "2 of your photos are waiting for a team admin.")
     assert has_element?(lv, "#photo-#{first.id}")
-  end
-
-  test "with the box unchecked, Add adds nothing and says why", ctx do
-    %{conn: conn, team: team, activity: activity} = ctx
-    {:ok, lv, _html} = live(conn, add(team, activity))
-    pick(lv, [entry("river.png")])
-
-    lv |> form("#photos-form") |> render_submit()
-
-    # On the box, not in a toast.
-    box_error = ~s|label[for="photos-may-post"] ~ div|
-    assert has_element?(lv, box_error, "Check this box to add the photos")
-    refute has_element?(lv, "#flash-error")
-
-    assert Repo.all(ActivityPhoto) == []
-    # The photo picked is still there to add.
-    assert count(lv, "#photos-picked > li") == 1
-
-    # Checking it clears the error.
-    lv |> form("#photos-form", %{"may_post" => "true"}) |> render_change()
-    refute has_element?(lv, box_error, "Check this box to add the photos")
   end
 
   test "with no photo picked, Add says what to do", %{conn: conn, team: team, activity: activity} do
@@ -281,7 +254,7 @@ defmodule Web.ActivityPhotoFormLiveTest do
     assert count(lv, "#photos-picked > li") == 20
     refute has_element?(lv, "#photos-picked li", "photo-21.png")
 
-    lv |> form("#photos-form", %{"may_post" => "true"}) |> render_submit()
+    lv |> form("#photos-form") |> render_submit()
     assert_redirect(lv, @wait)
     assert Repo.aggregate(ActivityPhoto, :count) == 20
   end
@@ -331,7 +304,7 @@ defmodule Web.ActivityPhotoFormLiveTest do
            )
 
     pick(lv, [entry("river.png")])
-    lv |> form("#photos-form", %{"may_post" => "true"}) |> render_submit()
+    lv |> form("#photos-form") |> render_submit()
     {path, flash} = assert_redirect(lv, @wait)
     assert path == overview(team, activity)
     assert flash["info"] == "1 photo added."
@@ -355,7 +328,7 @@ defmodule Web.ActivityPhotoFormLiveTest do
     {:ok, lv, _html} = live(conn, add(team, activity))
     pick(lv, [entry("river.png")])
 
-    assert lv |> form("#photos-form", %{"may_post" => "true"}) |> render_submit() =~
+    assert lv |> form("#photos-form") |> render_submit() =~
              "viewing as Cameron Ruiz, so nothing is saved"
 
     assert Repo.all(ActivityPhoto) == []

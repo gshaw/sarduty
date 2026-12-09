@@ -291,9 +291,9 @@ attended add theirs, and a team admin checks them before the team sees them. Exe
 events, and incidents all take them. An activity with logged time, such as chores,
 never does (`Activity.takes_photos?/1`).
 
-Every photo is one the team may post on its website and social media: Add photos takes
-none without that said, so no photo carries a flag. A sensitive photo the team keeps to
-itself does not belong here.
+Every photo is one the team may post on its website and social media. Add photos says
+so as its first rule, with no box to check, and no photo carries a flag. A sensitive
+photo the team keeps to itself does not belong here.
 
 Activity photos has no page, no tab, and no link in the side navigation. Its one page
 is Add photos. Two rounds of design cut the rest: a team's Photos page, an activity's
@@ -360,17 +360,17 @@ it is one column, rules first. It opens for whoever may add
 ([AddActivityPhotos](../lib/app/operation/add_activity_photos.ex), `check/2`): a member
 who attended, or a team admin on any activity, a coming one too.
 
-- **The rules** show every time: no one the team came to help and no one from the
-  public unless they said yes, no licence plates, house numbers, or maps of a search,
-  and ask a member before adding a close-up of them.
+- **The rules** show every time: the team may post these photos on its website and
+  social media, no one the team came to help and no one from the public unless they
+  said yes, no licence plates, house numbers, or maps of a search, and ask a member
+  before adding a close-up of them.
 - **Up to 20 photos a send, 25 MB each.** A computer gets a box that takes photos
   dropped on it, and Select photos. A phone gets Take a photo, which asks for the
   camera on its back, and Select photos. Each photo uploads when picked and is read at
   once, so one SAR Duty cannot read, one over 25 MB, and the 21st are refused by name.
   The photos picked show as thumbs at their own shape.
-- **The team may post them** is one check box for the send, unchecked to start, and
-  Add photos refuses without it (`call/6`, `:may_post`). The page says so on the box,
-  and says no photo is picked on the Photos box. A file it refuses is named in a toast.
+- **Add with no photo picked** says so on the Photos box. A file the page refuses is
+  named in a toast.
 - **A team admin's photos are the team's at once.** A member's wait.
 
 ### What is kept

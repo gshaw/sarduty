@@ -9,11 +9,11 @@ defmodule App.Operation.AddActivityPhotos do
   (App.Adapter.FileStore): the original at its full size, a copy to show, and one for
   tiles. The row names them and holds who added it. Nothing reaches the team's records.
 
-  Every photo is one the team may post on its website and social media: `call/6` takes
-  none without that said, so no photo needs a flag.
+  Every photo is one the team may post on its website and social media, which Add
+  photos says first, so no photo needs a flag.
 
   `available?/1` is the one test of whether a team has activity photos at all, and
-  `check/2` the one rule for who may add. Pages ask both, and `call/6` asks again.
+  `check/2` the one rule for who may add. Pages ask both, and `call/5` asks again.
   """
 
   alias App.Accounts.User
@@ -71,18 +71,16 @@ defmodule App.Operation.AddActivityPhotos do
 
   @doc """
   Adds the photos at `paths`, files the page already holds, to the activity. `who` is
-  `%{user:, member:, team_admin?:}`, and `may_post` whether they said the team may
-  post them.
+  `%{user:, member:, team_admin?:}`.
 
   `{:ok, %{added:, unread:, unsaved:, waiting?:}}`: counts of the photos added, the
   files SAR Duty could not read, and the ones the file store did not take, and whether
   the added ones wait for a team admin. `{:error, reason}` with nothing added:
-  `check/2`'s reasons, `:off`, `:none` for no photo, `:too_many`, or `:may_post` when
-  the team may not post them.
+  `check/2`'s reasons, `:off`, `:none` for no photo, or `:too_many`.
   """
-  def call(%Team{} = team, %Activity{} = activity, %{user: %User{}} = who, paths, may_post, now)
-      when is_list(paths) and is_boolean(may_post) do
-    with :ok <- check_send(team, paths, may_post),
+  def call(%Team{} = team, %Activity{} = activity, %{user: %User{}} = who, paths, now)
+      when is_list(paths) do
+    with :ok <- check_send(team, paths),
          :ok <- check(activity, attendance(activity, who, now)) do
       row = row(activity, who, now)
       counts = paths |> Enum.map(&add(row, &1)) |> count()
@@ -105,11 +103,10 @@ defmodule App.Operation.AddActivityPhotos do
       else: photo
   end
 
-  defp check_send(team, paths, may_post) do
+  defp check_send(team, paths) do
     cond do
       not available?(team) -> {:error, :off}
       paths == [] -> {:error, :none}
-      not may_post -> {:error, :may_post}
       length(paths) > Service.ActivityPhoto.max_photos() -> {:error, :too_many}
       true -> :ok
     end
@@ -157,7 +154,7 @@ defmodule App.Operation.AddActivityPhotos do
   end
 
   @doc """
-  What the page says after `call/6`, as `{kind, text}`: "3 photos added." for a team
+  What the page says after `call/5`, as `{kind, text}`: "3 photos added." for a team
   admin, "3 photos added. A team admin checks them." for a member, and what was left
   out when some were not.
   """
@@ -197,9 +194,8 @@ defmodule App.Operation.AddActivityPhotos do
   defp added_text(added),
     do: Format.count(added, one: "%d photo added.", many: "%d photos added.")
 
-  @doc "What the page says when `call/6` adds nothing."
+  @doc "What the page says when `call/5` adds nothing."
   def error_text(:none), do: "Select a photo to add"
-  def error_text(:may_post), do: "Check this box to add the photos"
 
   def error_text(:too_many),
     do: "Add up to #{Service.ActivityPhoto.max_photos()} photos at a time."

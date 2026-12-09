@@ -21,8 +21,8 @@ defmodule Web.ActivityPhotoFormLive do
   # (Service.ActivityPhoto.check/1), so one SAR Duty cannot read is refused at once, by
   # name. No tools here: adding 20 stays quick.
   #
-  # The send needs one box checked: the team may post the photos. A photo the team
-  # cannot post has no place here, so no photo carries a flag. Add reads each photo,
+  # The team may post every photo, which the rules say first: a photo the team cannot
+  # post has no place here, so there is no box to check and no flag. Add reads each photo,
   # which can take a while for 20, so it runs beside the page (start_async,
   # docs/jobs.md) and the page says Adding… until it lands on the Overview. A team
   # admin's photos are the team's at once; a member's wait for a team admin.
@@ -47,7 +47,6 @@ defmodule Web.ActivityPhotoFormLive do
         team: team,
         activity: activity,
         who: who,
-        may_post?: false,
         error: nil,
         adding: nil
       )
@@ -83,8 +82,8 @@ defmodule Web.ActivityPhotoFormLive do
 
   defp handle_progress(:photos, _entry, socket), do: {:noreply, socket}
 
-  def handle_event("validate", params, socket),
-    do: {:noreply, socket |> assign_send(params) |> refuse_uploads()}
+  def handle_event("validate", _params, socket),
+    do: {:noreply, socket |> assign(error: nil) |> refuse_uploads()}
 
   def handle_event("remove", %{"ref" => ref}, socket) do
     known? = Enum.any?(socket.assigns.uploads.photos.entries, &(&1.ref == ref))
@@ -94,16 +93,13 @@ defmodule Web.ActivityPhotoFormLive do
   def handle_event("save", _params, %{assigns: %{adding: count}} = socket) when is_integer(count),
     do: {:noreply, socket}
 
-  def handle_event("save", params, socket) do
-    socket = socket |> assign_send(params) |> refuse_uploads()
+  def handle_event("save", _params, socket) do
+    socket = socket |> assign(error: nil) |> refuse_uploads()
     entries = socket.assigns.uploads.photos.entries
 
     cond do
       entries == [] ->
         {:noreply, assign(socket, error: :none)}
-
-      not socket.assigns.may_post? ->
-        {:noreply, assign(socket, error: :may_post)}
 
       # One still on its way, or one removed that has yet to leave the upload.
       Enum.any?(entries, &(!&1.done? or &1.cancelled?)) ->
@@ -115,15 +111,10 @@ defmodule Web.ActivityPhotoFormLive do
     end
   end
 
-  # The permission box, kept so a re-render never clears it. A change to the form clears
-  # the last Add's error: it shows again if Add still finds it.
-  defp assign_send(socket, params),
-    do: assign(socket, may_post?: params["may_post"] == "true", error: nil)
-
   # The uploads move to a folder of this send's own, and the photos are read beside the
   # page. The folder goes when the reading ends, whatever it did.
   defp add(socket) do
-    %{team: team, activity: activity, who: who, may_post?: may_post?} = socket.assigns
+    %{team: team, activity: activity, who: who} = socket.assigns
     dir = Path.join(System.tmp_dir!(), "sarduty-add-photos-#{Ecto.UUID.generate()}")
     File.mkdir_p!(dir)
 
@@ -139,7 +130,7 @@ defmodule Web.ActivityPhotoFormLive do
     |> assign(adding: length(paths))
     |> start_async(:add, fn ->
       try do
-        AddActivityPhotos.call(team, activity, who, paths, may_post?, DateTime.utc_now())
+        AddActivityPhotos.call(team, activity, who, paths, DateTime.utc_now())
       after
         File.rm_rf(dir)
       end
@@ -206,7 +197,10 @@ defmodule Web.ActivityPhotoFormLive do
   def render(assigns) do
     assigns =
       assign(assigns,
-        rules: @rules,
+        rules: [
+          "#{assigns.team.name} may post these photos on its website and social media."
+          | @rules
+        ],
         entries: picked(assigns.uploads.photos),
         back: Web.ActivityPhoto.overview_path(assigns.team, assigns.activity.id)
       )
@@ -296,19 +290,6 @@ defmodule Web.ActivityPhotoFormLive do
               {Format.count(@adding, one: "Adding %d photo…", many: "Adding %d photos…")}
             </.spinner>
           </div>
-
-          <.input
-            type="checkbox"
-            id="photos-may-post"
-            name="may_post"
-            label={"#{@team.name} may post these on its website and social media."}
-            checked={@may_post?}
-            errors={if @error == :may_post, do: [AddActivityPhotos.error_text(:may_post)], else: []}
-          >
-            Adding photos needs this. Leave out one the team cannot post. Ask a team admin to
-            take one down at any time.
-          </.input>
-
           <.form_actions class="mt-6">
             <.button
               id="photos-save"
