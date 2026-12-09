@@ -76,15 +76,13 @@ defmodule Web.ActivityPhotoFormLiveTest do
            )
 
     assert has_element?(lv, "h2", "Before you add")
-    assert count(lv, "#photos-rules > li") == 4
+    assert count(lv, "#photos-rules > li") == 3
 
     assert has_element?(
              lv,
              "#photos-rules li",
-             "Exercises and events only. Never from an incident."
+             "No one the team came to help, and no one from the public, unless they said yes."
            )
-
-    assert has_element?(lv, "#photos-rules li", "No one from the public unless they said yes.")
 
     assert has_element?(
              lv,
@@ -125,7 +123,7 @@ defmodule Web.ActivityPhotoFormLiveTest do
     assert has_element?(
              lv,
              "#photos-form",
-             "You keep them. Ask a team admin to take one down at any time."
+             "Adding photos needs this. Leave out one the team cannot post."
            )
 
     assert has_element?(lv, "#photos-save", "Add photos")
@@ -179,7 +177,6 @@ defmodule Web.ActivityPhotoFormLiveTest do
       assert photo.activity_id == activity.id
       assert photo.member_id == cam.id
       assert photo.added_by_user_id == user.id
-      assert photo.may_post
     end
 
     # Where it was taken, and with what, is gone from every file kept.
@@ -194,15 +191,17 @@ defmodule Web.ActivityPhotoFormLiveTest do
     assert has_element?(lv, "#photo-#{first.id}")
   end
 
-  test "an unchecked permission box is kept as no", %{conn: conn, team: team, activity: activity} do
+  test "with the box unchecked, Add adds nothing and says why", ctx do
+    %{conn: conn, team: team, activity: activity} = ctx
     {:ok, lv, _html} = live(conn, add(team, activity))
     pick(lv, [entry("river.png")])
 
-    lv |> form("#photos-form") |> render_submit()
+    assert lv |> form("#photos-form") |> render_submit() =~
+             "Check the box that lets the team post them."
 
-    {_path, flash} = assert_redirect(lv, @wait)
-    assert flash["info"] == "1 photo added. A team admin checks it."
-    assert %ActivityPhoto{may_post: false} = Repo.one!(ActivityPhoto)
+    assert Repo.all(ActivityPhoto) == []
+    # The photo picked is still there to add.
+    assert count(lv, "#photos-picked > li") == 1
   end
 
   test "with no photo picked, Add says what to do", %{conn: conn, team: team, activity: activity} do
@@ -272,22 +271,22 @@ defmodule Web.ActivityPhotoFormLiveTest do
     assert count(lv, "#photos-picked > li") == 20
     refute has_element?(lv, "#photos-picked li", "photo-21.png")
 
-    lv |> form("#photos-form") |> render_submit()
+    lv |> form("#photos-form", %{"may_post" => "true"}) |> render_submit()
     assert_redirect(lv, @wait)
     assert Repo.aggregate(ActivityPhoto, :count) == 20
   end
 
-  test "is not found for a member who did not attend, an incident, or an activity still to start",
-       ctx do
+  test "is not found for a member who did not attend, or an activity still to start", ctx do
     %{conn: conn, team: team, activity: activity, cam: cam} = ctx
 
     absent = member_fixture(team, %{d4h_permission: 2})
     other = log_in_user(build_conn(), user_fixture(%{email: absent.email}))
     assert_error_sent 404, fn -> get(other, add(team, activity)) end
 
+    # An incident takes photos as an exercise does.
     incident = activity_fixture(team, %{activity_kind: "incident"})
     attendance_fixture(incident, cam)
-    assert_error_sent 404, fn -> get(conn, add(team, incident)) end
+    assert {:ok, _lv, _html} = live(conn, add(team, incident))
 
     coming = activity_fixture(team, %{started_at: DateTime.add(DateTime.utc_now(), 1, :day)})
     attendance_fixture(coming, cam)
@@ -321,7 +320,7 @@ defmodule Web.ActivityPhotoFormLiveTest do
            )
 
     pick(lv, [entry("river.png")])
-    lv |> form("#photos-form") |> render_submit()
+    lv |> form("#photos-form", %{"may_post" => "true"}) |> render_submit()
     {path, flash} = assert_redirect(lv, @wait)
     assert path == overview(team, activity)
     assert flash["info"] == "1 photo added."
@@ -345,7 +344,7 @@ defmodule Web.ActivityPhotoFormLiveTest do
     {:ok, lv, _html} = live(conn, add(team, activity))
     pick(lv, [entry("river.png")])
 
-    assert lv |> form("#photos-form") |> render_submit() =~
+    assert lv |> form("#photos-form", %{"may_post" => "true"}) |> render_submit() =~
              "viewing as Cameron Ruiz, so nothing is saved"
 
     assert Repo.all(ActivityPhoto) == []

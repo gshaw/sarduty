@@ -472,7 +472,7 @@ defmodule Web.StyleGuideHTML.SampleData do
     ]
   end
 
-  @doc "Activity photos for the Activity photos page: 3 the team sees, then 2 that wait."
+  @doc "Activity photos for the Activity photos page: 9 the team sees, then 2 that wait."
   def sample_activity_photos do
     photo = %App.Model.ActivityPhoto{
       team_id: 0,
@@ -480,14 +480,13 @@ defmodule Web.StyleGuideHTML.SampleData do
       status: :accepted,
       width: 256,
       height: 256,
-      may_post: true,
       member: %App.Model.Member{id: 3, name: "Cameron Ruiz"},
       inserted_at: ~U[2026-11-14 18:00:00Z],
       updated_at: ~U[2026-11-14 18:00:00Z]
     }
 
-    accepted = for id <- 1..3, do: %{photo | id: id}
-    waiting = for id <- 4..5, do: %{photo | id: id, status: :waiting, may_post: false}
+    accepted = for id <- 1..9, do: %{photo | id: id}
+    waiting = for id <- 10..11, do: %{photo | id: id, status: :waiting}
     {accepted, waiting}
   end
 

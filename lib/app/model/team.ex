@@ -95,7 +95,7 @@ defmodule App.Model.Team do
     # team admin asks a member for one. It needs no member logins. Set by
     # App.Operation.SetTeamFeature.
     field :member_photos_enabled, :boolean, default: false
-    # Activity photos (#1032): photos on an exercise's or an event's Overview. Set by
+    # Activity photos (#1032): photos on an activity's Overview. Set by
     # App.Operation.SetTeamFeature.
     field :activity_photos_enabled, :boolean, default: false
     # The hours tags the team's organization leaves blank (#323); see
@@ -384,7 +384,7 @@ defmodule App.Model.Team do
   def member_photos?(%Team{member_photos_enabled: enabled}), do: enabled
 
   @doc """
-  Whether exercises and events take photos (#1032): the setting alone. With member
+  Whether activities take photos (#1032): the setting alone. With member
   logins off only team admins add them.
   """
   def activity_photos?(%Team{activity_photos_enabled: enabled}), do: enabled

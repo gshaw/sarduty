@@ -29,7 +29,6 @@ defmodule Web.ActivityLive do
   alias App.Operation.DeleteActivityPhotos
   alias App.Operation.SaveSafetyReport
   alias App.Operation.SendReminders
-  alias App.Operation.ShowPhotoFirst
   alias App.Repo
   alias App.ViewData.ActivityForms
   alias App.ViewData.ActivityMembers
@@ -55,7 +54,7 @@ defmodule Web.ActivityLive do
   # Members open it too (#406): the same activity, facts, and people a team admin sees.
   # Under the title, everyone gets the counts, and a member it invites gets their reply
   # until the start (#444). Then tabs, above both columns: Overview has the tags, the
-  # map or the activity's photos in its spot (#1032), and the description; Members,
+  # map, the activity's photos under it (#1032), and the description; Members,
   # Web.ActivityMembersLive's, lists who is invited and how
   # they replied, and their attendance from the start (#766); Travel
   # (#230), for team admins from the start, next to Members since it's the next job;
@@ -102,7 +101,7 @@ defmodule Web.ActivityLive do
     {:noreply, socket}
   end
 
-  # An exercise's or an event's photos (#1032), on Overview while the team has activity
+  # The activity's photos (#1032), on Overview while the team has activity
   # photos: the ones the team sees, the ones that wait, and the one in the viewer,
   # `?photo=`. A team admin sees every photo that waits, and a member only their own
   # (ActivityPhoto.visible/2).
@@ -324,16 +323,6 @@ defmodule Web.ActivityLive do
 
       _other ->
         {:noreply, socket}
-    end
-  end
-
-  def handle_event("show-photo-first", %{"id" => id}, socket) do
-    with %ActivityPhoto{} = photo <- find_photo(socket, id),
-         {:ok, _photo} <- ShowPhotoFirst.call(photo, DateTime.utc_now()) do
-      socket = socket |> load_photos() |> assign_viewing(id)
-      {:noreply, put_flash(socket, :info, "Photo shows first.")}
-    else
-      _nothing -> {:noreply, socket}
     end
   end
 
@@ -617,13 +606,7 @@ defmodule Web.ActivityLive do
     </.tabs>
     <div class={["activity-columns", @tab == :overview && "is-overview"]}>
       <aside id="activity-facts" class="activity-columns-facts">
-        <%!-- With photos in its spot, the map sits small under Place (#1032). --%>
-        <.facts
-          activity={@activity}
-          maps_app={@current_user.maps_app}
-          hours_tags={@hours_tags}
-          map={if @photos != [], do: @map}
-        />
+        <.facts activity={@activity} maps_app={@current_user.maps_app} hours_tags={@hours_tags} />
       </aside>
       <main class="activity-columns-main">
         <.main_content
@@ -634,7 +617,6 @@ defmodule Web.ActivityLive do
           photos={@photos}
           photos_waiting={@photos_waiting}
           photo_ticks={@photo_ticks}
-          may_add_photos?={@may_add_photos?}
           team_admin?={@team_admin?}
           now={@now}
         />
@@ -721,6 +703,7 @@ defmodule Web.ActivityLive do
           safety_reports={@safety_reports}
           safety_titles={@safety_titles}
           write_safety_report?={@write_safety_report?}
+          may_add_photos?={@may_add_photos?}
         />
       </aside>
     </div>
@@ -729,13 +712,10 @@ defmodule Web.ActivityLive do
 
   attr :activity, :map, required: true
   attr :maps_app, :string, required: true
-  attr :map, :map, default: nil
 
   # Place: the address, then the latitude and longitude, each on its line with a copy
   # button, and one map link: to the latitude and longitude when there are some, since they
-  # pin the exact spot, otherwise to the address. Then the map, small, when the
-  # activity's photos have its spot on Overview (#1032); a phone leaves it out, where it
-  # would sit above the photos.
+  # pin the exact spot, otherwise to the address.
   defp place(assigns) do
     assigns = assign(assigns, pin: Activity.pin(assigns.activity))
 
@@ -772,9 +752,6 @@ defmodule Web.ActivityLive do
           app={@maps_app}
           address={@activity.address}
         />
-        <div :if={@map} class="activity-place-map">
-          <.activity_map id="activity-map" map={@map} label="Map of activity" />
-        </div>
       </dd>
     </div>
     """
@@ -783,7 +760,6 @@ defmodule Web.ActivityLive do
   attr :activity, :map, required: true
   attr :maps_app, :string, required: true
   attr :hours_tags, :map, required: true
-  attr :map, :map, default: nil, doc: "the map, when Overview shows photos in its spot"
 
   def facts(assigns) do
     ~H"""
@@ -823,7 +799,7 @@ defmodule Web.ActivityLive do
         <dd>{hours_type}</dd>
       </div>
 
-      <.place activity={@activity} maps_app={@maps_app} map={@map} />
+      <.place activity={@activity} maps_app={@maps_app} />
     </dl>
     """
   end
@@ -836,9 +812,11 @@ defmodule Web.ActivityLive do
   attr :safety_reports, :list, default: [], doc: "its safety reports, for team admins"
   attr :safety_titles, :map, default: nil, doc: "SafetyReport.titles/1, with reports"
   attr :write_safety_report?, :boolean, default: false
+  attr :may_add_photos?, :boolean, default: false, doc: "AddActivityPhotos.may_add?/4"
 
   # Every record's sidebar ends the same way: Actions. Custom fields (#705) and an
-  # organization's forms (#1018) are tabs.
+  # organization's forms (#1018) are tabs. Add photos (#1032) is the one action a member
+  # who attended gets.
   def sidebar_end(assigns) do
     # A team admin's actions read or write the activity in D4H, which no longer has a
     # deleted one. A Records team has no D4H to open.
@@ -867,8 +845,8 @@ defmodule Web.ActivityLive do
           </ul>
         </dd>
       </div>
-      <dt :if={@admin_actions? or @d4h? or @write_safety_report?}>Actions</dt>
-      <dd :if={@admin_actions? or @d4h? or @write_safety_report?}>
+      <dt :if={@admin_actions? or @d4h? or @write_safety_report? or @may_add_photos?}>Actions</dt>
+      <dd :if={@admin_actions? or @d4h? or @write_safety_report? or @may_add_photos?}>
         <ul id="activity-actions" class="action-list">
           <li :if={@admin_actions?}>
             <.a
@@ -907,6 +885,12 @@ defmodule Web.ActivityLive do
               navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/attendance"}
             >Send attendance</.a>
           </li>
+          <li :if={@may_add_photos?}>
+            <.a
+              id="activity-photos-add"
+              navigate={Web.ActivityPhoto.add_path(@activity.team, @activity.id)}
+            >Add photos</.a>
+          </li>
           <li :if={@write_safety_report?}>
             <.a
               id="activity-write-safety-report"
@@ -941,30 +925,23 @@ defmodule Web.ActivityLive do
   attr :photos, :list, default: [], doc: "the photos the team sees, in order"
   attr :photos_waiting, :list, default: [], doc: "the ones that wait, which the viewer sees"
   attr :photo_ticks, :any, default: nil, doc: "the waiting ones a team admin has checked"
-  attr :may_add_photos?, :boolean, default: false
   attr :team_admin?, :boolean, default: false
   attr :now, :any, default: nil
 
-  # Overview: the tags, the activity's photos or else its map (#1032), a link to all
-  # the photos with Add photos, the photos that wait, and the description.
+  # Overview: the tags, the map, the activity's photos under it as thumbs (#1032), the
+  # photos that wait, and the description.
   def main_content(assigns) do
     ~H"""
     <div>
       <div class="mb-4"><.activity_tags activity={@activity} hours_tags={@hours_tags} /></div>
 
-      <div :if={@photos != []} class="mb-4">
-        <ActivityPhotos.photos photos={@photos} team={@activity.team} now={@now} />
-      </div>
-      <div :if={@photos == [] and @map} class="mb-4">
+      <div :if={@map} class="mb-4">
         <.activity_map id="activity-map" map={@map} label="Map of activity" />
       </div>
-
-      <ActivityPhotos.links
-        photos={@photos}
-        team={@activity.team}
-        activity={@activity}
-        may_add?={@may_add_photos?}
-      />
+      <div :if={@photos != []} class="mb-4">
+        <ActivityPhotos.photos photos={@photos} team={@activity.team} now={@now} />
+        <ActivityPhotos.all photos={@photos} team={@activity.team} />
+      </div>
 
       <ActivityPhotos.waiting
         :if={@photos_waiting != [] and @team_admin?}

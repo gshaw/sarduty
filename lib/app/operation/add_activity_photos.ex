@@ -7,8 +7,10 @@ defmodule App.Operation.AddActivityPhotos do
   On arrival each photo is read (Service.ActivityPhoto.prepare/1): location and camera
   data go, HEIC becomes JPEG, and three files are kept in the file store
   (App.Adapter.FileStore): the original at its full size, a copy to show, and one for
-  tiles. The row names them and holds who added it and whether the team may post it.
-  Nothing reaches the team's records.
+  tiles. The row names them and holds who added it. Nothing reaches the team's records.
+
+  Every photo is one the team may post on its website and social media: `call/6` takes
+  none without that said, so no photo needs a flag.
 
   `available?/1` is the one test of whether a team has activity photos at all, and
   `check/3` the one rule for who may add. Pages ask both, and `call/6` asks again.
@@ -35,7 +37,7 @@ defmodule App.Operation.AddActivityPhotos do
   @doc """
   Pure. Whether someone may add photos to the activity at `now`. `who` is
   `%{team_admin?:, attended?:}`, the second as Attendance.attended/2 counts it. `:ok`,
-  or `{:error, reason}`: `:kind` for an incident or an activity with logged time
+  or `{:error, reason}`: `:kind` for an activity with logged time
   (Activity.takes_photos?/1), `:deleted`, `:not_started`, or `:not_attended` for a
   member who did not attend. A team admin adds to any activity that takes photos, once
   it has started.
@@ -52,7 +54,7 @@ defmodule App.Operation.AddActivityPhotos do
 
   @doc """
   Whether the person on a page may add photos to the activity now, for its Add photos
-  button and its page. `who` is `%{team_admin?:, member:}`, the member they are or nil.
+  action and its page. `who` is `%{team_admin?:, member:}`, the member they are or nil.
   The activity needs Activity.put_logged_minutes/1.
   """
   def may_add?(%Team{} = team, %Activity{} = activity, who, now),
@@ -70,18 +72,20 @@ defmodule App.Operation.AddActivityPhotos do
 
   @doc """
   Adds the photos at `paths`, files the page already holds, to the activity. `who` is
-  `%{user:, member:, team_admin?:}`, and `may_post` whether the team may post them.
+  `%{user:, member:, team_admin?:}`, and `may_post` whether they said the team may
+  post them.
 
   `{:ok, %{added:, unread:, unsaved:, waiting?:}}`: counts of the photos added, the
   files SAR Duty could not read, and the ones the file store did not take, and whether
   the added ones wait for a team admin. `{:error, reason}` with nothing added:
-  `check/3`'s reasons, `:off`, `:none` for no photo, or `:too_many`.
+  `check/3`'s reasons, `:off`, `:none` for no photo, `:too_many`, or `:may_post` when
+  the team may not post them.
   """
   def call(%Team{} = team, %Activity{} = activity, %{user: %User{}} = who, paths, may_post, now)
       when is_list(paths) and is_boolean(may_post) do
-    with :ok <- check_send(team, paths),
+    with :ok <- check_send(team, paths, may_post),
          :ok <- check(activity, attendance(activity, who, now), now) do
-      row = %{row(activity, who, now) | may_post: may_post}
+      row = row(activity, who, now)
       counts = paths |> Enum.map(&add(row, &1)) |> count()
       {:ok, Map.put(counts, :waiting?, row.status == :waiting)}
     end
@@ -102,10 +106,11 @@ defmodule App.Operation.AddActivityPhotos do
       else: photo
   end
 
-  defp check_send(team, paths) do
+  defp check_send(team, paths, may_post) do
     cond do
       not available?(team) -> {:error, :off}
       paths == [] -> {:error, :none}
+      not may_post -> {:error, :may_post}
       length(paths) > Service.ActivityPhoto.max_photos() -> {:error, :too_many}
       true -> :ok
     end
@@ -195,6 +200,7 @@ defmodule App.Operation.AddActivityPhotos do
 
   @doc "What the page says when `call/6` adds nothing."
   def error_text(:none), do: "Take a photo, or select some."
+  def error_text(:may_post), do: "Check the box that lets the team post them."
 
   def error_text(:too_many),
     do: "Add up to #{Service.ActivityPhoto.max_photos()} photos at a time."

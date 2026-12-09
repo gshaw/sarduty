@@ -1,6 +1,6 @@
 defmodule Web.ActivityPhotoFormLive do
   use Web,
-      {:live_view_narrow_layout,
+      {:live_view_app_layout,
        access: :team, view_events: ["validate", "remove"], member_events: ["save"]}
 
   alias App.Operation.AddActivityPhotos
@@ -9,23 +9,25 @@ defmodule Web.ActivityPhotoFormLive do
   alias Web.Components.Reply
 
   # Add photos, /teams/:subdomain/activities/:id/photos/new (#1032): someone who was at
-  # an exercise or an event adds their photos of it, with a phone in hand, so a narrow
-  # page. It opens only for whoever may add now (AddActivityPhotos.may_add?/4): a member
-  # who attended, or a team admin. Anyone else gets a 404. It is the one page activity
-  # photos have: Add photos and Cancel go back to the activity's Overview.
+  # an activity adds their photos of it. It opens only for whoever may add now
+  # (AddActivityPhotos.may_add?/4): a member who attended, or a team admin. Anyone else
+  # gets a 404. It is the one page activity photos have: Add photos and Cancel go back
+  # to the activity's Overview.
   #
-  # The rules show above the files, every time. Take a photo opens the camera, and
-  # Select photos the phone's photos, for many at once. Each photo uploads the moment it
-  # is picked and is checked on arrival (Service.ActivityPhoto.check/1), so one SAR Duty
-  # cannot read is refused at once, by name. No tools here: adding 20 stays quick.
+  # Change photo's layout: the photos on the left and the rules in a panel beside them.
+  # On a phone the rules come first. A computer gets a box that takes photos dropped on
+  # it, and a phone Take a photo, which opens its camera, and Select photos. Each photo
+  # uploads the moment it is picked and is checked on arrival
+  # (Service.ActivityPhoto.check/1), so one SAR Duty cannot read is refused at once, by
+  # name. No tools here: adding 20 stays quick.
   #
-  # The send has one permission to post, a box that starts unchecked. Add reads each
-  # photo, which can take a while for 20, so it runs beside the page (start_async,
+  # The send needs one box checked: the team may post the photos. A photo the team
+  # cannot post has no place here, so no photo carries a flag. Add reads each photo,
+  # which can take a while for 20, so it runs beside the page (start_async,
   # docs/jobs.md) and the page says Adding… until it lands on the Overview. A team
   # admin's photos are the team's at once; a member's wait for a team admin.
   @rules [
-    "Exercises and events only. Never from an incident.",
-    "No one from the public unless they said yes.",
+    "No one the team came to help, and no one from the public, unless they said yes.",
     "No licence plates, house numbers, or maps of a search.",
     "Ask a member before you add a close-up of them."
   ]
@@ -98,6 +100,9 @@ defmodule Web.ActivityPhotoFormLive do
     cond do
       entries == [] ->
         {:noreply, put_flash(socket, :error, AddActivityPhotos.error_text(:none))}
+
+      not socket.assigns.may_post? ->
+        {:noreply, put_flash(socket, :error, AddActivityPhotos.error_text(:may_post))}
 
       # One still on its way, or one removed that has yet to leave the upload.
       Enum.any?(entries, &(!&1.done? or &1.cancelled?)) ->
@@ -214,89 +219,108 @@ defmodule Web.ActivityPhotoFormLive do
       From {@activity.title}, {Format.date_short(@activity.started_at, @team.timezone)}. {lead(@who)}
     </p>
 
-    <h2 class="subheading">Before you add</h2>
-    <ul id="photos-rules" class="activity-photo-rules">
-      <li :for={rule <- @rules}>{rule}</li>
-    </ul>
-
     <form id="photos-form" phx-change="validate" phx-submit="save">
-      <div id="photos-pick" phx-hook="PhotoPick" class="mb-6">
-        <span id="photos-label" class="label block mb-1">Photos</span>
-        <.hint>
-          Up to {Service.ActivityPhoto.max_photos()} at a time, {Format.file_size(
-            Service.ActivityPhoto.max_bytes()
-          )} each.
-        </.hint>
-        <div class="flex flex-wrap gap-2">
-          <%!-- The camera on the back of the phone: the photo is of the activity. --%>
-          <.button
-            id="photos-take"
-            type="button"
-            disabled={@adding != nil}
-            data-photo-pick="camera"
-            data-photo-capture="environment"
+      <div class="cert-layout">
+        <div class="cert-layout-file">
+          <div
+            id="photos-pick"
+            phx-hook="PhotoPick"
+            phx-drop-target={@adding == nil && @uploads.photos.ref}
+            class="mb-6"
           >
-            Take a photo
-          </.button>
-          <.button
-            id="photos-select"
-            type="button"
-            disabled={@adding != nil}
-            data-photo-pick="file"
-          >
-            Select photos
-          </.button>
-        </div>
-        <%!-- Both buttons open this one input: Take a photo with the camera asked for. --%>
-        <.live_file_input upload={@uploads.photos} class="hidden" aria-labelledby="photos-label" />
-
-        <ul :if={@entries != []} id="photos-picked" class="activity-photo-files">
-          <li :for={entry <- @entries} id={"photos-entry-#{entry.ref}"}>
-            <%!-- A phone's own preview. A browser that cannot draw the file leaves the tile plain. --%>
-            <span class="activity-photo-tile">
-              <.live_img_preview entry={entry} alt="" data-hide-on-error />
-            </span>
-            <div>
-              <strong class="block">{entry.client_name}</strong>
-              <span class="hint block">
-                {Format.file_size(entry.client_size)}{if !entry.done?,
-                  do: " · Uploading"}
-              </span>
-              <.a
-                id={"photos-remove-#{entry.ref}"}
-                href="#"
-                phx-click="remove"
-                phx-value-ref={entry.ref}
-              >Remove</.a>
+            <span id="photos-label" class="label block mb-1">Photos</span>
+            <div id="photos-drop" class="photo-drop is-many">
+              <div class="photo-drop-body">
+                <span class="photo-drop-text">Drop photos here.</span>
+                <div class="flex flex-wrap gap-2">
+                  <%!-- The camera on the back of the phone: the photo is of the activity. --%>
+                  <.button
+                    id="photos-take"
+                    type="button"
+                    class="activity-photo-take"
+                    disabled={@adding != nil}
+                    data-photo-pick="camera"
+                    data-photo-capture="environment"
+                  >
+                    Take a photo
+                  </.button>
+                  <.button
+                    id="photos-select"
+                    type="button"
+                    disabled={@adding != nil}
+                    data-photo-pick="file"
+                  >
+                    Select photos
+                  </.button>
+                </div>
+              </div>
             </div>
-          </li>
-        </ul>
-        <.spinner :if={@adding} id="photos-adding" class="block mt-4">
-          {Format.count(@adding, one: "Adding %d photo…", many: "Adding %d photos…")}
-        </.spinner>
+            <p class="hint mt-2">
+              Up to {Service.ActivityPhoto.max_photos()} at a time, {Format.file_size(
+                Service.ActivityPhoto.max_bytes()
+              )} each.
+            </p>
+            <%!-- Both buttons open this one input: Take a photo with the camera asked for. --%>
+            <.live_file_input upload={@uploads.photos} class="hidden" aria-labelledby="photos-label" />
+
+            <ul
+              :if={@entries != []}
+              id="photos-picked"
+              class="activity-photo-strip activity-photo-files"
+            >
+              <li :for={entry <- @entries} id={"photos-entry-#{entry.ref}"}>
+                <%!-- A phone's own preview. A browser that cannot draw the file leaves the thumb plain. --%>
+                <span class="activity-photo-thumb">
+                  <.live_img_preview entry={entry} alt="" data-hide-on-error />
+                </span>
+                <strong class="block">{entry.client_name}</strong>
+                <span class="hint block">
+                  {Format.file_size(entry.client_size)}{if !entry.done?,
+                    do: " · Uploading"}
+                </span>
+                <.a
+                  id={"photos-remove-#{entry.ref}"}
+                  href="#"
+                  phx-click="remove"
+                  phx-value-ref={entry.ref}
+                >Remove</.a>
+              </li>
+            </ul>
+            <.spinner :if={@adding} id="photos-adding" class="block mt-4">
+              {Format.count(@adding, one: "Adding %d photo…", many: "Adding %d photos…")}
+            </.spinner>
+          </div>
+
+          <.input
+            type="checkbox"
+            id="photos-may-post"
+            name="may_post"
+            label={"#{@team.name} may post these on its website and social media."}
+            checked={@may_post?}
+          >
+            Adding photos needs this. Leave out one the team cannot post. Ask a team admin to
+            take one down at any time.
+          </.input>
+
+          <.form_actions class="mt-6">
+            <.button
+              id="photos-save"
+              variant={:success}
+              disabled={@adding != nil}
+              phx-disable-with="Adding…"
+            >
+              {save_text(@adding, length(@entries))}
+            </.button>
+            <.button id="photos-cancel" navigate={@back}>Cancel</.button>
+          </.form_actions>
+        </div>
+        <aside class="cert-layout-panel photo-guide-first">
+          <h2 class="subheading">Before you add</h2>
+          <ul id="photos-rules" class="activity-photo-rules">
+            <li :for={rule <- @rules}>{rule}</li>
+          </ul>
+        </aside>
       </div>
-
-      <.input
-        type="checkbox"
-        id="photos-may-post"
-        name="may_post"
-        label={"#{@team.name} may post these on its website and social media."}
-        checked={@may_post?}
-      >
-        You keep them. Ask a team admin to take one down at any time.
-      </.input>
-
-      <.form_actions class="mt-6">
-        <.button
-          id="photos-save"
-          variant={:success}
-          disabled={@adding != nil}
-          phx-disable-with="Adding…"
-        >
-          {save_text(@adding, length(@entries))}
-        </.button>
-        <.button id="photos-cancel" navigate={@back}>Cancel</.button>
-      </.form_actions>
     </form>
     """
   end

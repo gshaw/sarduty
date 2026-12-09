@@ -9,22 +9,19 @@ defmodule App.Model.ActivityPhoto do
   alias App.Model.Team
   alias App.Repo
 
-  # A photo someone added to an activity (#1032): an exercise or an event, never an
-  # incident (Activity.takes_photos?/1). A team admin's is the team's at once. A member's
+  # A photo someone added to an activity (#1032): an exercise, an event, or an incident
+  # (Activity.takes_photos?/1). A team admin's is the team's at once. A member's
   # waits until a team admin accepts it, and until then only team admins and the member
   # who added it see it: `visible/2` is that rule, for the Overview and for the file
   # route.
   #
   # `member` is who added it, or nil for a team admin with no member row, and
-  # `added_by_user` their login. `may_post` is the send's: one permission for the photos
-  # sent together.
+  # `added_by_user` their login. The team may post every photo: Add photos takes none
+  # without that said.
   #
   # The files are in the file store, never here: `key/2` names each of the three, from
   # `file_token`. App.Operation.AddActivityPhotos puts them, and
   # App.Operation.DeleteActivityPhoto takes them away with the row.
-  #
-  # `featured_at` is when a team admin picked Show first (App.Operation.ShowPhotoFirst):
-  # one photo on an activity at most, and it leads the Overview.
   @sizes [:original, :show, :tile]
 
   schema "activity_photos" do
@@ -38,11 +35,7 @@ defmodule App.Model.ActivityPhoto do
     # The original's size, turned the way the camera held it.
     field :width, :integer
     field :height, :integer
-    # Whether the team may post it on its website and social media. No unless the
-    # person who added it checked the box.
-    field :may_post, :boolean, default: false
     field :accepted_at, :utc_datetime_usec
-    field :featured_at, :utc_datetime_usec
     timestamps(type: :utc_datetime_usec)
   end
 
@@ -84,24 +77,22 @@ defmodule App.Model.ActivityPhoto do
   def own?(%ActivityPhoto{}, _who), do: false
 
   @doc """
-  The activity's photos `viewer` sees, each with who added it: the one a team admin
-  shows first, then in the order they were added. Waiting ones are in the list too, for
-  whoever sees them.
+  The activity's photos `viewer` sees, each with who added it, in the order they were
+  added. Waiting ones are in the list too, for whoever sees them.
   """
   def for_activity(%Activity{id: activity_id, team_id: team_id}, viewer) do
     ActivityPhoto
     |> where([p], p.team_id == ^team_id and p.activity_id == ^activity_id)
     |> visible(viewer)
-    |> order_by([p], asc: is_nil(p.featured_at), asc: p.inserted_at, asc: p.id)
+    |> order_by([p], asc: p.inserted_at, asc: p.id)
     |> preload([:member, :added_by_user])
     |> Repo.all()
   end
 
   @doc """
   One of the activity's photos `viewer` sees, for the file route. A member never gets
-  one on an activity that is deleted, as they never get its page, and nobody gets one
-  on an activity that no longer takes photos. Raises when there is none, so the route
-  is not found.
+  one on an activity that is deleted, as they never get its page. Raises when there is
+  none, so the route is not found.
   """
   def find_visible!(%Team{id: team_id}, activity_id, id, %{team_admin?: team_admin?} = viewer) do
     ActivityPhoto
@@ -112,19 +103,17 @@ defmodule App.Model.ActivityPhoto do
     |> Repo.one!()
   end
 
-  # Each photo's activity as `:activity`: the team's own, and still of a kind that
-  # takes photos. One that D4H turned into an incident keeps its photos out of sight.
+  # Each photo's activity as `:activity`, the team's own.
   defp join_activity(query, team_id) do
     query
     |> join(:inner, [p], a in assoc(p, :activity), as: :activity)
     |> where([activity: a], a.team_id == ^team_id)
-    |> where([activity: a], a.activity_kind in ^Activity.photo_kinds())
   end
 
   @doc """
   The team's activities with photos waiting for a team admin, the one that has waited
   longest first, each `%{activity_id:, title:, count:}`: what Needs attention lists.
-  Never a deleted activity, which no list shows, or one that no longer takes photos.
+  Never a deleted activity, which no list shows.
   """
   def waiting_by_activity(%Team{id: team_id}) do
     ActivityPhoto

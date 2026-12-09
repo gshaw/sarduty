@@ -48,19 +48,12 @@ defmodule App.Model.ActivityPhotoTest do
            ]
   end
 
-  test "for_activity/2 puts the photo shown first ahead, then the oldest added", ctx do
+  test "for_activity/2 lists the oldest added first", ctx do
     newest = activity_photo_fixture(ctx.activity, %{status: :accepted})
     team_admin = viewers(ctx).team_admin
 
     assert ctx.activity |> ActivityPhoto.for_activity(team_admin) |> ids() ==
              [ctx.waiting.id, ctx.accepted.id, newest.id]
-
-    newest
-    |> Ecto.Changeset.change(featured_at: ~U[2026-11-04 18:00:00.000000Z])
-    |> Repo.update!()
-
-    assert ctx.activity |> ActivityPhoto.for_activity(team_admin) |> ids() ==
-             [newest.id, ctx.waiting.id, ctx.accepted.id]
   end
 
   test "find_visible!/4 finds a waiting photo only for a team admin and who added it", ctx do
@@ -106,19 +99,17 @@ defmodule App.Model.ActivityPhotoTest do
     end
   end
 
-  # Never from an incident: an exercise the team's records turn into one keeps its
-  # photos out of sight, for a team admin too.
-  test "an activity that becomes an incident stops showing its photos", ctx do
+  test "an incident's photos are found and wait like any other's", ctx do
     ctx.activity |> Ecto.Changeset.change(activity_kind: "incident") |> Repo.update!()
     team_admin = viewers(ctx).team_admin
 
     for photo <- [ctx.waiting, ctx.accepted] do
-      assert_raise Ecto.NoResultsError, fn ->
-        ActivityPhoto.find_visible!(ctx.team, ctx.activity.id, photo.id, team_admin)
-      end
+      assert ActivityPhoto.find_visible!(ctx.team, ctx.activity.id, photo.id, team_admin).id ==
+               photo.id
     end
 
-    assert ActivityPhoto.waiting_by_activity(ctx.team) == []
+    assert [%{activity_id: id, count: 1}] = ActivityPhoto.waiting_by_activity(ctx.team)
+    assert id == ctx.activity.id
   end
 
   test "waiting_by_activity/1: each activity with photos waiting, the oldest wait first", ctx do

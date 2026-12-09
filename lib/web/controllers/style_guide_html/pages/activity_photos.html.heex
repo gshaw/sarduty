@@ -2,11 +2,11 @@
 <% images = Map.new(photos ++ waiting, &{&1.id, ~p"/images/sam-rivera.jpg"}) %>
 <.shell current={:activity_photos} theme={@theme}>
   <h1>Activity photos</h1>
-  <p class="lead">An activity's photos on its Overview, in the map's spot.</p>
+  <p class="lead">An activity's photos on its Overview, under the map.</p>
 
   <h2 id="photos">Photos</h2>
   <p>
-    Up to 3 photos, the first one large. One photo sits alone, and two sit side by side. The rest are in the viewer.
+    Up to 8 thumbs of one height, each at its own shape, so a portrait is narrow and nothing is cropped. With more than 8, a link opens the viewer at the first.
   </p>
   <div class="demo">
     <Web.Components.ActivityPhotos.photos
@@ -15,17 +15,12 @@
       now={panel_now()}
       images={images}
     />
-    <Web.Components.ActivityPhotos.links
-      photos={photos}
-      team={sample_team()}
-      activity={%{id: 2}}
-      may_add?
-    />
+    <Web.Components.ActivityPhotos.all photos={photos} team={sample_team()} />
   </div>
 
   <h2 id="waiting">Waiting</h2>
   <p>
-    What a team admin sees under the photos while some wait. The photos start checked, as review lists do.
+    What a team admin sees under the photos while some wait. The photos start checked, as review lists do. A tile holds the whole photo.
   </p>
   <div class="demo">
     <Web.Components.ActivityPhotos.waiting
@@ -56,7 +51,7 @@
 
   <h2>When to use</h2>
   <p>
-    Photos from an exercise or an event, on its Overview. Photos have no page and no tab of their own.
+    Photos from an activity, on its Overview. Photos have no page and no tab of their own. Add photos is an action in the sidebar.
   </p>
 
   <h2>When not to use</h2>
@@ -67,7 +62,7 @@
   <h2>In the app</h2>
   <p>
     <code>Web.Components.ActivityPhotos</code>
-    has <code>photos</code>, <code>links</code>, <code>waiting</code>, <code>own_waiting</code>, and <code>viewer</code>.
-    Each photo is a <code>&lt;Web.ActivityPhoto.tile&gt;</code>, 3 wide by 2 tall, that opens the viewer. Its slot takes Waiting's check box.
+    has <code>photos</code>, <code>all</code>, <code>waiting</code>, <code>own_waiting</code>, and <code>viewer</code>.
+    A photo that waits is a <code>&lt;Web.ActivityPhoto.tile&gt;</code>, 3 wide by 2 tall, that opens the viewer. Its slot takes Waiting's check box.
   </p>
 </.shell>

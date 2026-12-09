@@ -1,34 +1,20 @@
-/* Activity photos (#1032): an activity's photos on its Overview, in the map's spot, the
-   ones that wait, the viewer, and Add photos. See /styles/activity-photos. */
+/* Activity photos (#1032): an activity's photos on its Overview, under the map, the
+   ones that wait, the viewer, and Add photos. Nothing on a page crops a photo. See
+   /styles/activity-photos. */
 @layer components {
+  /* A photo that waits: a 3 by 2 cell with the whole photo inside it. */
   .activity-photo-tile { position: relative; aspect-ratio: 3 / 2; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
   .activity-photo-tile > a { display: block; height: 100%; }
-  .activity-photo-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .activity-photo-tile img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
-  /* Overview's photos: one alone; or the first large, with one or two beside it. On a
-     phone the large one is on top and the rest are under it. */
-  .activity-photos { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-  .activity-photos > li { min-width: 0; }
-  .activity-photos.is-1 { max-width: 40rem; }
-  .activity-photos:not(.is-1) > li:first-child .activity-photo-tile { aspect-ratio: 16 / 9; }
-  .activity-photos.is-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .activity-photos.is-3 > li:first-child { grid-column: 1 / -1; }
+  /* Overview's photos: thumbs of one height, each at its own shape, so a portrait is
+     narrow. Smaller on a phone. Add photos shows the photos picked the same way. */
+  .activity-photo-strip { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0 0 var(--sp-2); padding: 0; list-style: none; }
+  .activity-photo-strip a, .activity-photo-strip .activity-photo-thumb { display: block; height: 4.5rem; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
+  .activity-photo-strip img { display: block; width: auto; height: 100%; }
   @media (width >= 40rem) {
-    .activity-photos:not(.is-1) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-    .activity-photos.is-3 { grid-template-rows: repeat(2, minmax(0, 1fr)); }
-    .activity-photos.is-3 > li:first-child { grid-column: 1; grid-row: 1 / span 2; }
-    /* The large photo alone sets the height: the ones beside it fill it. */
-    .activity-photos:not(.is-1) > li:not(:first-child) { contain: size; }
-    .activity-photos:not(.is-1) > li:not(:first-child) .activity-photo-tile { height: 100%; aspect-ratio: auto; }
-  }
-  /* "All 12 photos" and Add photos, at the row's ends. */
-  .activity-photos-links { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); align-items: center; justify-content: space-between; }
-
-  /* The map under Place, once photos have its spot: beside the facts only, since on a
-     phone it would sit above the photos. */
-  .activity-place-map { display: none; margin-top: var(--sp-3); }
-  @media (width >= 48rem) {
-    .activity-place-map { display: block; }
+    .activity-photo-strip a { height: 6rem; }
+    .activity-photo-strip .activity-photo-thumb { height: 7.5rem; }
   }
 
   /* The photos that wait: tiles that fill the row, 2 across on a phone. Under each, who
@@ -60,12 +46,16 @@
     .photo-viewer-photo > img { max-height: min(640px, calc(100dvh - 34px)); }
   }
 
-  /* Add photos: the rules, then each photo picked as a small tile beside its name, its
-     size, and Remove. */
+  /* Add photos: a box that takes many photos dropped on it, wide and short, where
+     Change photo's is a square; the rules; and each photo picked as a thumb over its
+     name, its size, and Remove. A computer has no camera to open for an activity. */
+  @media (pointer: fine) {
+    .photo-drop.is-many { max-width: none; aspect-ratio: auto; place-items: center; padding: var(--sp-12) var(--sp-4); }
+    .activity-photo-take { display: none; }
+  }
   .activity-photo-rules { margin: 0 0 var(--sp-6); padding-left: var(--sp-4); list-style: disc; }
   .activity-photo-rules li + li { margin-top: var(--sp-1); }
-  .activity-photo-files { margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
-  .activity-photo-files > li { display: flex; gap: var(--sp-3); align-items: center; margin-bottom: var(--sp-3); line-height: var(--lh-sm); }
-  .activity-photo-files > li > div { min-width: 0; overflow-wrap: anywhere; }
-  .activity-photo-files .activity-photo-tile { flex: none; width: 5.25rem; }
+  .activity-photo-files { gap: var(--sp-4); margin: var(--sp-6) 0 0; }
+  .activity-photo-files > li { max-width: 12rem; font-size: var(--fs-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; }
+  .activity-photo-files .activity-photo-thumb { width: fit-content; min-width: 3rem; margin-bottom: var(--sp-2); }
 }

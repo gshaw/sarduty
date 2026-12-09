@@ -1,10 +1,11 @@
 defmodule Web.Components.ActivityPhotos do
   @moduledoc """
-  An activity's photos on its Overview (#1032), in the map's spot. Photos have no page
+  An activity's photos on its Overview (#1032), under the map. Photos have no page
   and no tab of their own:
 
-  - `photos/1`, up to 3 of the photos the team sees, the first one large.
-  - `links/1`, "All 12 photos", which opens the viewer at the first, and Add photos.
+  - `photos/1`, up to 8 of the photos the team sees, as thumbs at their own shape.
+  - `all/1`, "All 12 photos", which opens the viewer at the first, when some are not
+    shown.
   - `waiting/1`, a team admin's: the photos that wait, checked, with Accept and Delete.
   - `own_waiting/1`, a member's: their own photos that wait, with Delete.
   - `viewer/1`, one photo over the page, with Previous and Next and its actions.
@@ -21,7 +22,7 @@ defmodule Web.Components.ActivityPhotos do
   alias Phoenix.LiveView.JS
   alias Service.Format
 
-  @shown 3
+  @shown 8
 
   @doc "How many photos the Overview shows. The viewer goes through the rest."
   def shown, do: @shown
@@ -32,23 +33,25 @@ defmodule Web.Components.ActivityPhotos do
   attr :images, :map, default: %{}, doc: "images by photo id in place of their files, for /styles"
 
   @doc """
-  The photos in the map's spot: one alone, two side by side, or one large with two
-  beside it. Never more than 3. Each opens the viewer.
+  The photos under the map: up to 8 thumbs of one height, each at its own shape, so a
+  portrait is narrow and nothing is cropped. Each opens the viewer.
   """
   def photos(assigns) do
     assigns = assign(assigns, shown: Enum.take(assigns.photos, @shown))
 
     ~H"""
-    <ul id="activity-photos" class={["activity-photos", "is-#{length(@shown)}"]}>
-      <li :for={{photo, index} <- Enum.with_index(@shown)} id={"activity-photo-#{photo.id}"}>
-        <Web.ActivityPhoto.tile
-          id={"activity-photo-#{photo.id}-tile"}
-          photo={photo}
-          team={@team}
-          alt={Web.ActivityPhoto.alt(photo, @team, @now)}
-          size={if index == 0, do: :show, else: :tile}
-          src={@images[photo.id]}
-        />
+    <ul id="activity-photos" class="activity-photo-strip">
+      <li :for={photo <- @shown} id={"activity-photo-#{photo.id}"}>
+        <.link patch={Web.ActivityPhoto.view_path(@team, photo)}>
+          <img
+            src={@images[photo.id] || Web.ActivityPhoto.file_path(@team, photo, :tile)}
+            alt={Web.ActivityPhoto.alt(photo, @team, @now)}
+            width={photo.width}
+            height={photo.height}
+            loading="lazy"
+            decoding="async"
+          />
+        </.link>
       </li>
     </ul>
     """
@@ -56,32 +59,16 @@ defmodule Web.Components.ActivityPhotos do
 
   attr :photos, :list, required: true, doc: "the photos the team sees, in order"
   attr :team, :any, required: true
-  attr :activity, :map, required: true
-  attr :may_add?, :boolean, default: false
 
-  @doc ~s("All 12 photos", which opens the viewer at the first photo, and Add photos.)
-  def links(assigns) do
+  @doc ~s("All 12 photos", which opens the viewer at the first photo. Only when the
+  activity has more photos than `photos/1` shows: any thumb opens the viewer too.)
+  def all(assigns) do
     ~H"""
-    <div
-      :if={@photos != [] or @may_add?}
-      id="activity-photos-row"
-      class="activity-photos-links mb-4"
-    >
-      <p class="action mb-0">
-        <.a
-          :if={@photos != []}
-          id="activity-photos-all"
-          patch={Web.ActivityPhoto.view_path(@team, hd(@photos))}
-        >{Format.count(length(@photos), one: "%d photo", many: "All %d photos")}</.a>
-      </p>
-      <.button
-        :if={@may_add?}
-        id="activity-photos-add"
-        navigate={Web.ActivityPhoto.add_path(@team, @activity.id)}
-      >
-        Add photos
-      </.button>
-    </div>
+    <p :if={length(@photos) > shown()} class="action">
+      <.a id="activity-photos-all" patch={Web.ActivityPhoto.view_path(@team, hd(@photos))}>
+        All {Format.number(length(@photos))} photos
+      </.a>
+    </p>
     """
   end
 
@@ -229,7 +216,7 @@ defmodule Web.Components.ActivityPhotos do
 
   @doc """
   One photo over the Overview: the photo, then where it is in its list with Previous
-  and Next, who added it, whether the team may post it, and its actions. Close, Escape,
+  and Next, who added it, and its actions. Close, Escape,
   or a click outside goes back to the Overview where it was; the arrow keys and a swipe
   go through the photos (the PhotoViewer hook). A photo that waits goes through the
   waiting ones, and a team admin accepts or deletes it here.
@@ -291,10 +278,6 @@ defmodule Web.Components.ActivityPhotos do
           <dl id="photo-viewer-details">
             <dt>Added by</dt>
             <dd id="photo-viewer-added">{Web.ActivityPhoto.added_on(@photo, @team, @now)}</dd>
-            <dt>Posting</dt>
-            <dd id="photo-viewer-posting">
-              {if @photo.may_post, do: "#{@team.name} may post it.", else: "For the team only."}
-            </dd>
             <div :if={@team_admin? or @may_delete?}>
               <dt>Actions</dt>
               <dd>
@@ -313,14 +296,6 @@ defmodule Web.Components.ActivityPhotos do
                       href={Web.ActivityPhoto.file_path(@team, @photo, :original)}
                       download={"photo-#{@photo.id}.jpg"}
                     >Download original</.a>
-                  </li>
-                  <li :if={@team_admin? and !@waiting? and @index > 0}>
-                    <.a
-                      id="photo-viewer-first"
-                      href="#"
-                      phx-click="show-photo-first"
-                      phx-value-id={@photo.id}
-                    >Show first</.a>
                   </li>
                   <li :if={@may_delete?}>
                     <.a

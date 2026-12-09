@@ -44,11 +44,13 @@ defmodule App.Operation.AddActivityPhotosTest do
       assert AddActivityPhotos.check(activity(), @team_admin, @now) == :ok
     end
 
-    test "nobody adds to an incident" do
+    test "an incident takes photos as an exercise does" do
       incident = activity(%{activity_kind: "incident"})
 
       for who <- [@member, @team_admin],
-          do: assert(AddActivityPhotos.check(incident, who, @now) == {:error, :kind})
+          do: assert(AddActivityPhotos.check(incident, who, @now) == :ok)
+
+      assert AddActivityPhotos.check(incident, @absent, @now) == {:error, :not_attended}
     end
 
     test "nobody adds to an activity with logged time, such as chores" do
@@ -109,7 +111,6 @@ defmodule App.Operation.AddActivityPhotosTest do
         assert photo.activity_id == ctx.activity.id
         assert photo.member_id == ctx.member.id
         assert photo.added_by_user_id == ctx.who.user.id
-        assert photo.may_post
         assert {photo.width, photo.height} == {900, 600}
 
         for size <- ActivityPhoto.sizes() do
@@ -120,6 +121,17 @@ defmodule App.Operation.AddActivityPhotosTest do
       end
     end
 
+    # Every photo is one the team may post, so a send without that said adds none.
+    @tag :tmp_dir
+    test "adds nothing unless the team may post the photos", ctx do
+      paths = [photo_path(ctx.tmp_dir, "a")]
+
+      assert AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, false, ctx.now) ==
+               {:error, :may_post}
+
+      assert Repo.all(ActivityPhoto) == []
+    end
+
     # A team admin is who would accept them, so theirs skip the wait.
     @tag :tmp_dir
     test "a team admin's photos are the team's at once", ctx do
@@ -127,14 +139,13 @@ defmodule App.Operation.AddActivityPhotosTest do
       paths = [photo_path(ctx.tmp_dir, "a")]
 
       assert {:ok, %{added: 1, waiting?: false} = result} =
-               AddActivityPhotos.call(ctx.team, ctx.activity, team_admin, paths, false, ctx.now)
+               AddActivityPhotos.call(ctx.team, ctx.activity, team_admin, paths, true, ctx.now)
 
       photo = Repo.one!(ActivityPhoto)
       assert photo.status == :accepted
       assert photo.accepted_by_user_id == team_admin.user.id
       assert photo.accepted_at == ctx.now
       assert photo.member_id == nil
-      refute photo.may_post
       assert AddActivityPhotos.result_text(result) == {:info, "1 photo added."}
     end
 
@@ -143,7 +154,7 @@ defmodule App.Operation.AddActivityPhotosTest do
       paths = [photo_path(ctx.tmp_dir, "a", located_jpeg_fixture(800, 600))]
 
       assert {:ok, %{added: 1}} =
-               AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, false, ctx.now)
+               AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, true, ctx.now)
 
       photo = Repo.one!(ActivityPhoto)
 
@@ -160,7 +171,7 @@ defmodule App.Operation.AddActivityPhotosTest do
       paths = [photo_path(ctx.tmp_dir, "a"), photo_path(ctx.tmp_dir, "b", "%PDF-1.7")]
 
       assert {:ok, %{added: 1, unread: 1, unsaved: 0} = result} =
-               AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, false, ctx.now)
+               AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, paths, true, ctx.now)
 
       assert [_photo] = Repo.all(ActivityPhoto)
 
@@ -171,7 +182,7 @@ defmodule App.Operation.AddActivityPhotosTest do
     @tag :tmp_dir
     test "refuses more than 20 photos, and no photo", ctx do
       path = photo_path(ctx.tmp_dir, "a")
-      call = &AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, &1, false, ctx.now)
+      call = &AddActivityPhotos.call(ctx.team, ctx.activity, ctx.who, &1, true, ctx.now)
 
       twenty = List.duplicate(path, 20)
 
@@ -187,7 +198,7 @@ defmodule App.Operation.AddActivityPhotosTest do
       absent = %{ctx.who | member: member_fixture(ctx.team)}
       paths = [photo_path(ctx.tmp_dir, "a")]
 
-      assert AddActivityPhotos.call(ctx.team, ctx.activity, absent, paths, false, ctx.now) ==
+      assert AddActivityPhotos.call(ctx.team, ctx.activity, absent, paths, true, ctx.now) ==
                {:error, :not_attended}
 
       # Another team's member who attended their own activity does not count here.
@@ -200,7 +211,7 @@ defmodule App.Operation.AddActivityPhotosTest do
                ctx.activity,
                %{ctx.who | member: stranger},
                paths,
-               false,
+               true,
                ctx.now
              ) == {:error, :not_attended}
 
@@ -256,10 +267,10 @@ defmodule App.Operation.AddActivityPhotosTest do
 
       attendance_fixture(incident, attended)
 
-      refute AddActivityPhotos.may_add?(
+      assert AddActivityPhotos.may_add?(
                team,
                incident,
-               %{team_admin?: true, member: attended},
+               %{team_admin?: false, member: attended},
                now
              )
 

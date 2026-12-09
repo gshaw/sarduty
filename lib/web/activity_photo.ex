@@ -86,20 +86,20 @@ defmodule Web.ActivityPhoto do
   attr :photo, ActivityPhoto, required: true
   attr :team, Team, required: true
   attr :alt, :string, required: true
-  attr :size, :atom, default: :tile, values: [:tile, :show], doc: "`:show` for the large one"
   attr :src, :string, default: nil, doc: "the image in place of the photo's file, for /styles"
   slot :inner_block, doc: "what sits on the photo's corner, such as a check box"
 
   @doc """
-  The photo as a tile, 3 wide by 2 tall, that opens the viewer over the Overview. The
-  page keeps its place and its checked boxes under it.
+  A photo that waits as a tile, 3 wide by 2 tall with the whole photo inside, that
+  opens the viewer over the Overview. The page keeps its place and its checked boxes
+  under it.
   """
   def tile(assigns) do
     ~H"""
     <div id={@id} class="activity-photo-tile">
       <.link patch={view_path(@team, @photo)}>
         <img
-          src={@src || file_path(@team, @photo, @size)}
+          src={@src || file_path(@team, @photo, :tile)}
           alt={@alt}
           width={@photo.width}
           height={@photo.height}

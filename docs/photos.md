@@ -7,8 +7,8 @@ member's photo in SAR Duty, on a D4H team and on a Records team. A member adds t
 own, and a team admin checks it first (#1029). A team admin asks a member for one by
 email (#1030). [Clean up](#clean-up) removes the background and centres the face
 (#1031), once its function exists: until then it is off, and a stand-in runs in dev.
-These are parts 1 to 4 of the photos stack (#1023). An exercise's or an event's photos
-are [Activity photos](#activity-photos) (#1032), a feature of their own.
+These are parts 1 to 4 of the photos stack (#1023). An activity's photos are
+[Activity photos](#activity-photos) (#1032), a feature of their own.
 
 Member photos has no page of its own, and no link in the side navigation. A member's
 photo lives where their ID card does: a team admin's on the member's ID card tab, and a
@@ -286,16 +286,20 @@ again.
 
 ## Activity photos
 
-Photos from an exercise or an event sit on its Overview, in the map's spot (#1032).
-Members who attended add theirs, and a team admin checks them before the team sees
-them. Never from an incident, and never from an activity with logged time, such as
-chores (`Activity.takes_photos?/1`). An exercise the team's records turn into an
-incident stops showing its photos.
+Photos from an activity sit on its Overview, under the map (#1032). Members who
+attended add theirs, and a team admin checks them before the team sees them. Exercises,
+events, and incidents all take them. An activity with logged time, such as chores,
+never does (`Activity.takes_photos?/1`).
+
+Every photo is one the team may post on its website and social media: Add photos takes
+none without that said, so no photo carries a flag. A sensitive photo the team keeps to
+itself does not belong here.
 
 Activity photos has no page, no tab, and no link in the side navigation. Its one page
-is Add photos. A round of design cut the rest: a team's Photos page, an activity's
-Photos tab, stars and Best of the year, Edit photo, Export for a post, captions, and
-the email that asked everyone who attended.
+is Add photos. Two rounds of design cut the rest: a team's Photos page, an activity's
+Photos tab, stars and Best of the year, Show first, Edit photo, Export for a post,
+captions, a setting for which kinds of activity take photos, and the email that asked
+everyone who attended.
 
 ### Its switch
 
@@ -312,15 +316,16 @@ attention lists none.
 and [Web.ActivityLive](../lib/web/live/activity_live.ex) owns the events. `/styles/activity-photos`
 shows each part.
 
-- **The photos** take the map's spot: one alone, two side by side, or one large with
-  two beside it. Never more than 3. With a photo there, the map sits small under Place,
-  and a phone leaves it out. With no photo the map stays.
-- **All 12 photos** opens the viewer at the first. **Add photos** sits beside it for
-  whoever may add now.
-- **The order** is the photo a team admin picked with Show first, then the oldest added
-  (`ActivityPhoto.for_activity/2`).
+- **The map stays where it is**, with photos or without, on a phone too.
+- **The photos** are thumbs under the map: up to 8, one height, each at its own shape,
+  so a portrait is narrow. Nothing on the page crops a photo. Each opens the viewer.
+- **All 12 photos** shows when the activity has more than 8, and opens the viewer at
+  the first.
+- **Add photos** is in the sidebar's Actions, for whoever may add now. It is the one
+  action a member gets there.
+- **The order** is the oldest added first (`ActivityPhoto.for_activity/2`).
 - **Waiting**, for a team admin, is under the photos: every photo that waits as a
-  checked tile, with Accept and Delete for the checked ones
+  checked tile with the whole photo inside it, and Accept and Delete for the checked ones
   ([AcceptActivityPhotos](../lib/app/operation/accept_activity_photos.ex),
   [DeleteActivityPhotos](../lib/app/operation/delete_activity_photos.ex)). Needs
   attention opens the page there, with a row for each activity that has photos
@@ -337,14 +342,11 @@ checked boxes. Previous and Next are links, and the `PhotoViewer` hook
 ([photo_viewer.js](../assets/js/photo_viewer.js)) opens the dialog and clicks them for
 the arrow keys and a swipe. Close, Escape, and a click outside go back to the Overview.
 
-It says where the photo is in its list, who added it and when, and whether the team may
-post it. A photo that waits goes through the waiting ones. Its actions:
+It shows the whole photo, and says where it is in its list and who added it and when.
+A photo that waits goes through the waiting ones. Its actions:
 
 - **Accept photo**, a team admin's, on one that waits.
 - **Download original**, a team admin's.
-- **Show first**, a team admin's
-  ([ShowPhotoFirst](../lib/app/operation/show_photo_first.ex)): the one photo that
-  leads the Overview, `activity_photos.featured_at`. Picking another moves it.
 - **Delete photo**, a team admin's on any photo, which is how one is taken down when
   someone in it asks, and anyone's on a photo they added
   ([DeleteActivityPhoto](../lib/app/operation/delete_activity_photo.ex), `may?/2`).
@@ -352,19 +354,22 @@ post it. A photo that waits goes through the waiting ones. Its actions:
 ### Adding photos
 
 Add photos, `/teams/:subdomain/activities/:id/photos/new`
-([Web.ActivityPhotoFormLive](../lib/web/live/activity_photo_form_live.ex)), is a narrow
-page, for a phone in hand. It opens for whoever may add
+([Web.ActivityPhotoFormLive](../lib/web/live/activity_photo_form_live.ex)), has Change
+photo's layout: the photos on the left and the rules in a panel beside them. On a phone
+it is one column, rules first. It opens for whoever may add
 ([AddActivityPhotos](../lib/app/operation/add_activity_photos.ex), `check/3`): a member
 who attended, or a team admin, once the activity has started.
 
-- **The rules** show above the files every time: exercises and events only, nobody from
-  the public unless they said yes, no licence plates, house numbers, or maps of a
-  search, and ask a member before adding a close-up of them.
-- **Up to 20 photos a send, 25 MB each.** Take a photo asks for the camera on the back
-  of the phone. Each photo uploads when picked and is read at once, so one SAR Duty
-  cannot read, one over 25 MB, and the 21st are refused by name.
-- **May post** is one check box for the send, unchecked to start: whether the team may
-  post the photos on its website and social media.
+- **The rules** show every time: no one the team came to help and no one from the
+  public unless they said yes, no licence plates, house numbers, or maps of a search,
+  and ask a member before adding a close-up of them.
+- **Up to 20 photos a send, 25 MB each.** A computer gets a box that takes photos
+  dropped on it, and Select photos. A phone gets Take a photo, which asks for the
+  camera on its back, and Select photos. Each photo uploads when picked and is read at
+  once, so one SAR Duty cannot read, one over 25 MB, and the 21st are refused by name.
+  The photos picked show as thumbs at their own shape.
+- **The team may post them** is one check box for the send, unchecked to start, and
+  Add photos refuses without it (`call/6`, `:may_post`).
 - **A team admin's photos are the team's at once.** A member's wait.
 
 ### What is kept
@@ -372,9 +377,9 @@ who attended, or a team admin, once the activity has started.
 [Service.ActivityPhoto.prepare/1](../lib/service/activity_photo.ex) reads each photo:
 HEIC becomes JPEG, and location and camera data go. Three files are kept in the file
 store ([files.md](files.md)), never in SQLite: the original at its full size, a copy to
-show up to 2048 px, and one for tiles up to 600 px. The row,
-[ActivityPhoto](../lib/app/model/activity_photo.ex), names them and holds who added it,
-who accepted it, and `may_post`. Nothing reaches the team's records.
+show up to 2048 px, and one for thumbs and tiles up to 600 px. The row,
+[ActivityPhoto](../lib/app/model/activity_photo.ex), names them and holds who added it
+and who accepted it. Nothing reaches the team's records.
 
 One route serves a file, `/teams/:subdomain/activities/:id/photos/:photo_id/file`, with
 `?size=tile`, `show`, or `original`. An accepted photo is anyone's on the team, and a

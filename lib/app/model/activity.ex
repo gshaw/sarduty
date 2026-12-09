@@ -14,7 +14,6 @@ defmodule App.Model.Activity do
   @number_message "Enter a whole number, 1 or more."
 
   @default_hours_tags %{primary: "Primary Hours", secondary: "Secondary Hours", other: nil}
-  @photo_kinds ["exercise", "event"]
   @hours_kinds [:primary, :secondary, :other]
 
   @doc """
@@ -33,19 +32,12 @@ defmodule App.Model.Activity do
     do: enabled == true and kind == "incident"
 
   @doc """
-  Whether the activity takes photos (#1032): exercises and events only. Never an
-  incident, whose photos can show a search or the person it was for, and never an
-  activity with logged time, which nobody attended as one occasion. Needs
-  put_logged_minutes/2. The Photos tab, Add photos, and who may add all follow it.
+  Whether the activity takes photos (#1032): an exercise, an event, or an incident, and
+  never an activity with logged time, which nobody attended as one occasion. Needs
+  put_logged_minutes/2. The photos on Overview, Add photos, and who may add all follow
+  it.
   """
-  def takes_photos?(%{activity_kind: kind} = activity),
-    do: kind in @photo_kinds and not logged?(activity)
-
-  @doc """
-  The kinds takes_photos?/1 allows, for a query. An activity that D4H turns into an
-  incident stops taking photos, and the ones it has are no longer listed or served.
-  """
-  def photo_kinds, do: @photo_kinds
+  def takes_photos?(activity), do: not logged?(activity)
 
   @doc """
   The D4H tags that say which hours an activity counts for, as `%{primary: tag,

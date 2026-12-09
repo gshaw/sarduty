@@ -239,8 +239,8 @@ defmodule Web.Settings.FeaturesLive do
           phx-click="set"
           phx-value-feature="activity_photos"
         >
-          Photos from an exercise or an event, on its Overview. Members who attended add
-          theirs, and a team admin checks them first. Never on an incident.
+          Photos from an activity, on its Overview. Members who attended add theirs, and a
+          team admin checks them first. Every photo is one the team may post.
           <span :if={!@current_team.member_logins} id="activity-photos-no-logins" class="block">
             With member logins off, only team admins add photos.
           </span>

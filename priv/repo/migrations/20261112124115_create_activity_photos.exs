@@ -2,9 +2,8 @@ defmodule App.Repo.Migrations.CreateActivityPhotos do
   use Ecto.Migration
 
   # A photo someone added to an activity (#1032). A member's waits until a team admin
-  # accepts it. The row holds who added it, whether the team may post it, and
-  # `file_token`, which names its files in the file store. No file is in the database.
-  # `featured_at` is when a team admin picked Show first, and nil for every other photo.
+  # accepts it. The row holds who added it and `file_token`, which names its files in
+  # the file store. No file is in the database.
   def change do
     create table(:activity_photos) do
       add :team_id, references(:teams, on_delete: :delete_all), null: false
@@ -15,10 +14,8 @@ defmodule App.Repo.Migrations.CreateActivityPhotos do
       add :file_token, :string, null: false
       add :width, :integer, null: false
       add :height, :integer, null: false
-      add :may_post, :boolean, null: false, default: false
       add :accepted_by_user_id, references(:users, on_delete: :nilify_all)
       add :accepted_at, :utc_datetime_usec
-      add :featured_at, :utc_datetime_usec
       timestamps(type: :utc_datetime_usec)
     end
 

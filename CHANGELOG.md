@@ -16,9 +16,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   them all.
 - Ask for a photo from a member's ID card tab, or ask everyone with no photo at once
   under Features. Each gets an email with a link to add one, no login needed.
-- ⭐ Activity photos: turn it on under Features, and an exercise's or an event's photos
-  show on its Overview, where the map was. Members who attended add theirs from their
-  phone, and a team admin checks them first. Never from an incident.
+- ⭐ Activity photos: turn it on under Features, and an activity's photos show on its
+  Overview, under the map. Members who attended add theirs, and a team admin checks
+  them first. Every photo is one the team may post.
 
 ## Nov 30–Dec 6
 

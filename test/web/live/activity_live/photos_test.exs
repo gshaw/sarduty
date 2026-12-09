@@ -9,8 +9,8 @@ defmodule Web.ActivityLive.PhotosTest do
   alias App.Repo
 
   # cspell:ignore Noor -- Noor Aziz, of the Coast Range SAR cast
-  # An activity's photos on its Overview (#1032): in the map's spot, with a viewer over
-  # the page. No Photos page and no tab.
+  # An activity's photos on its Overview (#1032): under the map, with a viewer over the
+  # page. No Photos page and no tab.
   setup %{conn: conn} do
     team = member_logins_team_fixture(%{name: "Coast Range SAR", activity_photos_enabled: true})
     admin = user_fixture()
@@ -51,64 +51,58 @@ defmodule Web.ActivityLive.PhotosTest do
   defp count(lv, selector),
     do: lv |> render() |> Floki.parse_fragment!() |> Floki.find(selector) |> length()
 
-  describe "the photos, in the map's spot" do
-    test "with no photos the map stays, and whoever may add has Add photos", ctx do
+  describe "the photos, under the map" do
+    test "with no photos, whoever may add has Add photos among the actions", ctx do
       {:ok, lv, _html} = live(ctx.admin, overview(ctx.team, ctx.activity))
 
       assert has_element?(lv, "#activity-map")
       refute has_element?(lv, "#activity-photos")
       refute has_element?(lv, "#activity-photos-all")
-      refute has_element?(lv, ".activity-place-map")
 
       add = ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}/photos/new"
-      assert has_element?(lv, ~s|#activity-photos-add[href="#{add}"]|, "Add photos")
+
+      assert has_element?(
+               lv,
+               ~s|#activity-actions #activity-photos-add[href="#{add}"]|,
+               "Add photos"
+             )
 
       # A member who attended adds; one who did not has nothing about photos.
       {:ok, lv, _html} = live(ctx.as_cam, overview(ctx.team, ctx.activity))
-      assert has_element?(lv, "#activity-photos-add")
+      assert has_element?(lv, "#activity-actions #activity-photos-add")
 
       {:ok, lv, _html} = live(ctx.as_noor, overview(ctx.team, ctx.activity))
-      refute has_element?(lv, "#activity-photos-row")
+      refute has_element?(lv, "#activity-photos-add")
     end
 
-    test "one photo sits alone, with the map small under Place", ctx do
+    test "the map stays, with the photos under it as thumbs that open the viewer", ctx do
       [photo] = accepted(ctx, 1)
       {:ok, lv, _html} = live(ctx.as_noor, overview(ctx.team, ctx.activity))
 
-      assert has_element?(lv, "#activity-photos.is-1")
+      assert has_element?(lv, ".activity-columns-main #activity-map")
+      assert count(lv, "#activity-map") == 1
       assert count(lv, "#activity-photos > li") == 1
       assert has_element?(lv, ~s|#activity-photo-#{photo.id} a[href="#{view(ctx.team, photo)}"]|)
       assert has_element?(lv, ~s|#activity-photo-#{photo.id} img[alt="Photo from Cameron Ruiz"]|)
-      assert has_element?(lv, ~s|#activity-photo-#{photo.id} img[src*="size=show"]|)
-      assert has_element?(lv, "#activity-photos-all", "1 photo")
-
-      assert has_element?(lv, ".activity-place-map #activity-map")
-      assert count(lv, "#activity-map") == 1
+      assert has_element?(lv, ~s|#activity-photo-#{photo.id} img[src*="size=tile"]|)
+      # Any thumb opens the viewer, so the link shows only when some are not shown.
+      refute has_element?(lv, "#activity-photos-all")
     end
 
-    test "never more than 3: the first one large, and the link counts them all", ctx do
-      [first, second, third, fourth] = accepted(ctx, 4)
+    test "never more than 8 thumbs, and then a link counts them all", ctx do
+      photos = accepted(ctx, 9)
       {:ok, lv, _html} = live(ctx.as_noor, overview(ctx.team, ctx.activity))
 
-      assert has_element?(lv, "#activity-photos.is-3")
-      assert count(lv, "#activity-photos > li") == 3
-      assert has_element?(lv, ~s|#activity-photo-#{first.id} img[src*="size=show"]|)
-      assert has_element?(lv, ~s|#activity-photo-#{second.id} img[src*="size=tile"]|)
-      assert has_element?(lv, "#activity-photo-#{third.id}")
-      refute has_element?(lv, "#activity-photo-#{fourth.id}")
+      assert count(lv, "#activity-photos > li") == 8
+      assert has_element?(lv, "#activity-photo-#{Enum.at(photos, 7).id}")
+      refute has_element?(lv, "#activity-photo-#{List.last(photos).id}")
 
-      # All 4 photos opens the viewer at the first.
+      # All 9 photos opens the viewer at the first.
       assert has_element?(
                lv,
-               ~s|#activity-photos-all[href="#{view(ctx.team, first)}"]|,
-               "All 4 photos"
+               ~s|#activity-photos-all[href="#{view(ctx.team, hd(photos))}"]|,
+               "All 9 photos"
              )
-    end
-
-    test "two photos sit side by side", ctx do
-      accepted(ctx, 2)
-      {:ok, lv, _html} = live(ctx.as_noor, overview(ctx.team, ctx.activity))
-      assert has_element?(lv, "#activity-photos.is-2")
     end
 
     test "no Photos tab, and its old address is not found", ctx do
@@ -120,17 +114,16 @@ defmodule Web.ActivityLive.PhotosTest do
       assert get(ctx.admin, photos).status == 404
     end
 
-    test "an incident shows none and takes none, even with photos from before", ctx do
+    test "an incident shows its photos and takes more", ctx do
       [photo] = accepted(ctx, 1)
       ctx.activity |> Ecto.Changeset.change(activity_kind: "incident") |> Repo.update!()
 
       {:ok, lv, _html} = live(ctx.admin, overview(ctx.team, ctx.activity))
-      assert has_element?(lv, "#activity-map")
-      refute has_element?(lv, "#activity-photos")
-      refute has_element?(lv, "#activity-photos-row")
+      assert has_element?(lv, "#activity-photo-#{photo.id}")
+      assert has_element?(lv, "#activity-photos-add")
 
       {:ok, lv, _html} = live(ctx.admin, view(ctx.team, photo))
-      refute has_element?(lv, "#photo-viewer")
+      assert has_element?(lv, "#photo-viewer")
     end
 
     test "with Activity photos off, the Overview is as it was", ctx do
@@ -141,7 +134,7 @@ defmodule Web.ActivityLive.PhotosTest do
       {:ok, lv, _html} = live(ctx.admin, overview(ctx.team, ctx.activity))
       assert has_element?(lv, "#activity-map")
       refute has_element?(lv, "#activity-photos")
-      refute has_element?(lv, "#activity-photos-row")
+      refute has_element?(lv, "#activity-photos-add")
       refute has_element?(lv, "#photos-waiting")
     end
   end
@@ -176,7 +169,7 @@ defmodule Web.ActivityLive.PhotosTest do
         |> render_submit()
 
       assert html =~ "2 photos accepted."
-      assert has_element?(lv, "#activity-photos.is-2")
+      assert count(lv, "#activity-photos > li") == 2
       assert count(lv, "#photos-waiting-grid > li") == 1
       # The one left cleared stays cleared.
       refute has_element?(lv, "#photo-#{third.id}-check[checked]")
@@ -271,14 +264,14 @@ defmodule Web.ActivityLive.PhotosTest do
       {:ok, lv, _html} = live(ctx.as_noor, overview(ctx.team, ctx.activity))
       refute has_element?(lv, "#photo-viewer")
 
-      lv |> element("#activity-photos-all") |> render_click()
+      lv |> element("#activity-photo-#{first.id} a") |> render_click()
       assert_patch(lv, view(ctx.team, first))
 
       assert has_element?(lv, "#photo-viewer[phx-hook=PhotoViewer]")
       assert has_element?(lv, "#photo-viewer-title", "Photo 1 of 3")
       assert has_element?(lv, ~s|#photo-viewer-image[alt="Photo from Cameron Ruiz"]|)
       assert has_element?(lv, "#photo-viewer-added", "Cameron Ruiz")
-      assert has_element?(lv, "#photo-viewer-posting", "For the team only.")
+      refute has_element?(lv, "#photo-viewer-posting")
       assert has_element?(lv, "#photo-viewer-previous[disabled]")
 
       lv |> element("#photo-viewer-next") |> render_click()
@@ -296,7 +289,7 @@ defmodule Web.ActivityLive.PhotosTest do
       lv |> element("#photo-viewer-close") |> render_click()
       assert_patch(lv, overview(ctx.team, ctx.activity))
       refute has_element?(lv, "#photo-viewer")
-      assert has_element?(lv, "#activity-photos.is-3")
+      assert count(lv, "#activity-photos > li") == 3
     end
 
     test "a member has no actions on someone else's photo, and Delete on their own", ctx do
@@ -308,7 +301,6 @@ defmodule Web.ActivityLive.PhotosTest do
       {:ok, lv, _html} = live(ctx.as_cam, view(ctx.team, photo))
       assert has_element?(lv, "#photo-viewer-delete", "Delete photo")
       refute has_element?(lv, "#photo-viewer-download")
-      refute has_element?(lv, "#photo-viewer-first")
 
       lv |> element("#photo-viewer-delete") |> render_click()
       assert_patch(lv, overview(ctx.team, ctx.activity))
@@ -316,30 +308,13 @@ defmodule Web.ActivityLive.PhotosTest do
       refute has_element?(lv, "#activity-photos")
     end
 
-    test "a team admin downloads the original, and picks the photo that shows first", ctx do
-      [first, second] = accepted(ctx, 2)
-      second |> Ecto.Changeset.change(may_post: true) |> Repo.update!()
+    test "a team admin downloads the original", ctx do
+      [_first, second] = accepted(ctx, 2)
 
       {:ok, lv, _html} = live(ctx.admin, view(ctx.team, second))
       assert has_element?(lv, "#photo-viewer-title", "Photo 2 of 2")
-      assert has_element?(lv, "#photo-viewer-posting", "Coast Range SAR may post it.")
       assert has_element?(lv, ~s|#photo-viewer-download[href*="size=original"][download]|)
       assert has_element?(lv, "#photo-viewer-delete")
-
-      assert lv |> element("#photo-viewer-first", "Show first") |> render_click() =~
-               "Photo shows first."
-
-      # It leads now, so the viewer has it first and offers the action no more.
-      assert has_element?(lv, "#photo-viewer-title", "Photo 1 of 2")
-      refute has_element?(lv, "#photo-viewer-first")
-      assert Repo.reload!(second).featured_at
-      assert has_element?(lv, ~s|#activity-photo-#{second.id} img[src*="size=show"]|)
-
-      # Picking the other moves it.
-      {:ok, lv, _html} = live(ctx.admin, view(ctx.team, first))
-      lv |> element("#photo-viewer-first") |> render_click()
-      assert Repo.reload!(first).featured_at
-      assert Repo.reload!(second).featured_at == nil
     end
 
     test "a waiting photo goes through the waiting ones, and a team admin accepts it there",
@@ -349,7 +324,6 @@ defmodule Web.ActivityLive.PhotosTest do
 
       {:ok, lv, _html} = live(ctx.admin, view(ctx.team, first))
       assert has_element?(lv, "#photo-viewer-title", "Waiting photo 1 of 2")
-      refute has_element?(lv, "#photo-viewer-first")
 
       assert lv |> element("#photo-viewer-accept", "Accept photo") |> render_click() =~
                "1 photo accepted."
@@ -363,7 +337,7 @@ defmodule Web.ActivityLive.PhotosTest do
       assert_patch(lv, overview(ctx.team, ctx.activity))
       assert Repo.reload(second) == nil
       refute has_element?(lv, "#photos-waiting")
-      assert has_element?(lv, "#activity-photos.is-2")
+      assert count(lv, "#activity-photos > li") == 2
     end
 
     test "an address for a photo that is gone opens the Overview alone", ctx do
@@ -372,7 +346,7 @@ defmodule Web.ActivityLive.PhotosTest do
 
       {:ok, lv, _html} = live(ctx.admin, gone)
       refute has_element?(lv, "#photo-viewer")
-      assert has_element?(lv, "#activity-photos.is-1")
+      assert count(lv, "#activity-photos > li") == 1
 
       {:ok, lv, _html} =
         live(ctx.admin, ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}?photo=abc")

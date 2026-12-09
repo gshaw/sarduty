@@ -88,11 +88,11 @@ defmodule Web.StyleGuideControllerTest do
   test "Activity photos shows the app's own photos, Waiting, and viewer", %{conn: conn} do
     html = html_response(get(conn, "/styles/activity-photos"), 200)
 
-    assert html =~ ~s(id="activity-photos" class="activity-photos is-3")
-    assert html =~ "All 3 photos"
+    assert html =~ ~s(id="activity-photos" class="activity-photo-strip")
+    assert html =~ "All 9 photos"
     assert html =~ ~s(id="photos-waiting-grid")
-    assert html =~ "Photo 2 of 3"
-    assert html =~ ~s(id="photo-viewer-first")
+    assert html =~ "Photo 2 of 9"
+    assert html =~ ~s(id="photo-viewer-download")
   end
 
   test "the Icons page lists every icon in assets/icons, and the app uses each one" do
