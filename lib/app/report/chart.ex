@@ -296,7 +296,6 @@ defmodule App.Report.Chart do
   def axis(%{columns: [%{type: :weekday} | _]}), do: {:weekday, 0}
   def axis(_result), do: nil
 
-  # With fill, every whole number from the lowest to the highest; else the rows' own values.
   defp other_axis(%{fill: true}, %{columns: [%{type: :number} | _], rows: rows}) do
     values = for [value | _] <- rows, value != nil, do: value
 
