@@ -216,7 +216,10 @@ defmodule Web.Components.CustomFields do
       assign(assigns, id: input_id(assigns.field), name: input_name(assigns.field) <> "[]")
 
     ~H"""
-    <fieldset id={@id} class={["mb-6", @mark == :missing && "field-missing"]}>
+    <fieldset
+      id={@id}
+      class={["mb-6", @mark == :missing && "field-missing", @errors != [] && "field-error"]}
+    >
       <legend>{@field.title}<.mark mark={@mark} needed={@needed} /></legend>
       <.hint :if={@field.hint not in [nil, ""]}>{@field.hint}</.hint>
       <.error :for={error <- @errors}>{error}</.error>

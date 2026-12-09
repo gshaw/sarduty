@@ -103,7 +103,10 @@ defmodule Web.Settings.MembersLive do
           All current members, or one group. For anything more, such as Callout without a
           subgroup, make a group with group rules.
         </.input>
-        <fieldset id="watch-standings">
+        <fieldset
+          id="watch-standings"
+          class={@form[:watch_standings].errors != [] && "field-error"}
+        >
           <legend>Standing</legend>
           <.hint>Watch members with these standings.</.hint>
           <input type="hidden" name="form[watch_standings][]" value="" />

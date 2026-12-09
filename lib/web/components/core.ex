@@ -442,7 +442,7 @@ defmodule Web.Components.Core do
       end)
 
     ~H"""
-    <div class={["flex gap-3 items-start", @label && "mb-4"]}>
+    <div class={["flex gap-3 items-start", @label && "mb-4", @errors != [] && "field-error"]}>
       <input type="hidden" name={@name} value="false" />
       <input
         type="checkbox"

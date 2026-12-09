@@ -21,7 +21,7 @@ of its tabs would be a new kind of page (#1037).
 photos, through `SetTeamFeature`. `Team.member_photos?/1` is the one test. It needs no
 member logins. With it off, a member's own Change photo is not found, the email's link
 no longer works, and nobody is asked. Coast Range SAR has it on, so a Try a demo visitor
-adds their own photo. Activity photos has its own switch.
+adds their own photo.
 
 It needs no ID cards either. A team with ID cards off has no card to promise, so Change
 photo, the emails, the Dashboard, Your membership, and the ID card tab say photo there,
