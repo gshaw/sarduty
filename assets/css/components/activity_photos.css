@@ -39,6 +39,7 @@
   .photo-viewer-panel { padding: var(--sp-6); }
   .photo-viewer-top { display: flex; gap: var(--sp-3); align-items: center; justify-content: space-between; margin-bottom: var(--sp-4); }
   .photo-viewer-top > h2 { margin: 0; }
+  .photo-viewer-top > h2:focus { outline: none; }
   .photo-viewer-steps { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-6); }
   @media (width >= 48rem) {
     .photo-viewer-body { grid-template-columns: minmax(0, 1fr) 17rem; }

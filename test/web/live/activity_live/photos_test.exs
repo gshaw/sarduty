@@ -269,6 +269,8 @@ defmodule Web.ActivityLive.PhotosTest do
 
       assert has_element?(lv, "#photo-viewer[phx-hook=PhotoViewer]")
       assert has_element?(lv, "#photo-viewer-title", "Photo 1 of 3")
+      # Focus opens on the title, so an arrow key leaves Close as it is.
+      assert has_element?(lv, "#photo-viewer-title[autofocus][tabindex='-1']")
       assert has_element?(lv, ~s|#photo-viewer-image[alt="Photo from Cameron Ruiz"]|)
       assert has_element?(lv, "#photo-viewer-added", "Cameron Ruiz")
       refute has_element?(lv, "#photo-viewer-posting")

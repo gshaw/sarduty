@@ -253,7 +253,9 @@ defmodule Web.Components.ActivityPhotos do
         </div>
         <div class="photo-viewer-panel">
           <div class="photo-viewer-top">
-            <h2 id="photo-viewer-title" class="font-semibold">
+            <%!-- The dialog opens with focus here, not on Close: an arrow key then turns
+              no button yellow, and Tab reaches Close first. --%>
+            <h2 id="photo-viewer-title" class="font-semibold" tabindex="-1" autofocus>
               {if @waiting?, do: "Waiting photo", else: "Photo"} {Format.number(@index + 1)} of {Format.number(
                 length(@list)
               )}
