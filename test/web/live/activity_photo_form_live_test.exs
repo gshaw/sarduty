@@ -196,18 +196,28 @@ defmodule Web.ActivityPhotoFormLiveTest do
     {:ok, lv, _html} = live(conn, add(team, activity))
     pick(lv, [entry("river.png")])
 
-    assert lv |> form("#photos-form") |> render_submit() =~
-             "Check the box that lets the team post them."
+    lv |> form("#photos-form") |> render_submit()
+
+    # On the box, not in a toast.
+    box_error = ~s|label[for="photos-may-post"] ~ div|
+    assert has_element?(lv, box_error, "Check this box to add the photos.")
+    refute has_element?(lv, "#flash-error")
 
     assert Repo.all(ActivityPhoto) == []
     # The photo picked is still there to add.
     assert count(lv, "#photos-picked > li") == 1
+
+    # Checking it clears the error.
+    lv |> form("#photos-form", %{"may_post" => "true"}) |> render_change()
+    refute has_element?(lv, box_error, "Check this box to add the photos.")
   end
 
   test "with no photo picked, Add says what to do", %{conn: conn, team: team, activity: activity} do
     {:ok, lv, _html} = live(conn, add(team, activity))
 
-    assert lv |> form("#photos-form") |> render_submit() =~ "Take a photo, or select some."
+    lv |> form("#photos-form") |> render_submit()
+    assert has_element?(lv, "#photos-error", "Select a photo to add.")
+    refute has_element?(lv, "#flash-error")
     assert Repo.all(ActivityPhoto) == []
   end
 

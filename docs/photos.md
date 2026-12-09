@@ -369,7 +369,8 @@ who attended, or a team admin on any activity, a coming one too.
   once, so one SAR Duty cannot read, one over 25 MB, and the 21st are refused by name.
   The photos picked show as thumbs at their own shape.
 - **The team may post them** is one check box for the send, unchecked to start, and
-  Add photos refuses without it (`call/6`, `:may_post`).
+  Add photos refuses without it (`call/6`, `:may_post`). The page says so on the box,
+  and says no photo is picked on the Photos box. A file it refuses is named in a toast.
 - **A team admin's photos are the team's at once.** A member's wait.
 
 ### What is kept

@@ -48,6 +48,7 @@ defmodule Web.ActivityPhotoFormLive do
         activity: activity,
         who: who,
         may_post?: false,
+        error: nil,
         adding: nil
       )
       |> allow_upload(:photos,
@@ -99,10 +100,10 @@ defmodule Web.ActivityPhotoFormLive do
 
     cond do
       entries == [] ->
-        {:noreply, put_flash(socket, :error, AddActivityPhotos.error_text(:none))}
+        {:noreply, assign(socket, error: :none)}
 
       not socket.assigns.may_post? ->
-        {:noreply, put_flash(socket, :error, AddActivityPhotos.error_text(:may_post))}
+        {:noreply, assign(socket, error: :may_post)}
 
       # One still on its way, or one removed that has yet to leave the upload.
       Enum.any?(entries, &(!&1.done? or &1.cancelled?)) ->
@@ -114,8 +115,10 @@ defmodule Web.ActivityPhotoFormLive do
     end
   end
 
-  # The permission box, kept so a re-render never clears it.
-  defp assign_send(socket, params), do: assign(socket, may_post?: params["may_post"] == "true")
+  # The permission box, kept so a re-render never clears it. A change to the form clears
+  # the last Add's error: it shows again if Add still finds it.
+  defp assign_send(socket, params),
+    do: assign(socket, may_post?: params["may_post"] == "true", error: nil)
 
   # The uploads move to a folder of this send's own, and the photos are read beside the
   # page. The folder goes when the reading ends, whatever it did.
@@ -229,6 +232,9 @@ defmodule Web.ActivityPhotoFormLive do
             class="mb-6"
           >
             <span id="photos-label" class="label block mb-1">Photos</span>
+            <.error :if={@error == :none} id="photos-error">
+              {AddActivityPhotos.error_text(:none)}
+            </.error>
             <div id="photos-drop" class="photo-drop is-many">
               <div class="photo-drop-body">
                 <span class="photo-drop-text">Drop photos here.</span>
@@ -266,7 +272,7 @@ defmodule Web.ActivityPhotoFormLive do
             <ul
               :if={@entries != []}
               id="photos-picked"
-              class="activity-photo-strip activity-photo-files"
+              class="activity-photo-files"
             >
               <li :for={entry <- @entries} id={"photos-entry-#{entry.ref}"}>
                 <%!-- A phone's own preview. A browser that cannot draw the file leaves the thumb plain. --%>
@@ -297,6 +303,7 @@ defmodule Web.ActivityPhotoFormLive do
             name="may_post"
             label={"#{@team.name} may post these on its website and social media."}
             checked={@may_post?}
+            errors={if @error == :may_post, do: [AddActivityPhotos.error_text(:may_post)], else: []}
           >
             Adding photos needs this. Leave out one the team cannot post. Ask a team admin to
             take one down at any time.

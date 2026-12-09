@@ -10,11 +10,10 @@
   /* Overview's photos: thumbs of one height, each at its own shape, so a portrait is
      narrow. Smaller on a phone. Add photos shows the photos picked the same way. */
   .activity-photo-strip { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0 0 var(--sp-2); padding: 0; list-style: none; }
-  .activity-photo-strip a, .activity-photo-strip .activity-photo-thumb { display: block; height: 4.5rem; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
+  .activity-photo-strip a { display: block; height: 4.5rem; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
   .activity-photo-strip img { display: block; width: auto; height: 100%; }
   @media (width >= 40rem) {
     .activity-photo-strip a { height: 6rem; }
-    .activity-photo-strip .activity-photo-thumb { height: 7.5rem; }
   }
 
   /* The photos that wait: tiles that fill the row, 2 across on a phone. Under each, who
@@ -55,7 +54,11 @@
   }
   .activity-photo-rules { margin: 0 0 var(--sp-6); padding-left: var(--sp-4); list-style: disc; }
   .activity-photo-rules li + li { margin-top: var(--sp-1); }
-  .activity-photo-files { gap: var(--sp-4); margin: var(--sp-6) 0 0; }
+  .activity-photo-files { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin: var(--sp-6) 0 0; padding: 0; list-style: none; }
   .activity-photo-files > li { max-width: 12rem; font-size: var(--fs-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; }
-  .activity-photo-files .activity-photo-thumb { width: fit-content; min-width: 3rem; margin-bottom: var(--sp-2); }
+  .activity-photo-thumb { display: block; width: fit-content; min-width: 3rem; height: 4.5rem; margin-bottom: var(--sp-2); overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
+  .activity-photo-thumb img { display: block; width: auto; height: 100%; }
+  @media (width >= 40rem) {
+    .activity-photo-thumb { height: 7.5rem; }
+  }
 }
