@@ -27,7 +27,6 @@ defmodule App.Operation.AcceptActivityPhotos do
         set: [status: :accepted, accepted_by_user_id: user.id, accepted_at: now, updated_at: now]
       )
 
-    if count > 0, do: ActivityPhoto.changed(activity.id)
     {:ok, count}
   end
 end

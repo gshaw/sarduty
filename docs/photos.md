@@ -330,9 +330,6 @@ shows each part.
   [DeleteActivityPhotos](../lib/app/operation/delete_activity_photos.ex)). Needs
   attention opens the page there, with a row for each activity that has photos
   waiting, the longest wait first (`ActivityPhoto.waiting_by_activity/1`).
-- **An open Overview follows the photos.** Adding, accepting, and deleting each send
-  one message, `:photos_changed` (`ActivityPhoto.changed/1`), and every other page
-  showing the activity loads its photos again. A viewer whose photo is gone closes.
 - **A member's own photos that wait** show to them alone, each with Delete, for one
   picked by mistake. Nobody else on the team sees a waiting photo, on the page or by its
   file's address (`ActivityPhoto.visible/2`).

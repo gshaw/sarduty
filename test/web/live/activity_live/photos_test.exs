@@ -6,8 +6,6 @@ defmodule Web.ActivityLive.PhotosTest do
   import Phoenix.LiveViewTest
 
   alias App.Model.ActivityPhoto
-  alias App.Operation.AcceptActivityPhotos
-  alias App.Operation.DeleteActivityPhoto
   alias App.Repo
 
   # cspell:ignore Noor -- Noor Aziz, of the Coast Range SAR cast
@@ -369,57 +367,6 @@ defmodule Web.ActivityLive.PhotosTest do
                "viewing as Cameron Ruiz, so nothing is saved"
 
       assert Repo.reload(photo)
-    end
-  end
-
-  # One event, `:photos_changed`, from the operations that add, accept, and delete.
-  describe "someone else changes the photos" do
-    test "an open Overview shows a photo accepted or deleted elsewhere", ctx do
-      [first, second] = accepted(ctx, 2)
-      [waits] = waiting(ctx, 1)
-      {:ok, lv, _html} = live(ctx.as_noor, overview(ctx.team, ctx.activity))
-      assert count(lv, "#activity-photos > li") == 2
-
-      admin = %{team_admin?: true}
-      assert :ok = DeleteActivityPhoto.call(ctx.team, first, admin)
-      assert count(lv, "#activity-photos > li") == 1
-      assert has_element?(lv, "#activity-photo-#{second.id}")
-
-      {:ok, 1} =
-        AcceptActivityPhotos.call(
-          ctx.team,
-          ctx.activity,
-          [waits.id],
-          user_fixture(),
-          DateTime.utc_now()
-        )
-
-      assert count(lv, "#activity-photos > li") == 2
-      assert has_element?(lv, "#activity-photo-#{waits.id}")
-    end
-
-    test "an open viewer closes when its photo is deleted elsewhere", ctx do
-      [first, second] = accepted(ctx, 2)
-      {:ok, lv, _html} = live(ctx.as_noor, view(ctx.team, first))
-      assert has_element?(lv, "#photo-viewer-title", "Photo 1 of 2")
-
-      # Another photo going keeps the viewer open, and counts again.
-      assert :ok = DeleteActivityPhoto.call(ctx.team, second, %{team_admin?: true})
-      assert has_element?(lv, "#photo-viewer-title", "Photo 1 of 1")
-
-      assert :ok = DeleteActivityPhoto.call(ctx.team, first, %{team_admin?: true})
-      assert_patch(lv, overview(ctx.team, ctx.activity))
-      refute has_element?(lv, "#photo-viewer")
-      assert has_element?(lv, "#flash-info", "That photo was deleted.")
-    end
-
-    test "deleting in the viewer still steps to the next photo", ctx do
-      [first, second] = accepted(ctx, 2)
-      {:ok, lv, _html} = live(ctx.admin, view(ctx.team, first))
-
-      lv |> element("#photo-viewer-delete") |> render_click()
-      assert_patch(lv, view(ctx.team, second))
-      assert has_element?(lv, "#photo-viewer-title", "Photo 1 of 1")
     end
   end
 end

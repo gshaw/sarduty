@@ -76,17 +76,6 @@ defmodule App.Model.ActivityPhoto do
   def own?(%ActivityPhoto{member_id: member_id}, %{member: %Member{id: id}}), do: member_id == id
   def own?(%ActivityPhoto{}, _who), do: false
 
-  @doc "The topic a page listens on to hear an activity's photos changed."
-  def topic(activity_id), do: "activity_photos:#{activity_id}"
-
-  @doc """
-  Tells every other page showing the activity that its photos changed, as
-  `:photos_changed`: one was added, accepted, or deleted. Never the process that
-  changed them, which has its own next step.
-  """
-  def changed(activity_id),
-    do: Phoenix.PubSub.broadcast_from(App.PubSub, self(), topic(activity_id), :photos_changed)
-
   @doc """
   The activity's photos `viewer` sees, each with who added it, in the order they were
   added. Waiting ones are in the list too, for whoever sees them.

@@ -37,7 +37,6 @@ defmodule App.Operation.DeleteActivityPhoto do
     case delete_files(photo) do
       :ok ->
         Repo.delete!(photo)
-        ActivityPhoto.changed(photo.activity_id)
         :ok
 
       error ->

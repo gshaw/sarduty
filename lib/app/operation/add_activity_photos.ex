@@ -84,7 +84,6 @@ defmodule App.Operation.AddActivityPhotos do
          :ok <- check(activity, attendance(activity, who, now)) do
       row = row(activity, who, now)
       counts = paths |> Enum.map(&add(row, &1)) |> count()
-      if counts.added > 0, do: ActivityPhoto.changed(activity.id)
       {:ok, Map.put(counts, :waiting?, row.status == :waiting)}
     end
   end
