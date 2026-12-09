@@ -239,9 +239,10 @@ rows. It adds no field and reads nothing the table doesn't.
 - **`compare year`** runs the query again with `Context.year_back/1`: ranges, `NOW`,
   `days_since`, `months_since`, and each year value a year back. Fields' rules, such as
   Attended and Not retired, stay as of now, as the Dashboard counts.
-- **Limits**: 60 columns, 60 points on a line, 366 calendar days, and 6 series. Past
-  one, a note in the chart's place says how to narrow the `where`, and the rows and
-  Download CSV still show.
+- **Limits**: 60 columns, 60 points on a line or a stat's line, 366 calendar days, and 6
+  series. Past one, the chart draws the first in axis order, as bars draw their first 15
+  rows, with a hint under it: "The first 60 columns. The table has them all." The rows
+  and Download CSV keep every row.
 - **`chart map`** takes a row's activity and its `place` (#827) and draws the
   Dashboard's map by its rules (`TeamDashboardCharts.map_points/3`): nothing over 150 km
   from the team's base, kind colours, and large dots for `LAST_N_DAYS:30`. At most 500

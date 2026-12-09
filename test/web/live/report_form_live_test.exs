@@ -82,7 +82,7 @@ defmodule Web.ReportFormLiveTest do
     assert has_element?(lv, "#report-preview", "Rescue")
   end
 
-  test "the preview of a chart past its limit is a note over the rows", %{conn: conn} do
+  test "the preview of a chart past its limit draws its first, over the rows", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
 
     member_fixture(team, %{joined_at: ~U[2020-01-10 19:00:00Z], left_at: ~U[2020-02-15 19:00:00Z]})
@@ -96,7 +96,12 @@ defmodule Web.ReportFormLiveTest do
 
     lv |> form("#report-form", report: %{query: query}) |> render_change()
 
-    assert has_element?(lv, "#report-preview-chart", "chart columns draws at most 60.")
+    assert has_element?(
+             lv,
+             "#report-preview-chart",
+             "The first 60 columns. The table has them all."
+           )
+
     assert has_element?(lv, "#report-preview-rows-1", "61")
   end
 

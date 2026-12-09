@@ -179,7 +179,7 @@ defmodule App.Report.ChartTest do
              "Write one of stat, columns, lines, bars, calendar, week, map after chart."
   end
 
-  test "a chart past its limit is a note on how to narrow it, and the rows still show" do
+  test "a chart past its limit draws the first of each, and names the limit" do
     team = team_fixture()
     activity_fixture(team, %{started_at: ~U[2026-06-01 18:00:00Z]})
 
@@ -191,12 +191,26 @@ defmodule App.Report.ChartTest do
         @now
       )
 
-    assert view.chart == %{
-             kind: :calendar,
-             note: "chart calendar draws at most 366. Narrow the where."
-           }
-
+    assert length(view.chart.data.days) == 366
+    assert hd(view.chart.data.days) == {~D[2023-12-28], 0}
+    assert view.chart.data.cut == [:calendar]
     assert view.result.rows == [[~D[2026-06-01], 1]]
+
+    for title <- ~w(A B C D E F G),
+        do: activity_fixture(team, %{title: title, started_at: ~U[2026-06-01 18:00:00Z]})
+
+    chart =
+      chart(team, """
+      select month(started_at), count(id)
+      from activities
+      where started_at = THIS_YEAR
+      group by month(started_at)
+      pivot title
+      chart columns
+      """)
+
+    assert Enum.map(chart.data.series, &elem(&1, 0)) == [:primary, :c1, :c2, :c3, :c4, :c5]
+    assert chart.data.cut == [:series]
   end
 
   test "a map takes each row's activity and its place" do

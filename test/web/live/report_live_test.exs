@@ -117,7 +117,7 @@ defmodule Web.ReportLiveTest do
     assert has_element?(lv, "#report-csv")
   end
 
-  test "a chart past its limit is a note, with the rows and CSV still there", %{conn: conn} do
+  test "a chart past its limit draws its first 60 columns, with the rows and CSV", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
 
     member_fixture(team, %{joined_at: ~U[2020-01-10 19:00:00Z], left_at: ~U[2020-02-15 19:00:00Z]})
@@ -136,10 +136,11 @@ defmodule Web.ReportLiveTest do
     {:ok, lv, _html} =
       conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/#{report.id}")
 
-    assert has_element?(lv, "#report-chart", "chart columns draws at most 60.")
+    assert has_element?(lv, "#report-chart .chart-labels span", "60")
+    refute has_element?(lv, "#report-chart .chart-labels span", "61")
+    assert has_element?(lv, "#report-chart", "The first 60 columns. The table has them all.")
     assert has_element?(lv, "#report-rows-1", "61")
     assert has_element?(lv, "#report-csv")
-    refute has_element?(lv, "#report-error")
   end
 
   test "format name as card links each member to their ID card tab", %{conn: conn} do

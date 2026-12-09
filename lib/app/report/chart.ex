@@ -95,8 +95,8 @@ defmodule App.Report.Chart do
   @doc """
   Draws `plain`, the query with its picks, whose rows are `result`: `{:ok, chart}` or
   `{:error, error}`. A chart is `%{kind, data, before, hours?, label}`: `data` is what the
-  kind's component takes, and `before` the same a year back, or nil. Past a limit it's
-  `%{kind, note}`, the note saying how to narrow the where, so the rows still show.
+  kind's component takes, and `before` the same a year back, or nil. Past a limit it draws
+  the first of each in axis order, and `data.cut` names each limit it reached (`limits/0`).
   """
   def build(%Query{chart: chart} = plain, result, %Context{} = context, given) do
     with {:ok, data} <- data(chart, plain, result, context, given),
@@ -109,18 +109,8 @@ defmodule App.Report.Chart do
          hours?: Enum.any?(result.columns, &(&1.type == :hours)),
          label: label(result)
        }}
-    else
-      error -> not_drawn(error, chart)
     end
   end
-
-  defp not_drawn({:error, {:limit, message}}, chart),
-    do: {:ok, %{kind: chart.kind, note: message}}
-
-  defp not_drawn({:error, message}, chart) when is_binary(message),
-    do: {:error, Error.new(chart.line, message)}
-
-  defp not_drawn(error, _chart), do: error
 
   defp data(chart, plain, result, context, given) do
     with {:ok, data} <- shape(chart, result, plain, context, given) do
@@ -207,49 +197,47 @@ defmodule App.Report.Chart do
   defp shape(%{kind: :stat} = chart, result, plain, context, given) do
     case axis(result) do
       nil ->
-        {:ok, %{value: first_number(result), spark: nil, note: note(result)}}
+        {:ok, %{value: first_number(result), spark: nil, note: note(result), cut: []}}
 
       axis ->
-        with {:ok, buckets} <- buckets(result, axis, plain, context, given, :lines) do
-          [first | _] = series(result, axis, buckets, chart)
-          {:ok, %{value: Enum.sum(first.values), spark: first.values, note: nil}}
-        end
+        {buckets, cut} = buckets(result, axis, plain, context, given, :lines)
+        [first | _] = series(result, axis, buckets, chart)
+        {:ok, %{value: Enum.sum(first.values), spark: first.values, note: nil, cut: cut}}
     end
   end
 
   defp shape(%{kind: :columns} = chart, result, plain, context, given) do
     axis = axis(result) || other_axis(chart, result)
+    {buckets, cut} = buckets(result, axis, plain, context, given, :columns)
+    {series, series_cut} = capped_series(result, axis, buckets, chart)
 
-    with {:ok, buckets} <- buckets(result, axis, plain, context, given, :columns),
-         {:ok, series} <- capped_series(result, axis, buckets, chart) do
-      columns =
-        buckets
-        |> Enum.with_index()
-        |> Enum.map(fn {bucket, i} -> column(bucket, i, axis, series) end)
+    columns =
+      buckets
+      |> Enum.with_index()
+      |> Enum.map(fn {bucket, i} -> column(bucket, i, axis, series) end)
 
-      {:ok, %{columns: columns, series: Enum.map(series, &{&1.key, &1.label})}}
-    end
+    {:ok,
+     %{columns: columns, series: Enum.map(series, &{&1.key, &1.label}), cut: cut ++ series_cut}}
   end
 
   defp shape(%{kind: :lines} = chart, result, plain, context, given) do
     axis = axis(result) || {:category, 0}
+    {buckets, cut} = buckets(result, axis, plain, context, given, :lines)
+    {series, series_cut} = capped_series(result, axis, buckets, chart)
 
-    with {:ok, buckets} <- buckets(result, axis, plain, context, given, :lines),
-         {:ok, series} <- capped_series(result, axis, buckets, chart) do
-      {:ok,
-       %{
-         labels: Enum.map(buckets, &short_label(&1, axis)),
-         series: Enum.map(series, &Map.take(&1, [:key, :label, :values, :type]))
-       }}
-    end
+    {:ok,
+     %{
+       labels: Enum.map(buckets, &short_label(&1, axis)),
+       series: Enum.map(series, &Map.take(&1, [:key, :label, :values, :type])),
+       cut: cut ++ series_cut
+     }}
   end
 
   defp shape(%{kind: :calendar}, result, plain, context, given) do
     by_day = Map.new(result.rows, fn [day, n | _] -> {day, n || 0} end)
 
-    with {:ok, days} <- buckets(result, {:day, 0}, plain, context, given, :calendar) do
-      {:ok, %{days: Enum.map(days, &{&1, Map.get(by_day, &1, 0)})}}
-    end
+    {days, cut} = buckets(result, {:day, 0}, plain, context, given, :calendar)
+    {:ok, %{days: Enum.map(days, &{&1, Map.get(by_day, &1, 0)}), cut: cut}}
   end
 
   defp shape(%{kind: :week}, result, _plain, _context, _given) do
@@ -329,11 +317,8 @@ defmodule App.Report.Chart do
 
   defp buckets(result, {:whole, i}, _plain, _context, _given, kind) do
     case result.rows |> Enum.map(&Enum.at(&1, i)) |> Enum.reject(&is_nil/1) do
-      [] ->
-        {:ok, []}
-
-      values ->
-        capped(Enum.min(values)..Enum.max(values)//1, kind)
+      [] -> {[], []}
+      values -> capped(Enum.min(values)..Enum.max(values)//1, kind)
     end
   end
 
@@ -352,11 +337,7 @@ defmodule App.Report.Chart do
 
   defp capped(buckets, kind) do
     max = Map.fetch!(@max, kind)
-
-    if Enum.count(buckets) > max,
-      do:
-        {:error, {:limit, "chart #{kind} draws at most #{Format.number(max)}. Narrow the where."}},
-      else: {:ok, Enum.to_list(buckets)}
+    {Enum.take(buckets, max), if(Enum.count(buckets) > max, do: [kind], else: [])}
   end
 
   defp fill({:year_month, _}, first, last) do
@@ -494,13 +475,7 @@ defmodule App.Report.Chart do
 
   defp capped_series(result, axis, buckets, chart) do
     series = series(result, axis, buckets, chart)
-
-    if length(series) > @max_series,
-      do:
-        {:error,
-         {:limit,
-          "A chart draws at most #{@max_series} series. Pivot on a field with fewer values."}},
-      else: {:ok, series}
+    {Enum.take(series, @max_series), if(length(series) > @max_series, do: [:series], else: [])}
   end
 
   # One series per pivot column, or per number column after the axis, but a total.
