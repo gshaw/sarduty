@@ -239,7 +239,8 @@ rows. It adds no field and reads nothing the table doesn't.
   `days_since`, `months_since`, and each year value a year back. Fields' rules, such as
   Attended and Not retired, stay as of now, as the Dashboard counts.
 - **Limits**: 60 columns, 60 points on a line, 366 calendar days, and 6 series. Past
-  one, the chart says how to narrow the `where`.
+  one, a note in the chart's place says how to narrow the `where`, and the rows and
+  Download CSV still show.
 - **`chart map`** takes a row's activity and its `place` (#827) and draws the
   Dashboard's map by its rules (`TeamDashboardCharts.map_points/3`): nothing over 150 km
   from the team's base, kind colours, and large dots for `LAST_N_DAYS:30`. At most 500

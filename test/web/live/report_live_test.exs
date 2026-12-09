@@ -117,6 +117,31 @@ defmodule Web.ReportLiveTest do
     assert has_element?(lv, "#report-csv")
   end
 
+  test "a chart past its limit is a note, with the rows and CSV still there", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+
+    member_fixture(team, %{joined_at: ~U[2020-01-10 19:00:00Z], left_at: ~U[2020-02-15 19:00:00Z]})
+
+    member_fixture(team, %{joined_at: ~U[2015-01-10 19:00:00Z], left_at: ~U[2020-02-15 19:00:00Z]})
+
+    query = """
+    select months_on_team, count(id) from members
+    where person = true and standing = 'retired'
+    group by months_on_team
+    chart columns
+    """
+
+    {:ok, report} = SaveReport.call(team, user, nil, %{"name" => "Months", "query" => query})
+
+    {:ok, lv, _html} =
+      conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/#{report.id}")
+
+    assert has_element?(lv, "#report-chart", "chart columns draws at most 60.")
+    assert has_element?(lv, "#report-rows-1", "61")
+    assert has_element?(lv, "#report-csv")
+    refute has_element?(lv, "#report-error")
+  end
+
   test "format name as card links each member to their ID card tab", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
     avery = member_fixture(team, %{name: "Avery Chen"})

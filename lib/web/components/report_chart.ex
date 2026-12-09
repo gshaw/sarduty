@@ -25,6 +25,12 @@ defmodule Web.Components.ReportChart do
   attr :href, :string, default: nil, doc: "where a stat's label goes, such as its report"
   attr :now, :any, default: nil, doc: "for a map's large dots, the last 30 days"
 
+  def report_chart(%{chart: %{note: _note}} = assigns) do
+    ~H"""
+    <p id={@id} class="hint report-chart">{@chart.note}</p>
+    """
+  end
+
   def report_chart(%{chart: %{kind: :stat}} = assigns) do
     ~H"""
     <div id={@id} class="chart-stats report-chart">

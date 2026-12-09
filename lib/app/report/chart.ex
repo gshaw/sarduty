@@ -92,7 +92,8 @@ defmodule App.Report.Chart do
   @doc """
   Draws `plain`, the query with its picks, whose rows are `result`: `{:ok, chart}` or
   `{:error, error}`. A chart is `%{kind, data, before, hours?, label}`: `data` is what the
-  kind's component takes, and `before` the same a year back, or nil.
+  kind's component takes, and `before` the same a year back, or nil. Past a limit it's
+  `%{kind, note}`, the note saying how to narrow the where, so the rows still show.
   """
   def build(%Query{chart: chart} = plain, result, %Context{} = context, given) do
     with {:ok, data} <- data(chart, plain, result, context, given),
@@ -106,10 +107,17 @@ defmodule App.Report.Chart do
          label: label(result)
        }}
     else
-      {:error, message} when is_binary(message) -> {:error, Error.new(chart.line, message)}
-      error -> error
+      error -> not_drawn(error, chart)
     end
   end
+
+  defp not_drawn({:error, {:limit, message}}, chart),
+    do: {:ok, %{kind: chart.kind, note: message}}
+
+  defp not_drawn({:error, message}, chart) when is_binary(message),
+    do: {:error, Error.new(chart.line, message)}
+
+  defp not_drawn(error, _chart), do: error
 
   defp data(chart, plain, result, context, given) do
     with {:ok, data} <- shape(chart, result, plain, context, given) do
@@ -344,7 +352,8 @@ defmodule App.Report.Chart do
     if Enum.count(buckets) > max,
       do:
         {:error,
-         "chart #{kind} draws at most #{Format.number(max)}. Narrow the where, such as months_since(started_at) < 12."},
+         {:limit,
+          "chart #{kind} draws at most #{Format.number(max)}. Narrow the where, such as months_since(started_at) < 12."}},
       else: {:ok, Enum.to_list(buckets)}
   end
 
@@ -487,7 +496,8 @@ defmodule App.Report.Chart do
     if length(series) > @max_series,
       do:
         {:error,
-         "A chart draws at most #{@max_series} series. Pivot on a field with fewer values."},
+         {:limit,
+          "A chart draws at most #{@max_series} series. Pivot on a field with fewer values."}},
       else: {:ok, series}
   end
 

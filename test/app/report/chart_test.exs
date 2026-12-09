@@ -171,10 +171,11 @@ defmodule App.Report.ChartTest do
              "Write one of stat, columns, lines, bars, calendar, week, map after chart."
   end
 
-  test "a chart draws at most its limit, and says how to narrow it" do
+  test "a chart past its limit is a note on how to narrow it, and the rows still show" do
     team = team_fixture()
+    activity_fixture(team, %{started_at: ~U[2026-06-01 18:00:00Z]})
 
-    {:error, error} =
+    {:ok, view} =
       Report.page(
         "select date(started_at), count(id) from activities where started_at = LAST_N_DAYS:900 group by date(started_at)\nchart calendar",
         team,
@@ -182,7 +183,8 @@ defmodule App.Report.ChartTest do
         @now
       )
 
-    assert Error.text(error) =~ "chart calendar draws at most 366"
+    assert %{kind: :calendar, note: "chart calendar draws at most 366." <> _how} = view.chart
+    assert view.result.rows == [[~D[2026-06-01], 1]]
   end
 
   test "a map takes each row's activity and its place" do
