@@ -351,9 +351,7 @@ defmodule App.Report.Chart do
 
     if Enum.count(buckets) > max,
       do:
-        {:error,
-         {:limit,
-          "chart #{kind} draws at most #{Format.number(max)}. Narrow the where, such as months_since(started_at) < 12."}},
+        {:error, {:limit, "chart #{kind} draws at most #{Format.number(max)}. Narrow the where."}},
       else: {:ok, Enum.to_list(buckets)}
   end
 

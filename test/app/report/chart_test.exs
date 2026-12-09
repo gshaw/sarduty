@@ -183,7 +183,11 @@ defmodule App.Report.ChartTest do
         @now
       )
 
-    assert %{kind: :calendar, note: "chart calendar draws at most 366." <> _how} = view.chart
+    assert view.chart == %{
+             kind: :calendar,
+             note: "chart calendar draws at most 366. Narrow the where."
+           }
+
     assert view.result.rows == [[~D[2026-06-01], 1]]
   end
 
