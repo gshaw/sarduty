@@ -348,7 +348,6 @@ defmodule Web.Components.ActivityPhotos do
   attr :name, :string, required: true
   slot :inner_block, required: true
 
-  # Previous or Next: a link to the photo beside this one, greyed at the list's end.
   defp step(assigns) do
     ~H"""
     <.button

@@ -139,12 +139,8 @@ defmodule Web.ActivityLive do
 
   defp load_photos(socket), do: assign(socket, photos: [], photos_waiting: [], photo_ticks: nil)
 
-  # The photo the viewer shows, by the id in the address, or nil: one deleted since, or
-  # one the person does not see, opens nothing.
   defp assign_viewing(socket, id), do: assign(socket, viewing: find_photo(socket, id))
 
-  # Who is asking, for the rules about a photo: App.Operation.DeleteActivityPhoto.may?/2.
-  # Takes a socket, or a template's assigns.
   defp photo_who(%Phoenix.LiveView.Socket{assigns: assigns}), do: photo_who(assigns)
 
   defp photo_who(%{team_admin?: team_admin?, current_member: member, current_user: user}),
@@ -369,8 +365,6 @@ defmodule Web.ActivityLive do
     )
   end
 
-  # After a photo leaves its list, the viewer moves to the one after it, or the one
-  # before, or closes. With no viewer open the page draws its photos again.
   defp step_from(%{assigns: %{viewing: %ActivityPhoto{id: id}}} = socket, %{id: id} = photo) do
     %{current_team: team, photos: photos, photos_waiting: waiting} = socket.assigns
     list = if photo.status == :waiting, do: waiting, else: photos

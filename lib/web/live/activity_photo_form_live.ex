@@ -60,8 +60,6 @@ defmodule Web.ActivityPhotoFormLive do
     {:ok, socket}
   end
 
-  # A photo has uploaded: check it reads, and leave it with the upload until Add. One
-  # that does not read goes, and the page says which.
   defp handle_progress(:photos, %{done?: true} = entry, socket) do
     checked =
       consume_uploaded_entry(socket, entry, fn %{path: path} ->
@@ -140,7 +138,6 @@ defmodule Web.ActivityPhotoFormLive do
     end)
   end
 
-  # Some were added: the Overview shows them, and says what was left out.
   def handle_async(:add, {:ok, {:ok, %{added: added} = result}}, socket) when added > 0 do
     %{team: team, activity: activity} = socket.assigns
     {kind, text} = AddActivityPhotos.result_text(result)

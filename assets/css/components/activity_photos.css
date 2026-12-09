@@ -1,7 +1,6 @@
 /* Activity photos (#1032): an activity's photos on its Overview, in the map's spot, the
    ones that wait, the viewer, and Add photos. See /styles/activity-photos. */
 @layer components {
-  /* A photo as a tile, 3 wide by 2 tall. */
   .activity-photo-tile { position: relative; aspect-ratio: 3 / 2; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
   .activity-photo-tile > a { display: block; height: 100%; }
   .activity-photo-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }

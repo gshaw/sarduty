@@ -102,7 +102,6 @@ defmodule App.Operation.AddActivityPhotos do
       else: photo
   end
 
-  # The send itself: a team with activity photos, and 1 to 20 photos.
   defp check_send(team, paths) do
     cond do
       not available?(team) -> {:error, :off}
@@ -125,7 +124,6 @@ defmodule App.Operation.AddActivityPhotos do
     end
   end
 
-  # A row that does not save takes its files away again.
   defp keep(photo, files) do
     with :ok <- put_files(photo, files),
          {:ok, _photo} <- Repo.insert(photo) do

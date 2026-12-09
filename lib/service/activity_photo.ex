@@ -53,7 +53,6 @@ defmodule Service.ActivityPhoto do
     end
   end
 
-  # The three files, and the original's size once it is turned.
   defp files(bytes) do
     with {:ok, original} <- Service.Image.full_jpeg(bytes),
          {:ok, show} <- Service.Image.jpeg(bytes, @show_side),
