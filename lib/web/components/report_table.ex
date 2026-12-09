@@ -120,6 +120,20 @@ defmodule Web.Components.ReportTable do
     ~H"{@text}"
   end
 
+  defp report_cell(%{column: %{type: {:record, :member}, format: "card"}} = assigns) do
+    assigns = assign(assigns, record: get_in(assigns.records, [:member, assigns.value]))
+
+    ~H"""
+    <.member_cell
+      :if={@record}
+      member={@record}
+      team={@team}
+      standing={@records.standings[@record.id]}
+      path={~p"/teams/#{@team}/members/#{@record.id}/card"}
+    />
+    """
+  end
+
   defp report_cell(%{column: %{type: {:record, kind}}} = assigns) do
     assigns = assign(assigns, kind: kind, record: get_in(assigns.records, [kind, assigns.value]))
 

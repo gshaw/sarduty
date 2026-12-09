@@ -122,6 +122,7 @@ defmodule App.ViewData.TeamDashboardViewData do
           do: Certificate.count_to_accept(team, member, now),
           else: 0
         ),
+      member_photos: photos_waiting(team, now),
       safety_report_count:
         if(Team.safety_reports?(team),
           do: SafetyReport.count_to_accept(team, member, now),
@@ -135,6 +136,24 @@ defmodule App.ViewData.TeamDashboardViewData do
       letters: letters_row(team, now),
       letter_settings: letter_settings_row(team, now)
     }
+  end
+
+  # Members with a photo waiting (#1028), read with the report the item opens, so the
+  # count and the list agree.
+  defp photos_waiting(team, now) do
+    report = BuiltIn.get("members-with-a-photo-waiting")
+
+    if BuiltIn.runs?(report, team) do
+      {:ok, ids} = Report.ids(report.query, team, %{}, now)
+
+      Member
+      |> where([m], m.team_id == ^team.id and m.id in ^ids)
+      |> order_by([m], m.name)
+      |> select([m], %{id: m.id, name: m.name})
+      |> Repo.all()
+    else
+      []
+    end
   end
 
   defp chores_to_send(team),

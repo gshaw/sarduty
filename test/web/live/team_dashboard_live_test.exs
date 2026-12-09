@@ -6,7 +6,9 @@ defmodule Web.TeamDashboardLiveTest do
 
   alias App.AttendanceStub
   alias App.Model.AttendanceScan
+  alias App.Model.PhotoAsk
   alias App.Model.Team
+  alias App.Operation.AskForPhoto
   alias App.Operation.SaveTeamNotification
   alias App.Repo
 
@@ -317,6 +319,56 @@ defmodule Web.TeamDashboardLiveTest do
     other_user = App.AccountsFixtures.user_fixture(%{email: other.email})
     {:ok, lv, _html} = open(conn, other_user, team)
     assert has_element?(lv, "#attention-certificates", "2 certificates to accept")
+  end
+
+  test "member photos waiting need attention, but not a retiring member's", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
+    leavers = group_fixture(team, %{title: "Leavers"})
+    team |> Ecto.Changeset.change(retiring_d4h_group_id: leavers.d4h_group_id) |> Repo.update!()
+    retiring = member_fixture(team, %{name: "Avery Retiring"})
+    group_member_fixture(leavers, retiring)
+    member_photo_fixture(retiring)
+
+    {:ok, lv, _html} = open(conn, user, team)
+    refute has_element?(lv, "#attention-member_photos")
+
+    jordan = member_fixture(team, %{name: "Jordan Lee"})
+    member_photo_fixture(jordan)
+    {:ok, lv, _html} = open(conn, user, team)
+    card = ~p"/teams/#{team}/members/#{jordan.id}/card"
+
+    assert has_element?(
+             lv,
+             ~s|#attention-member_photos a[href="#{card}"]|,
+             "1 member photo waiting"
+           )
+
+    assert has_element?(
+             lv,
+             "#attention-member_photos",
+             "Jordan Lee. Check it, then accept or decline it."
+           )
+
+    member_photo_fixture(member_fixture(team))
+    {:ok, lv, _html} = open(conn, user, team)
+    report = ~p"/teams/#{team}/reports/members-with-a-photo-waiting"
+
+    assert has_element?(
+             lv,
+             ~s|#attention-member_photos a[href="#{report}"]|,
+             "2 member photos waiting"
+           )
+
+    assert has_element?(
+             lv,
+             "#attention-member_photos",
+             "Check them, then accept or decline them."
+           )
+
+    # With Photos off, nothing waits.
+    team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
+    {:ok, lv, _html} = open(conn, user, team)
+    refute has_element?(lv, "#attention-member_photos")
   end
 
   test "this team's drafts and members missing details need attention", %{conn: conn} do
@@ -801,6 +853,113 @@ defmodule Web.TeamDashboardLiveTest do
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
       assert has_element?(lv, "#to-do-declined-chores", "Your chore was declined")
       assert has_element?(lv, "#to-do-declined-chores", "Slept at the hall")
+    end
+
+    test "For you to do: a team admin's ask for a photo, until they add one (#1030)",
+         %{conn: conn, team: team, member: member} do
+      team = team |> Ecto.Changeset.change(member_photos_enabled: true) |> Repo.update!()
+      asker = App.AccountsFixtures.user_fixture()
+      manager_fixture(team, %{email: asker.email, name: "Alex Chen"})
+      now = DateTime.utc_now()
+
+      {:ok, [_ask]} = AskForPhoto.call(team, asker, [member.id], [], now)
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      add = ~p"/teams/#{team}/me/photo"
+
+      assert has_element?(
+               lv,
+               ~s|#to-do-photo-ask a[href="#{add}"]|,
+               "Add a photo for your ID card"
+             )
+
+      assert has_element?(lv, "#to-do-photo-ask .hint", "Alex Chen asked.")
+      refute has_element?(lv, "#to-do-add-photo")
+
+      # A team with ID cards off has no card to name.
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      {:ok, cards_off, _html} = live(conn, ~p"/teams/#{team}")
+      assert has_element?(cards_off, "#to-do-photo-ask a", "Add a photo")
+      refute has_element?(cards_off, "#to-do-photo-ask", "ID card")
+
+      # They add one, and it goes.
+      member_photo_fixture(member)
+      PhotoAsk.close_for_member(member, now)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      refute has_element?(lv, "#to-do-photo-ask")
+    end
+
+    test "For you to do: Add your photo, with no photo and nobody asking (#1028)",
+         %{conn: conn, team: team, member: member} do
+      member = member |> Ecto.Changeset.change(has_photo: false) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      refute has_element?(lv, "#to-do-add-photo")
+
+      team = team |> Ecto.Changeset.change(member_photos_enabled: true) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      add = ~p"/teams/#{team}/me/photo"
+      assert has_element?(lv, ~s|#to-do-add-photo a[href="#{add}"]|, "Add your photo")
+
+      assert has_element?(
+               lv,
+               "#to-do-add-photo .hint",
+               "It goes on your ID card once a team admin accepts it."
+             )
+
+      photo = member_photo_fixture(member)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      refute has_element?(lv, "#to-do-add-photo")
+
+      Repo.delete!(photo)
+      member_photo_fixture(member, %{status: :declined, decided_at: DateTime.utc_now()})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      assert has_element?(lv, "#to-do-declined-photo")
+      refute has_element?(lv, "#to-do-add-photo")
+
+      Repo.delete_all(App.Model.MemberPhoto)
+      member |> Ecto.Changeset.change(has_photo: true) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      refute has_element?(lv, "#to-do-add-photo")
+    end
+
+    test "For you to do: a declined photo opens Add a photo, until they add another (#1029)",
+         %{conn: conn, team: team, member: member} do
+      team = team |> Ecto.Changeset.change(member_photos_enabled: true) |> Repo.update!()
+
+      member_photo_fixture(member, %{
+        status: :declined,
+        decline_message: "Hat off, please.",
+        decided_at: DateTime.utc_now()
+      })
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      add = ~p"/teams/#{team}/me/photo"
+
+      assert has_element?(
+               lv,
+               ~s|#to-do-declined-photo a[href="#{add}"]|,
+               "Your photo was declined"
+             )
+
+      assert has_element?(
+               lv,
+               "#to-do-declined-photo",
+               "A team admin: “Hat off, please.” Add another."
+             )
+
+      # Photos waiting are a team admin's to check, never a member's.
+      refute has_element?(lv, "#attention-member_photos")
+
+      member_photo_fixture(member)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      refute has_element?(lv, "#to-do-declined-photo")
+
+      # With Photos off, nothing asks for one.
+      Repo.delete_all(App.Model.MemberPhoto)
+      member_photo_fixture(member, %{status: :declined})
+      team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      refute has_element?(lv, "#to-do-declined-photo")
     end
 
     test "For you to do: a declined safety report, while safety reports are on (#841)",

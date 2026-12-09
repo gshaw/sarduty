@@ -315,6 +315,26 @@ defmodule Web.Components.Messages do
     end
   end
 
+  @doc """
+  send_confirm/3 when some of the members checked break a rule a team admin may break,
+  such as being asked in the last 7 days (/styles/confirm-dialog#exception): `warning`
+  says who, as names_or_count/2 does, and the send waits on `check`, "I know … I'm making
+  an exception." From #{@check_from} members up, that box takes the place of the one that
+  names the count, since the question names it already. With `nil`, send_confirm/3.
+  """
+  def send_confirm(count, question, lines, nil), do: send_confirm(count, question, lines)
+
+  def send_confirm(count, question, lines, {warning, check}) do
+    question = if count < @check_from, do: Enum.join([question | lines], " "), else: question
+    list = if count < @check_from, do: %{}, else: %{"data-confirm-list" => Jason.encode!(lines)}
+
+    Map.merge(list, %{
+      "data-confirm" => question,
+      "data-confirm-warning" => warning,
+      "data-confirm-check" => check
+    })
+  end
+
   # The JS does the same as the person ticks or types.
   defp confirm_locked?(assigns) do
     (assigns.check != nil and not assigns.checked) or

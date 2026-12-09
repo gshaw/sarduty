@@ -95,6 +95,7 @@ defmodule App.ViewData.TeamAttention do
   defp count_items(rows) do
     [
       refresh_item(rows.refresh, rows.service),
+      member_photos_item(rows.member_photos),
       drafts_item(rows.draft_ids, rows.service),
       missing_fields_item(rows.missing_fields_ids, rows.service),
       expiring_item(rows.expiring_ids, rows.expiring_days, rows.service),
@@ -405,6 +406,33 @@ defmodule App.ViewData.TeamAttention do
         Format.count(count, one: "%d certificate to accept", many: "%d certificates to accept"),
       detail: "Look at each one, then accept or decline it.",
       action: "Review certificates"
+    }
+  end
+
+  defp member_photos_item([]), do: nil
+
+  # Photos members added of themselves wait for a team admin to check them (#1029). A
+  # member's ID card keeps its old photo until then, so it leads the warnings.
+  defp member_photos_item([member]) do
+    %{
+      key: :member_photos,
+      level: :warning,
+      title: "1 member photo waiting",
+      detail: "#{member.name}. Check it, then accept or decline it.",
+      action: "Check photo",
+      member_id: member.id
+    }
+  end
+
+  defp member_photos_item(members) do
+    count = length(members)
+
+    %{
+      key: :member_photos,
+      level: :warning,
+      title: Format.count(count, one: "%d member photo", many: "%d member photos") <> " waiting",
+      detail: "Check them, then accept or decline them.",
+      action: "Check photos"
     }
   end
 

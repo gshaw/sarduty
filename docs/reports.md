@@ -137,7 +137,8 @@ number, and a team leaves it out with its own `where`.
 Each field draws its own cell (#804): a date as a date, an activity's kind as its
 coloured square, a record as a link to its page. `format started_at as month` picks
 another look, from `App.Report.Formats`: a date as `date_long`, `date_time`, `month`,
-`time`, or `days_ago`, hours as `hours` (212.5), and a record or a kind as `text`. Other
+`time`, or `days_ago`, hours as `hours` (212.5), a record or a kind as `text`, and a
+member as `card`, a link to their ID card tab rather than their page. Other
 types show one way, and the compiler says so. Money, such as an item's `cost_per_km`,
 shows as dollars and cents (`Service.Format.money/1`, $0.67): D4H keeps it in whole
 cents, and the source divides by 100 (#950). The format rides on the result's column,
@@ -323,8 +324,9 @@ is checked again on every run, so a field that goes fails with a message on the
 report's page. `App.ViewData.Reports` treats both the same, by `id` in the URL: a team's
 own report by its row's id, a number, and a built-in one by its slug, never a number.
 Every team sees every built-in, since Records serves custom fields as D4H does (#1003),
-except one marked `needs: :id_cards`, such as Members without a photo (#1012), which
-only a team with ID cards on lists or opens (`BuiltIn.runs?/2`).
+except one marked `needs:`, which only a team with that feature on lists or opens
+(`BuiltIn.runs?/2`): `:id_cards` for Members without a photo (#1012), and
+`:member_photos` for Members with a photo waiting (#1028).
 
 ## Limits
 

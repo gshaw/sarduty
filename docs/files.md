@@ -40,16 +40,19 @@ Only `FileStore.key/5` makes a key. A string that starts a key anywhere else fai
 
 ## Kinds
 
-| Kind               | Owner           | What                                                               | Lifecycle                                   |
-| ------------------ | --------------- | ------------------------------------------------------------------ | ------------------------------------------- |
-| `logo`             | `orgs`          | An organization's logo, `logo.png`                                 | Kept; replaced by a new upload              |
-| `integration-test` | `site`          | Adminland's Files test                                             | `expires=2d`; the test deletes it           |
-| `form-draft`       | `teams`, `orgs` | A form draft's new PDFs, `{sha256}.pdf`                            | Go with the draft, saved or discarded       |
-| `safety-report`    | `teams`         | A waiting safety report's photos and PDFs, `{token}.jpg` or `.pdf` | Go when it's accepted, declined, or deleted |
+| Kind               | Owner           | What                                                               | Lifecycle                                    |
+| ------------------ | --------------- | ------------------------------------------------------------------ | -------------------------------------------- |
+| `logo`             | `orgs`          | An organization's logo, `logo.png`                                 | Kept; replaced by a new upload               |
+| `integration-test` | `site`          | Adminland's Files test                                             | `expires=2d`; the test deletes it            |
+| `form-draft`       | `teams`, `orgs` | A form draft's new PDFs, `{sha256}.pdf`                            | Go with the draft, saved or discarded        |
+| `safety-report`    | `teams`         | A waiting safety report's photos and PDFs, `{token}.jpg` or `.pdf` | Go when it's accepted, declined, or deleted  |
+| `member-photo`     | `teams`         | A waiting member photo, `taken.jpg` and `cleaned.jpg`              | Go when it's accepted, declined, or replaced |
 
-Coming, each in its own PR: activity photos and videos, member photos waiting for a
-check (`expires=14d`), certificates, letters, forms, equipment photos, imports and
-exports (`expires=7d`). The layout a year out is in #1067.
+Coming, each in its own PR: activity photos and videos, certificates, letters, forms,
+equipment photos, imports and exports (`expires=7d`). The layout a year out is in #1067.
+Certificates, letters, forms, and the Outbox's attachments still keep their bytes in
+SQLite until then, and nothing new joins them: a new `:binary` schema field fails
+`App.Adapter.FileStorePayloadTest`.
 
 Team logos are not here yet: they are files on the volume (`Team.logo_file/1`), written
 by the D4H refresh.
@@ -77,7 +80,9 @@ which is the 30-day promise. Short-lived files are tagged, not put in a folder:
   old with `put`. Form drafts keep their own worker, `DeleteDraftFilesWorker`, which
   keeps the row until its files are gone, and Adminland's Files test deletes inline,
   since the delete is what it tests.
-- Deleting a team or an organization deletes its prefix.
+- Deleting a team or an organization deletes its prefix. A team deleted with a snapshot
+  keeps its files as long as the snapshot, 7 days, so a restore has them; they go when
+  the snapshot does (`DeleteTeam.prune_snapshots/2`).
 
 ## Adding a kind
 

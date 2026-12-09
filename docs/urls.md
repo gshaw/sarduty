@@ -31,6 +31,12 @@ enforces the top-level list and the held URLs.
   it too, such as `/members/ask` (#766, #895, #920). The tab and its steps keep its filters
   in the query, `?group=`, `?status=` (the reply tile, such as `no-reply`), and `?q=`
   (the name search), so Cancel opens the tab as it was (#920).
+- **A member's photo is under the member** (#1028): a team admin's Change photo is
+  `/members/:id/photo`, with `?from=card` when it goes back to the ID card tab, and
+  `&waiting=1` to open the photo the member added (#1029), whose file is
+  `/members/:id/photo/waiting` while SAR Duty keeps it. A member's own Change photo is
+  `/me/photo`. No `/photos` page under a team: the email's link, `/photos/:token`, is
+  the only one.
 - **Team pages live under `/teams/:subdomain`**, including the team's settings
   (`/teams/:subdomain/settings`, `/settings/admins`). General only shows the team, so
   its form is Change team, `/settings/edit`, its logo's `/settings/logo` (#1075), and
@@ -74,7 +80,7 @@ enforces the top-level list and the held URLs.
   the app in production only (`Web.FlyHostRedirect`, exact hosts).
 - **Search vs agents** (#824): nothing is blocked. Routes kept out of search pipe
   through `:noindex`, which sends `X-Robots-Tag: noindex`: the whole verify host,
-  `/replies/:token`, `/reminders/:token`, `/cards/:token`, wallet, and `/maps`. Public pages, `/agents` and `/styles` included, stay indexable. The router
+  `/replies/:token`, `/reminders/:token`, `/cards/:token`, `/photos/:token`, wallet, and `/maps`. Public pages, `/agents` and `/styles` included, stay indexable. The router
   test puts every route in one group, hidden, logged in, or public, and fails on a new
   one until it's classified.
 - **Anything printed on a card goes through the verify site**, so it stays short and never
@@ -98,6 +104,8 @@ Devices, Google, Apple, and shared links hold these. They don't move.
 - `/cards/:token`: an ID card email's link to the card's page (#952), with
   `/cards/:token/apple-wallet` and `/cards/:token/google-wallet` behind its badges, and
   `/cards/:token/image` and `/pdf`, the card it draws (#973).
+- `/photos/:token`: the link in an email that asks for a photo (#1030), which opens Add
+  a photo for the member asked. It works for 30 days.
 - `/teams/:subdomain/logo`: Google Wallet objects fetch it.
 - `/teams/:subdomain/take-attendance`: teams print a QR code of it for the hall (#475).
 - On the verify site: `/:code` (the QR code), `/:code/photo`, `/:code/banner` (the Google

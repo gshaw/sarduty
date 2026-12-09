@@ -14,7 +14,9 @@ defmodule Web.Components.MemberSidebar do
   alias App.Model.CustomField
   alias App.Model.EquipmentItem
   alias App.Model.Member
+  alias App.Model.MemberPhoto
   alias App.Model.Standing
+  alias App.Model.Team
   alias App.ViewData.MemberMilestones
   alias Service.Format
   alias Web.Components.MilestoneList
@@ -24,8 +26,8 @@ defmodule Web.Components.MemberSidebar do
   Assigns the header's `last_attended_at` and `standing`, as the viewer sees it, the
   sidebar's `milestones`, the `equipment` that decides whether the tabs show Equipment,
   and for a team admin the member fields the team copies (#681), and `fields?`, whether
-  the team copies any, which decides whether they show Fields (#705), for the socket's
-  `member`. Call it when the member loads, not on every render: a form's change
+  the team copies any, which decides whether they show Fields (#705), and whether a
+  photo of theirs waits for a check (#1029), for the socket's `member`. Call it when the member loads, not on every render: a form's change
   events re-render.
   """
   def load_sidebar(socket) do
@@ -38,8 +40,20 @@ defmodule Web.Components.MemberSidebar do
       milestones: MemberMilestones.for_member(member, DateTime.utc_now()),
       equipment: EquipmentItem.held_by(member.team, member),
       field_rows: field_rows(member, team_admin?),
-      fields?: fields?(member, team_admin?)
+      fields?: fields?(member, team_admin?),
+      photo_waiting?: photo_waiting?(member, team_admin?)
     )
+  end
+
+  @doc """
+  Whether the ID card tab counts a photo: one the member added waits for a team admin
+  to check (#1029), on a team with Member photos on.
+  """
+  def photo_waiting?(_member, false), do: false
+
+  def photo_waiting?(member, true) do
+    Team.member_photos?(member.team) and
+      MemberPhoto.waiting?(member.team, member, DateTime.utc_now())
   end
 
   @doc """
@@ -79,9 +93,7 @@ defmodule Web.Components.MemberSidebar do
       id="member-head"
       class="mb-6"
       name={@member.name}
-      photo={
-        ~p"/teams/#{@member.team}/members/#{@member.id}/image?#{[v: Member.photo_version(@member)]}"
-      }
+      photo={Web.MemberPhoto.path(@member.team, @member)}
       standing={@standing}
       facts={facts(@member, @last_attended_at, @member.team.timezone)}
     >

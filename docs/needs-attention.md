@@ -39,7 +39,7 @@ other kind of item stays on the list until it's done:
 | Activities with two hours tags, this year                  | Yes    | Tidied at year end                 |
 | Can't refresh, key rejected, a group deleted               | No     | Something is broken                |
 | Retiring members can still log in to D4H                   | No     | A risk while it lasts              |
-| Certificates, chores, safety reports to accept             | No     | A member waits on the team admin   |
+| Certificates, chores, safety reports, member photos        | No     | A member waits on the team admin   |
 | Attendance to send, group rule changes, chores out of date | No     | One step in SAR Duty               |
 | No-shows to follow up                                      | No     | Leaves on its own after a week     |
 | Tax credit letters, last year's hours tags                 | No     | Has a deadline                     |
@@ -50,7 +50,9 @@ other kind of item stays on the list until it's done:
 ## Adding an item
 
 1. Read the rows in `TeamDashboardViewData.attention_rows/4`. Scope by `team_id`, and
-   reuse the query the item's link opens, so the count and the list match.
+   reuse the query the item's link opens, so the count and the list match. When it
+   opens a built-in report, count with `Report.ids/4` on the report's query, as member
+   photos and members not attended do.
 2. Build the item in `TeamAttention`: `key`, `level`, `title` with its count, `detail`
    saying where the fix happens, and `action`. Link it in `TeamDashboardLive`.
 3. Decide snooze with the table above. To let a team admin snooze it, read sorted ids instead of a
