@@ -5,14 +5,11 @@ defmodule Web.FieldErrorBarTest do
   # words, and the field's wrapper adds `field-error`. A template that draws an error
   # and never names the bar forgot it, as the check box did (#1041).
 
-  # Templates whose errors sit where a bar cannot, each with why.
   @no_bar %{
     {"lib/web/live/activity_org_form_live.ex", "row_answer"} =>
       "an answer in a table cell, which marks its input or select is-invalid"
   }
 
-  # Each function's template that draws an error: {path, function}, and whether it
-  # names the bar.
   defp errors_drawn do
     for path <- Path.wildcard("lib/web/**/*.ex"),
         [function, name] <-
