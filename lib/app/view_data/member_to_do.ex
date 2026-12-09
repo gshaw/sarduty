@@ -12,6 +12,11 @@ defmodule App.ViewData.MemberToDo do
   - `:declined_certificates`: their declined certificates (#493), until they delete them.
   - `:declined_safety_reports`: their declined safety reports (#841), until they delete
     them.
+  - `:add_photo`: with no photo and none waiting (#1028), until they add one. A team
+    admin's ask or a decline takes its place.
+  - `:photo_ask`: a team admin's ask for a photo (#1030), until a photo is added.
+  - `:declined_photo`: the photo they added that a team admin declined (#1029), until
+    they add another (`MemberPhoto.declined_for_member/1`). It takes an ask's place.
   - `:travel`: each activity whose travel a team admin set for them (#230), until they
     check it, or that they attended with no travel set, until they set it. Either way
     only until the activity is published.
@@ -23,24 +28,44 @@ defmodule App.ViewData.MemberToDo do
   `extras` may hold `chores:` their chores, `certificates:` the certificates they sent and
   haven't deleted, `safety_reports:` their declined safety reports, `trips:` their unchecked trips on open activities, each with its
   activity (`Trip.unchecked_for_member/1`), `unset:` their attended rows with no trip
-  (`Trip.unset_for_member/2`), and `sign:` their open requests to sign, oldest first,
-  each `%{request, asked_by}`: the request with its activity, and who asked's name.
+  (`Trip.unset_for_member/2`), `sign:` their open requests to sign, oldest first,
+  each `%{request, asked_by}`: the request with its activity, and who asked's name,
+  `photo_ask:` their open ask for a photo as `%{ask, asked_by}`, or nil,
+  `declined_photo:` their declined photo or nil, and `no_photo?:` whether they have no
+  photo and none waiting.
   """
   def items(card, in_wallet?, rows, extras \\ []) do
-    chores = Keyword.get(extras, :chores, [])
     certificates = Keyword.get(extras, :certificates, [])
-    trips = Keyword.get(extras, :trips, [])
-    unset = Keyword.get(extras, :unset, [])
     sign = Keyword.get(extras, :sign, [])
-    safety_reports = Keyword.get(extras, :safety_reports, [])
 
     Enum.map(sign, &Map.put(&1, :key, :sign)) ++
       card_items(card, in_wallet?) ++
       qualification_items(rows, certificates) ++
-      declined_items(chores) ++
+      declined(extras, certificates) ++
+      photo_items(extras) ++
+      travel_items(Keyword.get(extras, :trips, []), Keyword.get(extras, :unset, []))
+  end
+
+  # What a team admin declined, for the member to read and delete: chores, certificates,
+  # then safety reports.
+  defp declined(extras, certificates) do
+    declined_items(Keyword.get(extras, :chores, [])) ++
       declined_certificate_items(certificates) ++
-      declined_safety_report_items(safety_reports) ++
-      travel_items(trips, unset)
+      declined_safety_report_items(Keyword.get(extras, :safety_reports, []))
+  end
+
+  # One photo item at most. An unanswered decline keeps its message in view, so it stands
+  # in for any ask, its own (#1028) or a team admin's after it.
+  defp photo_items(extras) do
+    declined = Keyword.get(extras, :declined_photo)
+    asked = Keyword.get(extras, :photo_ask)
+
+    cond do
+      declined -> [%{key: :declined_photo, photo: declined}]
+      asked -> [Map.put(asked, :key, :photo_ask)]
+      Keyword.get(extras, :no_photo?, false) -> [%{key: :add_photo}]
+      true -> []
+    end
   end
 
   # One per activity, oldest first: `trips` a team admin set to check, and `unset` rows

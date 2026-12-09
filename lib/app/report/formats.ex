@@ -16,6 +16,7 @@ defmodule App.Report.Formats do
 
   @hours [{"duration", "212h 30m"}, {"hours", "212.5"}]
   @records [{"link", "The record's name, a link to its page."}, {"text", "The name alone."}]
+  @member_tabs [{"card", "Their name, a link to their ID card tab."}]
   @markers [{"marker", "The kind's coloured square and its name."}, {"text", "The name alone."}]
 
   @doc """
@@ -23,6 +24,7 @@ defmodule App.Report.Formats do
   a map with `type` and `cell`, as App.Report.Compiler makes it.
   """
   def all(%{cell: :activity_kind}), do: @markers
+  def all(%{type: {:record, :member}}), do: @records ++ @member_tabs
   def all(%{type: {:record, _kind}}), do: @records
   def all(%{type: :date}), do: @dates
   def all(%{type: :hours}), do: @hours
@@ -34,6 +36,7 @@ defmodule App.Report.Formats do
       {"date", @dates},
       {"hours", @hours},
       {"a record's link", @records},
+      {"a member", @member_tabs},
       {"an activity's kind", @markers}
     ]
 

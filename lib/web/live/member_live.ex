@@ -65,6 +65,7 @@ defmodule Web.MemberLive do
       fields?={@fields?}
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
+      photo_waiting?={@photo_waiting?}
     >
       <.attendance_filter_table
         form={@filter_form}

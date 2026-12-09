@@ -13,6 +13,8 @@ defmodule App.Operation.SetTeamFeature do
   - `:safety_reports` (#841), the same way with read_safety_reports/1. Never on a SAR
     Duty Records team, which has no reports. Turning it on presets the report fields
     already copied, before settings can save over them.
+  - `:member_photos` (#1028), which needs no member logins. Once it's on, the page calls
+    check_photos/2, so Members knows who has one without waiting for the night's check.
   """
 
   alias App.Accounts.User
@@ -20,6 +22,7 @@ defmodule App.Operation.SetTeamFeature do
   alias App.Model.Event
   alias App.Model.SafetyReportField
   alias App.Model.Team
+  alias App.Operation.CheckMemberPhoto
   alias App.Operation.RefreshD4HData.UpsertSafetyReports
   alias App.Operation.RefreshD4HData.UpsertWhiteboardNotes
   alias App.Repo
@@ -32,7 +35,8 @@ defmodule App.Operation.SetTeamFeature do
     certificates: :certificates_enabled,
     whiteboard: :whiteboard_enabled,
     safety_reports: :safety_reports_enabled,
-    travel: :travel_enabled
+    travel: :travel_enabled,
+    member_photos: :member_photos_enabled
   }
 
   def features, do: Map.keys(@fields)
@@ -71,6 +75,15 @@ defmodule App.Operation.SetTeamFeature do
   end
 
   def read_whiteboard(team), do: team
+
+  @doc """
+  Checks who has a photo, for a team that just turned Member photos on (#1028). A team with ID
+  cards has it from the night's check; any other team has never been asked. `:ok`.
+  """
+  def check_photos(%Team{d4h_access_key: key} = team, now) when key not in [nil, ""],
+    do: CheckMemberPhoto.check_team(team, now)
+
+  def check_photos(_team, _now), do: :ok
 
   @doc """
   Reads the safety reports from D4H for a team that just turned them on, and returns the

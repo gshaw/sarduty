@@ -71,6 +71,9 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/certificates/:id/file",
     # A member's own certificate. Web.CertificateFormLiveTest covers another member's.
     "/teams/:subdomain/certificates/:id/edit",
+    # A photo a member added that waits (#1029): this team has Member photos on, so it
+    # finds the member through it.
+    "/teams/:subdomain/members/:id/photo/waiting",
     "/teams/:subdomain/endorsements/:id",
     "/teams/:subdomain/members/:id",
     "/teams/:subdomain/members/:id/edit",
@@ -128,6 +131,7 @@ defmodule Web.TeamScopingTest do
         certificates_enabled: true,
         forms_enabled: true,
         chores_enabled: true,
+        member_photos_enabled: true,
         safety_reports_enabled: true
       )
       |> Repo.update!()
@@ -160,6 +164,7 @@ defmodule Web.TeamScopingTest do
       award: certificate_award_fixture(other_team, member),
       outbox: OutboxMessage.add_text!("+16045551234", "Theirs"),
       certificate: certificate_fixture(member, qualification_fixture(other_team)),
+      waiting_photo: member_photo_fixture(member),
       report:
         Repo.insert!(%App.Model.SavedReport{
           team_id: other_team.id,
@@ -379,6 +384,9 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/certificates/:id/edit", s, o),
     do: ~p"/teams/#{s}/certificates/#{o.certificate.id}/edit"
+
+  defp path_for("/teams/:subdomain/members/:id/photo/waiting", s, o),
+    do: ~p"/teams/#{s}/members/#{o.member.id}/photo/waiting"
 
   defp path_for("/teams/:subdomain/members/:id", s, o), do: ~p"/teams/#{s}/members/#{o.member.id}"
 

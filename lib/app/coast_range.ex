@@ -97,6 +97,7 @@ defmodule App.CoastRange do
   alias App.Model.Member
   alias App.Model.MemberAwayPeriod
   alias App.Model.MemberCard
+  alias App.Model.MemberPhoto
   alias App.Model.MemberQualificationAward
   alias App.Model.Organization
   alias App.Model.Qualification
@@ -539,8 +540,18 @@ defmodule App.CoastRange do
       qualifications(people, today),
       endorsements(),
       group_rules(),
-      member_cards(people, now)
+      member_cards(people, now),
+      member_photos(now)
     ])
+  end
+
+  # Jordan Lee added a new photo two days ago, and it waits for a team admin (#1029). Its
+  # file is not in the cast, so a report's sample reads the row and demos leave it out
+  # (App.DemoCast).
+  defp member_photos(now) do
+    added_at = now |> DateTime.add(-2, :day) |> usec()
+    photo = %MemberPhoto{width: 1200, height: 1600, inserted_at: added_at, updated_at: added_at}
+    [{:member_photo, "Jordan Lee", photo, member_id: {:member, "Jordan Lee"}}]
   end
 
   defp staged(now), do: whiteboard_notes(now) ++ location_bookmarks() ++ templates()
@@ -618,6 +629,7 @@ defmodule App.CoastRange do
       id_cards_enabled: true,
       whiteboard_enabled: true,
       travel_enabled: true,
+      member_photos_enabled: true,
       retiring_d4h_group_id: 9_500_005,
       d4h_synced_at: usec(now),
       d4h_refreshed_at: usec(now)

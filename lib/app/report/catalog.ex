@@ -24,6 +24,7 @@ defmodule App.Report.Catalog do
   alias App.Model.GroupMember
   alias App.Model.Member
   alias App.Model.MemberCard
+  alias App.Model.MemberPhoto
   alias App.Model.MemberQualificationAward
   alias App.Model.Organization
   alias App.Model.Qualification
@@ -102,7 +103,7 @@ defmodule App.Report.Catalog do
       one: "member",
       many: "members",
       source: &members/1,
-      fields: member_fields() ++ id_card_fields()
+      fields: member_fields() ++ id_card_fields() ++ photo_fields()
     }
   end
 
@@ -465,18 +466,41 @@ defmodule App.Report.Catalog do
             text(:id_card_link, "ID card link", "The page their ID card's QR code opens.")
             | cell: :link
           },
-          %{date(:id_card_issued, "ID card issued") | about: "When their ID card was issued."},
-          bool(
-            :has_photo,
-            "Photo",
-            "Whether the team's records had a photo of them at the last check. An ID card needs one."
-          )
+          %{date(:id_card_issued, "ID card issued") | about: "When their ID card was issued."}
         ],
         do: %{field | shown: &id_cards?/1}
   end
 
   defp id_cards?(%Context{team: team} = context),
     do: team.id_cards_enabled and team_admin?(context)
+
+  defp photo_fields do
+    [
+      %{
+        bool(
+          :has_photo,
+          "Photo",
+          "Whether the team's records had a photo of them at the last check. An ID card needs one."
+        )
+        | shown: &photos?/1
+      },
+      %{
+        rule(
+          "photo_waiting",
+          "Photo waiting",
+          "Added a photo that waits for a team admin to check.",
+          &photo_waiting/2
+        )
+        | shown: &member_photos?/1
+      }
+    ]
+  end
+
+  defp photos?(%Context{team: team} = context),
+    do: (team.id_cards_enabled or team.member_photos_enabled) and team_admin?(context)
+
+  defp member_photos?(%Context{team: team} = context),
+    do: team.member_photos_enabled and team_admin?(context)
 
   # Team admins' own records, which a member's Members has never filtered by (#440), and
   # contact details, which members never see of each other (#827).
@@ -1083,6 +1107,10 @@ defmodule App.Report.Catalog do
 
   defp details_missing(%Context{team: team, now: now}, []),
     do: team |> team_members() |> Member.details_missing_query(now)
+
+  defp photo_waiting(%Context{team: team}, []),
+    do:
+      where(team_members(team), [m], m.id in subquery(MemberPhoto.waiting_member_ids_query(team)))
 
   defp holds_items(%Context{team: team}, []),
     do: where(team_members(team), [m], m.id in subquery(EquipmentItem.holder_ids_query(team)))

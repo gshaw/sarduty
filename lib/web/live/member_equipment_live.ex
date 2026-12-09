@@ -41,6 +41,7 @@ defmodule Web.MemberEquipmentLive do
       fields?={@fields?}
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
+      photo_waiting?={@photo_waiting?}
     >
       <.empty_state :if={@rows == []} id="no-member-equipment" title="No equipment">
         Items placed with {@member.name} show here.

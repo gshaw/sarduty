@@ -43,6 +43,7 @@ defmodule Web.MemberFieldsLive do
       fields?={@fields?}
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
+      photo_waiting?={@photo_waiting?}
     >
       <.custom_fields_table
         id="member-fields"

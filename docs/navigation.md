@@ -72,6 +72,9 @@ is left out, and so is its divider.
 - **Whiteboard follows Dashboard** while the team has D4H's whiteboard on (#515). The
   Dashboard shows a line or 2 of its notes; the page has them all, and team admins post
   from it.
+- **Photos have no link** (#1028). A member's photo is on their ID card tab and on Your
+  membership, and an activity's on its Overview ([photos.md](photos.md)): a feature
+  that lives on a record's page adds no page of its own.
 - **Take attendance is always there**, after Activities, for members and team admins
   (#475). Not only while an activity is on: links that come and go with the clock make
   the menu harder to learn. It opens `/teams/:subdomain/take-attendance` in the app
@@ -101,8 +104,9 @@ is left out, and so is its divider.
   and SAR Duty's admins. General held the letters and the attendance check until then, one long form
   with four topics.
 - **Features is where a team turns things on** (2026-10-28): member logins, with chores
-  and certificates under them, safety reports, and the whiteboard, one switch each that saves when
-  flipped. ID cards show as on or off; SAR Duty turns them on when a team asks. Every
+  and certificates under them, member photos, safety reports, travel, and the whiteboard,
+  one switch each that saves when flipped. ID cards show as on or off; SAR Duty turns
+  them on when a team asks. Every
   member gets a card sits under ID cards, a team admin's switch (#893). Agents
   isn't offered: it shows only once a SAR Duty admin turns it on. A feature's own
   settings are a tab that shows only while it is on: Chore categories, Safety reports,

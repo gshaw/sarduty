@@ -197,7 +197,8 @@ defmodule Web.Router do
   end
 
   # A reminder email's links (#444): replying, and turning reminders off. An ID card
-  # email's link (#952): the card's page, and its passes. No login. The token is the
+  # email's link (#952): the card's page, and its passes. An ask for a photo's link
+  # (#1030). No login. The token is the
   # key, so they stay out of search.
   scope "/", Web do
     pipe_through [:browser, :noindex]
@@ -208,6 +209,8 @@ defmodule Web.Router do
       live "/replies/:token", ReplyLinkLive
       live "/reminders/:token", InvitationRemindersLive
       live "/cards/:token", CardLinkLive
+      # An ask for a photo's link (#1030): Change photo, for the member asked.
+      live "/photos/:token", MemberPhotoFormLive
     end
 
     # The card page's badges: each builds its pass on the tap.
@@ -469,6 +472,8 @@ defmodule Web.Router do
       live "/teams/:subdomain/me/address", MeAddressLive
       live "/teams/:subdomain/me/emergency-contacts", MeEmergencyContactsLive
       live "/teams/:subdomain/me/fields", MeFieldsLive
+      # A member's own photo (#1029), which waits for a team admin.
+      live "/teams/:subdomain/me/photo", MePhotoLive
     end
 
     # A member's own downloads (#156). The member is always the person logged in.
@@ -490,6 +495,7 @@ defmodule Web.Router do
       get "/members/:id/image", MemberController, :image
       get "/members/:id/image/original", MemberController, :original_image
       get "/certificates/:id/file", CertificateController, :file
+      get "/members/:id/photo/waiting", MemberPhotoController, :waiting
       get "/safety-reports/:id/files/:file_id", SafetyReportController, :file
       get "/safety-reports/:id/documents/:document_id", SafetyReportController, :document
     end

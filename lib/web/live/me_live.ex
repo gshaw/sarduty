@@ -13,11 +13,12 @@ defmodule Web.MeLive do
   alias App.Model.Chore
   alias App.Model.CustomField
   alias App.Model.EquipmentItem
-  alias App.Model.Member
   alias App.Model.MemberCard
+  alias App.Model.MemberPhoto
   alias App.Model.Standing
   alias App.Model.TaxCreditLetter
   alias App.Model.Team
+  alias App.Operation.AskForPhoto
   alias App.Operation.SaveCertificate
   alias App.ViewData.EquipmentList
   alias App.ViewData.MemberChores
@@ -64,10 +65,27 @@ defmodule Web.MeLive do
 
     assign(socket,
       card: team.id_cards_enabled && MemberCard.find_current(team, member),
+      photo: own_photo(team, member, now),
       letter: member |> TaxCreditLetter.get_all_for_member() |> List.first(),
       fields?: CustomField.member_fields(team.id, :self) != [],
       milestones: MemberMilestones.for_member(member, now, attended)
     )
+  end
+
+  # Where the member's own photo stands, on a team with Member photos on (#1029): the
+  # one they added that waits, the last one declined, with its message, and a team
+  # admin's ask. Nil with Member photos off.
+  defp own_photo(team, member, now) do
+    if Team.member_photos?(team) do
+      declined = MemberPhoto.declined_for_member(member)
+
+      %{
+        waiting: MemberPhoto.waiting_for_member(member),
+        declined: declined,
+        declined_message: declined && Web.MemberPhoto.decline_message(declined, team, now),
+        ask: AskForPhoto.open_for(team, member, now)
+      }
+    end
   end
 
   defp organization_name(team), do: Team.organization_name(team) || "Your organization"
@@ -120,7 +138,7 @@ defmodule Web.MeLive do
     <.person_head
       id="member-head"
       name={@member.name}
-      photo={~p"/teams/#{@team}/members/#{@member}/image?#{[v: Member.photo_version(@member)]}"}
+      photo={Web.MemberPhoto.path(@team, @member)}
       standing={@standing}
       facts={facts(@member, @last_attended_at, @team.timezone)}
     />
@@ -148,8 +166,14 @@ defmodule Web.MeLive do
         <.equipment :if={@equipment != []} team={@team} rows={@equipment} />
       </div>
       <aside class="membership-aside">
-        <div :if={@team.id_cards_enabled or @letter} class="membership-aside-top">
-          <.id_card :if={@team.id_cards_enabled} team={@team} card={@card} />
+        <div :if={@team.id_cards_enabled || @letter || @photo} class="membership-aside-top">
+          <.id_card
+            :if={@team.id_cards_enabled || @photo}
+            team={@team}
+            member={@member}
+            card={@card}
+            photo={@photo}
+          />
           <.member_letter
             :if={@letter}
             id="letter"
@@ -384,32 +408,88 @@ defmodule Web.MeLive do
   end
 
   attr :team, :map, required: true
-  attr :card, :map, default: nil
+  attr :member, :map, required: true
+  attr :card, :any, default: nil, doc: "the member's card, nil for none, false with ID cards off"
+  attr :photo, :map, default: nil, doc: "from own_photo/3, nil with Member photos off"
 
-  defp id_card(%{card: nil} = assigns) do
+  # The member's ID card, and the photo on it (#1029): theirs to change, with a team
+  # admin's check. No Photos page: the photo lives where the card does. With ID cards
+  # off the photo is still theirs to change, since the team's records hold it too.
+  defp id_card(assigns) do
+    assigns = assign(assigns, :change_photo, change_photo_text(assigns.member, assigns.photo))
+
     ~H"""
     <div id="id-card">
-      <h2 class="chart-title mb-1">ID card</h2>
-      <p id="no-card" class="hint mb-0">
+      <h2 class="chart-title mb-1">{if @team.id_cards_enabled, do: "ID card", else: "Photo"}</h2>
+      <p :if={@card} class="hint mb-2">
+        Your ID card shows you are a current member of {@team.name}, with your endorsements.
+        Show it at the door, or to another agency at an incident.
+      </p>
+      <p :if={@card == nil} id="no-card" class={["hint", if(@photo, do: "mb-2", else: "mb-0")]}>
         No ID card yet. Your team admins issue them. Ask one for yours.
       </p>
+      <.own_photo :if={@photo} photo={@photo} team={@team} member={@member} />
+      <%!-- The card's page has the card, both Wallets, Save image, Print, and Verify (#973). --%>
+      <ul :if={@card || @photo} id="card-actions" class="action-list">
+        <li :if={@card}><.a id="show-id-card" href={Web.CardLinks.path(@card)}>Show ID card</.a></li>
+        <li :if={@photo}>
+          <.a id="change-photo" navigate={Web.MePhotoLive.path(@team)}>{@change_photo}</.a>
+        </li>
+      </ul>
     </div>
     """
   end
 
-  defp id_card(assigns) do
+  defp change_photo_text(_member, nil), do: nil
+
+  defp change_photo_text(member, photo),
+    do: if(member.has_photo or photo.waiting, do: "Change photo", else: "Add a photo")
+
+  attr :photo, :map, required: true
+  attr :team, :map, required: true
+  attr :member, :map, required: true
+
+  # What the member needs to know about their photo, and nothing while all is well: one
+  # that waits, a decline, a team admin's ask, or no photo yet.
+  defp own_photo(assigns) do
     ~H"""
-    <div id="id-card">
-      <h2 class="chart-title mb-1">ID card</h2>
-      <p class="hint mb-2">
-        Your ID card shows you are a current member of {@team.name}, with your endorsements.
-        Show it at the door, or to another agency at an incident.
-      </p>
-      <%!-- The card's page has the card, both Wallets, Save image, Print, and Verify (#973). --%>
-      <ul id="card-actions" class="action-list">
-        <li><.a id="show-id-card" href={Web.CardLinks.path(@card)}>Show ID card</.a></li>
-      </ul>
+    <div :if={@photo.waiting} id="own-photo-waiting" class="media mb-3">
+      <div class="photo-card photo-card-small">
+        <img
+          id="own-photo-waiting-image"
+          src={Web.MemberPhoto.waiting_path(@team, @photo.waiting, :placed)}
+          alt="Your new photo"
+        />
+      </div>
+      <div>
+        <span class="block">Your new photo is waiting for a team admin.</span>
+        <span class="hint block">
+          {if @team.id_cards_enabled,
+            do: "Your ID card shows it once they accept it.",
+            else: "It becomes your photo once they accept it."}
+        </span>
+      </div>
     </div>
+    <.warning_text :if={@photo.declined && !@photo.waiting} id="own-photo-declined" class="mb-3">
+      Your last photo was declined.
+      <span :if={@photo.declined_message} id="own-photo-declined-message" class="block">
+        {@photo.declined_message}
+      </span>
+    </.warning_text>
+    <p
+      :if={@photo.ask && !@photo.ask.ask.declined && !@photo.waiting}
+      id="own-photo-asked"
+      class="mb-3"
+    >
+      {@photo.ask.asked_by} asked for a photo.
+    </p>
+    <p
+      :if={!@member.has_photo && !@photo.waiting && !@photo.declined && !@photo.ask}
+      id="own-photo-none"
+      class="hint mb-2"
+    >
+      You have no photo yet.{if @team.id_cards_enabled, do: " An ID card needs one."}
+    </p>
     """
   end
 
