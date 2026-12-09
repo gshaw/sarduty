@@ -8,8 +8,8 @@ defmodule App.Report.LocalTime do
   Every value in the SQL comes from tzdata, never from a query, so it is written inline.
   """
 
-  # Records start no earlier than this, and reports look no later.
-  @first ~U[1990-01-01 00:00:00Z]
+  # Joined dates go back decades, and reports look no later than @last.
+  @first ~U[1900-01-01 00:00:00Z]
   @last ~U[2045-01-01 00:00:00Z]
 
   @doc """
@@ -42,8 +42,8 @@ defmodule App.Report.LocalTime do
     ["strftime('%Y-%m-%dT%H:%M:%SZ', ", day, ", ", offset_sql(as_utc, timezone, -1), ")"]
   end
 
-  # Halves the periods at each CASE, so a time takes 7 comparisons, not one per period
-  # since 1990 (#784).
+  # Halves the periods at each CASE, so a time takes 8 comparisons, not one per period
+  # since 1900 (#784).
   defp tree(_column, [{_until, offset}], sign), do: modifier(sign * offset)
 
   defp tree(column, periods, sign) do

@@ -612,6 +612,10 @@ defmodule App.ReportTest do
     assert on_team.(%{joined_at: ~U[2020-01-31 19:00:00Z], left_at: ~U[2020-02-29 19:00:00Z]}) ==
              [0, 1]
 
+    # Midnight on June 15, 1989, in daylight time, the day before a 35th anniversary.
+    assert on_team.(%{joined_at: ~U[1989-06-15 07:00:00Z], left_at: ~U[2024-06-14 07:00:00Z]}) ==
+             [34, 419]
+
     # Leaving later counts to today, as they're still on the team.
     assert on_team.(%{joined_at: ~U[2025-06-15 19:00:00Z], left_at: ~U[2027-01-01 08:00:00Z]}) ==
              [1, 12]
