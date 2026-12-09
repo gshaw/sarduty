@@ -33,7 +33,8 @@ defmodule App.Report.Chart do
   @kind_series %{"incident" => :incident, "exercise" => :exercise, "event" => :event}
   @series_keys [:primary, :c1, :c2, :c3, :c4, :c5]
   @max_series length(@series_keys)
-  @max %{columns: 36, lines: 60, calendar: 366}
+  # A whole-number axis of years on the team spans a career (#1186).
+  @max %{columns: 60, lines: 60, calendar: 366}
   @max_dots 500
 
   @doc "The most of each a chart draws: columns, line points, calendar days, and series."

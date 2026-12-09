@@ -64,8 +64,10 @@ defmodule App.Report.ChartTest do
 
     member_fixture(team, %{joined_at: ~U[1980-01-01 19:00:00Z], left_at: ~U[2020-01-02 19:00:00Z]})
 
-    {:error, error} = Report.page(query, team, %{}, @now)
-    assert Error.text(error) =~ "chart columns draws at most 36"
+    {:ok, view} = Report.page(query, team, %{}, @now)
+    assert length(view.chart.data.columns) == 40
+    assert view.chart.data.columns |> Enum.map(& &1.values.primary) |> Enum.sum() == 4
+    assert view.result.rows == [[nil, 1], [1, 2], [3, 1], [40, 1]]
   end
 
   test "a stat's number is the query's own total, against the same days last year" do
