@@ -261,6 +261,28 @@ defmodule Web.Settings.FeaturesLiveTest do
       assert flip(lv, "activity-photos") =~ "Activity photos turned off."
       refute Repo.reload!(team).activity_photos_enabled
     end
+
+    test "a team admin checks photos first, until the team turns that off", %{
+      conn: conn,
+      team: team
+    } do
+      assert %Team{}.activity_photos_checked
+      assert Team.checks_activity_photos?(%Team{})
+
+      {:ok, lv, _html} = open(conn, team)
+      # It works once Activity photos is on.
+      assert has_element?(lv, "#feature-activity-photo-check[checked][disabled]")
+
+      flip(lv, "activity-photos")
+      refute has_element?(lv, "#feature-activity-photo-check[disabled]")
+
+      assert flip(lv, "activity-photo-check") =~ "Photos now show as soon as they are added."
+      refute Repo.reload!(team).activity_photos_checked
+      refute has_element?(lv, "#feature-activity-photo-check[checked]")
+
+      assert flip(lv, "activity-photo-check") =~ "Photos now wait for a team admin."
+      assert Repo.reload!(team).activity_photos_checked
+    end
   end
 
   describe "safety reports (#841)" do

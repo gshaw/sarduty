@@ -124,19 +124,25 @@ defmodule Web.ActivityLive do
     viewer = %{team_admin?: team_admin?, member: socket.assigns.current_member}
     photos = ActivityPhoto.for_activity(activity, viewer)
     waiting = Enum.filter(photos, &(&1.status == :waiting))
-    ids = MapSet.new(waiting, & &1.id)
+    own = Enum.filter(waiting, &ActivityPhoto.own?(&1, photo_who(socket)))
 
-    # They start checked, and a cleared one stays cleared while the page is open.
-    ticks =
-      case socket.assigns[:photo_ticks] do
-        nil -> ids
-        kept -> MapSet.intersection(kept, ids)
-      end
-
-    assign(socket, photos: photos -- waiting, photos_waiting: waiting, photo_ticks: ticks)
+    assign(socket,
+      photos: photos -- waiting,
+      photos_waiting: waiting,
+      photo_ticks: photo_ticks(socket.assigns[:photo_ticks], waiting, own),
+      photos_own?: own != []
+    )
   end
 
-  defp load_photos(socket), do: assign(socket, photos: [], photos_waiting: [], photo_ticks: nil)
+  defp load_photos(socket),
+    do: assign(socket, photos: [], photos_waiting: [], photo_ticks: nil, photos_own?: false)
+
+  # They start checked, but for a team admin's own, which another team admin should
+  # accept, as with their own chores. A cleared one stays cleared while the page is open.
+  defp photo_ticks(nil, waiting, own), do: MapSet.new(waiting -- own, & &1.id)
+
+  defp photo_ticks(kept, waiting, _own),
+    do: MapSet.intersection(kept, MapSet.new(waiting, & &1.id))
 
   defp assign_viewing(socket, id), do: assign(socket, viewing: find_photo(socket, id))
 
@@ -291,6 +297,10 @@ defmodule Web.ActivityLive do
   # one again.
   def handle_event("tick-photos", params, socket),
     do: {:noreply, assign(socket, photo_ticks: ticks(socket, params))}
+
+  def handle_event("check-all-photos", _params, socket),
+    do:
+      {:noreply, assign(socket, photo_ticks: MapSet.new(socket.assigns.photos_waiting, & &1.id))}
 
   def handle_event("accept-photos", params, socket) do
     case socket |> ticks(params) |> MapSet.to_list() do
@@ -617,6 +627,7 @@ defmodule Web.ActivityLive do
           photos={@photos}
           photos_waiting={@photos_waiting}
           photo_ticks={@photo_ticks}
+          photos_own?={@photos_own?}
           team_admin?={@team_admin?}
           now={@now}
         />
@@ -925,6 +936,7 @@ defmodule Web.ActivityLive do
   attr :photos, :list, default: [], doc: "the photos the team sees, in order"
   attr :photos_waiting, :list, default: [], doc: "the ones that wait, which the viewer sees"
   attr :photo_ticks, :any, default: nil, doc: "the waiting ones a team admin has checked"
+  attr :photos_own?, :boolean, default: false, doc: "whether some that wait are the reader's"
   attr :team_admin?, :boolean, default: false
   attr :now, :any, default: nil
 
@@ -947,6 +959,7 @@ defmodule Web.ActivityLive do
         :if={@photos_waiting != [] and @team_admin?}
         photos={@photos_waiting}
         ticks={@photo_ticks}
+        own?={@photos_own?}
         team={@activity.team}
         now={@now}
       />

@@ -3,6 +3,7 @@ defmodule Web.ActivityPhotoFormLive do
       {:live_view_app_layout,
        access: :team, view_events: ["validate", "remove"], member_events: ["save"]}
 
+  alias App.Model.Team
   alias App.Operation.AddActivityPhotos
   alias Service.Format
   alias Web.ActivityLive
@@ -24,8 +25,8 @@ defmodule Web.ActivityPhotoFormLive do
   # The team may post every photo, which the rules say first: a photo the team cannot
   # post has no place here, so there is no box to check and no flag. Add reads each photo,
   # which can take a while for 20, so it runs beside the page (start_async,
-  # docs/jobs.md) and the page says Adding… until it lands on the Overview. A team
-  # admin's photos are the team's at once; a member's wait for a team admin.
+  # docs/jobs.md) and the page says Adding… until it lands on the Overview. The photos
+  # wait for a team admin, whoever adds them, unless the team checks none.
   @rules [
     "No one the team came to help, and no one from the public, unless they said yes.",
     "No licence plates, house numbers, or maps of a search.",
@@ -213,7 +214,7 @@ defmodule Web.ActivityPhotoFormLive do
     </.breadcrumbs>
     <h1 class="title">Add photos</h1>
     <p id="photos-lead" class="lead">
-      From {@activity.title}, {Format.date_short(@activity.started_at, @team.timezone)}. {lead(@who)}
+      From {@activity.title}, {Format.date_short(@activity.started_at, @team.timezone)}. {lead(@team)}
     </p>
 
     <form id="photos-form" phx-change="validate" phx-submit="save">
@@ -313,9 +314,11 @@ defmodule Web.ActivityPhotoFormLive do
     """
   end
 
-  # A team admin's photos skip the wait: they are who would accept them.
-  defp lead(%{team_admin?: true}), do: "The team sees them as soon as you add them."
-  defp lead(_member), do: "A team admin looks at them before the team sees them."
+  defp lead(team) do
+    if Team.checks_activity_photos?(team),
+      do: "A team admin looks at them before the team sees them.",
+      else: "The team sees them as soon as you add them."
+  end
 
   defp save_text(adding, _picked) when is_integer(adding), do: "Adding…"
   defp save_text(nil, 0), do: "Add photos"

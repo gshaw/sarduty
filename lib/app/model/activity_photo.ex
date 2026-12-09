@@ -10,10 +10,10 @@ defmodule App.Model.ActivityPhoto do
   alias App.Repo
 
   # A photo someone added to an activity (#1032): an exercise, an event, or an incident
-  # (Activity.takes_photos?/1). A team admin's is the team's at once. A member's
-  # waits until a team admin accepts it, and until then only team admins and the member
-  # who added it see it: `visible/2` is that rule, for the Overview and for the file
-  # route.
+  # (Activity.takes_photos?/1). It waits until a team admin accepts it, a team
+  # admin's own too, unless the team checks none (Team.checks_activity_photos?/1). Until
+  # then only team admins and the member who added it see it: `visible/2` is that rule,
+  # for the Overview and for the file route.
   #
   # `member` is who added it, or nil for a team admin with no member row, and
   # `added_by_user` their login. The team may post every photo: Add photos says so

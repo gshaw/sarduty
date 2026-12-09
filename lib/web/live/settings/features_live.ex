@@ -187,6 +187,7 @@ defmodule Web.Settings.FeaturesLive do
   defp on?(team, :travel), do: team.travel_enabled
   defp on?(team, :member_photos), do: team.member_photos_enabled
   defp on?(team, :activity_photos), do: team.activity_photos_enabled
+  defp on?(team, :activity_photo_check), do: team.activity_photos_checked
   defp on?(team, :safety_reports), do: team.safety_reports_enabled
 
   defp message(%{member_logins: true}, :member_logins),
@@ -208,6 +209,12 @@ defmodule Web.Settings.FeaturesLive do
     do: "Activity photos turned on."
 
   defp message(_team, :activity_photos), do: "Activity photos turned off."
+
+  defp message(%{activity_photos_checked: true}, :activity_photo_check),
+    do: "Photos now wait for a team admin."
+
+  defp message(_team, :activity_photo_check),
+    do: "Photos now show as soon as they are added. Photos already waiting stay waiting."
 
   defp message(%{safety_reports_enabled: true}, :safety_reports),
     do: "Safety reports turned on."
@@ -239,12 +246,29 @@ defmodule Web.Settings.FeaturesLive do
           phx-click="set"
           phx-value-feature="activity_photos"
         >
-          Photos from an activity, on its Overview. Members who attended add theirs, and a
-          team admin checks them first. Every photo is one the team may post.
+          Photos from an activity, on its Overview. Members who attended add theirs, and so
+          do team admins. Every photo is one the team may post.
           <span :if={!@current_team.member_logins} id="activity-photos-no-logins" class="block">
             With member logins off, only team admins add photos.
           </span>
         </.switch>
+
+        <div class="flex flex-col gap-6 pl-8">
+          <.switch
+            id="feature-activity-photo-check"
+            label="A team admin checks photos first"
+            checked={@current_team.activity_photos_checked}
+            disabled={!@current_team.activity_photos_enabled}
+            phx-click="set"
+            phx-value-feature="activity_photo_check"
+          >
+            Each photo waits until a team admin accepts it, a team admin's own too. Turned
+            off, a photo shows as soon as it is added.
+            <span :if={!@current_team.activity_photos_enabled} class="block">
+              Works once Activity photos is on.
+            </span>
+          </.switch>
+        </div>
 
         <.set_by_sar_duty id="feature-id-cards" label="ID cards" on?={@current_team.id_cards_enabled}>
           Members add their ID card to Apple Wallet or Google Wallet. SAR Duty turns ID cards

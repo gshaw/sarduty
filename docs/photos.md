@@ -287,7 +287,8 @@ again.
 ## Activity photos
 
 Photos from an activity sit on its Overview, under the map (#1032). Members who
-attended add theirs, and a team admin checks them before the team sees them. Exercises,
+attended add theirs, and a team admin checks each photo before the team sees it, a team
+admin's own too, unless the team turns that off. Exercises,
 events, and incidents all take them. An activity with logged time, such as chores,
 never does (`Activity.takes_photos?/1`).
 
@@ -310,6 +311,12 @@ store. It needs no member logins: with them off, only team admins add photos. Wi
 off an Overview is as it was, Add photos and a photo's file are not found, and Needs
 attention lists none.
 
+Under it is a second switch, A team admin checks photos first,
+`teams.activity_photos_checked`, on to start (`Team.checks_activity_photos?/1`). On,
+every photo waits for a team admin, whoever added it, so everyone has one way, as with
+chores. Off, a photo shows as soon as it is added, and photos already waiting stay
+until someone accepts or deletes them.
+
 ### On the Overview
 
 [Web.Components.ActivityPhotos](../lib/web/components/activity_photos.ex) draws them,
@@ -325,7 +332,9 @@ shows each part.
   action a member gets there.
 - **The order** is the oldest added first (`ActivityPhoto.for_activity/2`).
 - **Waiting**, for a team admin, is under the photos: every photo that waits as a
-  checked tile with the whole photo inside it, and Accept and Delete for the checked ones
+  checked tile with the whole photo inside it, and Accept and Delete for the checked
+  ones. A team admin's own start unchecked, for another team admin to accept, and Check
+  all checks them too: a team may have one team admin
   ([AcceptActivityPhotos](../lib/app/operation/accept_activity_photos.ex),
   [DeleteActivityPhotos](../lib/app/operation/delete_activity_photos.ex)). Needs
   attention opens the page there, with a row for each activity that has photos
@@ -371,7 +380,8 @@ who attended, or a team admin on any activity, a coming one too.
   The photos picked show as thumbs at their own shape.
 - **Add with no photo picked** says so on the Photos box. A file the page refuses is
   named in a toast.
-- **A team admin's photos are the team's at once.** A member's wait.
+- **Every photo waits for a team admin**, a team admin's own too, unless the team
+  checks none.
 
 ### What is kept
 

@@ -287,9 +287,8 @@ defmodule Web.ActivityPhotoFormLiveTest do
     assert_error_sent 404, fn -> get(conn, add(team, activity)) end
   end
 
-  # A team admin is who would accept them, so theirs skip the wait.
-  test "a team admin adds to an activity they did not attend, and the team sees theirs at once",
-       ctx do
+  # One way for everyone: a team admin's wait for a team admin too.
+  test "a team admin adds to an activity they did not attend, and theirs wait too", ctx do
     %{team: team, activity: activity} = ctx
     admin = user_fixture()
     alex = manager_fixture(team, %{email: admin.email, name: "Alex Chen"})
@@ -300,21 +299,41 @@ defmodule Web.ActivityPhotoFormLiveTest do
     assert has_element?(
              lv,
              "#photos-lead",
-             "From Swiftwater training, Nov 3, 2026. The team sees them as soon as you add them."
+             "From Swiftwater training, Nov 3, 2026. A team admin looks at them before the team sees them."
            )
 
     pick(lv, [entry("river.png")])
     lv |> form("#photos-form") |> render_submit()
     {path, flash} = assert_redirect(lv, @wait)
     assert path == overview(team, activity)
-    assert flash["info"] == "1 photo added."
+    assert flash["info"] == "1 photo added. A team admin checks it."
 
     # Under their own member row, found by email.
-    assert %ActivityPhoto{status: :accepted, member_id: member_id} =
-             photo = Repo.one!(ActivityPhoto)
-
+    assert %ActivityPhoto{status: :waiting, member_id: member_id} = Repo.one!(ActivityPhoto)
     assert member_id == alex.id
-    assert photo.accepted_by_user_id == admin.id
+
+    # In Waiting theirs starts unchecked, and Check all checks it.
+    {:ok, lv, _html} = live(conn, path)
+    assert has_element?(lv, "#photos-own-hint", "Your own photos start unchecked")
+    assert has_element?(lv, "#photos-checked", "0 checked")
+
+    lv |> element("#photos-check-all") |> render_click()
+    assert has_element?(lv, "#photos-checked", "1 checked")
+    refute has_element?(lv, "#photos-check-all")
+  end
+
+  test "on a team that checks none, the team sees a member's photos at once", ctx do
+    %{conn: conn, team: team, activity: activity} = ctx
+    team |> Ecto.Changeset.change(activity_photos_checked: false) |> Repo.update!()
+
+    {:ok, lv, _html} = live(conn, add(team, activity))
+    assert has_element?(lv, "#photos-lead", "The team sees them as soon as you add them.")
+
+    pick(lv, [entry("river.png")])
+    lv |> form("#photos-form") |> render_submit()
+    {_path, flash} = assert_redirect(lv, @wait)
+    assert flash["info"] == "1 photo added."
+    assert %ActivityPhoto{status: :accepted} = Repo.one!(ActivityPhoto)
   end
 
   test "a team admin viewing as a member picks, and saves nothing", ctx do

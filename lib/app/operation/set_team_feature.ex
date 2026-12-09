@@ -17,6 +17,9 @@ defmodule App.Operation.SetTeamFeature do
     check_photos/2, so Members knows who has one without waiting for the night's check.
   - `:activity_photos` (#1032), which needs no member logins either: with them off,
     only team admins add photos.
+  - `:activity_photo_check` (#1032), on to start: a team admin checks each activity
+    photo before the team sees it. Off, a photo shows as soon as it is added. Photos
+    that wait when it goes off stay waiting.
   """
 
   alias App.Accounts.User
@@ -39,7 +42,8 @@ defmodule App.Operation.SetTeamFeature do
     safety_reports: :safety_reports_enabled,
     travel: :travel_enabled,
     member_photos: :member_photos_enabled,
-    activity_photos: :activity_photos_enabled
+    activity_photos: :activity_photos_enabled,
+    activity_photo_check: :activity_photos_checked
   }
 
   def features, do: Map.keys(@fields)

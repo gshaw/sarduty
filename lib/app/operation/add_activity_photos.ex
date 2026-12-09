@@ -1,8 +1,9 @@
 defmodule App.Operation.AddActivityPhotos do
   @moduledoc """
   Someone adds photos to an activity (#1032): a member who attended it, or a team
-  admin. A team admin's are the team's at once. A member's wait until a team admin
-  accepts them (App.Operation.AcceptActivityPhotos).
+  admin. Every photo waits until a team admin accepts it
+  (App.Operation.AcceptActivityPhotos), a team admin's own too, so everyone has one
+  way. A team that checks none (Team.checks_activity_photos?/1) sees each at once.
 
   On arrival each photo is read (Service.ActivityPhoto.prepare/1): location and camera
   data go, HEIC becomes JPEG, and three files are kept in the file store
@@ -82,15 +83,16 @@ defmodule App.Operation.AddActivityPhotos do
       when is_list(paths) do
     with :ok <- check_send(team, paths),
          :ok <- check(activity, attendance(activity, who, now)) do
-      row = row(activity, who, now)
+      row = row(team, activity, who, now)
       counts = paths |> Enum.map(&add(row, &1)) |> count()
       {:ok, Map.put(counts, :waiting?, row.status == :waiting)}
     end
   end
 
-  # What every photo of the send has: its activity and who added it. A team admin's own
-  # skip the wait: they are who would accept them.
-  defp row(activity, %{user: user, member: member, team_admin?: team_admin?}, now) do
+  # What every photo of the send has: its activity and who added it. It waits for a
+  # team admin, a team admin's own too, unless the team checks none
+  # (Team.checks_activity_photos?/1).
+  defp row(team, activity, %{user: user, member: member}, now) do
     photo = %ActivityPhoto{
       team_id: activity.team_id,
       activity_id: activity.id,
@@ -98,9 +100,9 @@ defmodule App.Operation.AddActivityPhotos do
       added_by_user_id: user.id
     }
 
-    if team_admin?,
-      do: %{photo | status: :accepted, accepted_by_user_id: user.id, accepted_at: now},
-      else: photo
+    if Team.checks_activity_photos?(team),
+      do: photo,
+      else: %{photo | status: :accepted, accepted_by_user_id: user.id, accepted_at: now}
   end
 
   defp check_send(team, paths) do

@@ -116,20 +116,36 @@ defmodule App.Operation.AddActivityPhotosTest do
       end
     end
 
-    # A team admin is who would accept them, so theirs skip the wait.
+    # One way for everyone: a team admin's wait for a team admin too.
     @tag :tmp_dir
-    test "a team admin's photos are the team's at once", ctx do
+    test "a team admin's photos wait as a member's do", ctx do
       team_admin = %{ctx.who | team_admin?: true, member: nil}
       paths = [photo_path(ctx.tmp_dir, "a")]
 
-      assert {:ok, %{added: 1, waiting?: false} = result} =
+      assert {:ok, %{added: 1, waiting?: true} = result} =
                AddActivityPhotos.call(ctx.team, ctx.activity, team_admin, paths, ctx.now)
 
       photo = Repo.one!(ActivityPhoto)
-      assert photo.status == :accepted
-      assert photo.accepted_by_user_id == team_admin.user.id
-      assert photo.accepted_at == ctx.now
+      assert photo.status == :waiting
+      assert photo.accepted_by_user_id == nil
       assert photo.member_id == nil
+
+      assert AddActivityPhotos.result_text(result) ==
+               {:info, "1 photo added. A team admin checks it."}
+    end
+
+    @tag :tmp_dir
+    test "on a team that checks none, anyone's photos are the team's at once", ctx do
+      team = ctx.team |> Ecto.Changeset.change(activity_photos_checked: false) |> Repo.update!()
+      paths = [photo_path(ctx.tmp_dir, "a")]
+
+      assert {:ok, %{added: 1, waiting?: false} = result} =
+               AddActivityPhotos.call(team, ctx.activity, ctx.who, paths, ctx.now)
+
+      photo = Repo.one!(ActivityPhoto)
+      assert photo.status == :accepted
+      assert photo.accepted_by_user_id == ctx.who.user.id
+      assert photo.accepted_at == ctx.now
       assert AddActivityPhotos.result_text(result) == {:info, "1 photo added."}
     end
 

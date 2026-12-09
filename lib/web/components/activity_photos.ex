@@ -74,14 +74,16 @@ defmodule Web.Components.ActivityPhotos do
 
   attr :photos, :list, required: true, doc: "the photos that wait, oldest first"
   attr :ticks, :any, required: true, doc: "the ones checked, by id"
+  attr :own?, :boolean, default: false, doc: "whether some are the team admin's own"
   attr :team, :any, required: true
   attr :now, :any, required: true
   attr :images, :map, default: %{}, doc: "images by photo id in place of their files, for /styles"
 
   @doc """
   A team admin's Waiting: every photo that waits as a checked tile, with Accept and
-  Delete for the checked ones. They start checked, as review lists do. A tile opens
-  the viewer, which shows the whole photo before anyone accepts it.
+  Delete for the checked ones. They start checked, as review lists do, but for the team
+  admin's own, and Check all checks those too. A tile opens the viewer, which shows the
+  whole photo before anyone accepts it.
   """
   def waiting(assigns) do
     checked = Enum.count(assigns.photos, &MapSet.member?(assigns.ticks, &1.id))
@@ -91,11 +93,20 @@ defmodule Web.Components.ActivityPhotos do
     <section id="photos-waiting" class="mb-6">
       <h2 class="subheading">Waiting</h2>
       <p class="hint">Only team admins and the member who added one see it.</p>
+      <p :if={@own?} id="photos-own-hint" class="hint">
+        Your own photos start unchecked, for another team admin to accept.
+      </p>
       <.form for={%{}} id="photos-waiting-form" phx-change="tick-photos" phx-submit="accept-photos">
         <div class="activity-photo-actions">
           <span id="photos-checked" class="hint">
             {Format.count(@checked, one: "%d checked", many: "%d checked")}
           </span>
+          <.a
+            :if={@checked < length(@photos)}
+            id="photos-check-all"
+            href="#"
+            phx-click="check-all-photos"
+          >Check all</.a>
           <.button
             id="photos-accept"
             variant={:success}

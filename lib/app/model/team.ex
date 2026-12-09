@@ -98,6 +98,9 @@ defmodule App.Model.Team do
     # Activity photos (#1032): photos on an activity's Overview. Set by
     # App.Operation.SetTeamFeature.
     field :activity_photos_enabled, :boolean, default: false
+    # Whether a team admin checks each activity photo before the team sees it. Set by
+    # App.Operation.SetTeamFeature.
+    field :activity_photos_checked, :boolean, default: true
     # The hours tags the team's organization leaves blank (#323); see
     # App.Model.Activity.hours_tags/1. Set on the team's hours tags settings page.
     field :primary_hours_tag, TrimmedString
@@ -388,6 +391,12 @@ defmodule App.Model.Team do
   logins off only team admins add them.
   """
   def activity_photos?(%Team{activity_photos_enabled: enabled}), do: enabled
+
+  @doc """
+  Whether an activity photo waits for a team admin before the team sees it (#1032):
+  the setting alone. It covers every photo, a team admin's own too.
+  """
+  def checks_activity_photos?(%Team{activity_photos_checked: checked}), do: checked
 
   @doc "Whether the team shows its safety reports (#841): turned on, and D4H answers for them."
   def safety_reports?(%Team{safety_reports_enabled: enabled, d4h_safety_reports: d4h}),
