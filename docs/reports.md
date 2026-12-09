@@ -228,9 +228,9 @@ rows. It adds no field and reads nothing the table doesn't.
   `month()`. A time axis gets every bucket the `where` allows, 0 for none:
   `field = RANGE`, `field <= NOW`, `months_since(field) < n`, and `year(field) = n`
   bound it, with a filter's pick added as its `where`. Columns over whole numbers, such
-  as `years_on_team`, get every number from the lowest to the highest, 0 for none, when
-  they fit in the limit (#1186). An empty value has no place on that axis. The rows and
-  Download CSV keep what the query returns.
+  as `years_on_team`, get every number from the lowest to the highest, 0 for none
+  (#1186). An empty value has no place on that axis. The rows and Download CSV keep what
+  the query returns.
 - **Series** are the pivot's columns, or the number columns after the axis. A pivot on
   kind keeps the kinds' colours; others take primary, then `--series-1` to `--series-5`.
 - **A stat's number is the query's own total**, run once more without its axis, so a

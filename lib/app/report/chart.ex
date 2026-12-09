@@ -297,14 +297,12 @@ defmodule App.Report.Chart do
   def axis(_result), do: nil
 
   # A first column of whole numbers, as years_on_team, is an axis of every number from the
-  # lowest to the highest when they fit, so a missing one is an empty column (#1186).
-  # Wider, it keeps the rows' own values. An empty value has no place on it.
+  # lowest to the highest, so a missing one is an empty column (#1186). An empty value has
+  # no place on it.
   defp whole_numbers(%{columns: [%{type: :number} | _], rows: rows}) do
     values = for [value | _] <- rows, value != nil, do: value
 
-    if values != [] and Enum.all?(values, &is_integer/1) and
-         Enum.max(values) - Enum.min(values) < @max.columns,
-       do: {:whole, 0}
+    if values != [] and Enum.all?(values, &is_integer/1), do: {:whole, 0}
   end
 
   defp whole_numbers(_result), do: nil
@@ -319,9 +317,11 @@ defmodule App.Report.Chart do
   defp buckets(result, {:category, i}, _plain, _context, _given, kind),
     do: result.rows |> Enum.map(&Enum.at(&1, i)) |> capped(kind)
 
-  defp buckets(result, {:whole, i}, _plain, _context, _given, _kind) do
-    values = for row <- result.rows, value = Enum.at(row, i), do: value
-    {:ok, Enum.to_list(Enum.min(values)..Enum.max(values)//1)}
+  defp buckets(result, {:whole, i}, _plain, _context, _given, kind) do
+    {first, last} =
+      result.rows |> Enum.map(&Enum.at(&1, i)) |> Enum.reject(&is_nil/1) |> Enum.min_max()
+
+    capped(first..last//1, kind)
   end
 
   defp buckets(result, axis, plain, context, given, kind) do
@@ -340,11 +340,11 @@ defmodule App.Report.Chart do
   defp capped(buckets, kind) do
     max = Map.fetch!(@max, kind)
 
-    if length(buckets) > max,
+    if Enum.count(buckets) > max,
       do:
         {:error,
          "chart #{kind} draws at most #{Format.number(max)}. Narrow the where, such as months_since(started_at) < 12."},
-      else: {:ok, buckets}
+      else: {:ok, Enum.to_list(buckets)}
   end
 
   defp fill({:year_month, _}, first, last) do
