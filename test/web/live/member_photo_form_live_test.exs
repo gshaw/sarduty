@@ -695,8 +695,6 @@ defmodule Web.MemberPhotoFormLiveTest do
       path: path
     } do
       stub_ok()
-      avery = member_fixture(team, %{name: "Avery Chen"})
-      member_photo_fixture(avery)
       {:ok, lv, _html} = live(conn, path)
 
       {:ok, card, html} =
@@ -705,12 +703,11 @@ defmodule Web.MemberPhotoFormLiveTest do
         |> render_submit(%{
           "photo" => %{"turns" => "0", "x" => "0.5", "y" => "0.5", "side" => "0.5"}
         })
-        |> follow_redirect(conn, ~p"/teams/#{team}/members/#{cam.id}/card?decided=1")
+        |> follow_redirect(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
 
       assert html =~ "Photo accepted."
       refute has_element?(card, "#photo-waiting")
       refute has_element?(card, "#card-tab-count")
-      assert has_element?(card, "#photo-next-link", "Check Avery Chen's photo")
 
       assert %{status: :accepted} = Repo.reload!(photo)
       assert AddOwnPhoto.bytes(photo) == nil

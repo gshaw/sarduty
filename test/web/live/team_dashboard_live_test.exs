@@ -322,7 +322,7 @@ defmodule Web.TeamDashboardLiveTest do
   end
 
   # Photos members added of themselves (#1029): one row, for team admins. One opens its
-  # member's ID card tab, and more open the oldest one's.
+  # member's ID card tab, and more open Members with a photo waiting.
   test "member photos waiting need attention, but not a retiring member's", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
     leavers = group_fixture(team, %{title: "Leavers"})
@@ -353,10 +353,11 @@ defmodule Web.TeamDashboardLiveTest do
 
     member_photo_fixture(member_fixture(team))
     {:ok, lv, _html} = open(conn, user, team)
+    report = ~p"/teams/#{team}/reports/members-with-a-photo-waiting"
 
     assert has_element?(
              lv,
-             ~s|#attention-member_photos a[href="#{card}"]|,
+             ~s|#attention-member_photos a[href="#{report}"]|,
              "2 member photos waiting"
            )
 
@@ -369,7 +370,7 @@ defmodule Web.TeamDashboardLiveTest do
     # With Photos off, nothing waits.
     team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
     {:ok, lv, _html} = open(conn, user, team)
-    refute has_element?(lv, "#attention-photos")
+    refute has_element?(lv, "#attention-member_photos")
   end
 
   test "this team's drafts and members missing details need attention", %{conn: conn} do

@@ -126,11 +126,11 @@ photos, so their own waits for nobody.
   card keeps its photo. A new photo replaces a waiting one, files and all.
 - **A team admin checks it on the member's ID card tab.** A banner, A new photo is
   waiting, shows it as the member placed it beside the one on the card now, with who
-  added it and when. Needs attention has one row, which opens the oldest one's ID card
-  tab; one photo names its member. Only a counted, current
-  member's count (`MemberPhoto.get_waiting/2`), so a retiring member's does not. Once
-  a photo is accepted or declined, a line on the tab links to the next one that waits,
-  oldest first, so checking them is a short queue with no list to go back to.
+  added it and when. Needs attention has one row. One photo names its member and opens
+  their ID card tab; more open the built-in report Members with a photo waiting, whose
+  names link to each one's ID card tab (`format name as card`). The row counts the
+  report's rows (`Report.ids/4`), so the two agree: only a counted, current member's,
+  so a retiring member's does not.
 - **Accept photo** ([AcceptMemberPhoto](../lib/app/operation/accept_member_photo.ex))
   cuts the square where the member placed it and sends it through SetMemberPhoto, as
   step 4 does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`). So

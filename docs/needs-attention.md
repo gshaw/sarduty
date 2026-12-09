@@ -50,7 +50,9 @@ other kind of item stays on the list until it's done:
 ## Adding an item
 
 1. Read the rows in `TeamDashboardViewData.attention_rows/4`. Scope by `team_id`, and
-   reuse the query the item's link opens, so the count and the list match.
+   reuse the query the item's link opens, so the count and the list match. When it
+   opens a built-in report, count with `Report.ids/4` on the report's query, as member
+   photos and members not attended do.
 2. Build the item in `TeamAttention`: `key`, `level`, `title` with its count, `detail`
    saying where the fix happens, and `action`. Link it in `TeamDashboardLive`.
 3. Decide snooze with the table above. To let a team admin snooze it, read sorted ids instead of a

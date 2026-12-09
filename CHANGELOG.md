@@ -12,7 +12,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 - Members add their own photo, from their Dashboard or Your membership, and a team
   admin checks it on the member's ID card tab: accept it, fix the framing first, or
   decline it with a message, which emails the member a link to add another. Needs
-  attention says when one waits, and each one checked links to the next.
+  attention says when one waits, and a new report, Members with a photo waiting, lists
+  them all.
 - Ask for a photo from a member's ID card tab, or ask everyone with no photo at once
   under Features. Each gets an email with a link to add one, no login needed.
 

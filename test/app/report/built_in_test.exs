@@ -158,6 +158,31 @@ defmodule App.Report.BuiltInTest do
     assert Reports.find(off, report.slug, @now) == nil
   end
 
+  test "Members with a photo waiting lists current, counted members, linked to their ID card" do
+    team = team_fixture(%{member_photos_enabled: true})
+    waiting = member_fixture(team, %{has_photo: false})
+    member_photo_fixture(waiting)
+    replacing = member_fixture(team)
+    member_photo_fixture(replacing)
+    member_photo_fixture(member_fixture(team), %{status: :accepted})
+    member_photo_fixture(member_fixture(team, %{left_at: ~U[2020-01-01 00:00:00Z]}))
+    member_photo_fixture(member_fixture(team, %{not_a_person: true}))
+    member_photo_fixture(member_fixture(team_fixture(%{member_photos_enabled: true})))
+
+    assert ids(team, "members-with-a-photo-waiting") == MapSet.new([waiting.id, replacing.id])
+
+    {:ok, view} = Report.page(BuiltIn.get("members-with-a-photo-waiting").query, team, %{}, @now)
+    assert hd(view.result.columns).format == "card"
+  end
+
+  test "only a team with Member photos runs Members with a photo waiting" do
+    report = BuiltIn.get("members-with-a-photo-waiting")
+    assert BuiltIn.runs?(report, team_fixture(%{member_photos_enabled: true}))
+    off = team_fixture()
+    refute BuiltIn.runs?(report, off)
+    refute report in BuiltIn.for_team(off)
+  end
+
   test "Activities missing required fields keeps the past ones with a required field empty" do
     team = team_fixture()
     custom_field_fixture(team, %{d4h_custom_field_id: 454, required: true})

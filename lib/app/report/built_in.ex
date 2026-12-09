@@ -3,8 +3,8 @@ defmodule App.Report.BuiltIn do
   The reports that come with SAR Duty (#768). They live in code and change with the app:
   a team admin runs one, and copies it to change it.
 
-  Each is `%{slug, name, about, query}`, and `needs: :id_cards` for one only a team with
-  ID cards runs (runs?/2). A test runs every one, so a field that goes fails the build
+  Each is `%{slug, name, about, query}`, and `needs:` for one only a team with ID cards
+  or Member photos runs (runs?/2). A test runs every one, so a field that goes fails the build
   rather than a team admin's report.
   """
 
@@ -370,6 +370,22 @@ defmodule App.Report.BuiltIn do
       sort name 'Member' name
       """
     },
+    # Needs attention counts these and links here when more than one waits (#1028).
+    %{
+      slug: "members-with-a-photo-waiting",
+      name: "Members with a photo waiting",
+      about: "Members who added a photo that waits for a team admin to check it.",
+      needs: :member_photos,
+      query: """
+      select name, position
+      from members
+      where current = true and counted = true and photo_waiting = true
+      order by name
+      format name as card
+      search name, position
+      sort name 'Member' name
+      """
+    },
     %{
       slug: "members-by-standing",
       name: "Members by standing",
@@ -515,10 +531,11 @@ defmodule App.Report.BuiltIn do
   def get(slug), do: Enum.find(@reports, &(&1.slug == slug))
 
   @doc """
-  Whether the team can run the report. One with `needs: :id_cards` reads ID card fields,
-  which only a team with ID cards on has.
+  Whether the team can run the report. One with `needs:` reads ID card or member photo
+  fields, which only a team with that feature on has.
   """
   def runs?(%{needs: :id_cards}, %Team{} = team), do: team.id_cards_enabled
+  def runs?(%{needs: :member_photos}, %Team{} = team), do: Team.member_photos?(team)
   def runs?(_report, %Team{}), do: true
 
   @doc """

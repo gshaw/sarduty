@@ -122,13 +122,9 @@ defmodule App.Model.MemberPhoto do
   def unanswered?(%MemberPhoto{}, _changed_at), do: false
 
   @doc """
-  The team's photos waiting for a team admin, oldest first, each with its member: what
-  Needs attention counts and names. Only a counted, current member's, so a retiring
-  member's does not count.
+  Whether `member` has a photo waiting for a team admin: their ID card tab's count. Only a
+  counted, current member's, as Members with a photo waiting lists them.
   """
-  def get_waiting(%Team{} = team, now), do: team |> waiting_query(now) |> Repo.all()
-
-  @doc "Whether `member` has a photo that `get_waiting/2` lists: their ID card tab's count."
   def waiting?(%Team{} = team, %Member{id: member_id}, now),
     do: team |> waiting_query(now) |> where([p], p.member_id == ^member_id) |> Repo.exists?()
 
@@ -150,7 +146,5 @@ defmodule App.Model.MemberPhoto do
     MemberPhoto
     |> where([p], p.team_id == ^team_id and p.status == :waiting)
     |> where([p], p.member_id in subquery(members))
-    |> order_by([p], asc: p.inserted_at, asc: p.id)
-    |> preload(:member)
   end
 end

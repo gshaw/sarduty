@@ -103,28 +103,26 @@ defmodule App.Model.MemberPhotoTest do
       assert MemberPhoto.declined_for_member(cam) == nil
     end
 
-    test "waiting photos are the team's counted, current members', oldest first", %{
+    test "a waiting photo counts on a counted, current member's ID card tab", %{
       team: team,
       cam: cam
     } do
-      newer = member_photo_fixture(cam, %{inserted_at: ~U[2026-11-12 20:00:00.000000Z]})
+      member_photo_fixture(cam)
       sam = member_fixture(team, %{name: "Sam Rivera"})
-      older = member_photo_fixture(sam, %{inserted_at: ~U[2026-11-10 20:00:00.000000Z]})
-
-      # Not counted: retired, not a person, another team's, and one already decided.
-      retired = member_fixture(team, %{left_at: ~U[2020-01-01 00:00:00Z]})
-      member_photo_fixture(retired)
-      member_photo_fixture(member_fixture(team, %{not_a_person: true}))
-      member_photo_fixture(member_fixture(team_fixture()))
       member_photo_fixture(sam, %{status: :accepted})
 
-      assert [first, second] = MemberPhoto.get_waiting(team, @now)
-      assert {first.id, second.id} == {older.id, newer.id}
-      assert first.member.name == "Sam Rivera"
+      # Not counted: retired, not a person, and one already decided.
+      retired = member_fixture(team, %{left_at: ~U[2020-01-01 00:00:00Z]})
+      member_photo_fixture(retired)
+      bot = member_fixture(team, %{not_a_person: true})
+      member_photo_fixture(bot)
 
-      # A member's ID card tab counts theirs, and nobody asks them for one.
       assert MemberPhoto.waiting?(team, cam, @now)
       refute MemberPhoto.waiting?(team, retired, @now)
+      refute MemberPhoto.waiting?(team, bot, @now)
+      refute MemberPhoto.waiting?(team, sam, @now)
+
+      # Nobody asks them for one.
       assert cam.id in (team |> MemberPhoto.waiting_member_ids_query() |> Repo.all())
     end
   end

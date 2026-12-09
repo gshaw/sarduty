@@ -238,32 +238,6 @@ defmodule Web.MemberCardLiveTest do
       assert accepted.status == :accepted
       assert accepted.decided_by_user_id == user.id
       assert Repo.reload!(cam).photo_changed_at
-      refute has_element?(lv, "#photo-next")
-    end
-
-    test "once decided, the tab links to the next photo that waits", %{
-      conn: conn,
-      team: team,
-      cam: cam
-    } do
-      stub_documents()
-      avery = member_fixture(team, %{name: "Avery Chen"})
-      member_photo_fixture(avery, %{inserted_at: ~U[2026-11-13 10:00:00.000000Z]})
-      jordan = member_fixture(team, %{name: "Jordan Lee"})
-      member_photo_fixture(jordan, %{inserted_at: ~U[2026-11-14 10:00:00.000000Z]})
-
-      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
-      refute has_element?(lv, "#photo-next")
-
-      lv |> element("#photo-accept") |> render_click()
-      card = ~p"/teams/#{team}/members/#{avery.id}/card"
-      assert has_element?(lv, "#photo-next", "2 more photos are waiting.")
-      assert has_element?(lv, ~s|#photo-next-link[href="#{card}"]|, "Check Avery Chen's photo")
-
-      {:ok, lv, _html} = live(conn, card)
-      render_click(lv, "decline", %{"message" => ""})
-      assert has_element?(lv, "#photo-next", "1 more photo is waiting.")
-      assert has_element?(lv, "#photo-next-link", "Check Jordan Lee's photo")
     end
 
     test "a refusal from the team's records keeps it waiting, and says why", %{

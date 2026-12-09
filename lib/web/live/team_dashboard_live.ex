@@ -660,6 +660,9 @@ defmodule Web.TeamDashboardLive do
   defp attention_path(team, %{key: :member_photos, member_id: member_id}),
     do: ~p"/teams/#{team}/members/#{member_id}/card"
 
+  defp attention_path(team, %{key: :member_photos}),
+    do: ~p"/teams/#{team}/reports/members-with-a-photo-waiting"
+
   defp attention_path(team, %{key: key}) when key in [:chores, :chores_to_send],
     do: ~p"/teams/#{team}/chores"
 
