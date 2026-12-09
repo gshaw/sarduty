@@ -8,8 +8,8 @@ defmodule App.Report.LocalTime do
   Every value in the SQL comes from tzdata, never from a query, so it is written inline.
   """
 
-  # Records start no earlier than this, and reports look no later.
-  @first ~U[1990-01-01 00:00:00Z]
+  # Joined dates go back decades, and reports look no later than @last.
+  @first ~U[1900-01-01 00:00:00Z]
   @last ~U[2045-01-01 00:00:00Z]
 
   @doc """
@@ -25,8 +25,10 @@ defmodule App.Report.LocalTime do
       [{_until, offset}] ->
         modifier(sign * offset)
 
+      # Every branch reads `column` by name: pasted into each, a date's year, whose column
+      # is the date's own tree, grew with the square of the periods (8 MB for Toronto).
       periods ->
-        tree(column, periods, sign)
+        ["(SELECT ", tree("utc_time", periods, sign), " FROM (SELECT ", column, " AS utc_time))"]
     end
   end
 
@@ -42,23 +44,23 @@ defmodule App.Report.LocalTime do
     ["strftime('%Y-%m-%dT%H:%M:%SZ', ", day, ", ", offset_sql(as_utc, timezone, -1), ")"]
   end
 
-  # Halves the periods at each CASE, so a time takes 7 comparisons, not one per period
-  # since 1990 (#784).
-  defp tree(_column, [{_until, offset}], sign), do: modifier(sign * offset)
+  # Halves the periods at each CASE, so a time takes 8 comparisons, not one per period
+  # since 1900 (#784).
+  defp tree(_name, [{_until, offset}], sign), do: modifier(sign * offset)
 
-  defp tree(column, periods, sign) do
+  defp tree(name, periods, sign) do
     {earlier, later} = Enum.split(periods, div(length(periods), 2))
     {until, _offset} = List.last(earlier)
 
     [
       "(CASE WHEN ",
-      column,
+      name,
       " < '",
       until,
       "' THEN ",
-      tree(column, earlier, sign),
+      tree(name, earlier, sign),
       " ELSE ",
-      tree(column, later, sign),
+      tree(name, later, sign),
       " END)"
     ]
   end

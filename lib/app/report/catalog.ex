@@ -36,6 +36,7 @@ defmodule App.Report.Catalog do
   alias App.Report.Context
   alias App.Report.CustomFields
   alias App.Report.Field
+  alias App.Report.LocalTime
   alias App.Report.Source
   alias App.Report.Subject
   alias App.ViewModel.EquipmentItemFormViewModel
@@ -103,7 +104,9 @@ defmodule App.Report.Catalog do
       one: "member",
       many: "members",
       source: &members/1,
-      fields: member_fields() ++ id_card_fields() ++ photo_fields()
+      fields:
+        member_fields() ++
+          member_rule_fields() ++ member_list_fields() ++ id_card_fields() ++ photo_fields()
     }
   end
 
@@ -400,7 +403,25 @@ defmodule App.Report.Catalog do
       date(:last_attended, "Last attended"),
       date(:left_at, "Left"),
       bool(:current, "Not retired", "On the team now: every member but the retired.")
-    ] ++ member_rule_fields() ++ member_list_fields()
+    ] ++ on_team_fields()
+  end
+
+  defp on_team_fields,
+    do: [
+      on_team_field("years_on_team", "Years on the team", "years", 12),
+      on_team_field("months_on_team", "Months on the team", "months", 1)
+    ]
+
+  defp on_team_field(name, label, unit, months) do
+    %Field{
+      name: name,
+      label: label,
+      type: :number,
+      about:
+        "Whole #{unit} from Joined to Left, or to today if not retired. Time away counts, " <>
+          "unlike Milestones. A member who rejoined counts from when they first joined.",
+      sql: fn table, [], context -> on_team_sql(table, months, context) end
+    }
   end
 
   # Rules over a time frame: Needs attention's not_seen, and Members' Period (#784).
@@ -1117,6 +1138,30 @@ defmodule App.Report.Catalog do
 
   defp access(%Context{team: team}, [], access?),
     do: team |> team_members() |> Member.d4h_access_query(access?)
+
+  # A month is whole on the same day of the month, or on the last day of a shorter one, as
+  # Date.shift/2 counts anniversaries.
+  defp on_team_sql(table, months, %Context{} = context) do
+    current = context.team |> team_members() |> Member.current_query(context.now)
+    {current_sql, params} = context.repo.to_sql(:all, current)
+    joined = ["date(", LocalTime.args("m.joined_at", context.timezone), ")"]
+    left = ["date(", LocalTime.args("m.left_at", context.timezone), ")"]
+
+    {[
+       "(SELECT max(0, (CAST(strftime('%Y', t.e) AS INTEGER) - CAST(strftime('%Y', t.j) AS INTEGER)) * 12",
+       " + CAST(strftime('%m', t.e) AS INTEGER) - CAST(strftime('%m', t.j) AS INTEGER)",
+       " - (strftime('%d', t.e) < strftime('%d', t.j) AND strftime('%d', t.e, '+1 day') <> '01'))",
+       " / #{months} FROM (SELECT ",
+       joined,
+       " AS j, CASE WHEN m.id IN (",
+       current_sql,
+       ") THEN ? ELSE ",
+       left,
+       " END AS e FROM members AS m WHERE m.id = ",
+       table,
+       ".\"id\") AS t)"
+     ], Enum.concat(params, [Date.to_iso8601(context.today)])}
+  end
 
   # A member's attended activities or minutes in a period, with a tag: 0 for none.
   defp totals_sql(table, [period, tag], %Context{team: team, now: now, repo: repo}, key) do

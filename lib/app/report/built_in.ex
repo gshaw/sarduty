@@ -398,6 +398,20 @@ defmodule App.Report.BuiltIn do
       """
     },
     %{
+      slug: "how-long-people-stayed",
+      name: "How long people stayed",
+      about: "Retired members, by how many whole years they were on the team.",
+      query: """
+      select years_on_team, count(id)
+      from members
+      where person = true and standing = 'retired'
+      group by years_on_team
+      order by years_on_team
+      label count(id) 'Members'
+      chart columns fill
+      """
+    },
+    %{
       slug: "awards-expiring",
       name: "Awards expiring in 60 days",
       about: "Renewals to record soon.",

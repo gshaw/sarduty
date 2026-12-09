@@ -17,6 +17,7 @@ defmodule Web.Components.ReportChart do
   alias Web.Components.ReportTable
 
   @max_bars 15
+  @cut_words %{columns: "columns", lines: "points", calendar: "days", series: "series"}
 
   attr :id, :string, required: true
   attr :chart, :map, required: true, doc: "App.Report.Chart.build/4's chart"
@@ -29,6 +30,7 @@ defmodule Web.Components.ReportChart do
     ~H"""
     <div id={@id} class="chart-stats report-chart">
       <.report_stat id={"#{@id}-stat"} chart={@chart} href={@href} />
+      <.cut_hint cut={@chart.data.cut} />
     </div>
     """
   end
@@ -37,6 +39,7 @@ defmodule Web.Components.ReportChart do
     ~H"""
     <section id={@id} class="card report-chart">
       <.column_chart id={"#{@id}-columns"} columns={@chart.data.columns} series={@chart.data.series} />
+      <.cut_hint cut={@chart.data.cut} />
     </section>
     """
   end
@@ -47,6 +50,7 @@ defmodule Web.Components.ReportChart do
     ~H"""
     <section id={@id} class="card report-chart">
       <.line_chart id={"#{@id}-lines"} labels={@chart.data.labels} series={@series} />
+      <.cut_hint cut={@chart.data.cut} />
     </section>
     """
   end
@@ -103,6 +107,7 @@ defmodule Web.Components.ReportChart do
     ~H"""
     <section id={@id} class="card report-chart">
       <.calendar id={"#{@id}-calendar"} days={@chart.data.days} />
+      <.cut_hint cut={@chart.data.cut} />
     </section>
     """
   end
@@ -112,6 +117,18 @@ defmodule Web.Components.ReportChart do
     <section id={@id} class="card report-chart">
       <.week_grid id={"#{@id}-week"} rows={@chart.data.rows} />
     </section>
+    """
+  end
+
+  attr :cut, :list, required: true, doc: "the limits App.Report.Chart cut the chart at"
+
+  defp cut_hint(assigns) do
+    assigns = assign(assigns, limits: Chart.limits(), words: @cut_words)
+
+    ~H"""
+    <p :for={limit <- @cut} class="hint mt-2">
+      The first {Format.number(@limits[limit])} {@words[limit]}. The table has them all.
+    </p>
     """
   end
 

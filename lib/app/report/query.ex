@@ -31,7 +31,8 @@ defmodule App.Report.Query do
     `default` is a value's text, or `:this_year`.
   - `sorts`: `%{value, label, order, line}`, with `order` like `order_by`
   - `page`: how many rows a page shows, or nil
-  - `chart`: the last clause (#826), nil or `%{kind, compare_year, cumulative, line}`,
+  - `chart`: the last clause (#826), nil or
+    `%{kind, compare_year, cumulative, fill, line}`,
     `kind` one of `:stat :columns :lines :bars :calendar :week :map`
   """
 

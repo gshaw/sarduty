@@ -1,7 +1,7 @@
 defmodule App.Report.Chart do
   @moduledoc """
   A report's chart (#826): the last clause, `chart stat | columns | lines | bars |
-  calendar | week | map`, then `compare year` or `cumulative`. It draws the rows the report
+  calendar | week | map`, then `compare year`, `cumulative`, or `fill`. It draws the rows the report
   already shows, as the app's own charts (Web.Components.Chart) draw them. Pure but for
   running the query: no field, no SQL of its own beyond a stat's total.
 
@@ -12,7 +12,8 @@ defmodule App.Report.Chart do
     5 fixed colours (chart.css).
   - **Every bucket the `where` allows is drawn**, with 0 for none: `field = RANGE`,
     `field <= NOW`, `months_since(field) < n`, and `year(field) = n` bound it, or the
-    first and last row when nothing does.
+    first and last row when nothing does. `fill` gives columns over whole numbers every
+    number from the lowest to the highest (#1186).
   - **A stat's number is the query's own total**, run once more without its axis, since
     adding up months would count an activity twice when it has rows in two.
   - **`compare year`** runs the query again with its own dates a year back (ranges, NOW,
@@ -32,7 +33,8 @@ defmodule App.Report.Chart do
   @kind_series %{"incident" => :incident, "exercise" => :exercise, "event" => :event}
   @series_keys [:primary, :c1, :c2, :c3, :c4, :c5]
   @max_series length(@series_keys)
-  @max %{columns: 36, lines: 60, calendar: 366}
+  # A whole-number axis of years on the team spans a career (#1186).
+  @max %{columns: 60, lines: 60, calendar: 366}
   @max_dots 500
 
   @doc "The most of each a chart draws: columns, line points, calendar days, and series."
@@ -58,6 +60,9 @@ defmodule App.Report.Chart do
 
   defp check_options(%{cumulative: true, kind: kind}) when kind not in [:stat, :columns, :lines],
     do: {:error, "cumulative works with chart stat, columns, or lines."}
+
+  defp check_options(%{fill: true, kind: kind}) when kind != :columns,
+    do: {:error, "fill works with chart columns."}
 
   defp check_options(_chart), do: :ok
 
@@ -90,7 +95,8 @@ defmodule App.Report.Chart do
   @doc """
   Draws `plain`, the query with its picks, whose rows are `result`: `{:ok, chart}` or
   `{:error, error}`. A chart is `%{kind, data, before, hours?, label}`: `data` is what the
-  kind's component takes, and `before` the same a year back, or nil.
+  kind's component takes, and `before` the same a year back, or nil. Past a limit it draws
+  the first of each in axis order, and `data.cut` names each limit it reached (`limits/0`).
   """
   def build(%Query{chart: chart} = plain, result, %Context{} = context, given) do
     with {:ok, data} <- data(chart, plain, result, context, given),
@@ -103,9 +109,6 @@ defmodule App.Report.Chart do
          hours?: Enum.any?(result.columns, &(&1.type == :hours)),
          label: label(result)
        }}
-    else
-      {:error, message} when is_binary(message) -> {:error, Error.new(chart.line, message)}
-      error -> error
     end
   end
 
@@ -194,49 +197,47 @@ defmodule App.Report.Chart do
   defp shape(%{kind: :stat} = chart, result, plain, context, given) do
     case axis(result) do
       nil ->
-        {:ok, %{value: first_number(result), spark: nil, note: note(result)}}
+        {:ok, %{value: first_number(result), spark: nil, note: note(result), cut: []}}
 
       axis ->
-        with {:ok, buckets} <- buckets(result, axis, plain, context, given, :lines) do
-          [first | _] = series(result, axis, buckets, chart)
-          {:ok, %{value: Enum.sum(first.values), spark: first.values, note: nil}}
-        end
+        {buckets, cut} = buckets(result, axis, plain, context, given, :lines)
+        [first | _] = series(result, axis, buckets, chart)
+        {:ok, %{value: Enum.sum(first.values), spark: first.values, note: nil, cut: cut}}
     end
   end
 
   defp shape(%{kind: :columns} = chart, result, plain, context, given) do
-    axis = axis(result) || {:category, 0}
+    axis = axis(result) || other_axis(chart, result)
+    {buckets, cut} = buckets(result, axis, plain, context, given, :columns)
+    {series, series_cut} = capped_series(result, axis, buckets, chart)
 
-    with {:ok, buckets} <- buckets(result, axis, plain, context, given, :columns),
-         {:ok, series} <- capped_series(result, axis, buckets, chart) do
-      columns =
-        buckets
-        |> Enum.with_index()
-        |> Enum.map(fn {bucket, i} -> column(bucket, i, axis, series) end)
+    columns =
+      buckets
+      |> Enum.with_index()
+      |> Enum.map(fn {bucket, i} -> column(bucket, i, axis, series) end)
 
-      {:ok, %{columns: columns, series: Enum.map(series, &{&1.key, &1.label})}}
-    end
+    {:ok,
+     %{columns: columns, series: Enum.map(series, &{&1.key, &1.label}), cut: cut ++ series_cut}}
   end
 
   defp shape(%{kind: :lines} = chart, result, plain, context, given) do
     axis = axis(result) || {:category, 0}
+    {buckets, cut} = buckets(result, axis, plain, context, given, :lines)
+    {series, series_cut} = capped_series(result, axis, buckets, chart)
 
-    with {:ok, buckets} <- buckets(result, axis, plain, context, given, :lines),
-         {:ok, series} <- capped_series(result, axis, buckets, chart) do
-      {:ok,
-       %{
-         labels: Enum.map(buckets, &short_label(&1, axis)),
-         series: Enum.map(series, &Map.take(&1, [:key, :label, :values, :type]))
-       }}
-    end
+    {:ok,
+     %{
+       labels: Enum.map(buckets, &short_label(&1, axis)),
+       series: Enum.map(series, &Map.take(&1, [:key, :label, :values, :type])),
+       cut: cut ++ series_cut
+     }}
   end
 
   defp shape(%{kind: :calendar}, result, plain, context, given) do
     by_day = Map.new(result.rows, fn [day, n | _] -> {day, n || 0} end)
 
-    with {:ok, days} <- buckets(result, {:day, 0}, plain, context, given, :calendar) do
-      {:ok, %{days: Enum.map(days, &{&1, Map.get(by_day, &1, 0)})}}
-    end
+    {days, cut} = buckets(result, {:day, 0}, plain, context, given, :calendar)
+    {:ok, %{days: Enum.map(days, &{&1, Map.get(by_day, &1, 0)}), cut: cut}}
   end
 
   defp shape(%{kind: :week}, result, _plain, _context, _given) do
@@ -295,6 +296,14 @@ defmodule App.Report.Chart do
   def axis(%{columns: [%{type: :weekday} | _]}), do: {:weekday, 0}
   def axis(_result), do: nil
 
+  defp other_axis(%{fill: true}, %{columns: [%{type: :number} | _], rows: rows}) do
+    values = for [value | _] <- rows, value != nil, do: value
+
+    if Enum.all?(values, &is_integer/1), do: {:whole, 0}, else: {:category, 0}
+  end
+
+  defp other_axis(_chart, _result), do: {:category, 0}
+
   defp axis_width({:year_month, _}), do: 2
   defp axis_width(_axis), do: 1
 
@@ -304,6 +313,13 @@ defmodule App.Report.Chart do
   # Every bucket the where allows, oldest first; a category axis keeps the rows' order.
   defp buckets(result, {:category, i}, _plain, _context, _given, kind),
     do: result.rows |> Enum.map(&Enum.at(&1, i)) |> capped(kind)
+
+  defp buckets(result, {:whole, i}, _plain, _context, _given, kind) do
+    case result.rows |> Enum.map(&Enum.at(&1, i)) |> Enum.reject(&is_nil/1) do
+      [] -> {[], []}
+      values -> capped(Enum.min(values)..Enum.max(values)//1, kind)
+    end
+  end
 
   defp buckets(result, axis, plain, context, given, kind) do
     keys = Enum.map(result.rows, &key(&1, axis))
@@ -320,12 +336,7 @@ defmodule App.Report.Chart do
 
   defp capped(buckets, kind) do
     max = Map.fetch!(@max, kind)
-
-    if length(buckets) > max,
-      do:
-        {:error,
-         "chart #{kind} draws at most #{Format.number(max)}. Narrow the where, such as months_since(started_at) < 12."},
-      else: {:ok, buckets}
+    {Enum.take(buckets, max), if(Enum.count(buckets) > max, do: [kind], else: [])}
   end
 
   defp fill({:year_month, _}, first, last) do
@@ -463,12 +474,7 @@ defmodule App.Report.Chart do
 
   defp capped_series(result, axis, buckets, chart) do
     series = series(result, axis, buckets, chart)
-
-    if length(series) > @max_series,
-      do:
-        {:error,
-         "A chart draws at most #{@max_series} series. Pivot on a field with fewer values."},
-      else: {:ok, series}
+    {Enum.take(series, @max_series), if(length(series) > @max_series, do: [:series], else: [])}
   end
 
   # One series per pivot column, or per number column after the axis, but a total.

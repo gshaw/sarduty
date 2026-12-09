@@ -42,6 +42,39 @@ defmodule App.Report.ChartTest do
     assert hd(chart.data.columns).label == "Jan"
   end
 
+  test "fill draws an empty column for each whole number missing (#1186)" do
+    team = team_fixture()
+    query = BuiltIn.get("how-long-people-stayed").query
+    member_fixture(team, %{joined_at: nil, left_at: ~U[2020-01-01 19:00:00Z]})
+    assert chart(team, query).data.columns == []
+
+    for {joined, left} <- [
+          {~U[2020-01-10 19:00:00Z], ~U[2021-03-01 19:00:00Z]},
+          {~U[2019-05-01 19:00:00Z], ~U[2020-06-01 19:00:00Z]},
+          {~U[2015-01-10 19:00:00Z], ~U[2018-02-01 19:00:00Z]}
+        ],
+        do: member_fixture(team, %{joined_at: joined, left_at: left})
+
+    member_fixture(team, %{joined_at: ~U[2000-01-01 19:00:00Z]})
+    assert {:ok, %{rows: [[nil, 1], [1, 2], [3, 1]]}} = Report.run(query, team, %{}, @now)
+
+    columns = chart(team, query).data.columns
+    assert Enum.map(columns, & &1.label) == ["1", "2", "3"]
+    assert Enum.map(columns, & &1.values.primary) == [2, 0, 1]
+
+    columns =
+      chart(team, String.replace(query, "chart columns fill", "chart columns")).data.columns
+
+    assert Enum.map(columns, & &1.label) == ["", "1", "3"]
+
+    member_fixture(team, %{joined_at: ~U[1980-01-01 19:00:00Z], left_at: ~U[2020-01-02 19:00:00Z]})
+
+    {:ok, view} = Report.page(query, team, %{}, @now)
+    assert length(view.chart.data.columns) == 40
+    assert view.chart.data.columns |> Enum.map(& &1.values.primary) |> Enum.sum() == 4
+    assert view.result.rows == [[nil, 1], [1, 2], [3, 1], [40, 1]]
+  end
+
   test "a stat's number is the query's own total, against the same days last year" do
     team = team_fixture()
     member = member_fixture(team)
@@ -139,14 +172,18 @@ defmodule App.Report.ChartTest do
     assert error(team, "select title, attended_count from activities\nchart bars compare year") =~
              "compare year works with chart stat or chart lines."
 
+    assert error(team, "select title, attended_count from activities\nchart bars fill") =~
+             "fill works with chart columns."
+
     assert error(team, "select title from activities\nchart pie") =~
              "Write one of stat, columns, lines, bars, calendar, week, map after chart."
   end
 
-  test "a chart draws at most its limit, and says how to narrow it" do
+  test "a chart past its limit draws the first of each, and names the limit" do
     team = team_fixture()
+    activity_fixture(team, %{started_at: ~U[2026-06-01 18:00:00Z]})
 
-    {:error, error} =
+    {:ok, view} =
       Report.page(
         "select date(started_at), count(id) from activities where started_at = LAST_N_DAYS:900 group by date(started_at)\nchart calendar",
         team,
@@ -154,7 +191,26 @@ defmodule App.Report.ChartTest do
         @now
       )
 
-    assert Error.text(error) =~ "chart calendar draws at most 366"
+    assert length(view.chart.data.days) == 366
+    assert hd(view.chart.data.days) == {~D[2023-12-28], 0}
+    assert view.chart.data.cut == [:calendar]
+    assert view.result.rows == [[~D[2026-06-01], 1]]
+
+    for title <- ~w(A B C D E F G),
+        do: activity_fixture(team, %{title: title, started_at: ~U[2026-06-01 18:00:00Z]})
+
+    chart =
+      chart(team, """
+      select month(started_at), count(id)
+      from activities
+      where started_at = THIS_YEAR
+      group by month(started_at)
+      pivot title
+      chart columns
+      """)
+
+    assert Enum.map(chart.data.series, &elem(&1, 0)) == [:primary, :c1, :c2, :c3, :c4, :c5]
+    assert chart.data.cut == [:series]
   end
 
   test "a map takes each row's activity and its place" do

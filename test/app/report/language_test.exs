@@ -54,6 +54,15 @@ defmodule App.Report.LanguageTest do
         do: assert(text =~ form, form)
   end
 
+  test "the chart line names each word after the kind (#1186)" do
+    {"chart", written, does, _example} = List.keyfind(Language.clause_entries(), "chart", 0)
+
+    for word <- ["compare year", "cumulative", "fill"] do
+      assert written =~ "[#{word}]"
+      assert does =~ word
+    end
+  end
+
   test "every example checks" do
     team = team_fixture()
 

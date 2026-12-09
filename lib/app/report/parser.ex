@@ -273,7 +273,7 @@ defmodule App.Report.Parser do
         "Write how many rows a page shows after page, from 1 to #{@max_page}: page 50."
       )
 
-  # The last clause: `chart columns`, then `compare year` or `cumulative` (#826).
+  # The last clause: `chart columns`, then `compare year`, `cumulative`, or `fill` (#826).
   defp page_clause("chart", query, tokens, line) do
     case tokens do
       [{:word, word, _} | rest] ->
@@ -282,7 +282,9 @@ defmodule App.Report.Parser do
         if kind not in @chart_kinds,
           do: fail_line(line, "Write one of #{Enum.join(@chart_kinds, ", ")} after chart.")
 
-        {options, rest} = chart_options(rest, %{compare_year: false, cumulative: false}, line)
+        {options, rest} =
+          chart_options(rest, %{compare_year: false, cumulative: false, fill: false}, line)
+
         chart = Map.merge(options, %{kind: Map.fetch!(@chart_atoms, kind), line: line})
         {%{query | chart: chart}, rest}
 
@@ -318,6 +320,9 @@ defmodule App.Report.Parser do
 
       ["cumulative" | _] ->
         chart_options(tl(tokens), %{options | cumulative: true}, line)
+
+      ["fill" | _] ->
+        chart_options(tl(tokens), %{options | fill: true}, line)
 
       _other ->
         {options, tokens}

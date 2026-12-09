@@ -69,6 +69,12 @@ Latitude and Longitude columns.
 and `not_seen(days)` is `Member.not_seen_query/4`. A rule that has only a pure function
 gets an SQL twin on its model, with a test that the two agree, before a field reads it.
 
+`years_on_team` and `months_on_team` (#1186) count whole anniversaries in the team's zone
+from `joined_at` to `left_at`, or to today for a member `Member.current_query/2` keeps, so
+a report charts retention without arithmetic, which reports leave to forms. Away time
+counts, unlike Milestones' years, and a rejoined member counts from the first
+`joined_at`, which D4H keeps when it reopens their record.
+
 A subject can be a rule's own answer instead. `tax_credit_hours` is
 `CountTaxCreditHours.by_year/3` (#918), the count the letters print: time on one timeline
 counts once and primary wins, which an SQL twin would copy line by line. Its source counts
@@ -213,7 +219,7 @@ keeps the picks as the report's values.
 ## Charts
 
 A report's last clause can draw its rows (#826): `chart stat`, `columns`, `lines`, `bars`,
-`calendar`, `week`, or `map`, then `compare year` or `cumulative`. `App.Report.Chart` shapes the
+`calendar`, `week`, or `map`, then `compare year`, `cumulative`, or `fill`. `App.Report.Chart` shapes the
 rows the report already shows into what `Web.Components.Chart` draws, so a chart report
 looks like the Dashboard's, and `<.report_chart>` draws it between the filters and the
 rows. It adds no field and reads nothing the table doesn't.
@@ -221,7 +227,11 @@ rows. It adds no field and reads nothing the table doesn't.
 - **The axis** is the first column, or the first two when they're `year()` and
   `month()`. A time axis gets every bucket the `where` allows, 0 for none:
   `field = RANGE`, `field <= NOW`, `months_since(field) < n`, and `year(field) = n`
-  bound it, with a filter's pick added as its `where`.
+  bound it, with a filter's pick added as its `where`. Any other axis draws the values
+  the rows have, in their order. `chart columns fill` over whole numbers, such as
+  `years_on_team`, draws every number from the lowest to the highest instead, 0 for none
+  (#1186), and an empty value has no place on it. The rows and Download CSV keep what the
+  query returns.
 - **Series** are the pivot's columns, or the number columns after the axis. A pivot on
   kind keeps the kinds' colours; others take primary, then `--series-1` to `--series-5`.
 - **A stat's number is the query's own total**, run once more without its axis, so a
@@ -229,8 +239,10 @@ rows. It adds no field and reads nothing the table doesn't.
 - **`compare year`** runs the query again with `Context.year_back/1`: ranges, `NOW`,
   `days_since`, `months_since`, and each year value a year back. Fields' rules, such as
   Attended and Not retired, stay as of now, as the Dashboard counts.
-- **Limits**: 36 columns, 60 points on a line, 366 calendar days, and 6 series. Past
-  one, the chart says how to narrow the `where`.
+- **Limits**: 60 columns, 60 points on a line or a stat's line, 366 calendar days, and 6
+  series. Past one, the chart draws the first in axis order, as bars draw their first 15
+  rows, with a hint under it: "The first 60 columns. The table has them all." The rows
+  and Download CSV keep every row.
 - **`chart map`** takes a row's activity and its `place` (#827) and draws the
   Dashboard's map by its rules (`TeamDashboardCharts.map_points/3`): nothing over 150 km
   from the team's base, kind colours, and large dots for `LAST_N_DAYS:30`. At most 500

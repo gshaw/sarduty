@@ -82,6 +82,29 @@ defmodule Web.ReportFormLiveTest do
     assert has_element?(lv, "#report-preview", "Rescue")
   end
 
+  test "the preview of a chart past its limit draws its first, over the rows", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+
+    member_fixture(team, %{joined_at: ~U[2020-01-10 19:00:00Z], left_at: ~U[2020-02-15 19:00:00Z]})
+
+    member_fixture(team, %{joined_at: ~U[2015-01-10 19:00:00Z], left_at: ~U[2020-02-15 19:00:00Z]})
+
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/new")
+
+    query =
+      "select months_on_team, count(id) from members where standing = 'retired' group by months_on_team\nchart columns fill"
+
+    lv |> form("#report-form", report: %{query: query}) |> render_change()
+
+    assert has_element?(
+             lv,
+             "#report-preview-chart",
+             "The first 60 columns. The table has them all."
+           )
+
+    assert has_element?(lv, "#report-preview-rows-1", "61")
+  end
+
   # Agents connected through MCP linked here with their query (#816) until #1087.
   test "an old agent link's query and agent are ignored", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
