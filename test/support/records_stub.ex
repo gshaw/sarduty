@@ -19,22 +19,18 @@ defmodule App.RecordsStub do
         if path =~ ~r{^/members/\d+/image$} and !Map.has_key?(reads, path) do
           Plug.Conn.send_resp(conn, 404, "")
         else
-          case Map.get(reads, path, []) do
-            %{} = record ->
-              Req.Test.json(conn, record)
-
-            results ->
-              Req.Test.json(conn, %{
-                "results" => results,
-                "totalSize" => length(results),
-                "page" => 0
-              })
-          end
+          read(conn, Map.get(reads, path, []))
         end
 
       conn ->
         write(conn, test, reply)
     end)
+  end
+
+  defp read(conn, %{} = record), do: Req.Test.json(conn, record)
+
+  defp read(conn, results) do
+    Req.Test.json(conn, %{"results" => results, "totalSize" => length(results), "page" => 0})
   end
 
   defp write(conn, test, reply) do
