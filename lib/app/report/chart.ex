@@ -302,7 +302,7 @@ defmodule App.Report.Chart do
   defp whole_numbers(%{columns: [%{type: :number} | _], rows: rows}) do
     values = for [value | _] <- rows, value != nil, do: value
 
-    if values != [] and Enum.all?(values, &is_integer/1), do: {:whole, 0}
+    if Enum.all?(values, &is_integer/1), do: {:whole, 0}
   end
 
   defp whole_numbers(_result), do: nil
@@ -318,10 +318,13 @@ defmodule App.Report.Chart do
     do: result.rows |> Enum.map(&Enum.at(&1, i)) |> capped(kind)
 
   defp buckets(result, {:whole, i}, _plain, _context, _given, kind) do
-    {first, last} =
-      result.rows |> Enum.map(&Enum.at(&1, i)) |> Enum.reject(&is_nil/1) |> Enum.min_max()
+    case result.rows |> Enum.map(&Enum.at(&1, i)) |> Enum.reject(&is_nil/1) do
+      [] ->
+        {:ok, []}
 
-    capped(first..last//1, kind)
+      values ->
+        capped(Enum.min(values)..Enum.max(values)//1, kind)
+    end
   end
 
   defp buckets(result, axis, plain, context, given, kind) do
