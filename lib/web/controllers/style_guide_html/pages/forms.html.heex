@@ -132,6 +132,13 @@
     >
       SAR Duty refreshes at 02:00.
     </.input>
+    <.input
+      id="e-may-post"
+      name="e-may-post"
+      type="checkbox"
+      label="Coast Range SAR may post these on its website and social media."
+      errors={["Check this box to add the photos"]}
+    />
     <fieldset>
       <legend>Activities to include</legend>
       <.hint>Meetings and public events count as events.</.hint>
@@ -142,7 +149,7 @@
   </div>
 
   <p class="spec">
-    24px boxes. Several that answer one question sit in a fieldset whose legend is the question, each in a <code>&lt;label class="choice"&gt;</code>.
+    24px boxes. One that must be checked shows its error under its label, with the error's bar. Several that answer one question sit in a fieldset whose legend is the question, each in a <code>&lt;label class="choice"&gt;</code>.
   </p>
 
   <h2 id="radios">Radios</h2>

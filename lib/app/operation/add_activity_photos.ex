@@ -198,8 +198,8 @@ defmodule App.Operation.AddActivityPhotos do
     do: Format.count(added, one: "%d photo added.", many: "%d photos added.")
 
   @doc "What the page says when `call/6` adds nothing."
-  def error_text(:none), do: "Select a photo to add."
-  def error_text(:may_post), do: "Check this box to add the photos."
+  def error_text(:none), do: "Select a photo to add"
+  def error_text(:may_post), do: "Check this box to add the photos"
 
   def error_text(:too_many),
     do: "Add up to #{Service.ActivityPhoto.max_photos()} photos at a time."

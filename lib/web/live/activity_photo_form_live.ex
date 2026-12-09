@@ -229,7 +229,7 @@ defmodule Web.ActivityPhotoFormLive do
             id="photos-pick"
             phx-hook="PhotoPick"
             phx-drop-target={@adding == nil && @uploads.photos.ref}
-            class="mb-6"
+            class={["mb-6", @error == :none && "field-error"]}
           >
             <span id="photos-label" class="label block mb-1">Photos</span>
             <.error :if={@error == :none} id="photos-error">
