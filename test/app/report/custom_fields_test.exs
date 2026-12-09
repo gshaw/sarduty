@@ -119,6 +119,22 @@ defmodule App.Report.CustomFieldsTest do
              )
   end
 
+  # The day and its year each pick an offset from the zone's periods. Pasting the day into
+  # every branch of the year's made its SQL 8 MB, and the report took over a second.
+  test "a date field's year reads the zone's periods a few times, not once per period" do
+    team = team_fixture(%{timezone: "America/Toronto"})
+    custom_field_fixture(team, %{title: "Report done", field_type: "date"})
+    custom_field_fixture(team, %{title: "Paged at", field_type: "datetime"})
+
+    size = fn text ->
+      {:ok, plan} = Report.check(text, team, %{}, @now)
+      IO.iodata_length(plan.sql)
+    end
+
+    assert size.("select year(`Report done`) from activities") <
+             4 * size.("select year(`Paged at`) from activities")
+  end
+
   test "a date and time field is a moment", %{team: team} do
     paged = custom_field_fixture(team, %{title: "Paged at", field_type: "datetime"})
     incident(team, %{id(paged) => "2026-01-01T06:30:00.000Z"})

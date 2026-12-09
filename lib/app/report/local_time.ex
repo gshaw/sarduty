@@ -25,8 +25,10 @@ defmodule App.Report.LocalTime do
       [{_until, offset}] ->
         modifier(sign * offset)
 
+      # Every branch reads `column` by name: pasted into each, a date's year, whose column
+      # is the date's own tree, grew with the square of the periods (8 MB for Toronto).
       periods ->
-        tree(column, periods, sign)
+        ["(SELECT ", tree("utc_time", periods, sign), " FROM (SELECT ", column, " AS utc_time))"]
     end
   end
 
@@ -44,21 +46,21 @@ defmodule App.Report.LocalTime do
 
   # Halves the periods at each CASE, so a time takes 8 comparisons, not one per period
   # since 1900 (#784).
-  defp tree(_column, [{_until, offset}], sign), do: modifier(sign * offset)
+  defp tree(_name, [{_until, offset}], sign), do: modifier(sign * offset)
 
-  defp tree(column, periods, sign) do
+  defp tree(name, periods, sign) do
     {earlier, later} = Enum.split(periods, div(length(periods), 2))
     {until, _offset} = List.last(earlier)
 
     [
       "(CASE WHEN ",
-      column,
+      name,
       " < '",
       until,
       "' THEN ",
-      tree(column, earlier, sign),
+      tree(name, earlier, sign),
       " ELSE ",
-      tree(column, later, sign),
+      tree(name, later, sign),
       " END)"
     ]
   end
