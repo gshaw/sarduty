@@ -12,7 +12,9 @@ are [Activity photos](#activity-photos) (#1032), a feature of their own.
 
 Member photos has no page of its own, and no link in the side navigation. A member's
 photo lives where their ID card does: a team admin's on the member's ID card tab, and a
-member's own on Your membership. Members finds who has none.
+member's own on Your membership. Who has none, and the ask for everyone, are on the
+Features tab under the switch. Members says nothing about photos: an action on only some
+of its tabs would be a new kind of page (#1037).
 
 ## The switch
 
@@ -21,6 +23,11 @@ photos, through `SetTeamFeature`. `Team.member_photos?/1` is the one test. It ne
 member logins. With it off, a member's own Change photo is not found, the email's link
 no longer works, and nobody is asked. Coast Range SAR has it on, so a Try a demo visitor
 adds their own photo. [Activity photos](#activity-photos) has its own switch.
+
+It needs no ID cards either. A team with ID cards off has no card to promise, so Change
+photo, the emails, the Dashboard, Your membership, and the ID card tab say photo there,
+never ID card: "Coast Range SAR needs a photo of you", "It becomes your photo once they
+accept it."
 
 ## The pages
 
@@ -38,9 +45,10 @@ adds their own photo. [Activity photos](#activity-photos) has its own switch.
 - **A member's own Change photo**, `/teams/:subdomain/me/photo`
   ([Web.MePhotoLive](../lib/web/live/me_photo_live.ex)), the same page, from the ID
   card section of Your membership. It is always the photo of the person logged in.
-- **Members** has a Photo filter for team admins, No photo and Waiting
-  (`App.Report.Lists.members/0`), and Ask for a photo among the choices for the checked
-  members.
+- **The Features tab**, under the Member photos switch: how many members have no photo,
+  who of them was asked, who cannot be asked, a link to the Members without a photo
+  report (on a team with ID cards on, which it needs), and Ask 2 members for a photo.
+  See [Asking for a photo](#asking-for-a-photo).
 
 The three Change photo pages are one LiveView,
 [Web.MemberPhotoFormLive](../lib/web/live/member_photo_form_live.ex), with Check a
@@ -58,8 +66,9 @@ Nothing asks the team's records who has a photo as a list loads. Pages read
 `members.has_photo`
 ([CheckMemberPhoto](../lib/app/operation/check_member_photo.ex)), which the night's
 refresh checks for a team with ID cards or Member photos on, and which turning Member
-photos on checks at once, behind a spinner on the switch. Members' No photo is a member
-with `has_photo` false and no photo waiting, so the list is who to ask.
+photos on checks at once, behind a spinner on the switch. No photo, for the Features
+tab's ask and the member's Dashboard, is `has_photo` false and no photo waiting: one that
+waits counts as added.
 
 A member with one loads `/members/:id/image`. The route answers
 `private, max-age=3600`, so a browser calls the team's records at most once an hour for
@@ -70,12 +79,15 @@ shows within the hour.
 
 ## From the phone to the team's records
 
-1. **Pick.** Take a photo and Select a photo open one file input; Take a photo sets
-   `capture="user"` first (`PhotoPick` in
-   [photo_place.js](../assets/js/photo_place.js)). On a computer the box also takes a
-   photo dropped on it or pasted. Images only, up to 10 MB. Once a photo is in, Take
-   another photo and Select another photo, or a photo dropped on it, replace it the same
-   way.
+1. **Pick.** Select a photo opens the file input. Take a photo on a phone, a coarse
+   pointer, opens the same input with `capture="user"`, so the phone opens its front
+   camera. On a computer, a fine pointer, which ignores `capture`, it opens the front
+   camera in the page behind the oval (`getUserMedia`), mirrored while it shows, and
+   uploads the frame as taken, not mirrored, as a JPEG (`PhotoPick` in
+   [photo_place.js](../assets/js/photo_place.js)). No camera, or no permission: a toast,
+   and the file picker. On a computer the box also takes a photo dropped on it or
+   pasted. Images only, up to 10 MB. Once a photo is in, Take another photo and Select
+   another photo, or a photo dropped on it, replace it the same way.
 2. **Read.** The photo uploads at once.
    [Service.MemberPhoto.prepare/1](../lib/service/member_photo.ex) reads it the way a
    certificate's photo is read (`Service.Image.jpeg/2`): HEIC too, turned the way the
@@ -110,17 +122,21 @@ photos, so their own waits for nobody.
 - **It waits.** [AddOwnPhoto](../lib/app/operation/add_own_photo.ex) makes a
   `member_photos` row, [MemberPhoto](../lib/app/model/member_photo.ex): Waiting, with
   where the member placed it (`turns`, `x`, `y`, `side`). The photo as taken, the 3200 px
-  copy from step 2, is a `member_photo_files` row, kept the way a certificate's file
-  is. Nothing reaches the team's records, and the ID card keeps its photo. A new photo
-  replaces a waiting one.
+  copy from step 2, goes in the file store under the row's `files_token`, as
+  `taken.jpg` ([files.md](files.md)). Nothing reaches the team's records, and the ID
+  card keeps its photo. A new photo replaces a waiting one, files and all.
 - **A team admin checks it on the member's ID card tab.** A banner, A new photo is
   waiting, shows it as the member placed it beside the one on the card now, with who
-  added it and when. Needs attention has one row: one photo names its member and opens
-  their ID card tab, and more open Members at Photo, Waiting. Only a counted, current
-  member's count (`MemberPhoto.get_waiting/2`), so a retiring member's does not.
+  added it and when. Needs attention has one row. One photo names its member and opens
+  their ID card tab; more open the built-in report Members with a photo waiting, whose
+  names link to each one's ID card tab (`format name as card`). The row counts the
+  report's rows (`Report.ids/4`), so the two agree: only a counted, current member's,
+  so a retiring member's does not.
 - **Accept photo** ([AcceptMemberPhoto](../lib/app/operation/accept_member_photo.ex))
   cuts the square where the member placed it and sends it through SetMemberPhoto, as
-  step 4 does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`).
+  step 4 does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`). So
+  does a store that does not give the file: the team admin is told to try again, here
+  and in Fix the framing.
 - **Fix the framing** opens the waiting photo in Change photo (`&waiting=1`), where the
   member placed it, with step 3's tools, so a team admin moves it rather than declining
   for it. Its button is Accept photo, and saving accepts it as placed now. No other
@@ -131,13 +147,15 @@ photos, so their own waits for nobody.
   (#1028). It asks the member for another (`AskForPhoto.ask_after_decline/5`): their
   ask, marked `declined`, emails "Coast Range SAR needs another photo for your ID
   card", who checked it, the message, and Add another photo, a link with no login. So a
-  member who added it from an email's link hears too. One with no email gets no ask.
+  member who added it from an email's link hears too. One the plan cannot ask gets no
+  ask, and the confirm says so: no email, retiring, retired, or not a person.
   The member's Dashboard says "Your photo was declined" under For you to do, with the
   message as "Alex Chen: “…”", once, not beside the ask; Your membership and Change
   photo show it too. It goes when they add another, or when a team admin sets their
   photo (`MemberPhoto.declined_for_member/1`).
-- **What is kept.** The file is deleted when the photo is accepted or declined. The row
-  stays, with who decided, when, and their message. While it waits,
+- **What is kept.** The files are deleted when the photo is accepted or declined, and
+  with the team, once no snapshot can restore it ([files.md](files.md)). The row stays,
+  with who decided, when, and their message. While it waits,
   `/members/:id/photo/waiting` serves it to team admins and to its own member only:
   `?shape=placed` is the square the member placed, and without it the photo as taken.
 - **One at a time.** The member adding another, an accept, and a decline take one lock
@@ -146,25 +164,36 @@ photos, so their own waits for nobody.
 
 ## Asking for a photo
 
-A team admin asks a member for a photo, or the members checked on Members at once
-(#1030). SAR Duty asks nobody by itself and sends no reminders: a team admin asks again.
+A team admin asks a member for a photo, or everyone with no photo at once (#1030).
+SAR Duty asks nobody by itself and sends no reminders: a team admin asks again. Needs
+attention has no row for members with no photo: a team may never get everyone's, so it
+would never go.
 
 - **Ask for a photo is a confirm**, with no page and no message to write: "Ask Riley
   Okafor for a photo? Riley gets an email with a link to add one. No login needed." The
-  button is on the member's ID card tab, for a first photo or a new one. On Members it
-  is a choice for the checked members, "Ask 3 members", and the Photo filter's No photo
-  lists who to check.
+  button is on the member's ID card tab, for a first photo or a new one.
+- **Everyone at once is on the Features tab**, under the Member photos switch: "3
+  members have no photo. Riley Okafor was asked 4 days ago.", the report's link, and
+  Ask 2 members for a photo. It asks each counted, current member with no photo, none
+  waiting, and no ask open or made in the last 7 days (`AskForPhoto.load_missing/2`, `ask_missing/4`). Its
+  confirm names up to 3, counts past that, and says who it leaves out
+  (/styles/confirm-dialog#many). A member asked already is left out, so it has no 7-day
+  check box; asking them again is on their ID card tab. Asking makes the plan again and
+  asks only who the confirm named. The line and the button go once nobody is left to
+  ask.
 - **Who is asked** is [AskForPhoto.plan/4](../lib/app/operation/ask_for_photo.ex),
   pure: a row for each member, and why one cannot be asked. A member with no email is
   not, and the page says why; nobody asks one who is retiring, retired, or not a
   person. Asking makes the plan again from the ids, and asks only who it can
-  (`call/4`).
-- **Asked lately.** Asking a member asked in the last 7 days is an exception: the
-  confirm says who was asked lately on its own line and waits on "I know members asked
-  in the last 7 days should not be asked again. I'm making an exception."
-  (/styles/confirm-dialog#exception, `send_confirm/4`). From 10 members it takes the
-  place of the box that names the count. [Web.PhotoAsk](../lib/web/photo_ask.ex) builds
-  the confirm for both pages.
+  (`call/5`). A decline's ask and the job that sends an email go by the same rule.
+- **Asked lately.** On the ID card tab, asking a member asked in the last 7 days is an
+  exception, whether they answered that ask or not: the confirm says when on its own
+  line and waits on "I know members asked in the last 7 days should not be asked again.
+  I'm making an exception." (/styles/confirm-dialog#exception, `send_confirm/4`).
+  [Web.PhotoAsk](../lib/web/photo_ask.ex) builds both pages' words. The tab tells
+  `call/5` whether its confirm said so. When someone else asked the member since the
+  tab opened, nobody is asked: the tab says who, plans again, and its confirm waits on
+  the box.
 - **The ask** is a `photo_asks` row, [PhotoAsk](../lib/app/model/photo_ask.ex): who
   asked and when. A member has one open ask. Asking again moves its date and sends
   another email. Its `message` is a decline's own words, and nil for an ask.
@@ -175,14 +204,18 @@ A team admin asks a member for a photo, or the members checked on Members at onc
 - **The email** is one `SendPhotoAskWorker` job per ask, queued in the ask's
   transaction, with the ask's id as its args. It comes from SAR Duty, says who asked,
   and a reply goes to them, under the team's name. A send that fails every try marks
-  the ask, and the member's ID card tab says "The email did not send. Ask again."
+  the ask, and the member's ID card tab says "The email did not send. Ask again." A
+  member who can no longer be asked when the job runs gets no email, and the tab says
+  "The email did not send."
 - **The link** is `/photos/:token` ([Web.PhotoAskLinks](../lib/web/photo_ask_links.ex)),
   a signed token naming the ask. It opens Add a photo for that member with no login, on
   a team with member logins off too, and nothing else. It works for 30 days from its
   email, and only while the ask is open, so once. After that it says "This link no
   longer works".
 - **What people see.** The member's Dashboard has "Add a photo for your ID card" under
-  For you to do, with who asked, and Your membership says so too. Their ID card tab
+  For you to do, with who asked, and Your membership says so too. With no ask and no
+  decline, a member with no photo and none waiting has "Add your photo" there instead,
+  while Member photos is on: no ask is needed. Their ID card tab
   says who asked and when, so two team admins do not both ask.
 
 ## Clean up
@@ -218,7 +251,7 @@ While Clean up is available:
   the face alone, so it says nothing about skin or hair.
 - **When it does not answer**, an error or 30 seconds, a toast says "Clean up did not
   answer. Place your photo yourself." and the page goes on as with Clean up off.
-- **A waiting photo keeps both**: `member_photo_files.cleaned_bytes` beside the photo as
+- **A waiting photo keeps both**: `cleaned.jpg` in the store beside the photo as
   taken, its size on the row, and `member_photos.clean_up`, whether the switch was on,
   which says which photo `x`, `y`, and `side` are on. `?shape=cleaned` serves the
   cleaned-up photo, and `?shape=placed` cuts the square from the one the switch showed.
@@ -348,4 +381,4 @@ One route serves a file, `/teams/:subdomain/activities/:id/photos/:photo_id/file
 browser keeps it a day. A waiting one is a team admin's or the member's who added it,
 and nothing keeps it. Deleting a photo deletes its files first, then its row. Deleting
 a team deletes its files once its snapshot is no longer kept
-([DeleteTeamFilesWorker](../lib/app/worker/delete_team_files_worker.ex)).
+([DeleteTeam](../lib/app/operation/delete_team.ex)).

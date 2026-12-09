@@ -29,11 +29,12 @@ defmodule Web.DemoFlowTest do
   alias App.Worker.SyncTeamChangesWorker
 
   setup do
+    key = Application.get_env(:sarduty, :records_sarduty_key)
     Application.put_env(:sarduty, :records_sarduty_key, "sarduty-key")
     Application.put_env(:sarduty, :demo_test_key, "test-key")
 
     on_exit(fn ->
-      Application.delete_env(:sarduty, :records_sarduty_key)
+      Application.put_env(:sarduty, :records_sarduty_key, key)
       Application.delete_env(:sarduty, :demo_test_key)
     end)
 

@@ -35,10 +35,11 @@ defmodule App.Model.PhotoAsk do
     |> Repo.one()
   end
 
-  @doc "The team's open asks."
-  def open_for_team(%Team{} = team) do
+  @doc "The team's asks a plan reads: each open one, and each made after `since`."
+  def open_or_since(%Team{} = team, since) do
     PhotoAsk
-    |> where([a], a.team_id == ^team.id and is_nil(a.closed_at))
+    |> where([a], a.team_id == ^team.id)
+    |> where([a], is_nil(a.closed_at) or a.asked_at > ^since)
     |> Repo.all()
   end
 
@@ -53,6 +54,16 @@ defmodule App.Model.PhotoAsk do
     |> where([a], a.id == ^id and is_nil(a.closed_at))
     |> preload([a, t, m], [:asked_by_user, team: t, member: m])
     |> Repo.one()
+  end
+
+  @doc "Closes `ask`, and says whether it was still open: its link adds one photo."
+  def close(%PhotoAsk{id: id}, now) do
+    {closed, _rows} =
+      PhotoAsk
+      |> where([a], a.id == ^id and is_nil(a.closed_at))
+      |> Repo.update_all(set: [closed_at: now, updated_at: now])
+
+    closed == 1
   end
 
   @doc "Closes the member's open ask, if they have one: their photo was added."

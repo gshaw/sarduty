@@ -4,8 +4,12 @@ defmodule Web.Settings.FeaturesLive do
   import Web.Components.TeamSettingsTabs
 
   alias App.Model.Team
+  alias App.Operation.AskForPhoto
   alias App.Operation.IssueEveryMemberCard
   alias App.Operation.SetTeamFeature
+  alias App.Repo
+  alias App.Report.BuiltIn
+  alias Web.PhotoAsk
 
   # The team's features, /teams/:subdomain/settings/features: one switch each, saved when
   # flipped. Certificates and chores need member logins, so they sit under it, A to Z.
@@ -24,7 +28,17 @@ defmodule Web.Settings.FeaturesLive do
       checking_photos?: false
     )
     |> assign_cards()
+    |> assign_photo_asks()
     |> then(&{:ok, &1})
+  end
+
+  defp assign_photo_asks(%{assigns: %{current_team: team}} = socket) do
+    if Team.member_photos?(team) do
+      now = DateTime.utc_now()
+      assign(socket, photo_asks: AskForPhoto.load_missing(team, now), now: now)
+    else
+      assign(socket, photo_asks: nil, now: nil)
+    end
   end
 
   # What turning on Every member gets a card would do, who gets no email, and how many
@@ -60,6 +74,29 @@ defmodule Web.Settings.FeaturesLive do
     end
   end
 
+  def handle_event("ask-photos", _params, %{assigns: %{photo_asks: %{to_ask: rows}}} = socket) do
+    %{current_team: team, current_user: user} = socket.assigns
+    ids = Enum.map(rows, & &1.member.id)
+
+    socket =
+      case AskForPhoto.ask_missing(team, user, ids, DateTime.utc_now()) do
+        {:ok, []} ->
+          put_flash(socket, :error, "Everyone with no photo was asked already.")
+
+        {:ok, asks} ->
+          put_flash(socket, :info, "Asked #{PhotoAsk.members(length(asks))} for a photo.")
+
+        {:error, :member_photos_off} ->
+          socket
+          |> assign(current_team: Repo.reload!(team))
+          |> put_flash(:error, "Member photos is turned off, so nobody was asked.")
+      end
+
+    {:noreply, assign_photo_asks(socket)}
+  end
+
+  def handle_event("ask-photos", _params, socket), do: {:noreply, socket}
+
   def handle_event("set", %{"feature" => name}, socket) do
     %{current_team: team, current_user: user} = socket.assigns
     feature = Enum.find(SetTeamFeature.features(), &(Atom.to_string(&1) == name))
@@ -68,6 +105,7 @@ defmodule Web.Settings.FeaturesLive do
 
     socket
     |> assign(current_team: team)
+    |> assign_photo_asks()
     |> put_flash(:info, message(team, feature))
     |> read_whiteboard(feature)
     |> read_safety_reports(feature)
@@ -140,7 +178,7 @@ defmodule Web.Settings.FeaturesLive do
   end
 
   def handle_async(:photos, _result, socket),
-    do: {:noreply, assign(socket, checking_photos?: false)}
+    do: {:noreply, socket |> assign(checking_photos?: false) |> assign_photo_asks()}
 
   defp on?(team, :member_logins), do: team.member_logins
   defp on?(team, :chores), do: team.chores_enabled
@@ -295,6 +333,12 @@ defmodule Web.Settings.FeaturesLive do
           <.spinner :if={@checking_photos?} id="photos-checking" class="block">
             Checking who has a photo…
           </.spinner>
+          <.photo_asks
+            :if={(!@checking_photos? and @photo_asks) && @photo_asks.to_ask != []}
+            asks={@photo_asks}
+            team={@current_team}
+            now={@now}
+          />
         </.switch>
 
         <.switch
@@ -383,6 +427,34 @@ defmodule Web.Settings.FeaturesLive do
       </div>
       <.badge kind={if @on?, do: :success, else: :default}>{if @on?, do: "On", else: "Off"}</.badge>
     </div>
+    """
+  end
+
+  attr :asks, :map, required: true, doc: "AskForPhoto.load_missing/2's"
+  attr :team, :map, required: true
+  attr :now, :any, required: true
+
+  defp photo_asks(assigns) do
+    ~H"""
+    <span id="photo-asks" class="block">
+      {PhotoAsk.missing_text(@asks, @now, @team.timezone)}
+      <.a
+        :if={BuiltIn.runs?(BuiltIn.get("members-without-a-photo"), @team)}
+        id="photo-asks-report"
+        navigate={~p"/teams/#{@team}/reports/members-without-a-photo"}
+      >Members without a photo</.a>
+    </span>
+    <span class="mt-2 block">
+      <.button
+        id="ask-photos"
+        size={:sm}
+        phx-click="ask-photos"
+        phx-disable-with="Asking…"
+        {PhotoAsk.missing_confirm(@asks, @now, @team.timezone)}
+      >
+        {PhotoAsk.missing_button(@asks)}
+      </.button>
+    </span>
     """
   end
 

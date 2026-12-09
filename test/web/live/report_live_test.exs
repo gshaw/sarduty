@@ -8,7 +8,7 @@ defmodule Web.ReportLiveTest do
   alias App.Report.BuiltIn
 
   test "Reports lists the built-in reports, and each opens", %{conn: conn} do
-    %{user: user, team: team} = user_with_team_fixture()
+    %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
     conn = log_in_user(conn, user)
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/reports")
 
@@ -23,7 +23,7 @@ defmodule Web.ReportLiveTest do
   end
 
   test "the counts show all, built-in, or the team's own, and the columns sort", %{conn: conn} do
-    %{user: user, team: team} = user_with_team_fixture()
+    %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
 
     {:ok, mine} =
       SaveReport.call(team, user, nil, %{
@@ -60,7 +60,7 @@ defmodule Web.ReportLiveTest do
   end
 
   test "every built-in report opens on a new team", %{conn: conn} do
-    %{user: user, team: team} = user_with_team_fixture()
+    %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
     conn = log_in_user(conn, user)
 
     for report <- BuiltIn.all() do
@@ -100,6 +100,18 @@ defmodule Web.ReportLiveTest do
     # This year is where Year starts, so the URL leaves it out.
     assert_patch(lv, ~p"/teams/#{team}/reports/hours-by-member")
     assert has_element?(lv, "#report-empty")
+  end
+
+  test "format name as card links each member to their ID card tab", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
+    avery = member_fixture(team, %{name: "Avery Chen"})
+    member_photo_fixture(avery)
+
+    {:ok, lv, _html} =
+      conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/members-with-a-photo-waiting")
+
+    card = ~p"/teams/#{team}/members/#{avery.id}/card"
+    assert has_element?(lv, ~s|#report-rows-0 a[href="#{card}"]|, "Avery Chen")
   end
 
   test "a report for fixing rows says where the fix happens", %{conn: conn} do

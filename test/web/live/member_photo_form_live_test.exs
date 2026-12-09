@@ -1,17 +1,22 @@
 defmodule Web.MemberPhotoFormLiveTest do
   use Web.ConnCase
+  use Oban.Testing, repo: App.Repo, engine: Oban.Engines.Lite
 
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
   alias App.Adapter.D4H
   alias App.Model.ChangeSetRow
+  alias App.Model.Member
   alias App.Model.MemberPhoto
-  alias App.Model.MemberPhotoFile
   alias App.Model.PhotoAsk
+  alias App.Operation.AcceptMemberPhoto
+  alias App.Operation.AddOwnPhoto
   alias App.Operation.AskForPhoto
+  alias App.Operation.DeclineMemberPhoto
   alias App.RecordsStub
   alias App.Repo
+  alias App.Worker.DeleteFilesWorker
   alias Web.PhotoAskLinks
 
   # Change photo (#1028): a team admin takes or selects a member's photo, places it, and
@@ -124,6 +129,62 @@ defmodule Web.MemberPhotoFormLiveTest do
     pick(lv, png_fixture(600, 800), "other.png")
     assert has_element?(lv, "#photo-place-2-taken")
     refute has_element?(lv, "#photo-place-1-taken")
+  end
+
+  test "Take a photo on a computer: the camera, its frame placed like any photo", %{
+    conn: conn,
+    team: team,
+    riley: riley
+  } do
+    {:ok, lv, _html} = live(conn, add_path(team, riley))
+
+    assert has_element?(
+             lv,
+             ~s|#photo-pick[phx-hook="PhotoPick"] #photo-camera[phx-update=ignore]|
+           )
+
+    assert has_element?(lv, "#photo-camera [data-camera][hidden] video[playsinline][muted]")
+    assert has_element?(lv, "#photo-camera .photo-place-oval")
+
+    assert has_element?(
+             lv,
+             "#photo-camera-hint",
+             "Have them face the camera, with their face in the oval."
+           )
+
+    assert has_element?(lv, "#photo-camera-shoot[data-camera-action=shoot]", "Take photo")
+    assert has_element?(lv, "#photo-camera-cancel[data-camera-action=cancel]", "Cancel")
+
+    frame = 1920 |> Image.new!(1080, color: :steelblue) |> Image.write!(:memory, suffix: ".jpg")
+
+    lv
+    |> file_input("#photo-form", :file, [
+      %{name: "camera.jpg", content: frame, type: "image/jpeg"}
+    ])
+    |> render_upload("camera.jpg")
+
+    assert has_element?(lv, ~s|#photo-placed .photo-place img[width="1920"][height="1080"]|)
+    assert has_element?(lv, "#photo-camera [data-camera][hidden]")
+
+    lv
+    |> form("#photo-form")
+    |> render_submit()
+    |> follow_redirect(conn, ~p"/teams/#{team}/members/#{riley.id}/card")
+
+    assert Repo.reload!(riley).has_photo
+  end
+
+  test "no camera, or no permission: a toast, and Select a photo", %{
+    conn: conn,
+    team: team,
+    riley: riley
+  } do
+    {:ok, lv, _html} = live(conn, add_path(team, riley))
+    render_hook(lv, "camera-failed", %{})
+
+    assert has_element?(lv, "#flash-error", "The camera did not start.")
+    assert has_element?(lv, "#flash-error", "Select a photo instead.")
+    assert has_element?(lv, "#photo-select", "Select a photo")
   end
 
   test "Save photo sends a D4H team's as the member's profile document, and the ID Card tab shows it",
@@ -281,6 +342,23 @@ defmodule Web.MemberPhotoFormLiveTest do
       |> follow_redirect(conn, ~p"/teams/#{team}/me")
     end
 
+    test "the camera speaks to them, and a camera that fails says so", %{
+      conn: conn,
+      team: team
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/photo")
+
+      assert has_element?(
+               lv,
+               "#photo-camera-hint",
+               "Face the camera, with your face in the oval."
+             )
+
+      assert has_element?(lv, "#photo-camera-shoot", "Take photo")
+      render_hook(lv, "camera-failed", %{})
+      assert has_element?(lv, "#flash-error", "The camera did not start.")
+    end
+
     test "the page is theirs: no Member box, and their own words", %{conn: conn, team: team} do
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/photo")
 
@@ -326,7 +404,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert {photo.turns, photo.x, photo.y, photo.side} == {1, 0.5, 0.4, 0.5}
       # The photo as taken is kept, with its size, for a team admin to place again.
       assert {photo.width, photo.height} == {800, 600}
-      assert photo |> MemberPhotoFile.bytes() |> size() == {800, 600}
+      assert photo |> AddOwnPhoto.bytes() |> size() == {800, 600}
 
       # Nothing went to the team's records: the member's photo is as it was.
       refute_received {:records, _method, _path, _body}
@@ -344,8 +422,23 @@ defmodule Web.MemberPhotoFormLiveTest do
 
       assert [%{status: :waiting, turns: 2} = second] = Repo.all(MemberPhoto)
       assert second.id != first.id
-      assert MemberPhotoFile.bytes(first) == nil
-      assert Repo.aggregate(MemberPhotoFile, :count) == 1
+      assert AddOwnPhoto.bytes(first) == nil
+      assert is_binary(AddOwnPhoto.bytes(second))
+    end
+
+    test "a store that refuses the photo keeps nothing, and the photo stays to try again", %{
+      conn: conn,
+      team: team
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/photo")
+      pick(lv, png_fixture(800, 600))
+      App.FileStoreOff.turn_off()
+
+      lv |> form("#photo-form") |> render_submit()
+
+      assert has_element?(lv, "#flash-error", "SAR Duty could not keep the photo. Try again.")
+      assert has_element?(lv, "#photo-save", "Add photo")
+      assert Repo.all(MemberPhoto) == []
     end
 
     test "a decline of their last photo shows above the examples, with its message", %{
@@ -396,6 +489,33 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert member_id == cam.id
     end
 
+    test "another member's id in the query string still opens their own page", %{
+      conn: conn,
+      team: team,
+      cam: cam
+    } do
+      other = member_fixture(team, %{name: "Sam Rivera", has_photo: true})
+      member_photo_fixture(other)
+
+      {:ok, lv, _html} =
+        live(conn, ~p"/teams/#{team}/me/photo?#{[id: other.id, waiting: 1, from: "card"]}")
+
+      assert has_element?(lv, "h1", "Change your photo")
+      refute has_element?(lv, "#remove-photo")
+      pick(lv, png_fixture(600, 600))
+      render_submit(lv, "save", %{})
+
+      waiting = MemberPhoto |> Repo.all() |> Enum.sort_by(& &1.id)
+
+      assert Enum.map(waiting, &{&1.member_id, &1.status}) == [
+               {other.id, :waiting},
+               {cam.id, :waiting}
+             ]
+
+      refute_received {:records, _method, _path, _body}
+      assert Repo.all(ChangeSetRow) == []
+    end
+
     test "with a photo, the page says Change your photo and shows it", %{conn: conn, team: team} do
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/photo")
 
@@ -404,10 +524,41 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert has_element?(lv, "#photo-now-image[alt='Your photo']")
     end
 
+    test "on a team with ID cards off the page promises no card", %{conn: conn, team: team} do
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/photo")
+
+      assert has_element?(
+               lv,
+               "#photo-lead",
+               "Coast Range SAR uses it as your photo. A team admin checks it first."
+             )
+
+      assert has_element?(lv, "#photo-now h2", "Photo now")
+
+      pick(lv, png_fixture(800, 600))
+      assert has_element?(lv, "#photo-preview-section h2", "New photo")
+      assert has_element?(lv, "#photo-preview-section", "How your photo will look.")
+
+      assert has_element?(
+               lv,
+               "#photo-save-section",
+               "A team admin checks it before it becomes your photo."
+             )
+
+      refute lv |> element("#photo-form") |> render() =~ "ID card"
+    end
+
     # The events a member may send are the page's listed ones (docs/members.md).
     test "the page is the member's own, and viewing as them only looks" do
       assert Web.UserAuth.page_access(Web.MePhotoLive) == :member
-      assert Web.UserAuth.view_events(Web.MePhotoLive) == ["validate", "clean-up"]
+
+      assert Web.UserAuth.view_events(Web.MePhotoLive) == [
+               "validate",
+               "clean-up",
+               "camera-failed"
+             ]
+
       assert Web.UserAuth.page_access(Web.MemberPhotoLive) == :admin
     end
   end
@@ -461,6 +612,44 @@ defmodule Web.MemberPhotoFormLiveTest do
     assert html =~ "Photo saved."
     assert Repo.reload!(alex).has_photo
     assert Repo.all(MemberPhoto) == []
+  end
+
+  defp queues_delete(photo, fun) do
+    keys = for shape <- [:taken, :cleaned], do: MemberPhoto.file_key(photo, shape)
+
+    Oban.Testing.with_testing_mode(:manual, fn ->
+      fun.()
+      assert_enqueued(worker: DeleteFilesWorker, args: %{keys: keys})
+    end)
+
+    assert is_binary(AddOwnPhoto.bytes(photo))
+    assert :ok = perform_job(DeleteFilesWorker, %{keys: keys})
+    assert AddOwnPhoto.bytes(photo) == nil
+  end
+
+  test "a replaced, declined, or accepted photo queues its files' delete", %{
+    team: team,
+    riley: riley
+  } do
+    user = App.AccountsFixtures.user_fixture()
+    now = DateTime.utc_now()
+    {:ok, taken} = 800 |> png_fixture(600) |> Service.MemberPhoto.prepare()
+    placed = {0, %{x: 0.5, y: 0.5, side: 1.0}}
+
+    first = member_photo_fixture(riley)
+    queues_delete(first, fn -> assert {:ok, _} = AddOwnPhoto.call(riley, taken, placed) end)
+
+    second = MemberPhoto.waiting_for_member(riley)
+
+    queues_delete(second, fn ->
+      assert {:ok, _} = DeclineMemberPhoto.call(team, second, nil, user, now)
+    end)
+
+    third = member_photo_fixture(riley)
+
+    queues_delete(third, fn ->
+      assert {:ok, _} = AcceptMemberPhoto.call(team, third, placed, false, user, now)
+    end)
   end
 
   # Fix the framing (#1029), from the ID card tab's banner: the photo a member added
@@ -521,7 +710,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       refute has_element?(card, "#card-tab-count")
 
       assert %{status: :accepted} = Repo.reload!(photo)
-      assert MemberPhotoFile.bytes(photo) == nil
+      assert AddOwnPhoto.bytes(photo) == nil
       assert_received {:records, "POST", "/documents", {:multipart, _body}}
       assert Repo.reload!(cam).photo_changed_at
     end
@@ -538,6 +727,26 @@ defmodule Web.MemberPhotoFormLiveTest do
 
       assert {:error, {:live_redirect, %{to: ^card, flash: flash}}} = live(conn, path)
       assert Phoenix.Flash.get(flash, :error) =~ "This photo is no longer waiting."
+    end
+
+    test "a store that does not give the photo says to try again, and the photo waits", %{
+      conn: conn,
+      team: team,
+      cam: cam,
+      photo: photo,
+      path: path
+    } do
+      {:ok, lv, _html} = live(conn, path)
+      App.FileStoreOff.turn_off()
+
+      lv |> form("#photo-form") |> render_submit()
+
+      assert has_element?(lv, "#flash-error", "SAR Duty could not read the photo. Try again.")
+      assert Repo.reload!(photo).status == :waiting
+
+      card = ~p"/teams/#{team}/members/#{cam.id}/card"
+      assert {:error, {:live_redirect, %{to: ^card, flash: flash}}} = live(conn, path)
+      assert Phoenix.Flash.get(flash, :error) == "SAR Duty could not read the photo. Try again."
     end
 
     test "one decided while the page is open is not accepted", %{
@@ -568,7 +777,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       refute team.member_logins
       team = team |> Ecto.Changeset.change(name: "Coast Range SAR") |> Repo.update!()
       asker = App.AccountsFixtures.user_fixture()
-      {:ok, [ask]} = AskForPhoto.call(team, asker, [riley.id], DateTime.utc_now())
+      {:ok, [ask]} = AskForPhoto.call(team, asker, [riley.id], [], DateTime.utc_now())
       %{conn: build_conn(), team: team, ask: ask, link: PhotoAskLinks.path(ask)}
     end
 
@@ -588,10 +797,43 @@ defmodule Web.MemberPhotoFormLiveTest do
              )
 
       assert has_element?(lv, "#photo-take", "Take a photo")
+
+      assert has_element?(
+               lv,
+               "#photo-camera-hint",
+               "Face the camera, with your face in the oval."
+             )
+
+      render_hook(lv, "camera-failed", %{})
+      assert has_element?(lv, "#flash-error", "The camera did not start.")
       # No Member box, no trail into the team, and nowhere for Cancel to go.
       refute has_element?(lv, "#photo-member")
       refute has_element?(lv, ".breadcrumbs")
       refute has_element?(lv, "#photo-cancel")
+    end
+
+    test "on a team with ID cards off the link and its last page promise no card", %{
+      conn: conn,
+      team: team,
+      link: link
+    } do
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, link)
+
+      assert has_element?(
+               lv,
+               "#photo-lead",
+               "Coast Range SAR uses it as your photo. A team admin checks it first."
+             )
+
+      pick(lv, png_fixture(800, 600))
+      lv |> form("#photo-form") |> render_submit()
+
+      assert has_element?(
+               lv,
+               "#photo-link-done",
+               "A team admin checks it before it becomes your photo."
+             )
     end
 
     test "the photo waits for a team admin, is that member's whatever the form says, and the ask closes",
@@ -612,7 +854,7 @@ defmodule Web.MemberPhotoFormLiveTest do
 
       assert [%MemberPhoto{status: :waiting, turns: 1} = waiting] = Repo.all(MemberPhoto)
       assert waiting.member_id == riley.id
-      assert Repo.get_by(MemberPhotoFile, member_photo_id: waiting.id)
+      assert is_binary(AddOwnPhoto.bytes(waiting))
       refute Repo.reload!(riley).has_photo
       assert Repo.reload!(ask).closed_at
 
@@ -661,6 +903,17 @@ defmodule Web.MemberPhotoFormLiveTest do
 
       assert html =~ "This link no longer works"
       assert Repo.all(MemberPhoto) == []
+    end
+
+    test "two saves that both read the ask open keep the first photo", %{riley: riley, ask: ask} do
+      {:ok, photo} = 800 |> png_fixture(600) |> Service.MemberPhoto.prepare()
+      placed = {0, %{x: 0.5, y: 0.5, side: 1.0}}
+      ask = PhotoAsk.get_open(ask.id)
+
+      assert {:ok, first} = AddOwnPhoto.call(riley, photo, placed, nil, ask)
+      assert AddOwnPhoto.call(riley, photo, placed, nil, ask) == {:error, :ended}
+      assert [%MemberPhoto{id: id}] = Repo.all(MemberPhoto)
+      assert id == first.id
     end
 
     test "a link over 30 days old no longer works, and one that was never a link is not found",
@@ -1098,8 +1351,8 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert {photo.width, photo.height} == {800, 600}
       assert {photo.cleaned_width, photo.cleaned_height} == {600, 600}
       assert {photo.x, photo.y, photo.side} == {0.5, 0.4, 0.5}
-      assert photo |> MemberPhotoFile.bytes(:taken) |> size() == {800, 600}
-      assert photo |> MemberPhotoFile.bytes(:cleaned) |> size() == {600, 600}
+      assert photo |> AddOwnPhoto.bytes(:taken) |> size() == {800, 600}
+      assert photo |> AddOwnPhoto.bytes(:cleaned) |> size() == {600, 600}
 
       # Photos shows the square they placed, cut from the cleaned-up photo.
       placed = get(conn, ~p"/teams/#{team}/members/#{photo.member_id}/photo/waiting?shape=placed")
@@ -1126,7 +1379,7 @@ defmodule Web.MemberPhotoFormLiveTest do
 
       assert [%{status: :waiting, clean_up: false} = photo] = Repo.all(MemberPhoto)
       assert {photo.cleaned_width, photo.cleaned_height} == {600, 600}
-      assert photo |> MemberPhotoFile.bytes(:cleaned) |> size() == {600, 600}
+      assert photo |> AddOwnPhoto.bytes(:cleaned) |> size() == {600, 600}
 
       # The square is cut from the photo as taken: its whole shorter side.
       placed = get(conn, ~p"/teams/#{team}/members/#{photo.member_id}/photo/waiting?shape=placed")
@@ -1163,8 +1416,8 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert [%{status: :waiting, clean_up: false, cleaned_width: nil} = photo] =
                Repo.all(MemberPhoto)
 
-      assert MemberPhotoFile.bytes(photo, :cleaned) == nil
-      assert is_binary(MemberPhotoFile.bytes(photo, :taken))
+      assert AddOwnPhoto.bytes(photo, :cleaned) == nil
+      assert is_binary(AddOwnPhoto.bytes(photo, :taken))
     end
   end
 
@@ -1214,8 +1467,8 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert %DateTime{} = saved.photo_changed_at
     end
 
-    test "the page asks the team's records for the photo, then has its original and Remove photo",
-         %{conn: conn, team: team, member: member} do
+    # The team's records have a photo of the member.
+    defp stub_photo(member) do
       path = "/members/#{member.d4h_member_id}/image"
 
       Req.Test.stub(D4H, fn
@@ -1227,7 +1480,11 @@ defmodule Web.MemberPhotoFormLiveTest do
         conn ->
           Req.Test.json(conn, RecordsStub.member_json(77))
       end)
+    end
 
+    test "the page asks the team's records for the photo, then has its original and Remove photo",
+         %{conn: conn, team: team, member: member} do
+      stub_photo(member)
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/photo")
 
       assert Repo.reload!(member).has_photo
@@ -1238,6 +1495,25 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert has_element?(lv, ~s|#download-photo[href="#{original}"]|)
       # Red: it deletes the photo from the team's records.
       assert has_element?(lv, "#remove-photo.btn-danger")
+    end
+
+    test "on a team with ID cards off the page names no card", %{
+      conn: conn,
+      team: team,
+      member: member
+    } do
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      stub_photo(member)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/photo")
+      first = Member.first_name(member)
+
+      assert has_element?(lv, "#photo-now h2", "Photo now")
+      assert has_element?(lv, ~s|#remove-photo[data-confirm="Remove #{member.name}'s photo?"]|)
+
+      pick(lv, png_fixture(800, 600))
+      assert has_element?(lv, "#photo-preview-section", "How #{first}'s photo will look.")
+      assert has_element?(lv, "#photo-save-section", "It becomes #{first}'s photo.")
+      refute lv |> element("#photo-form") |> render() =~ "ID card"
     end
 
     test "a team admin removes a photo, and back to the member's page", %{

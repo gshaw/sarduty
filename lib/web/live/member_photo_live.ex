@@ -5,7 +5,9 @@ defmodule Web.MemberPhotoLive do
   # (#1028): Web.MemberPhotoFormLive's page, the one a member's own and the email's link
   # use. Its own module so the route is a team admin's: access is a LiveView's
   # (Web.RouterTest).
-  defdelegate mount(params, session, socket), to: Web.MemberPhotoFormLive
+  def mount(params, _session, socket),
+    do: Web.MemberPhotoFormLive.mount_for_team_admin(params, socket)
+
   defdelegate handle_event(event, params, socket), to: Web.MemberPhotoFormLive
   defdelegate handle_async(name, result, socket), to: Web.MemberPhotoFormLive
   defdelegate render(assigns), to: Web.MemberPhotoFormLive

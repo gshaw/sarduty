@@ -161,15 +161,13 @@ It names every other server. `[]` means this one is alone.
 - **Deleting a team** (a SAR Duty admin's team page, `App.Operation.DeleteTeam`) first
   copies the team's rows to `/mnt/sarduty/deleted-teams/`, kept 7 days: a new file with
   every table and only that team's rows, written on its own connection with no write lock
-  (`DeleteTeam.write_copy/3`). No other team's data is ever in it, logins included. If
+  (`DeleteTeam.write_copy/3`). No other team's data is ever in it, logins included. The
+  team's files in the store stay as long as the copy, and go with it. If
   the copy fails, nothing is deleted. The admins' email names the file and the
   team's id is in the `team_deleted` event. To put the team back, with every row's own id:
   `bin/prod fix restore-team <file> <team id> --why "…"`. It refuses when the team signed up again since. Tried on a copy of South Fraser: every
   row came back the same. A Records team is held in Records for the same 7 days: switch
-  it on in Records' admin first, then restore. The team's files in the
-  [file store](files.md) stay as long as the copy: after 7 days
-  `DeleteTeamFilesWorker` deletes the copy, then the files, so a restore brings back its
-  activity photos (#1032) and form drafts with their files.
+  it on in Records' admin first, then restore.
 
 ## Changing production data
 

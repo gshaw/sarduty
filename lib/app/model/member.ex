@@ -260,19 +260,6 @@ defmodule App.Model.Member do
     do:
       dynamic([m], not m.not_a_person and m.id not in subquery(Standing.all_retiring_ids_query()))
 
-  @doc """
-  The team's current members SAR Duty counts, A to Z by name: who Photos shows and Add a
-  photo lists (#1028).
-  """
-  def get_all_counted(%Team{id: team_id}, now) do
-    Member
-    |> where([m], m.team_id == ^team_id)
-    |> counted_query()
-    |> current_query(now)
-    |> order_by([m], asc: fragment("lower(?)", m.name), asc: m.id)
-    |> Repo.all()
-  end
-
   @doc "Pure. counted_query/1 for one current member, given the team's retiring ids."
   def counted?(%Member{} = member, retiring_ids),
     do: not member.not_a_person and not MapSet.member?(retiring_ids, member.id)

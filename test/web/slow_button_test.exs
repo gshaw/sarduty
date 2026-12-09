@@ -37,6 +37,7 @@ defmodule Web.SlowButtonTest do
   # button, not a LiveView one, is what the person pressed.
   @dialog_events %{
     {Web.Components.TravelTab, "save_travel"} => "Change's travel dialog",
+    {Web.MemberCardLive, "decline"} => "Decline photo's confirm",
     {Web.Org.TeamNewLive, "add_confirmed"} => "Add a team's confirm"
   }
 

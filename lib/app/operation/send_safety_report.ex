@@ -586,12 +586,17 @@ defmodule App.Operation.SendSafetyReport do
           do: [],
           else: [status: :accepted, decided_by_user_id: accepter_id, decided_at: now]
 
-      accepted =
-        current
-        |> Ecto.Changeset.change([{:documents, sent_documents(current)} | decided])
-        |> Repo.update!()
+      {:ok, accepted} =
+        Repo.transaction(fn ->
+          accepted =
+            current
+            |> Ecto.Changeset.change([{:documents, sent_documents(current)} | decided])
+            |> Repo.update!()
 
-      SaveSafetyReport.delete_all_files(accepted)
+          SaveSafetyReport.delete_all_files(accepted)
+          accepted
+        end)
+
       accepted
     else
       current

@@ -150,7 +150,6 @@ defmodule Web.MemberCardLive do
         {:error, :decided} ->
           put_flash(socket, :error, no_longer_waiting())
 
-        # The team's records refused it: the photo stays waiting.
         {:error, text} when is_binary(text) ->
           put_flash(socket, :error, text)
 
@@ -189,12 +188,19 @@ defmodule Web.MemberCardLive do
   # Ask for a photo (#1030). Who can be asked is worked out again, never taken from the
   # page.
   def handle_event("ask-photo", _params, socket) do
-    %{current_team: team, current_user: user, member: member} = socket.assigns
+    %{current_team: team, current_user: user, member: member, ask_row: row} = socket.assigns
+    acknowledged = Web.PhotoAsk.acknowledged(row)
 
     socket =
-      case AskForPhoto.call(team, user, [member.id], DateTime.utc_now()) do
-        {:ok, [_ask]} -> put_flash(socket, :info, "Asked #{member.name} for a photo.")
-        {:ok, []} -> put_flash(socket, :error, "#{member.name} cannot be asked.")
+      case AskForPhoto.call(team, user, [member.id], acknowledged, DateTime.utc_now()) do
+        {:ok, [_ask]} ->
+          put_flash(socket, :info, "Asked #{member.name} for a photo.")
+
+        {:ok, []} ->
+          put_flash(socket, :error, "#{member.name} cannot be asked.")
+
+        {:error, {:asked_since, rows}} ->
+          put_flash(socket, :error, Web.PhotoAsk.asked_since(rows))
       end
 
     {:noreply, reload_photo(socket)}
@@ -316,7 +322,7 @@ defmodule Web.MemberCardLive do
       <p :if={@ask} id="photo-asked" class="hint mt-4">
         {asked_text(@ask, @current_team.timezone)}
         <span :if={@ask.ask.email_status == :failed} id="photo-ask-failed">
-          The email did not send. Ask again.
+          The email did not send.{if @ask_row.reason == nil, do: " Ask again."}
         </span>
       </p>
       <p :if={@ask_row && @ask_row.reason == :no_email} id="ask-photo-why" class="hint mt-4">
@@ -330,7 +336,7 @@ defmodule Web.MemberCardLive do
         data-confirm-event="decline"
         data-cancel-event="close-decline"
         question={"Decline #{@member.name}'s photo?"}
-        body={decline_body(@member)}
+        body={decline_body(@ask_row)}
         action="Decline photo"
         variant={:danger}
       >
@@ -346,10 +352,12 @@ defmodule Web.MemberCardLive do
   # What the Ask for a photo button needs, or nil where there is none: with Member photos
   # off, and for a member nobody asks, who is retiring, retired, or not a person.
   defp ask_attrs(%{ask_row: %{reason: reason} = row} = assigns) when reason in [nil, :no_email] do
-    %{
-      disabled?: reason != nil,
-      confirm: Web.PhotoAsk.confirm([row], assigns.now, assigns.current_team.timezone)
-    }
+    confirm =
+      if reason == nil,
+        do: Web.PhotoAsk.confirm(row, assigns.now, assigns.current_team.timezone),
+        else: %{}
+
+    %{disabled?: reason != nil, confirm: confirm}
   end
 
   defp ask_attrs(_assigns), do: nil
@@ -362,13 +370,15 @@ defmodule Web.MemberCardLive do
   defp asked_text(%{ask: ask, asked_by: who}, timezone),
     do: "#{who} asked for a photo on #{Service.Format.date_short(ask.asked_at, timezone)}."
 
-  # Where the decline reaches the member: an email with a link, or their own pages.
-  defp decline_body(%Member{email: email} = member) when email in [nil, ""],
+  defp decline_body(%{reason: nil, member: member}),
+    do: "#{Member.first_name(member)} gets an email with a link to add another. No login needed."
+
+  defp decline_body(%{reason: :no_email, member: member}),
     do:
       "#{Member.first_name(member)} has no email, so sees it on their Dashboard and Your membership."
 
-  defp decline_body(member),
-    do: "#{Member.first_name(member)} gets an email with a link to add another. No login needed."
+  defp decline_body(%{member: member} = row),
+    do: "#{Member.first_name(member)} #{Web.PhotoAsk.why_not(row)} for another."
 
   attr :photo, :map, required: true
   attr :member, :map, required: true
@@ -384,7 +394,9 @@ defmodule Web.MemberCardLive do
         <div id="photo-compare" class="photo-compare">
           <figure :if={@member.has_photo}>
             <img id="photo-on-card" src={Web.MemberPhoto.path(@member.team, @member)} alt="" />
-            <figcaption>On the card now</figcaption>
+            <figcaption>
+              {if @member.team.id_cards_enabled, do: "On the card now", else: "Now"}
+            </figcaption>
           </figure>
           <figure>
             <img
@@ -400,7 +412,8 @@ defmodule Web.MemberCardLive do
             {Member.first_name(@member)} added it on {Service.Format.date_short(
               @photo.inserted_at,
               @timezone
-            )}. Accept it and it becomes their photo in {@service}, and on their ID card.
+            )}. Accept it and it becomes their photo in {@service}{if @member.team.id_cards_enabled,
+              do: ", and on their ID card"}.
           </p>
           <div class="flex flex-wrap items-center gap-3">
             <.button
@@ -434,7 +447,7 @@ defmodule Web.MemberCardLive do
       phx-click="ask-photo"
       phx-disable-with="Asking…"
       disabled={@ask.disabled?}
-      {if @ask.disabled?, do: %{}, else: @ask.confirm}
+      {@ask.confirm}
     >
       Ask for a photo
     </.button>
@@ -449,7 +462,9 @@ defmodule Web.MemberCardLive do
   defp add_photo(assigns) do
     ~H"""
     <div id="no-photo">
-      <p>{@member.name} has no photo. An ID card needs one.</p>
+      <p>
+        {@member.name} has no photo.{if @member.team.id_cards_enabled, do: " An ID card needs one."}
+      </p>
       <div class="flex flex-wrap gap-2">
         <.button
           id="add-photo"

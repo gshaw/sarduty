@@ -1,5 +1,3 @@
-/* Member photos (#1028): Change photo's guide, and the square a photo is placed in. A
-   member's own photo and a team admin's check of it (#1029). */
 @layer components {
   /* Change photo (#1028) has Check a certificate's layout: the photo on the left, the
      panel on the right. On a phone, its guide comes before the buttons that pick a
@@ -7,17 +5,13 @@
   @media (width < 64rem) {
     .photo-guide-first { order: -1; }
   }
-  /* Rows under the square end where it does: the tools, and Clean up's switch (#1031). */
+  /* 26rem is the square's width, so the rows under it end where it does. */
   .photo-edit :is(.photo-tools, .switch-row) { max-width: 26rem; }
 
-  /* A photo a team admin checks (#1029), on the member's ID card tab: the one on the
-     card now and the new one, side by side, each over its caption. */
   .photo-compare { display: flex; gap: var(--sp-4); margin: var(--sp-2) 0 0; }
   .photo-compare > figure { width: 7rem; margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-muted); }
   .photo-compare img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; margin-bottom: var(--sp-1); background: var(--surface-alt); border-radius: var(--radius); }
 
-  /* The guide: one good example beside its rules, then what does not work, 3 across on
-     a phone. The examples are drawn. */
   .photo-guide { display: flex; gap: var(--sp-4); align-items: flex-start; margin-bottom: var(--sp-6); }
   .photo-guide > ul { margin: 0; padding-left: var(--sp-4); list-style: disc; }
   .photo-guide li + li { margin-top: var(--sp-1); }
@@ -34,7 +28,6 @@
   .cert-layout-panel .photo-guide-example { width: 88px; }
   .cert-layout-panel .photo-guide-bad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cert-layout-panel .photo-guide-bad .photo-guide-example { width: auto; }
-  /* Works, or does not: a mark on the example's corner. */
   .photo-guide-mark { position: absolute; top: calc(-1 * var(--sp-1)); right: calc(-1 * var(--sp-1)); display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--bg); border-radius: 50%; color: var(--on-fill); }
   .photo-guide-mark.is-good { background: var(--success); }
   .photo-guide-mark.is-bad { background: var(--danger); }
@@ -51,18 +44,14 @@
   .photo-place-oval-edge { stroke: var(--nav); stroke-width: 4.5; opacity: 0.45; }
   .photo-place-oval-line { stroke: var(--paper); stroke-width: 2.5; stroke-dasharray: 7 5; }
 
-  /* The tools, a row each under the square: a label, then its controls. */
   .photo-tools { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); }
   .photo-tool { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: var(--sp-3); }
   .photo-tool > .label { margin: 0; }
   .photo-tool-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
   .photo-tool-controls > input[type="range"] { flex: 1; min-width: 0; }
 
-  /* The square as the ID card shows it, small. The PhotoPlace hook sizes and moves a
-     preview's photo; a photo already on the card just fills it. */
   .photo-card { position: relative; width: 8rem; aspect-ratio: 1; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
   .photo-card > img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; transform-origin: 0 0; }
-  /* A member's own photo that waits, beside what it waits for, on Your membership. */
   .photo-card-small { flex: none; width: 6rem; }
 
   /* Where a photo goes before there is one: the square, with the oval, that takes a
@@ -73,13 +62,13 @@
   .photo-drop > svg ellipse { fill: none; stroke: var(--border); stroke-width: 2; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
   .photo-drop-body { position: relative; display: grid; justify-items: center; gap: var(--sp-3); }
   .phx-drop-target-active .photo-drop { border-color: var(--primary); background: var(--shade-1); }
-  /* Take a photo only means something on a phone; a computer opens a file either way. */
-  .photo-pick .photo-take { display: none; }
+  .photo-pick:has(.photo-camera:not([hidden])) > :not(#photo-camera) { display: none; }
+  .photo-camera-picture { position: relative; max-width: 26rem; aspect-ratio: 1; overflow: hidden; border-radius: var(--radius); background: #000; }
+  .photo-camera-video { display: block; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 
   @media (pointer: coarse) {
     .photo-drop { display: block; aspect-ratio: auto; padding: 0; border: 0; background: none; text-align: left; }
     .photo-drop > svg, .photo-drop-text { display: none; }
     .photo-drop-body { justify-items: start; }
-    .photo-pick .photo-take { display: inline-flex; }
   }
 }

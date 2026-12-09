@@ -1,28 +1,39 @@
-// Change photo (#1028, Web.MemberPhotoFormLive), where a team admin also fixes the
-// framing of a photo a member added (#1029).
-//
-// PhotoPick: Take a photo and Select a photo, and their "another" twins once a photo is
-// in, open the page's one file input. Take a photo asks for a camera, which a phone
-// honours and a computer ignores: the one facing the person (capture="user") for their
-// own photo, or the one its button names (data-photo-capture="environment") for an
-// activity's (#1032, Web.ActivityPhotoFormLive). Select a photo opens the phone's
-// photos, or a file. LiveView takes a dropped photo itself (phx-drop-target); this adds
-// paste, as the file drop does (file_drop.js).
+// A phone opens its camera app for capture="user" on the file input; a computer ignores
+// it and opens the file picker, so a computer's camera opens in the page instead.
+// An activity's photo (#1032) asks for the camera its button names (data-photo-capture).
+// LiveView takes a dropped photo itself (phx-drop-target); this adds paste.
+const onComputer = () => !matchMedia("(pointer: coarse)").matches
+
 export const PhotoPick = {
   mounted() {
+    this.camera = this.el.querySelector("[data-camera]")
+
     this.el.addEventListener("click", event => {
+      const action = event.target.closest("[data-camera-action]")?.dataset.cameraAction
+      if (action === "shoot") return this.shoot()
+      if (action === "cancel") return this.cancelCamera()
+
       const button = event.target.closest("[data-photo-pick]")
-      const input = this.el.querySelector("input[type=file]")
+      const input = this.input()
       if (!button || !input) return
-      if (button.dataset.photoPick === "camera") input.setAttribute("capture", button.dataset.photoCapture || "user")
+      const camera = button.dataset.photoPick === "camera"
+      if (camera && this.camera && onComputer()) {
+        this.opener = button
+        return navigator.mediaDevices?.getUserMedia ? this.openCamera() : this.cameraFailed()
+      }
+      if (camera) input.setAttribute("capture", button.dataset.photoCapture || "user")
       else input.removeAttribute("capture")
       input.click()
     })
+
+    this.onKey = event => event.key === "Escape" && this.stream && this.cancelCamera()
+    window.addEventListener("keydown", this.onKey)
 
     this.onPaste = event => {
       const files = [...(event.clipboardData?.files || [])]
       if (files.length === 0) return
       event.preventDefault()
+      this.closeCamera()
       this.upload("file", files.slice(0, 1))
     }
     window.addEventListener("paste", this.onPaste)
@@ -30,14 +41,86 @@ export const PhotoPick = {
 
   destroyed() {
     window.removeEventListener("paste", this.onPaste)
+    window.removeEventListener("keydown", this.onKey)
+    this.closeCamera()
+  },
+
+  input() {
+    return this.el.querySelector("input[type=file]")
+  },
+
+  // A webcam gives 640×480 unless asked for more; ideal takes what it has. The
+  // permission can answer after Cancel or after the page has gone, and then nothing opens.
+  async openCamera() {
+    if (this.request || this.stream) return
+    const request = (this.request = {})
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {facingMode: "user", width: {ideal: 1920}, height: {ideal: 1080}},
+      })
+      if (this.request !== request) return stream.getTracks().forEach(track => track.stop())
+      this.stream = stream
+      const video = document.createElement("video")
+      video.className = "photo-camera-video"
+      video.muted = true
+      video.playsInline = true
+      video.srcObject = stream
+      this.camera.querySelector("video").replaceWith(video)
+      this.video = video
+      await video.play()
+    } catch (_error) {
+      if (this.request !== request) return
+      this.closeCamera()
+      this.cameraFailed()
+      return
+    }
+    if (this.request !== request) return
+    this.request = null
+    this.camera.hidden = false
+    this.camera.querySelector("[data-camera-action=shoot]").focus()
+  },
+
+  // A browser opens a file picker only soon after a click, and a refused permission
+  // can come later than that: then Select a photo waits for the next click.
+  cameraFailed() {
+    this.pushEvent("camera-failed", {})
+    const input = this.input()
+    if (!input) return
+    if (navigator.userActivation?.isActive === false) {
+      this.el.querySelector("[data-photo-pick=file]")?.focus()
+      return
+    }
+    input.removeAttribute("capture")
+    input.click()
+  },
+
+  shoot() {
+    const video = this.video
+    if (!video?.videoWidth) return
+    const canvas = document.createElement("canvas")
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    canvas.getContext("2d").drawImage(video, 0, 0)
+    this.closeCamera()
+    canvas.toBlob(blob => {
+      if (blob) this.upload("file", [new File([blob], "camera.jpg", {type: "image/jpeg"})])
+    }, "image/jpeg", 0.92)
+  },
+
+  cancelCamera() {
+    this.closeCamera()
+    if (this.opener?.isConnected) this.opener.focus()
+  },
+
+  closeCamera() {
+    this.request = null
+    this.stream?.getTracks().forEach(track => track.stop())
+    this.stream = null
+    if (this.video) this.video.srcObject = null
+    if (this.camera) this.camera.hidden = true
   },
 }
 
-// PhotoPlace: the photo in the square the ID card shows. Drag moves it, a pinch, the
-// wheel, or the Zoom slider zooms it, Left and Right turn it a quarter, and from the
-// keyboard the arrow keys move it and plus and minus zoom it. The photo always covers
-// the square. A preview (data-preview) follows the square, small and with no oval.
-//
 // What the server gets, in the form's hidden fields: `turns`, quarter turns clockwise,
 // and the square in the turned photo: `x` and `y`, its centre as shares of the width and
 // height, and `side`, as a share of the shorter side (Service.MemberPhoto.crop/3).
@@ -87,9 +170,6 @@ export const PhotoPlace = {
     this.resize?.disconnect()
   },
 
-  // Where the photo starts, from the hidden fields: the middle square, zoomed all the
-  // way out, on Add a photo, or where the member placed it, for a team admin's check
-  // (#1029). A field that is not a number takes the middle square's.
   startState() {
     const start = {turns: 0, x: 0.5, y: 0.5, side: 1}
     for (const name of Object.keys(start)) {
@@ -100,13 +180,11 @@ export const PhotoPlace = {
     return start
   },
 
-  // The photo's size once turned.
   turned() {
     const {naturalWidth: width, naturalHeight: height} = this.img
     return this.state.turns % 2 === 1 ? {width: height, height: width} : {width, height}
   },
 
-  // Keeps the square inside the photo, and no closer than the closest zoom.
   clamp() {
     const state = this.state
     const {width, height} = this.turned()
@@ -125,7 +203,6 @@ export const PhotoPlace = {
     const {naturalWidth: w, naturalHeight: h} = this.img
     const {width, height} = this.turned()
     const sidePx = side * Math.min(width, height)
-    // The square's corner in the turned photo.
     const left = x * width - sidePx / 2
     const top = y * height - sidePx / 2
     // Each quarter turn clockwise, moved back so the turned photo starts at 0, 0.
@@ -136,7 +213,6 @@ export const PhotoPlace = {
       `translate(0, ${w}px) rotate(270deg)`,
     ][turns]
 
-    // Screen px per photo px, for the square and for its preview.
     for (const [box, img] of [[this.frame, this.img], [this.preview, this.preview?.querySelector("img")]]) {
       if (!box || !img) continue
       const scale = box.clientWidth / sidePx
@@ -162,7 +238,6 @@ export const PhotoPlace = {
     return (100 * Math.log(side)) / Math.log(this.minSide)
   },
 
-  // Moves the photo by screen px: the square goes the other way over it.
   move(dx, dy) {
     const {width, height} = this.turned()
     const scale = this.frame.clientWidth / (this.state.side * Math.min(width, height))
@@ -171,7 +246,6 @@ export const PhotoPlace = {
     this.draw()
   },
 
-  // Under 1 zooms in: the square takes less of the photo.
   zoom(factor) {
     this.state.side *= factor
     this.draw()
@@ -199,7 +273,6 @@ export const PhotoPlace = {
     if (this.pointers.size === 1) {
       this.move(now.x - last.x, now.y - last.y)
     } else if (this.pointers.size === 2) {
-      // A pinch: the distance to the other finger, before and after.
       const other = [...this.pointers.entries()].find(([id]) => id !== event.pointerId)[1]
       const before = Math.hypot(last.x - other.x, last.y - other.y)
       const after = Math.hypot(now.x - other.x, now.y - other.y)

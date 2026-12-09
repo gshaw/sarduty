@@ -108,6 +108,24 @@ defmodule Web.MemberCardLiveTest do
 
       assert has_element?(lv, "#id-cards-off")
       assert has_element?(lv, "#no-photo #add-photo")
+      assert has_element?(lv, "#no-photo p", "Riley Okafor has no photo.")
+      refute has_element?(lv, "#no-photo", "An ID card needs one.")
+    end
+
+    test "with ID cards off a photo that waits is checked with no card named", %{
+      conn: conn,
+      team: team
+    } do
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      cam = member_fixture(team, %{name: "Cameron Ruiz", has_photo: true})
+      member_photo_fixture(cam, %{inserted_at: ~U[2026-11-12 20:34:00.000000Z]})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+
+      assert lv |> element("#photo-waiting-text") |> render() =~
+               "Accept it and it becomes their photo in D4H."
+
+      assert has_element?(lv, "#photo-compare figcaption", "Now")
+      refute lv |> element("#photo-waiting") |> render() =~ "ID card"
     end
   end
 
@@ -238,6 +256,23 @@ defmodule Web.MemberCardLiveTest do
       assert Repo.reload!(photo).status == :waiting
     end
 
+    test "a store that does not give the photo keeps it waiting, to try again", %{
+      conn: conn,
+      team: team,
+      cam: cam,
+      photo: photo
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+      App.FileStoreOff.turn_off()
+
+      lv |> element("#photo-accept") |> render_click()
+
+      assert has_element?(lv, "#flash-error", "SAR Duty could not read the photo. Try again.")
+      assert has_element?(lv, "#photo-waiting")
+      assert Repo.reload!(photo).status == :waiting
+      refute_received {:records, _method, _path, _body}
+    end
+
     test "Decline photo asks first, takes a message, and emails a link to add another", %{
       conn: conn,
       team: team,
@@ -288,6 +323,29 @@ defmodule Web.MemberCardLiveTest do
 
       assert_email_sent(subject: "#{team.name} needs another photo for your ID card")
       assert has_element?(lv, "#photo-asked", "declined their photo on")
+    end
+
+    test "declining a retiring member's photo asks them for nothing, and the dialog says so",
+         %{conn: conn, team: team, cam: cam, photo: photo} do
+      leavers = group_fixture(team)
+      team |> Ecto.Changeset.change(retiring_d4h_group_id: leavers.d4h_group_id) |> Repo.update!()
+      group_member_fixture(leavers, cam)
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
+      lv |> element("#photo-decline") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#decline-photo-dialog",
+               "Cameron is retiring, so is not asked for another."
+             )
+
+      render_hook(lv, "decline", %{"message" => ""})
+
+      assert Repo.reload!(photo).status == :declined
+      refute Repo.get_by(PhotoAsk, member_id: cam.id)
+      assert_no_email_sent()
+      refute has_element?(lv, "#photo-asked")
     end
 
     test "a message over 300 characters declines nothing", %{
@@ -362,6 +420,14 @@ defmodule Web.MemberCardLiveTest do
              )
 
       assert has_element?(lv, ~s|#ask-photo[data-confirm-warning^="Riley Okafor was asked"]|)
+
+      # The ask closes, as when they add one. Asking again this week is still an exception.
+      PhotoAsk.close_for_member(riley, DateTime.utc_now())
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{riley.id}/card")
+
+      refute has_element?(lv, "#photo-asked")
+      assert has_element?(lv, "#ask-photo[data-confirm-check]")
+      assert has_element?(lv, ~s|#ask-photo[data-confirm-warning^="Riley Okafor was asked"]|)
     end
 
     test "a member with a photo is asked for a new one, beside Issue ID card", %{
@@ -393,8 +459,33 @@ defmodule Web.MemberCardLiveTest do
       end
     end
 
+    test "asked by someone else since the tab opened: nobody is asked, and the confirm now waits",
+         %{conn: conn, team: team, riley: riley} do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{riley.id}/card")
+      refute has_element?(lv, "#ask-photo[data-confirm-check]")
+
+      other = App.AccountsFixtures.user_fixture()
+      {:ok, [_ask]} = AskForPhoto.call(team, other, [riley.id], [], DateTime.utc_now())
+      assert_email_sent()
+
+      lv |> element("#ask-photo") |> render_click()
+
+      assert has_element?(
+               lv,
+               "#flash-error",
+               "Riley Okafor was asked since this page opened, so nobody was asked. Ask again to make an exception."
+             )
+
+      assert_no_email_sent()
+      assert has_element?(lv, "#ask-photo[data-confirm-check]")
+
+      lv |> element("#ask-photo") |> render_click()
+      assert has_element?(lv, "#flash-info", "Asked Riley Okafor for a photo.")
+      assert_email_sent()
+    end
+
     test "an email that did not send says so", %{conn: conn, team: team, riley: riley, user: user} do
-      {:ok, [ask]} = AskForPhoto.call(team, user, [riley.id], DateTime.utc_now())
+      {:ok, [ask]} = AskForPhoto.call(team, user, [riley.id], [], DateTime.utc_now())
       PhotoAsk.set_email_status!(ask, :failed)
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{riley.id}/card")

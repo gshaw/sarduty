@@ -104,7 +104,7 @@ defmodule App.ViewData.TeamAttentionTest do
           group_change_count: 1,
           chore_count: 1,
           certificate_count: 1,
-          member_photos: [%{member_id: 1, member: %{name: "Avery Chen"}}],
+          member_photos: [%{id: 1, name: "Avery Chen"}],
           activity_photos: [%{activity_id: 3, title: "Swiftwater training", count: 2}],
           safety_report_count: 1,
           chores_to_send: 1,
@@ -193,10 +193,9 @@ defmodule App.ViewData.TeamAttentionTest do
   end
 
   # Photos members added of themselves (#1029). A member's ID card waits on it, so it
-  # leads the warnings, after a refresh that failed. One names its member, whose ID card
-  # tab it opens; more open Members at Photo, Waiting.
+  # leads the warnings, after a refresh that failed.
   test "member photos waiting ask a team admin to check them" do
-    waiting = fn id, name -> %{member_id: id, member: %{name: name}} end
+    waiting = fn id, name -> %{id: id, name: name} end
 
     assert [one] = items(%{member_photos: [waiting.(7, "Avery Chen")]}, @october)
     assert %{key: :member_photos, level: :warning, title: "1 member photo waiting"} = one
@@ -208,7 +207,7 @@ defmodule App.ViewData.TeamAttentionTest do
     assert [many, %{key: :drafts}] = items(%{member_photos: photos, draft_ids: ids(2)}, @october)
     assert many.title == "3 member photos waiting"
     assert many.detail == "Check them, then accept or decline them."
-    assert many.member_id == nil
+    refute Map.has_key?(many, :member_id)
   end
 
   # Photos members added to an activity (#1032): a row for each activity, in the order
@@ -219,7 +218,7 @@ defmodule App.ViewData.TeamAttentionTest do
       %{activity_id: 9, title: "Rope rescue practice", count: 1}
     ]
 
-    member_photo = %{member_id: 7, member: %{name: "Avery Chen"}}
+    member_photo = %{id: 7, name: "Avery Chen"}
 
     assert [%{key: :member_photos}, first, second, %{key: :drafts}] =
              items(

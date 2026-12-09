@@ -104,15 +104,15 @@ defmodule Web.MemberCollectionLive.GroupChoice do
     Map.merge(%{"data-confirm" => question}, Messages.confirm_check(length(names), check))
   end
 
-  @doc ~s(How many of the checked a choice reaches: "the 1 checked", "all 3 checked", "2 of the 3 checked".)
-  def reach(1, 1), do: "the 1 checked"
-  def reach(n, n), do: "all #{n} checked"
-  def reach(n, total), do: "#{n} of the #{total} checked"
-
   defp skip_any(:add), do: "Anyone in it already is skipped."
   defp skip_any(:remove), do: "Anyone not in it is skipped."
 
   defp the_checked(checked), do: "the #{length(checked)} checked"
+
+  # "the 1 checked", "all 3 checked", "2 of the 3 checked".
+  defp reach(1, 1), do: "the 1 checked"
+  defp reach(n, n), do: "all #{n} checked"
+  defp reach(n, total), do: "#{n} of the #{total} checked"
 
   defp nobody(:add, %{retiring?: true}), do: "Everyone checked is retiring already."
   defp nobody(:remove, %{retiring?: true}), do: "Nobody checked is retiring."

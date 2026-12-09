@@ -9,9 +9,8 @@ defmodule App.Operation.RestoreTeam do
   added since has no rows to restore. Keys are checked at commit, so a row that points
   at something gone since, such as a deleted login, fails the whole restore.
 
-  The team's logo comes back with its next refresh. Its files never left: the file
-  store keeps them as long as the copy (App.Worker.DeleteTeamFilesWorker), so its
-  activities' photos and form drafts come back with them (#1032).
+  The team's logo comes back with its next refresh. Its files in the store never left:
+  DeleteTeam keeps them as long as the copy (docs/files.md).
   """
 
   alias App.Operation.DeleteTeam
@@ -22,36 +21,34 @@ defmodule App.Operation.RestoreTeam do
   back per table, or `{:error, reason}` with nothing changed.
   """
   def call(path, team_id) when is_binary(path) and is_integer(team_id) do
-    with :ok <- kept(path) do
+    if File.exists?(path) do
       # ATTACH can't run in a transaction, and it holds only for one connection.
       Repo.checkout(fn ->
         Repo.query!("ATTACH DATABASE ? AS copy", [path])
 
         try do
-          restore(path, team_id)
+          restore(team_id)
         after
           Repo.query!("DETACH DATABASE copy")
         end
       end)
+    else
+      {:error, "no copy at #{path}"}
     end
   end
 
-  # The copy is looked for again under the write lock: App.Worker.DeleteTeamFilesWorker
-  # deletes it before it looks for the team under the same lock, so either this commits
-  # first and the team keeps its files, or it finds no copy.
-  defp restore(path, team_id) do
-    Repo.transaction(fn ->
-      with :ok <- kept(path),
-           :ok <- check(team_id) do
-        Repo.query!("PRAGMA defer_foreign_keys = ON")
-        copy_rows(team_id)
-      else
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
-  end
+  defp restore(team_id) do
+    case check(team_id) do
+      :ok ->
+        Repo.transaction(fn ->
+          Repo.query!("PRAGMA defer_foreign_keys = ON")
+          copy_rows(team_id)
+        end)
 
-  defp kept(path), do: if(File.exists?(path), do: :ok, else: {:error, "no copy at #{path}"})
+      error ->
+        error
+    end
+  end
 
   # The copy must have the team, and the live database must not: a team signed up again
   # since holds its D4H team id and subdomain.

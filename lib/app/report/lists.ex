@@ -63,9 +63,6 @@ defmodule App.Report.Lists do
         option 90 'Not in 90 days' where not_seen(90) = true
         option 180 'Not in 180 days' where not_seen(180) = true
         option 365 'Not in a year' where not_seen(365) = true
-      filter photo 'Photo'
-        option none 'No photo' where has_photo = false and photo_waiting = false
-        option waiting 'Waiting' where photo_waiting = true
       sort id 'ID' ref_id nulls last
       sort name 'Member' name
       sort role 'Role' position nulls last
@@ -88,8 +85,7 @@ defmodule App.Report.Lists do
   @doc """
   The Members list. Period feeds the Activities and Hours columns as well as the rows. A
   member opens it with `team_admin?: false`, so Attended, a team admin's own filter, and
-  the Away tile drop out (decision 4 of #784). Photo is a team admin's too, on a team
-  with Member photos on (#1028): who has no photo, and whose new one waits for a check. Hours in a tag, missing details, items
+  the Away tile drop out (decision 4 of #784). Hours in a tag, missing details, items
   held, and access are built-in reports, not filters here (#784 feedback).
   """
   def members, do: get("members")

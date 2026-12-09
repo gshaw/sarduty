@@ -3,14 +3,17 @@ defmodule Web.Settings.FeaturesLiveTest do
 
   import App.DataFixtures
   import Phoenix.LiveViewTest
+  import Swoosh.TestAssertions
 
   alias App.Accounts
   alias App.Model.Event
   alias App.Model.Member
   alias App.Model.MemberCard
+  alias App.Model.PhotoAsk
   alias App.Model.SafetyReport
   alias App.Model.Team
   alias App.Model.WhiteboardNote
+  alias App.Operation.AskForPhoto
   alias App.Operation.IssueEveryMemberCard
   alias App.Repo
 
@@ -159,6 +162,72 @@ defmodule Web.Settings.FeaturesLiveTest do
 
       assert flip(lv, "member-photos") =~ "Member photos turned off."
       refute Repo.reload!(team).member_photos_enabled
+    end
+
+    test "asks everyone with no photo whom nobody asked, in one confirm",
+         %{conn: conn, team: team, user: user} do
+      team =
+        team
+        |> Ecto.Changeset.change(member_photos_enabled: true, id_cards_enabled: true)
+        |> Repo.update!()
+
+      eli = member_fixture(team, %{name: "Eli Haddad", has_photo: false})
+      jordan = member_fixture(team, %{name: "Jordan Lee", has_photo: false})
+      riley = member_fixture(team, %{name: "Riley Okafor", has_photo: false})
+      member_fixture(team, %{name: "Robin Tse", has_photo: false, email: nil})
+      member_photo_fixture(member_fixture(team, %{name: "Avery Chen", has_photo: false}))
+      {:ok, [_ask]} = AskForPhoto.call(team, user, [riley.id], [], DateTime.utc_now())
+      assert_email_sent()
+
+      {:ok, lv, _html} = open(conn, team)
+
+      assert has_element?(lv, "#photo-asks", "4 members have no photo. Riley Okafor was asked")
+      assert has_element?(lv, "#photo-asks", "Robin Tse has no email, so cannot be asked.")
+      report = ~p"/teams/#{team}/reports/members-without-a-photo"
+      assert has_element?(lv, ~s|#photo-asks-report[href="#{report}"]|, "Members without a photo")
+
+      button = element(lv, "#ask-photos", "Ask 2 members for a photo")
+      html = render(button)
+      assert html =~ "Ask 2 members for a photo? Eli Haddad and Jordan Lee each get an email"
+      assert html =~ ", so this leaves them out. Robin Tse has no email, so cannot be asked."
+      assert html =~ ~s(data-confirm-button="Ask for a photo")
+      refute html =~ "data-confirm-check"
+
+      render_click(button)
+
+      assert has_element?(lv, "#flash-info", "Asked 2 members for a photo.")
+      asked = PhotoAsk |> Repo.all() |> Enum.map(& &1.member_id) |> Enum.sort()
+      assert asked == Enum.sort([eli.id, jordan.id, riley.id])
+      assert_email_sent(to: [{"Eli Haddad", eli.email}])
+      assert_email_sent(to: [{"Jordan Lee", jordan.email}])
+
+      refute has_element?(lv, "#photo-asks")
+      refute has_element?(lv, "#ask-photos")
+    end
+
+    test "with ID cards off there is no report to link, and with Member photos off no ask",
+         %{conn: conn, team: team} do
+      team =
+        team
+        |> Ecto.Changeset.change(member_photos_enabled: true, id_cards_enabled: false)
+        |> Repo.update!()
+
+      member_fixture(team, %{name: "Eli Haddad", has_photo: false})
+      {:ok, lv, _html} = open(conn, team)
+      assert has_element?(lv, "#photo-asks", "1 member has no photo.")
+      refute has_element?(lv, "#photo-asks-report")
+      assert has_element?(lv, "#ask-photos", "Ask 1 member for a photo")
+
+      team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
+      lv |> element("#ask-photos") |> render_click()
+      assert has_element?(lv, "#flash-error", "Member photos is turned off, so nobody was asked.")
+      refute has_element?(lv, "#ask-photos")
+      assert Repo.all(PhotoAsk) == []
+
+      team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
+      {:ok, lv, _html} = open(conn, team)
+      refute has_element?(lv, "#photo-asks")
+      refute has_element?(lv, "#ask-photos")
     end
   end
 

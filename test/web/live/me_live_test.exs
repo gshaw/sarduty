@@ -247,7 +247,7 @@ defmodule Web.MeLiveTest do
       # A team admin asked for one.
       asker = App.AccountsFixtures.user_fixture()
       manager_fixture(team, %{email: asker.email, name: "Alex Chen"})
-      {:ok, [_ask]} = AskForPhoto.call(team, asker, [member.id], DateTime.utc_now())
+      {:ok, [_ask]} = AskForPhoto.call(team, asker, [member.id], [], DateTime.utc_now())
 
       lv = open(conn, ~p"/teams/#{team}/me")
       assert has_element?(lv, "#own-photo-asked", "Alex Chen asked for a photo.")
@@ -297,6 +297,27 @@ defmodule Web.MeLiveTest do
       assert has_element?(lv, "#id-card #change-photo")
       refute has_element?(lv, "#show-id-card")
       refute has_element?(lv, "#no-card")
+    end
+
+    test "with ID cards off a photo that waits promises no card", %{
+      conn: conn,
+      team: team,
+      member: member
+    } do
+      team
+      |> Ecto.Changeset.change(member_photos_enabled: true, id_cards_enabled: false)
+      |> Repo.update!()
+
+      member_photo_fixture(member)
+      lv = open(conn, ~p"/teams/#{team}/me")
+
+      assert has_element?(
+               lv,
+               "#own-photo-waiting",
+               "It becomes your photo once they accept it."
+             )
+
+      refute lv |> element("#id-card") |> render() =~ "ID card"
     end
 
     # The card's page shows the card, to save or print, so the link stays with no Wallet

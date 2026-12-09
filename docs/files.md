@@ -40,17 +40,20 @@ Only `FileStore.key/5` makes a key. A string that starts a key anywhere else fai
 
 ## Kinds
 
-| Kind               | Owner           | What                                                               | Lifecycle                                   |
-| ------------------ | --------------- | ------------------------------------------------------------------ | ------------------------------------------- |
-| `logo`             | `orgs`          | An organization's logo, `logo.png`                                 | Kept; replaced by a new upload              |
-| `activity-photos`  | `teams`         | An activity photo: `original`, `show`, `tile` (#1032)              | Kept; deleted with the photo                |
-| `integration-test` | `site`          | Adminland's Files test                                             | `expires=2d`; the test deletes it           |
-| `form-draft`       | `teams`, `orgs` | A form draft's new PDFs, `{sha256}.pdf`                            | Go with the draft, saved or discarded       |
-| `safety-report`    | `teams`         | A waiting safety report's photos and PDFs, `{token}.jpg` or `.pdf` | Go when it's accepted, declined, or deleted |
+| Kind               | Owner           | What                                                               | Lifecycle                                    |
+| ------------------ | --------------- | ------------------------------------------------------------------ | -------------------------------------------- |
+| `logo`             | `orgs`          | An organization's logo, `logo.png`                                 | Kept; replaced by a new upload               |
+| `activity-photos`  | `teams`         | An activity photo: `original`, `show`, `tile` (#1032)              | Kept; deleted with the photo                 |
+| `integration-test` | `site`          | Adminland's Files test                                             | `expires=2d`; the test deletes it            |
+| `form-draft`       | `teams`, `orgs` | A form draft's new PDFs, `{sha256}.pdf`                            | Go with the draft, saved or discarded        |
+| `safety-report`    | `teams`         | A waiting safety report's photos and PDFs, `{token}.jpg` or `.pdf` | Go when it's accepted, declined, or deleted  |
+| `member-photo`     | `teams`         | A waiting member photo, `taken.jpg` and `cleaned.jpg`              | Go when it's accepted, declined, or replaced |
 
-Coming, each in its own PR: activity videos, member photos waiting for a
-check (`expires=14d`), certificates, letters, forms, equipment photos, imports and
-exports (`expires=7d`). The layout a year out is in #1067.
+Coming, each in its own PR: activity videos, certificates, letters, forms, equipment
+photos, imports and exports (`expires=7d`). The layout a year out is in #1067.
+Certificates, letters, forms, and the Outbox's attachments still keep their bytes in
+SQLite until then, and nothing new joins them: a new `:binary` schema field fails
+`App.Adapter.FileStorePayloadTest`.
 
 Team logos are not here yet: they are files on the volume (`Team.logo_file/1`), written
 by the D4H refresh.
@@ -70,13 +73,25 @@ which is the 30-day promise. Short-lived files are tagged, not put in a folder:
 - Put the file first, then save the row. A store that refuses the file leaves the row
   as it was.
 - A file people see goes through the app, never a public bucket URL.
-- Deleting a team or an organization deletes its prefix.
+- Delete a file with `FileStore.delete_later(keys)`, never `FileStore.delete/1` inline,
+  in the transaction that deletes its rows. It queues `App.Worker.DeleteFilesWorker`,
+  which Oban tries 10 times with backoff while the store refuses; a job that runs out
+  reaches Honeybadger (#1161). Only for a key nothing can put again before the job runs,
+  such as one under a row's token: a logo's key is reused, so a new logo replaces the
+  old with `put`. Form drafts keep their own worker, `DeleteDraftFilesWorker`, which
+  keeps the row until its files are gone, and Adminland's Files test deletes inline,
+  since the delete is what it tests.
+- Deleting a team or an organization deletes its prefix. A team deleted with a snapshot
+  keeps its files as long as the snapshot, 7 days, so a restore has them; they go when
+  the snapshot does (`DeleteTeam.prune_snapshots/2`).
 
 ## Adding a kind
 
 1. A line in `FileStore`'s `@kinds`: its folder, owner, whether it has a token, and its
    `expires` tag or nil.
 2. A row in the table above. The test checks it names the owner and the tag.
-3. An operation that puts the file and saves its row, and deletes both together.
+3. An operation that puts the file and saves its row, and deletes them as Rules says:
+   `FileStore.delete_later/1` in the row's transaction for a key under a token, `put`
+   over the old file for a reused key like a logo's.
 
 No bucket or IAM change: the IAM user may reach the whole bucket.

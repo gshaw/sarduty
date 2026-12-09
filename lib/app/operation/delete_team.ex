@@ -9,11 +9,6 @@ defmodule App.Operation.DeleteTeam do
   runs in one transaction with foreign keys checked at commit, so a row missed still
   rolls the whole delete back.
 
-  The team's files in the file store go once the team can no longer be restored
-  (#1032): everything under its prefix, such as its activities' photos, by
-  App.Worker.DeleteTeamFilesWorker. With a snapshot, it runs 7 days on and deletes the
-  snapshot first; with none, as for Try a demo teams, at once.
-
   Users stay: a user is only an email and may be on another team (#890 prunes logins
   that reach no team). Nothing in D4H changes. A team on SAR Duty Records goes from
   Records too: Records switches it off at once and deletes it 7 days on, so a Records
@@ -21,15 +16,17 @@ defmodule App.Operation.DeleteTeam do
 
   `snapshot: true` first copies the team's rows to a file beside the database, so
   App.Operation.RestoreTeam can undo a mistake for 7 days. The file has every table, and
-  in them only this team's rows (`write_copy/3`). App.Worker.PruneEventsWorker deletes older copies.
+  in them only this team's rows (`write_copy/3`). The team's files in the store stay as
+  long as the copy does, so a restored team has them. App.Worker.PruneEventsWorker
+  deletes older copies, and their teams' files with them (`prune_snapshots/2`).
   """
 
   alias App.Accounts.User
   alias App.Adapter.D4H
+  alias App.Adapter.FileStore
   alias App.Model.Event
   alias App.Model.Team
   alias App.Repo
-  alias App.Worker.DeleteTeamFilesWorker
   alias App.Worker.NotifyTeamDeletedWorker
   alias Exqlite.Sqlite3
 
@@ -73,7 +70,6 @@ defmodule App.Operation.DeleteTeam do
     {"template_tags", "tag_id", "tags"},
     {"template_tags", "template_id", "templates"},
     {"certificate_files", "certificate_id", "certificates"},
-    {"member_photo_files", "member_photo_id", "member_photos"},
     {"safety_report_files", "safety_report_id", "safety_reports"},
     {"pass_registrations", "member_card_id", "member_cards"},
     {"report_versions", "report_id", "reports"},
@@ -108,9 +104,10 @@ defmodule App.Operation.DeleteTeam do
   @doc """
   Deletes the team and every row SAR Duty holds for it, cancels its waiting jobs, and
   records a `team_deleted` event (`demo_deleted` for a Try a demo team, #857, kept 90
-  days, since there are many and they hold nothing real), in one transaction; then removes its logo. A team on
-  SAR Duty Records is deleted there first, after the snapshot, so a refusal deletes
-  nothing.
+  days, since there are many and they hold nothing real), in one transaction; then
+  removes its logo, and its files in the store (docs/files.md) when no snapshot can put
+  the team back. A team on SAR Duty Records is deleted there first, after the snapshot,
+  so a refusal deletes nothing.
 
   - `reason:` why, kept in the event: `:admin`, or `:demo`
   - `by:` the user who deleted it, or nil
@@ -146,7 +143,6 @@ defmodule App.Operation.DeleteTeam do
       Repo.transaction(fn ->
         delete_rows(team)
         cancel_jobs(team)
-        DeleteTeamFilesWorker.enqueue(team, snapshot)
 
         Event.record!(event_kind(reason),
           user_id: by && by.id,
@@ -162,6 +158,7 @@ defmodule App.Operation.DeleteTeam do
       end)
 
     remove_logo(team)
+    if snapshot == nil, do: remove_files(team.id)
     Logger.info("Deleted team #{team.id} (#{team.subdomain}), #{reason}; snapshot #{snapshot}")
     {:ok, %{rows: rows, snapshot: snapshot}}
   end
@@ -297,21 +294,54 @@ defmodule App.Operation.DeleteTeam do
 
   defp snapshot_dir, do: Application.get_env(:sarduty, __MODULE__, [])[:snapshot_dir]
 
-  @doc "Deletes snapshots older than #{@snapshot_days} days. Returns how many."
-  def prune_snapshots(now) do
-    case snapshot_dir() do
-      nil ->
-        0
+  @doc """
+  Deletes snapshots older than #{@snapshot_days} days, each with its team's files in the
+  store: nothing can put the team back now. The files stay when the team was restored,
+  or a newer snapshot still holds it. A snapshot whose files the store refused to delete
+  waits for the next night. Returns how many snapshots went.
+  """
+  def prune_snapshots(now, dir \\ snapshot_dir())
+  def prune_snapshots(_now, nil), do: 0
 
-      dir ->
-        cutoff = now |> DateTime.add(-@snapshot_days, :day) |> DateTime.to_unix()
+  def prune_snapshots(now, dir) do
+    cutoff = now |> DateTime.add(-@snapshot_days, :day) |> DateTime.to_unix()
 
-        dir
-        |> Path.join("*.db")
-        |> Path.wildcard()
-        |> Enum.filter(fn path -> File.stat!(path, time: :posix).mtime < cutoff end)
-        |> Enum.map(&File.rm!/1)
-        |> length()
+    {expired, kept} =
+      dir
+      |> Path.join("*.db")
+      |> Path.wildcard()
+      |> Enum.split_with(fn path -> File.stat!(path, time: :posix).mtime < cutoff end)
+
+    restorable = Enum.flat_map(kept, &team_ids/1)
+    Enum.count(expired, &prune_snapshot(&1, restorable))
+  end
+
+  defp prune_snapshot(path, restorable) do
+    deleted =
+      for id <- team_ids(path), id not in restorable, Repo.get(Team, id) == nil do
+        remove_files(id)
+      end
+
+    Enum.all?(deleted, &(&1 == :ok)) and File.rm!(path) == :ok
+  end
+
+  defp team_ids(path) do
+    {:ok, db} = Sqlite3.open(path, mode: :readonly)
+    {:ok, statement} = Sqlite3.prepare(db, "SELECT id FROM teams")
+    {:ok, rows} = Sqlite3.fetch_all(db, statement)
+    :ok = Sqlite3.release(db, statement)
+    :ok = Sqlite3.close(db)
+    Enum.map(rows, &hd/1)
+  end
+
+  defp remove_files(team_id) do
+    case FileStore.delete_all(:teams, team_id) do
+      {:error, reason} when reason != :off ->
+        Logger.warning("Team #{team_id}'s files not deleted: #{inspect(reason)}")
+        :error
+
+      _deleted_or_no_store ->
+        :ok
     end
   end
 

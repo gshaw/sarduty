@@ -237,11 +237,10 @@
       says what it does; the hint says the rule.
     </li>
     <li>
-      <strong>In the confirm</strong>, when only some of those checked break the rule, such as
-      members asked for a photo in the last 7 days: a warning line says who, named up to 3,
-      then counted, as <a href="#many">Many at once</a> says, and the box follows. From 10
-      members it takes the place of the box that names the count, since the question names it
-      already. <code>send_confirm/4</code> builds it.
+      <strong>In the confirm</strong>, when the button breaks the rule, such as asking a
+      member for a photo again within 7 days: a warning line says who and when, and the box
+      follows. From 10 members it takes the place of the box that names the count, since the
+      question names it already. <code>send_confirm/4</code> builds it.
     </li>
   </ul>
   <div class="demo grid gap-6">
@@ -251,20 +250,11 @@
     <.confirm_dialog
       id="confirm-example-exception"
       open
-      question="Email 5 members to ask for a photo?"
-      body="Each gets a link to add a photo, with no login."
+      question="Ask Jordan Lee for a photo?"
+      body="Jordan gets an email with a link to add one. No login needed."
       warning="Jordan Lee was asked 2 days ago."
       check="I know members asked in the last 7 days should not be asked again. I'm making an exception."
-      action="Ask 5 members"
-    />
-    <.confirm_dialog
-      id="confirm-example-exception-many"
-      open
-      question="Email 12 members to ask for a photo?"
-      list={["Each gets a link to add a photo, with no login."]}
-      warning="10 of them were asked in the last 7 days."
-      check="I know members asked in the last 7 days should not be asked again. I'm making an exception."
-      action="Ask 12 members"
+      action="Ask for a photo"
     />
   </div>
 

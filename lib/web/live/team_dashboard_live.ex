@@ -178,13 +178,17 @@ defmodule Web.TeamDashboardLive do
     if Team.safety_reports?(team), do: SafetyReport.get_declined_for_member(member), else: []
   end
 
-  # A team admin's ask for a photo (#1030), until one is added, and the photo they added
-  # that a team admin declined (#1029), until they add another.
+  # A team admin's ask for a photo (#1030), until one is added, the photo they added
+  # that a team admin declined (#1029), until they add another, and whether they have no
+  # photo to add: one that waits counts as added. Not a person has no face to add.
   defp photos(%{team: team} = member, now) do
     if Team.member_photos?(team) do
       [
         photo_ask: AskForPhoto.open_for(team, member, now),
-        declined_photo: MemberPhoto.declined_for_member(member)
+        declined_photo: MemberPhoto.declined_for_member(member),
+        no_photo?:
+          !member.has_photo and !member.not_a_person and
+            MemberPhoto.waiting_for_member(member) == nil
       ]
     else
       []
@@ -662,11 +666,11 @@ defmodule Web.TeamDashboardLive do
   defp attention_path(team, %{key: :activity_photos, activity_id: activity_id}),
     do: Web.ActivityPhoto.waiting_path(team, activity_id)
 
-  defp attention_path(team, %{key: :member_photos, member_id: nil}),
-    do: ~p"/teams/#{team}/members?#{[photo: "waiting"]}"
-
   defp attention_path(team, %{key: :member_photos, member_id: member_id}),
     do: ~p"/teams/#{team}/members/#{member_id}/card"
+
+  defp attention_path(team, %{key: :member_photos}),
+    do: ~p"/teams/#{team}/reports/members-with-a-photo-waiting"
 
   defp attention_path(team, %{key: key}) when key in [:chores, :chores_to_send],
     do: ~p"/teams/#{team}/chores"
@@ -814,13 +818,26 @@ defmodule Web.TeamDashboardLive do
     """
   end
 
+  defp to_do_item(%{item: %{key: :add_photo}} = assigns) do
+    ~H"""
+    <li id="to-do-add-photo" class="py-3">
+      <.a navigate={Web.MePhotoLive.path(@team)} class="font-semibold">Add your photo</.a>
+      <span class="hint block">
+        {if @team.id_cards_enabled,
+          do: "It goes on your ID card once a team admin accepts it.",
+          else: "It becomes your photo once a team admin accepts it."}
+      </span>
+    </li>
+    """
+  end
+
   defp to_do_item(%{item: %{key: :photo_ask}} = assigns) do
     ~H"""
     <li id="to-do-photo-ask" class="py-3">
       <.a
         navigate={Web.MePhotoLive.path(@team)}
         class="font-semibold"
-      >Add a photo for your ID card</.a>
+      >{if @team.id_cards_enabled, do: "Add a photo for your ID card", else: "Add a photo"}</.a>
       <span class="hint block">{@item.asked_by} asked.</span>
     </li>
     """

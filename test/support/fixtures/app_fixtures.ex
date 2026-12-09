@@ -24,7 +24,6 @@ defmodule App.DataFixtures do
   alias App.Model.MemberAwayPeriod
   alias App.Model.MemberCard
   alias App.Model.MemberPhoto
-  alias App.Model.MemberPhotoFile
   alias App.Model.MemberQualificationAward
   alias App.Model.Organization
   alias App.Model.PublishedPDF
@@ -858,6 +857,7 @@ defmodule App.DataFixtures do
       %MemberPhoto{
         team_id: member.team_id,
         member_id: member.id,
+        files_token: FileStore.new_token(),
         width: 800,
         height: 600
       }
@@ -866,18 +866,17 @@ defmodule App.DataFixtures do
 
     if photo.status == :waiting do
       {:ok, taken} = 800 |> png_fixture(600) |> Service.MemberPhoto.prepare()
+      :ok = photo |> MemberPhoto.file_key(:taken) |> FileStore.put(taken.bytes, "image/jpeg")
 
-      cleaned =
-        if photo.cleaned_width do
-          {:ok, cleaned} =
-            photo.cleaned_width
-            |> png_fixture(photo.cleaned_height)
-            |> Service.MemberPhoto.prepare()
+      if photo.cleaned_width do
+        {:ok, cleaned} =
+          photo.cleaned_width
+          |> png_fixture(photo.cleaned_height)
+          |> Service.MemberPhoto.prepare()
 
-          cleaned.bytes
-        end
-
-      MemberPhotoFile.put!(photo, taken.bytes, cleaned)
+        :ok =
+          photo |> MemberPhoto.file_key(:cleaned) |> FileStore.put(cleaned.bytes, "image/jpeg")
+      end
     end
 
     photo
