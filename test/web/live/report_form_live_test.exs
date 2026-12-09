@@ -92,7 +92,7 @@ defmodule Web.ReportFormLiveTest do
     {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/new")
 
     query =
-      "select months_on_team, count(id) from members where standing = 'retired' group by months_on_team\nchart columns"
+      "select months_on_team, count(id) from members where standing = 'retired' group by months_on_team\nchart columns fill"
 
     lv |> form("#report-form", report: %{query: query}) |> render_change()
 

@@ -128,7 +128,7 @@ defmodule Web.ReportLiveTest do
     select months_on_team, count(id) from members
     where person = true and standing = 'retired'
     group by months_on_team
-    chart columns
+    chart columns fill
     """
 
     {:ok, report} = SaveReport.call(team, user, nil, %{"name" => "Months", "query" => query})

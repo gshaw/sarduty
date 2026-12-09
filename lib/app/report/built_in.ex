@@ -408,7 +408,7 @@ defmodule App.Report.BuiltIn do
       group by years_on_team
       order by years_on_team
       label count(id) 'Members'
-      chart columns
+      chart columns fill
       """
     },
     %{

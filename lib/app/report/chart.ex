@@ -1,7 +1,7 @@
 defmodule App.Report.Chart do
   @moduledoc """
   A report's chart (#826): the last clause, `chart stat | columns | lines | bars |
-  calendar | week | map`, then `compare year` or `cumulative`. It draws the rows the report
+  calendar | week | map`, then `compare year`, `cumulative`, or `fill`. It draws the rows the report
   already shows, as the app's own charts (Web.Components.Chart) draw them. Pure but for
   running the query: no field, no SQL of its own beyond a stat's total.
 
@@ -12,8 +12,8 @@ defmodule App.Report.Chart do
     5 fixed colours (chart.css).
   - **Every bucket the `where` allows is drawn**, with 0 for none: `field = RANGE`,
     `field <= NOW`, `months_since(field) < n`, and `year(field) = n` bound it, or the
-    first and last row when nothing does. Columns over whole numbers get every number
-    from the lowest to the highest (#1186).
+    first and last row when nothing does. `fill` gives columns over whole numbers every
+    number from the lowest to the highest (#1186).
   - **A stat's number is the query's own total**, run once more without its axis, since
     adding up months would count an activity twice when it has rows in two.
   - **`compare year`** runs the query again with its own dates a year back (ranges, NOW,
@@ -60,6 +60,9 @@ defmodule App.Report.Chart do
 
   defp check_options(%{cumulative: true, kind: kind}) when kind not in [:stat, :columns, :lines],
     do: {:error, "cumulative works with chart stat, columns, or lines."}
+
+  defp check_options(%{fill: true, kind: kind}) when kind != :columns,
+    do: {:error, "fill works with chart columns."}
 
   defp check_options(_chart), do: :ok
 
@@ -215,7 +218,7 @@ defmodule App.Report.Chart do
   end
 
   defp shape(%{kind: :columns} = chart, result, plain, context, given) do
-    axis = axis(result) || whole_numbers(result) || {:category, 0}
+    axis = axis(result) || other_axis(chart, result)
 
     with {:ok, buckets} <- buckets(result, axis, plain, context, given, :columns),
          {:ok, series} <- capped_series(result, axis, buckets, chart) do
@@ -305,13 +308,14 @@ defmodule App.Report.Chart do
   def axis(%{columns: [%{type: :weekday} | _]}), do: {:weekday, 0}
   def axis(_result), do: nil
 
-  defp whole_numbers(%{columns: [%{type: :number} | _], rows: rows}) do
+  # With fill, every whole number from the lowest to the highest; else the rows' own values.
+  defp other_axis(%{fill: true}, %{columns: [%{type: :number} | _], rows: rows}) do
     values = for [value | _] <- rows, value != nil, do: value
 
-    if Enum.all?(values, &is_integer/1), do: {:whole, 0}
+    if Enum.all?(values, &is_integer/1), do: {:whole, 0}, else: {:category, 0}
   end
 
-  defp whole_numbers(_result), do: nil
+  defp other_axis(_chart, _result), do: {:category, 0}
 
   defp axis_width({:year_month, _}), do: 2
   defp axis_width(_axis), do: 1

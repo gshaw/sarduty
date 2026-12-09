@@ -42,7 +42,7 @@ defmodule App.Report.ChartTest do
     assert hd(chart.data.columns).label == "Jan"
   end
 
-  test "columns over whole numbers draw an empty column for each one missing (#1186)" do
+  test "fill draws an empty column for each whole number missing (#1186)" do
     team = team_fixture()
     query = BuiltIn.get("how-long-people-stayed").query
     member_fixture(team, %{joined_at: nil, left_at: ~U[2020-01-01 19:00:00Z]})
@@ -61,6 +61,11 @@ defmodule App.Report.ChartTest do
     columns = chart(team, query).data.columns
     assert Enum.map(columns, & &1.label) == ["1", "2", "3"]
     assert Enum.map(columns, & &1.values.primary) == [2, 0, 1]
+
+    columns =
+      chart(team, String.replace(query, "chart columns fill", "chart columns")).data.columns
+
+    assert Enum.map(columns, & &1.label) == ["", "1", "3"]
 
     member_fixture(team, %{joined_at: ~U[1980-01-01 19:00:00Z], left_at: ~U[2020-01-02 19:00:00Z]})
 
@@ -166,6 +171,9 @@ defmodule App.Report.ChartTest do
 
     assert error(team, "select title, attended_count from activities\nchart bars compare year") =~
              "compare year works with chart stat or chart lines."
+
+    assert error(team, "select title, attended_count from activities\nchart bars fill") =~
+             "fill works with chart columns."
 
     assert error(team, "select title from activities\nchart pie") =~
              "Write one of stat, columns, lines, bars, calendar, week, map after chart."

@@ -219,7 +219,7 @@ keeps the picks as the report's values.
 ## Charts
 
 A report's last clause can draw its rows (#826): `chart stat`, `columns`, `lines`, `bars`,
-`calendar`, `week`, or `map`, then `compare year` or `cumulative`. `App.Report.Chart` shapes the
+`calendar`, `week`, or `map`, then `compare year`, `cumulative`, or `fill`. `App.Report.Chart` shapes the
 rows the report already shows into what `Web.Components.Chart` draws, so a chart report
 looks like the Dashboard's, and `<.report_chart>` draws it between the filters and the
 rows. It adds no field and reads nothing the table doesn't.
@@ -227,10 +227,11 @@ rows. It adds no field and reads nothing the table doesn't.
 - **The axis** is the first column, or the first two when they're `year()` and
   `month()`. A time axis gets every bucket the `where` allows, 0 for none:
   `field = RANGE`, `field <= NOW`, `months_since(field) < n`, and `year(field) = n`
-  bound it, with a filter's pick added as its `where`. Columns over whole numbers, such
-  as `years_on_team`, get every number from the lowest to the highest, 0 for none
-  (#1186). An empty value has no place on that axis. The rows and Download CSV keep what
-  the query returns.
+  bound it, with a filter's pick added as its `where`. Any other axis draws the values
+  the rows have, in their order. `chart columns fill` over whole numbers, such as
+  `years_on_team`, draws every number from the lowest to the highest instead, 0 for none
+  (#1186), and an empty value has no place on it. The rows and Download CSV keep what the
+  query returns.
 - **Series** are the pivot's columns, or the number columns after the axis. A pivot on
   kind keeps the kinds' colours; others take primary, then `--series-1` to `--series-5`.
 - **A stat's number is the query's own total**, run once more without its axis, so a
