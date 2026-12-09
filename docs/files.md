@@ -48,8 +48,8 @@ Only `FileStore.key/5` makes a key. A string that starts a key anywhere else fai
 | `safety-report`    | `teams`         | A waiting safety report's photos and PDFs, `{token}.jpg` or `.pdf` | Go when it's accepted, declined, or deleted  |
 | `member-photo`     | `teams`         | A waiting member photo, `taken.jpg` and `cleaned.jpg`              | Go when it's accepted, declined, or replaced |
 
-Coming, each in its own PR: activity photos and videos, certificates, letters, forms,
-equipment photos, imports and exports (`expires=7d`). The layout a year out is in #1067.
+Coming, each in its own PR: a team's files on activities and equipment (#1184),
+certificates, letters, forms, imports and exports (`expires=7d`). The layout a year out is in #1067.
 Certificates, letters, forms, and the Outbox's attachments still keep their bytes in
 SQLite until then, and nothing new joins them: a new `:binary` schema field fails
 `App.Adapter.FileStorePayloadTest`.

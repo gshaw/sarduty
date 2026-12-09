@@ -259,7 +259,7 @@ defmodule Web.Settings.FieldFormLive do
     assigns = assign(assigns, :errors, Enum.map(errors, &translate_error/1))
 
     ~H"""
-    <fieldset id="field-choices" class="mb-6">
+    <fieldset id="field-choices" class={["mb-6", @errors != [] && "field-error"]}>
       <legend class="font-semibold">Choices</legend>
       <p class="hint mb-2">
         {if @changing,
