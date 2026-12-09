@@ -43,10 +43,13 @@ defmodule Web.ActivityLive do
   alias Web.Components.TravelTab
   alias Web.SafetyReportText
 
-  # A reminder's job tells the page when it's sent or failed.
-  def mount(_params, _session, socket) do
-    if connected?(socket),
-      do: Phoenix.PubSub.subscribe(App.PubSub, SendReminders.topic(socket.assigns.current_team))
+  # A reminder's job tells the page when it's sent or failed, and the photo operations
+  # when someone else adds, accepts, or deletes one of the activity's photos.
+  def mount(params, _session, socket) do
+    if connected?(socket) do
+      Phoenix.PubSub.subscribe(App.PubSub, SendReminders.topic(socket.assigns.current_team))
+      Phoenix.PubSub.subscribe(App.PubSub, ActivityPhoto.topic(params["id"]))
+    end
 
     {:ok, socket}
   end
@@ -416,6 +419,27 @@ defmodule Web.ActivityLive do
   def handle_info({:reminder_done, _other_activity}, socket), do: {:noreply, socket}
 
   def handle_info({:reply_failed, text}, socket), do: {:noreply, put_flash(socket, :error, text)}
+
+  # Someone else changed the activity's photos. The viewer closes when its photo is gone.
+  def handle_info(:photos_changed, socket) do
+    %{current_team: team, activity: activity, viewing: viewing} = socket.assigns
+    socket = load_photos(socket)
+    still = viewing && find_photo(socket, to_string(viewing.id))
+
+    cond do
+      viewing == nil ->
+        {:noreply, socket}
+
+      still ->
+        {:noreply, assign(socket, viewing: still)}
+
+      true ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "That photo was deleted.")
+         |> push_patch(to: Web.ActivityPhoto.overview_path(team, activity.id))}
+    end
+  end
 
   # The Travel tab and Your travel show the same rows, so a save in one reloads the other,
   # and the tab's badge counts again.
