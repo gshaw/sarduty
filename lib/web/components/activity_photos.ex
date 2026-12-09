@@ -65,9 +65,10 @@ defmodule Web.Components.ActivityPhotos do
   def all(assigns) do
     ~H"""
     <p :if={length(@photos) > shown()} class="action">
-      <.a id="activity-photos-all" patch={Web.ActivityPhoto.view_path(@team, hd(@photos))}>
-        All {Format.number(length(@photos))} photos
-      </.a>
+      <.a
+        id="activity-photos-all"
+        patch={Web.ActivityPhoto.view_path(@team, hd(@photos))}
+      >All {Format.number(length(@photos))} photos</.a>
     </p>
     """
   end
