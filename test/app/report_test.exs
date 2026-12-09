@@ -586,6 +586,41 @@ defmodule App.ReportTest do
     refute [new.id] in expected
   end
 
+  # Today is 2026-06-15 in Vancouver. Whole years and months count anniversaries in the
+  # team's zone, to the day they left, or to today for members not retired (#1186).
+  test "years_on_team and months_on_team count whole anniversaries" do
+    team = team_fixture()
+
+    on_team = fn attrs ->
+      member = member_fixture(team, attrs)
+
+      %{rows: [row]} =
+        run!("select years_on_team, months_on_team from members where id = #{member.id}", team)
+
+      row
+    end
+
+    assert on_team.(%{joined_at: ~U[2016-06-15 19:00:00Z]}) == [10, 120]
+    assert on_team.(%{joined_at: ~U[2016-06-16 19:00:00Z]}) == [9, 119]
+    # 20:00 on June 15 in Vancouver is June 16 in UTC.
+    assert on_team.(%{joined_at: ~U[2016-06-16 03:00:00Z]}) == [10, 120]
+
+    assert on_team.(%{joined_at: ~U[2020-03-15 19:00:00Z], left_at: ~U[2023-03-14 19:00:00Z]}) ==
+             [2, 35]
+
+    # A month is whole on the last day of a shorter one.
+    assert on_team.(%{joined_at: ~U[2020-01-31 19:00:00Z], left_at: ~U[2020-02-29 19:00:00Z]}) ==
+             [0, 1]
+
+    # Leaving later counts to today, as they're still on the team.
+    assert on_team.(%{joined_at: ~U[2025-06-15 19:00:00Z], left_at: ~U[2027-01-01 08:00:00Z]}) ==
+             [1, 12]
+
+    assert on_team.(%{joined_at: ~U[2026-07-01 19:00:00Z]}) == [0, 0]
+    assert on_team.(%{joined_at: nil}) == [nil, nil]
+    assert on_team.(%{joined_at: ~U[2020-01-01 19:00:00Z], d4h_status: "RETIRED"}) == [nil, nil]
+  end
+
   describe "fields that are a rule's own query (#784)" do
     defp ids(text, team, given \\ %{}),
       do: text |> run!(team, given) |> Map.fetch!(:rows) |> Enum.map(&hd/1) |> Enum.sort()

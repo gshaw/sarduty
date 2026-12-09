@@ -16,6 +16,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   them all.
 - Ask for a photo from a member's ID card tab, or ask everyone with no photo at once
   under Features. Each gets an email with a link to add one, no login needed.
+- A new report, How long people stayed, charts how many years retired members were on
+  the team. Your own reports can read Years on the team and Months on the team too.
 
 ## Nov 30–Dec 6
 

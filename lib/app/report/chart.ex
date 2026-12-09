@@ -12,7 +12,8 @@ defmodule App.Report.Chart do
     5 fixed colours (chart.css).
   - **Every bucket the `where` allows is drawn**, with 0 for none: `field = RANGE`,
     `field <= NOW`, `months_since(field) < n`, and `year(field) = n` bound it, or the
-    first and last row when nothing does.
+    first and last row when nothing does. Columns over whole numbers get every number
+    from the lowest to the highest (#1186).
   - **A stat's number is the query's own total**, run once more without its axis, since
     adding up months would count an activity twice when it has rows in two.
   - **`compare year`** runs the query again with its own dates a year back (ranges, NOW,
@@ -205,7 +206,7 @@ defmodule App.Report.Chart do
   end
 
   defp shape(%{kind: :columns} = chart, result, plain, context, given) do
-    axis = axis(result) || {:category, 0}
+    axis = axis(result) || whole_numbers(result) || {:category, 0}
 
     with {:ok, buckets} <- buckets(result, axis, plain, context, given, :columns),
          {:ok, series} <- capped_series(result, axis, buckets, chart) do
@@ -295,6 +296,19 @@ defmodule App.Report.Chart do
   def axis(%{columns: [%{type: :weekday} | _]}), do: {:weekday, 0}
   def axis(_result), do: nil
 
+  # A first column of whole numbers, as years_on_team, is an axis of every number from the
+  # lowest to the highest when they fit, so a missing one is an empty column (#1186).
+  # Wider, it keeps the rows' own values. An empty value has no place on it.
+  defp whole_numbers(%{columns: [%{type: :number} | _], rows: rows}) do
+    values = for [value | _] <- rows, value != nil, do: value
+
+    if values != [] and Enum.all?(values, &is_integer/1) and
+         Enum.max(values) - Enum.min(values) < @max.columns,
+       do: {:whole, 0}
+  end
+
+  defp whole_numbers(_result), do: nil
+
   defp axis_width({:year_month, _}), do: 2
   defp axis_width(_axis), do: 1
 
@@ -304,6 +318,11 @@ defmodule App.Report.Chart do
   # Every bucket the where allows, oldest first; a category axis keeps the rows' order.
   defp buckets(result, {:category, i}, _plain, _context, _given, kind),
     do: result.rows |> Enum.map(&Enum.at(&1, i)) |> capped(kind)
+
+  defp buckets(result, {:whole, i}, _plain, _context, _given, _kind) do
+    values = for row <- result.rows, value = Enum.at(row, i), do: value
+    {:ok, Enum.to_list(Enum.min(values)..Enum.max(values)//1)}
+  end
 
   defp buckets(result, axis, plain, context, given, kind) do
     keys = Enum.map(result.rows, &key(&1, axis))

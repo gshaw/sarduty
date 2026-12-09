@@ -42,6 +42,32 @@ defmodule App.Report.ChartTest do
     assert hd(chart.data.columns).label == "Jan"
   end
 
+  test "columns over whole numbers draw an empty column for each one missing (#1186)" do
+    team = team_fixture()
+
+    for {joined, left} <- [
+          {~U[2020-01-10 19:00:00Z], ~U[2021-03-01 19:00:00Z]},
+          {~U[2019-05-01 19:00:00Z], ~U[2020-06-01 19:00:00Z]},
+          {~U[2015-01-10 19:00:00Z], ~U[2018-02-01 19:00:00Z]}
+        ],
+        do: member_fixture(team, %{joined_at: joined, left_at: left})
+
+    member_fixture(team, %{joined_at: nil, left_at: ~U[2020-01-01 19:00:00Z]})
+    member_fixture(team, %{joined_at: ~U[2000-01-01 19:00:00Z]})
+
+    query = BuiltIn.get("how-long-people-stayed").query
+    assert {:ok, %{rows: [[nil, 1], [1, 2], [3, 1]]}} = Report.run(query, team, %{}, @now)
+
+    columns = chart(team, query).data.columns
+    assert Enum.map(columns, & &1.label) == ["1", "2", "3"]
+    assert Enum.map(columns, & &1.values.primary) == [2, 0, 1]
+
+    member_fixture(team, %{joined_at: ~U[1980-01-01 19:00:00Z], left_at: ~U[2020-01-02 19:00:00Z]})
+
+    columns = chart(team, query).data.columns
+    assert Enum.map(columns, & &1.label) == ["", "1", "3", "40"]
+  end
+
   test "a stat's number is the query's own total, against the same days last year" do
     team = team_fixture()
     member = member_fixture(team)

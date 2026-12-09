@@ -92,7 +92,7 @@ defmodule App.Report.Language do
      "select title, started_at\nfrom activities\norder by started_at desc\npage 50"},
     {"chart",
      "chart stat | columns | lines | bars | calendar | week | map [compare year] [cumulative]",
-     "Draws the rows above the table, the last clause. The first column is the axis: year and month, date, day of the week, or hour fill in every bucket the where allows. compare year draws last year's beside this year's; cumulative adds up as it goes.",
+     "Draws the rows above the table, the last clause. The first column is the axis: year and month, date, day of the week, or hour fill in every bucket the where allows, and columns over whole numbers, such as years_on_team, fill in every number from the lowest to the highest. compare year draws last year's beside this year's; cumulative adds up as it goes.",
      "select year(started_at), month(started_at), count(id)\nfrom activities\nwhere months_since(started_at) < 12\ngroup by year(started_at), month(started_at)\npivot kind\norder by year(started_at), month(started_at)\nchart columns"}
   ]
 
@@ -242,7 +242,7 @@ defmodule App.Report.Language do
   defp chart_kinds,
     do: [
       {"stat", "A number, and a line of it when the first column is a month."},
-      {"columns", "A time or a name first, then counts. A pivot stacks them."},
+      {"columns", "A time, a whole number, or a name first, then counts. A pivot stacks them."},
       {"lines", "A time first, then counts. compare year adds last year."},
       {"bars", "A name first, then a count, longest first."},
       {"calendar", "date(started_at), then a count."},

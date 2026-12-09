@@ -69,6 +69,12 @@ Latitude and Longitude columns.
 and `not_seen(days)` is `Member.not_seen_query/4`. A rule that has only a pure function
 gets an SQL twin on its model, with a test that the two agree, before a field reads it.
 
+`years_on_team` and `months_on_team` (#1186) count whole anniversaries in the team's zone
+from `joined_at` to `left_at`, or to today for a member `Member.current_query/2` keeps, so
+a report charts retention without arithmetic, which reports leave to forms. Away time
+counts, unlike Milestones' years, and a rejoined member counts from the first
+`joined_at`, which D4H keeps when it reopens their record.
+
 A subject can be a rule's own answer instead. `tax_credit_hours` is
 `CountTaxCreditHours.by_year/3` (#918), the count the letters print: time on one timeline
 counts once and primary wins, which an SQL twin would copy line by line. Its source counts
@@ -221,7 +227,10 @@ rows. It adds no field and reads nothing the table doesn't.
 - **The axis** is the first column, or the first two when they're `year()` and
   `month()`. A time axis gets every bucket the `where` allows, 0 for none:
   `field = RANGE`, `field <= NOW`, `months_since(field) < n`, and `year(field) = n`
-  bound it, with a filter's pick added as its `where`.
+  bound it, with a filter's pick added as its `where`. Columns over whole numbers, such
+  as `years_on_team`, get every number from the lowest to the highest, 0 for none, when
+  they fit in the limit (#1186). An empty value has no place on that axis. The rows and
+  Download CSV keep what the query returns.
 - **Series** are the pivot's columns, or the number columns after the axis. A pivot on
   kind keeps the kinds' colours; others take primary, then `--series-1` to `--series-5`.
 - **A stat's number is the query's own total**, run once more without its axis, so a
