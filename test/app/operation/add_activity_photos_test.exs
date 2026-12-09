@@ -10,10 +10,9 @@ defmodule App.Operation.AddActivityPhotosTest do
   alias App.Operation.AddActivityPhotos
 
   # Adding photos to an activity (#1032): who may, and what is kept of each photo.
-  @now ~U[2026-11-04 18:00:00Z]
 
-  describe "check/3, who may add" do
-    # An exercise that started an hour ago, with no logged time.
+  describe "check/2, who may add" do
+    # An exercise with no logged time.
     defp activity(attrs \\ %{}) do
       struct!(
         %Activity{
@@ -32,48 +31,44 @@ defmodule App.Operation.AddActivityPhotosTest do
     test "a member who attended adds, to an exercise or an event" do
       event = activity(%{activity_kind: "event"})
 
-      assert AddActivityPhotos.check(activity(), @member, @now) == :ok
-      assert AddActivityPhotos.check(event, @member, @now) == :ok
+      assert AddActivityPhotos.check(activity(), @member) == :ok
+      assert AddActivityPhotos.check(event, @member) == :ok
     end
 
     test "a member who did not attend does not" do
-      assert AddActivityPhotos.check(activity(), @absent, @now) == {:error, :not_attended}
+      assert AddActivityPhotos.check(activity(), @absent) == {:error, :not_attended}
     end
 
     test "a team admin adds whether they attended or not" do
-      assert AddActivityPhotos.check(activity(), @team_admin, @now) == :ok
+      assert AddActivityPhotos.check(activity(), @team_admin) == :ok
     end
 
     test "an incident takes photos as an exercise does" do
       incident = activity(%{activity_kind: "incident"})
 
       for who <- [@member, @team_admin],
-          do: assert(AddActivityPhotos.check(incident, who, @now) == :ok)
+          do: assert(AddActivityPhotos.check(incident, who) == :ok)
 
-      assert AddActivityPhotos.check(incident, @absent, @now) == {:error, :not_attended}
+      assert AddActivityPhotos.check(incident, @absent) == {:error, :not_attended}
     end
 
     test "nobody adds to an activity with logged time, such as chores" do
       chores = activity(%{activity_kind: "event", logged_minutes: 90})
 
       for who <- [@member, @team_admin],
-          do: assert(AddActivityPhotos.check(chores, who, @now) == {:error, :kind})
+          do: assert(AddActivityPhotos.check(chores, who) == {:error, :kind})
     end
 
-    test "nobody adds before the activity starts" do
-      coming = activity(%{started_at: ~U[2026-11-04 18:00:01Z]})
+    test "a team admin adds to a coming activity, where no member has attended yet" do
+      coming = activity(%{started_at: ~U[2026-11-05 17:00:00Z]})
 
-      for who <- [@member, @team_admin],
-          do: assert(AddActivityPhotos.check(coming, who, @now) == {:error, :not_started})
-
-      # From the start on.
-      starting = activity(%{started_at: @now})
-      assert AddActivityPhotos.check(starting, @member, @now) == :ok
+      assert AddActivityPhotos.check(coming, @team_admin) == :ok
+      assert AddActivityPhotos.check(coming, @absent) == {:error, :not_attended}
     end
 
     test "nobody adds to a deleted activity" do
       deleted = activity(%{deleted_at: ~U[2026-11-04 17:30:00Z]})
-      assert AddActivityPhotos.check(deleted, @team_admin, @now) == {:error, :deleted}
+      assert AddActivityPhotos.check(deleted, @team_admin) == {:error, :deleted}
     end
   end
 

@@ -13,7 +13,7 @@ defmodule App.Operation.AddActivityPhotos do
   none without that said, so no photo needs a flag.
 
   `available?/1` is the one test of whether a team has activity photos at all, and
-  `check/3` the one rule for who may add. Pages ask both, and `call/6` asks again.
+  `check/2` the one rule for who may add. Pages ask both, and `call/6` asks again.
   """
 
   alias App.Accounts.User
@@ -35,18 +35,17 @@ defmodule App.Operation.AddActivityPhotos do
   def available?(%Team{} = team), do: Team.activity_photos?(team) and FileStore.available?()
 
   @doc """
-  Pure. Whether someone may add photos to the activity at `now`. `who` is
-  `%{team_admin?:, attended?:}`, the second as Attendance.attended/2 counts it. `:ok`,
-  or `{:error, reason}`: `:kind` for an activity with logged time
-  (Activity.takes_photos?/1), `:deleted`, `:not_started`, or `:not_attended` for a
-  member who did not attend. A team admin adds to any activity that takes photos, once
-  it has started.
+  Pure. Whether someone may add photos to the activity. `who` is
+  `%{team_admin?:, attended?:}`, the second as Attendance.attended/2 counts it, so
+  never true of a coming activity. `:ok`, or `{:error, reason}`: `:kind` for an
+  activity with logged time (Activity.takes_photos?/1), `:deleted`, or `:not_attended`
+  for a member who did not attend. A team admin adds to any activity that takes photos,
+  a coming one too.
   """
-  def check(activity, %{team_admin?: team_admin?, attended?: attended?}, %DateTime{} = now) do
+  def check(activity, %{team_admin?: team_admin?, attended?: attended?}) do
     cond do
       not Activity.takes_photos?(activity) -> {:error, :kind}
       activity.deleted_at != nil -> {:error, :deleted}
-      not Activity.started?(activity, now) -> {:error, :not_started}
       team_admin? or attended? -> :ok
       true -> {:error, :not_attended}
     end
@@ -58,7 +57,7 @@ defmodule App.Operation.AddActivityPhotos do
   The activity needs Activity.put_logged_minutes/1.
   """
   def may_add?(%Team{} = team, %Activity{} = activity, who, now),
-    do: available?(team) and check(activity, attendance(activity, who, now), now) == :ok
+    do: available?(team) and check(activity, attendance(activity, who, now)) == :ok
 
   defp attendance(activity, %{team_admin?: team_admin?} = who, now) do
     attended? =
@@ -78,13 +77,13 @@ defmodule App.Operation.AddActivityPhotos do
   `{:ok, %{added:, unread:, unsaved:, waiting?:}}`: counts of the photos added, the
   files SAR Duty could not read, and the ones the file store did not take, and whether
   the added ones wait for a team admin. `{:error, reason}` with nothing added:
-  `check/3`'s reasons, `:off`, `:none` for no photo, `:too_many`, or `:may_post` when
+  `check/2`'s reasons, `:off`, `:none` for no photo, `:too_many`, or `:may_post` when
   the team may not post them.
   """
   def call(%Team{} = team, %Activity{} = activity, %{user: %User{}} = who, paths, may_post, now)
       when is_list(paths) and is_boolean(may_post) do
     with :ok <- check_send(team, paths, may_post),
-         :ok <- check(activity, attendance(activity, who, now), now) do
+         :ok <- check(activity, attendance(activity, who, now)) do
       row = row(activity, who, now)
       counts = paths |> Enum.map(&add(row, &1)) |> count()
       {:ok, Map.put(counts, :waiting?, row.status == :waiting)}
@@ -206,6 +205,5 @@ defmodule App.Operation.AddActivityPhotos do
     do: "Add up to #{Service.ActivityPhoto.max_photos()} photos at a time."
 
   def error_text(:not_attended), do: "Only members who attended add photos to an activity."
-  def error_text(:not_started), do: "Photos open when the activity starts."
   def error_text(_reason), do: "This activity does not take photos."
 end

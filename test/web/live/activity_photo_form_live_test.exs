@@ -276,7 +276,8 @@ defmodule Web.ActivityPhotoFormLiveTest do
     assert Repo.aggregate(ActivityPhoto, :count) == 20
   end
 
-  test "is not found for a member who did not attend, or an activity still to start", ctx do
+  test "is not found for a member who did not attend, or one signed up for a coming activity",
+       ctx do
     %{conn: conn, team: team, activity: activity, cam: cam} = ctx
 
     absent = member_fixture(team, %{d4h_permission: 2})

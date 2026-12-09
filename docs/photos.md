@@ -357,8 +357,8 @@ Add photos, `/teams/:subdomain/activities/:id/photos/new`
 ([Web.ActivityPhotoFormLive](../lib/web/live/activity_photo_form_live.ex)), has Change
 photo's layout: the photos on the left and the rules in a panel beside them. On a phone
 it is one column, rules first. It opens for whoever may add
-([AddActivityPhotos](../lib/app/operation/add_activity_photos.ex), `check/3`): a member
-who attended, or a team admin, once the activity has started.
+([AddActivityPhotos](../lib/app/operation/add_activity_photos.ex), `check/2`): a member
+who attended, or a team admin on any activity, a coming one too.
 
 - **The rules** show every time: no one the team came to help and no one from the
   public unless they said yes, no licence plates, house numbers, or maps of a search,
