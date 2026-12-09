@@ -5,6 +5,7 @@ defmodule Web.FormChangeLiveTest do
 
   import App.AccountsFixtures
   import App.DataFixtures
+  import Ecto.Query, only: [select: 3]
   import Phoenix.LiveViewTest
 
   alias App.Adapter.FileStore
@@ -193,6 +194,11 @@ defmodule Web.FormChangeLiveTest do
     {:ok, lv, _html} = live(conn, forms_path(team, "/#{form.id}/edit"))
     assert has_element?(lv, "#form-ai-asks")
     assert Repo.aggregate(AIAsk, :count) == 1
+
+    assert [%{"request" => 1, "tool" => "check_form", "text" => text, "passed" => true}] =
+             AIAsk |> select([a], a.tool_calls) |> Repo.one!()
+
+    assert text == written(& &1, "Debrief")
   end
 
   test "a form with no text asks to write it, as New form does, until it has text", ctx do

@@ -6,7 +6,7 @@ defmodule App.Adapter.D4H do
 
   require Logger
 
-  def default_region, do: "api.ca.d4h.org"
+  def default_region, do: "api.team-manager.ca.d4h.com"
 
   # SAR Duty Records (docs/records.md) keeps a team's records when it has no D4H. It
   # serves D4H's v3 API, with a few writes D4H lacks, so a team on it is called through
@@ -78,22 +78,22 @@ defmodule App.Adapter.D4H do
     end
   end
 
+  # D4H's API hosts, as D4H documents them: https://api.team-manager.us.d4h.com/v3/docs
+  # and https://help.d4h.com/article/374-api-quick-start-guide.
   def regions do
     %{
-      "America" => "api.d4h.org",
-      "Canada" => "api.ca.d4h.org",
-      "Europe" => "api.eu.d4h.org",
-      "Pacific" => "api.ap.d4h.org",
-      "Staging" => "api.st.d4h.org"
+      "America" => "api.team-manager.us.d4h.com",
+      "Canada" => "api.team-manager.ca.d4h.com",
+      "Europe" => "api.team-manager.eu.d4h.com",
+      "Pacific" => "api.team-manager.ap.d4h.com",
+      "Staging" => "api.team-manager.st.d4h.com"
     }
   end
 
   # TODO: rename build_ with team_, e.g., team_url(@current_team, "/dashboard")
   def build_url(team, path \\ "/dashboard") do
     team_manager_host =
-      team.d4h_api_host
-      |> String.replace("api.", "#{team.subdomain}.team-manager.")
-      |> String.replace(".org", ".com")
+      String.replace_prefix(team.d4h_api_host, "api.", "#{team.subdomain}.")
 
     "https://#{team_manager_host}#{path}"
   end

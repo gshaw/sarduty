@@ -42,4 +42,50 @@ defmodule App.Model.AIAskTest do
            ] ==
              10 |> AIAsk.get_recent() |> Enum.map(&AIAsk.owner_name/1)
   end
+
+  test "after 90 days an ask's words and tool calls go, and its numbers stay" do
+    team = team_fixture()
+    user = user_fixture()
+
+    calls = [
+      %{
+        "request" => 1,
+        "tool" => "check_report",
+        "text" => "select name from members",
+        "passed" => true
+      }
+    ]
+
+    old = record_with_calls!(team, user, DateTime.add(@now, -91, :day), calls)
+    new = record_with_calls!(team, user, DateTime.add(@now, -89, :day), calls)
+
+    assert AIAsk.prune_words(@now) == 1
+    assert {nil, true, 5} == words_and_calls(old)
+    assert {"list the members", false, 5} == words_and_calls(new)
+    assert AIAsk |> where(id: ^new.id) |> select([a], a.tool_calls) |> Repo.one!() == calls
+    assert AIAsk.prune_words(@now) == 0
+  end
+
+  defp record_with_calls!(team, user, asked_at, calls) do
+    AIAsk.record!(
+      AIAsk.owner(team) ++
+        [
+          user_id: user.id,
+          kind: :report,
+          ask: "list the members",
+          model: "m",
+          outcome: :used,
+          turns: 5,
+          tool_calls: calls,
+          asked_at: asked_at
+        ]
+    )
+  end
+
+  defp words_and_calls(ask),
+    do:
+      AIAsk
+      |> where(id: ^ask.id)
+      |> select([a], {a.ask, is_nil(a.tool_calls), a.turns})
+      |> Repo.one!()
 end

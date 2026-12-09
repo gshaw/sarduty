@@ -17,6 +17,8 @@ defmodule App.AI.Tool do
   @callback description() :: String.t()
   @callback input_schema() :: map()
   @callback call(context(), args :: map()) :: {:ok, map()} | {:error, String.t()}
+  @doc "The query or text a call with `args` checks, as its ask's row records it."
+  @callback checked(args :: map()) :: String.t() | nil
 
   @doc "The tool's definition, as the Messages API takes it."
   def definition(module),

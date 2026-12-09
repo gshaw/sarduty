@@ -75,7 +75,11 @@ defmodule Web.TeamSignupLiveTest do
 
     lv
     |> form("#signup_form",
-      form: %{email: "pat@example.com", api_host: "api.ca.d4h.org", access_key: "team-token"}
+      form: %{
+        email: "pat@example.com",
+        api_host: "api.team-manager.ca.d4h.com",
+        access_key: "team-token"
+      }
     )
     |> render_submit()
 
@@ -90,7 +94,7 @@ defmodule Web.TeamSignupLiveTest do
     # the page's process would run the first refresh inline.
     params = %{
       "email" => "pat@example.com",
-      "api_host" => "api.ca.d4h.org",
+      "api_host" => "api.team-manager.ca.d4h.com",
       "access_key" => "team-token"
     }
 

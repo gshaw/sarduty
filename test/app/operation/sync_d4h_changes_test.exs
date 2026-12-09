@@ -136,7 +136,12 @@ defmodule App.Operation.SyncD4HChangesTest do
         Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
       end)
 
-      d4h = D4H.build_context(access_key: "key", api_host: "api.ca.d4h.org", d4h_team_id: 1)
+      d4h =
+        D4H.build_context(
+          access_key: "key",
+          api_host: "api.team-manager.ca.d4h.com",
+          d4h_team_id: 1
+        )
 
       heads = SyncD4HChanges.fetch_heads(d4h, opts)
       asked = Stream.repeatedly(fn -> receive do: ({:head, list} -> list), after: (0 -> nil) end)
@@ -160,7 +165,12 @@ defmodule App.Operation.SyncD4HChangesTest do
           else: Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
       end)
 
-      d4h = D4H.build_context(access_key: "key", api_host: "api.ca.d4h.org", d4h_team_id: 1)
+      d4h =
+        D4H.build_context(
+          access_key: "key",
+          api_host: "api.team-manager.ca.d4h.com",
+          d4h_team_id: 1
+        )
 
       assert %{"health-safety-reports" => %{total_size: -1, newest_updated_at: nil}} =
                SyncD4HChanges.fetch_heads(d4h, safety_reports?: true)

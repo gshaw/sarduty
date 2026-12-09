@@ -98,7 +98,7 @@ defmodule App.Operation.CreateCustomFieldTest do
     assert {:error, "This D4H access key cannot change fields. Use an Owner's key."} =
              CreateCustomField.check_team(%Team{
                d4h_permissions: %{},
-               d4h_api_host: "api.ca.d4h.org"
+               d4h_api_host: "api.team-manager.ca.d4h.com"
              })
   end
 end

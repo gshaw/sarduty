@@ -612,7 +612,7 @@ defmodule App.CoastRange do
       abbreviated_name: "CRSAR",
       subdomain: "coastrange",
       d4h_team_id: @d4h_team_id,
-      d4h_api_host: "api.ca.d4h.org",
+      d4h_api_host: "api.team-manager.ca.d4h.com",
       mailing_address: "123 Main St",
       city: "Cedar Creek BC",
       postal_code: "V5K 0A1",

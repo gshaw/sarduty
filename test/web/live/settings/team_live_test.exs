@@ -43,7 +43,7 @@ defmodule Web.Settings.TeamLiveTest do
       d4h_access_key_owner: "Alex Chen",
       d4h_access_key_member_id: 900,
       d4h_team_id: 4210,
-      d4h_api_host: "api.ca.d4h.org"
+      d4h_api_host: "api.team-manager.ca.d4h.com"
     }
 
     %{user: user, team: team} = user_with_team_fixture(%{team: key})

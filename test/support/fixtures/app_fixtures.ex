@@ -64,7 +64,7 @@ defmodule App.DataFixtures do
           abbreviated_name: "TEAM",
           subdomain: "team#{unique}",
           d4h_team_id: unique,
-          d4h_api_host: "api.ca.d4h.org",
+          d4h_api_host: "api.team-manager.ca.d4h.com",
           mailing_address: "123 Main St",
           lat: 49.2,
           lng: -123.1,
