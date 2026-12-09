@@ -296,9 +296,6 @@ defmodule App.Report.Chart do
   def axis(%{columns: [%{type: :weekday} | _]}), do: {:weekday, 0}
   def axis(_result), do: nil
 
-  # A first column of whole numbers, as years_on_team, is an axis of every number from the
-  # lowest to the highest, so a missing one is an empty column (#1186). An empty value has
-  # no place on it.
   defp whole_numbers(%{columns: [%{type: :number} | _], rows: rows}) do
     values = for [value | _] <- rows, value != nil, do: value
 

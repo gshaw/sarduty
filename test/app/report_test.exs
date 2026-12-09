@@ -586,8 +586,7 @@ defmodule App.ReportTest do
     refute [new.id] in expected
   end
 
-  # Today is 2026-06-15 in Vancouver. Whole years and months count anniversaries in the
-  # team's zone, to the day they left, or to today for members not retired (#1186).
+  # Today is 2026-06-15 in Vancouver.
   test "years_on_team and months_on_team count whole anniversaries" do
     team = team_fixture()
 
@@ -616,7 +615,6 @@ defmodule App.ReportTest do
     assert on_team.(%{joined_at: ~U[1989-06-15 07:00:00Z], left_at: ~U[2024-06-14 07:00:00Z]}) ==
              [34, 419]
 
-    # Leaving later counts to today, as they're still on the team.
     assert on_team.(%{joined_at: ~U[2025-06-15 19:00:00Z], left_at: ~U[2027-01-01 08:00:00Z]}) ==
              [1, 12]
 

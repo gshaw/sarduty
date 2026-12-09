@@ -406,7 +406,6 @@ defmodule App.Report.Catalog do
     ] ++ on_team_fields()
   end
 
-  # Time on the roster, for retention (#1186): unlike Milestones' years, away time counts.
   defp on_team_fields,
     do: [
       on_team_field("years_on_team", "Years on the team", "years", 12),
@@ -1140,11 +1139,8 @@ defmodule App.Report.Catalog do
   defp access(%Context{team: team}, [], access?),
     do: team |> team_members() |> Member.d4h_access_query(access?)
 
-  # Whole months from the day they joined to the day they left, or to today if current, in
-  # the team's zone, divided by `months`. A month is whole on the same day of the month,
-  # or on the last day of a shorter month, as Date.shift/2 counts anniversaries. D4H
-  # reopens a rejoined member's record, keeping the first joined_at. Empty with no
-  # joined_at, or retired with no left_at.
+  # A month is whole on the same day of the month, or on the last day of a shorter one, as
+  # Date.shift/2 counts anniversaries.
   defp on_team_sql(table, months, %Context{} = context) do
     current = context.team |> team_members() |> Member.current_query(context.now)
     {current_sql, params} = context.repo.to_sql(:all, current)
