@@ -259,7 +259,7 @@ defmodule Web.ActivityCollectionLiveTest do
       conn |> log_in_user(user) |> live(~p"/teams/#{team}/activities?q=rope")
 
     assert has_element?(lv, "#activity-tile-all", "1")
-    refute has_element?(lv, "#activity-filters-summary strong")
+    refute has_element?(lv, "#activity-filters-summary .table-summary-count")
     assert has_element?(lv, "#activity-filters-summary a", "Clear search")
   end
 

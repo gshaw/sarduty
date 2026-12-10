@@ -302,7 +302,7 @@ defmodule Web.MemberCollectionLiveTest do
     assert has_element?(lv, "#member-tile-retired", "0")
     refute has_element?(lv, "#member-tile-all")
     refute has_element?(lv, "select[name='values[standing]']")
-    refute has_element?(lv, "#member-filters-summary strong")
+    refute has_element?(lv, "#member-filters-summary .table-summary-count")
   end
 
   test "a search that finds no one offers all members, and All shows as a menu (#469)",
