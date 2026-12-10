@@ -8,6 +8,7 @@ defmodule Web.HoneybadgerNoticeTest do
     server = start_supervised!({Bandit, plug: Web.Endpoint, port: 0, ip: :loopback})
     {:ok, {_ip, port}} = ThousandIsland.listener_info(server)
 
+    # cspell:ignore whereis -- Elixir's Process.whereis/1, which finds a named process
     client = Process.whereis(Honeybadger.Client)
     :erlang.trace(client, true, [:receive])
     on_exit(fn -> :erlang.trace(client, false, [:receive]) end)
