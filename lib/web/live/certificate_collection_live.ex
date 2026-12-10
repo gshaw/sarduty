@@ -53,7 +53,7 @@ defmodule Web.CertificateCollectionLive do
           variant={:success}
           navigate={~p"/teams/#{@current_team}/certificates/new"}
         >
-          Add a certificate
+          Add certificate
         </.button>
       </:action>
     </.heading_row>

@@ -48,7 +48,7 @@ field values. How fresh it is: [d4h-sync.md](d4h-sync.md#safety-reports).
 
 ## Writing one
 
-- A member writes one from Safety reports' Write a report, or from an activity's Write a
+- A member writes one from Safety reports' Write report, or from an activity's Write a
   safety report, which opens it with `?activity=` and the activity filled in, once it
   has started, however old. They pick an activity from the last 60 days, or none, when
   it happened,

@@ -25,12 +25,12 @@ defmodule Web.Admin.OrganizationCollectionLive do
       <h1 class="title">Organizations</h1>
       <:action>
         <.button navigate={~p"/admin/orgs/new"} variant={:success}>
-          New organization
+          Add organization
         </.button>
       </:action>
     </.heading_row>
     <.empty_state :if={@organizations == []} id="no-organizations" title="No organizations yet">
-      Add one with New organization.
+      Add organization makes one.
     </.empty_state>
     <.row_count count={length(@organizations)} noun="organizations" id="organizations-count" />
     <.table

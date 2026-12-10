@@ -54,7 +54,7 @@ sends EMCR after an incident. Its Forms page, `/orgs/:slug/forms`, lists them, a
 has its own page.
 
 - **Its organization admins and SAR Duty admins write them**, as a team's admins write
-  the team's own: New form from the agency's PDF, then Change form, with AI writing
+  the team's own: Add form from the agency's PDF, then Change form, with AI writing
   (#1089, [ai-writing.md](ai-writing.md#forms)). Saving checks it on each of the
   organization's teams ([documents.md](documents.md#an-organizations-forms)).
 - **Organization admins see each one**: its sample, printed on Coast Range SAR, a made-up

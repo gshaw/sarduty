@@ -8,7 +8,7 @@ defmodule Web.FormStartLive do
   alias App.Operation.SaveForm
   alias Web.FormOwner
 
-  # New form on a Forms page, an organization's or a team's (#1083, #1089): its name and
+  # Add form on a Forms page, an organization's or a team's (#1083, #1089): its name and
   # the agency's PDF. It saves off, with no text, and stays off until it's written.
   #
   # With AI writing open (#1089), it takes What it's for too, and Write form opens Change
@@ -22,7 +22,7 @@ defmodule Web.FormStartLive do
     socket =
       socket
       |> assign(
-        page_title: "New form",
+        page_title: "Add form",
         owner: owner,
         errors: %{},
         name: "",
@@ -46,9 +46,9 @@ defmodule Web.FormStartLive do
         path={FormOwner.settings_path(@owner)}
       />
       <:item label="Forms" path={FormOwner.forms_path(@owner)} />
-      <:item label="New form" />
+      <:item label="Add form" />
     </.breadcrumbs>
-    <h1 class="title">New form</h1>
+    <h1 class="title">Add form</h1>
     <p class="lead measure">{lead(@owner, @ai?)}</p>
 
     <.form for={%{}} id="form-start" phx-change="validate" phx-submit="save" class="measure">

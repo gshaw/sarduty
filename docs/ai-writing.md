@@ -94,7 +94,7 @@ forms for every team in it. The pages are one set for both (Web.FormOwner). An
 organization's form is tried on Coast Range SAR, and AI gets the custom fields every
 team in the organization has, never a team's own groups or tags.
 
-- **New form** (Team settings › Forms, or an organization's Forms,
+- **Add form** (Team settings › Forms, or an organization's Forms,
   [Web.FormStartLive](../lib/web/live/form_start_live.ex))
   takes the name, the agency's PDF, and What it's for (optional), "When it's filled in
   and who signs it." With AI writing open, its button is Write form. It saves the form

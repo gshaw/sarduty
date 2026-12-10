@@ -82,7 +82,7 @@ defmodule Web.WhiteboardLive do
           variant={:success}
           navigate={~p"/teams/#{@current_team}/whiteboard/new"}
         >
-          Post a note
+          Post note
         </.button>
       </:action>
     </.heading_row>

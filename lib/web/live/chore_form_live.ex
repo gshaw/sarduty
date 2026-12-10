@@ -34,7 +34,7 @@ defmodule Web.ChoreFormLive do
 
     socket
     |> assign(mode: mode, chore: chore, today: today, params: %{})
-    |> assign(page_title: if(chore, do: "Change chore", else: "Log a chore"))
+    |> assign(page_title: if(chore, do: "Change chore", else: "Log chore"))
     |> assign(categories: categories)
     |> assign_people(params)
     |> assign_form(Chore.build_changeset(data, %{}, [], nil))

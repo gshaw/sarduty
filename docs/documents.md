@@ -378,7 +378,7 @@ uv run --with pdfplumber python -I tools/forms/find_places.py \
 
 A form can have no page at all: its own [layout](#layout) draws it each time it prints,
 and it's only its text. BCSARA's Expense request is the one. No new form starts this
-way: New form takes the agency's PDF, and someone with no PDF asks for a blank one
+way: Add form takes the agency's PDF, and someone with no PDF asks for a blank one
 outside SAR Duty and starts from that. Change a layout with Show how it fills in on
 Change form: saving prints it once, and FormsTest prints it on Coast Range SAR.
 
@@ -578,7 +578,7 @@ loads the page. Its name and about come from its text. Its pages are under the
 organization's space, `/orgs/:slug/forms` ([organizations.md](organizations.md#its-forms)).
 
 - **Its organization admins or a SAR Duty admin write it**, as a team's admins write
-  theirs: New form from the agency's PDF, then Change form with AI writing, Show how it
+  theirs: Add form from the agency's PDF, then Change form with AI writing, Show how it
   fills in, and Replace PDF (App.Operation.SaveForm, #1089,
   [ai-writing.md](ai-writing.md#forms)). A form with a layout is its text alone. Saving
   again raises its `version`, and keeps the page while the new text says `page`.
@@ -632,7 +632,7 @@ organization.
   gives each page its owner, paths, and the words that differ. The team's admins try it
   on the team's own activities, marked SAMPLE.
 - **The Forms tab shows on every team**, as Fields does: the team's own forms under its
-  logo, with New form, while team forms are on, then its organization's testing or on,
+  logo, with Add form, while team forms are on, then its organization's testing or on,
   read-only, under the organization's. A team form its organization's replaced says so.
   An organization's form's page there has its state as a fact, read-only, where a team's
   own form has its switches, and its sample on the team's own activities.
@@ -647,7 +647,7 @@ organization.
 
 A team admin starts their team's form without a Mac (#1083, #1088):
 
-1. **New form** on the Forms tab takes a name and the agency's PDF
+1. **Add form** on the Forms tab takes a name and the agency's PDF
    (`SaveForm.start/5`). The form saves off, with its page and no text (`""`), and
    can't be turned on until it's written (`Form.written?/1`). A scan is refused: it has
    no text to measure.
@@ -657,7 +657,7 @@ A team admin starts their team's form without a Mac (#1083, #1088):
    place is, and the numbers say where.
 3. **`SaveForm.check_for/5`** runs every check saving runs, and saves nothing.
 4. **Saving its first text** keeps it version 1; each later save adds one. With AI
-   writing open, the team's admins write it on Change form, and New form's Write form
+   writing open, the team's admins write it on Change form, and Add form's Write form
    opens it with the first ask running ([ai-writing.md](ai-writing.md#forms), #1089).
    Without it, the form's page says it's not written yet, and nothing more, until AI
    writing opens to them. The agency's new PDF goes in on Change form too.

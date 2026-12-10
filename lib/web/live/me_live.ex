@@ -118,7 +118,7 @@ defmodule Web.MeLive do
   end
 
   # The member's waiting and declined certificates (#493), on a team with certificates
-  # on. Nil hides Add a certificate.
+  # on. Nil hides Add certificate.
   defp sent_certificates(member),
     do: if(Team.certificates?(member.team), do: Certificate.get_open_for_member(member))
 
@@ -282,7 +282,7 @@ defmodule Web.MeLive do
       <.heading_row>
         <h2 class="heading">Chores</h2>
         <:action>
-          <.a id="chore-log" navigate={~p"/teams/#{@team}/chores/new"}>Log a chore</.a>
+          <.a id="chore-log" navigate={~p"/teams/#{@team}/chores/new"}>Log chore</.a>
         </:action>
       </.heading_row>
       <p :if={!@chores.any?} id="no-chores">
@@ -325,7 +325,7 @@ defmodule Web.MeLive do
       <.heading_row>
         <h2 class="heading">Qualifications</h2>
         <:action :if={@certificates}>
-          <.a id="certificate-add" navigate={~p"/teams/#{@team}/certificates/new"}>Add a certificate</.a>
+          <.a id="certificate-add" navigate={~p"/teams/#{@team}/certificates/new"}>Add certificate</.a>
         </:action>
       </.heading_row>
       <.empty_state :if={@rows == []} id="no-qualifications" title="No qualifications yet">

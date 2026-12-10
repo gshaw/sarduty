@@ -132,7 +132,7 @@ defmodule Web.Components.MemberSidebar do
 
   attr :team_admin?, :boolean, default: false, doc: "adds contact details and Actions"
   attr :fields?, :boolean, default: false, doc: "from load_sidebar/1: adds Change fields"
-  attr :log_chore?, :boolean, default: false, doc: "from load_sidebar/1: adds Log a chore"
+  attr :log_chore?, :boolean, default: false, doc: "from load_sidebar/1: adds Log chore"
   attr :standing, :any, default: :active, doc: "adds Add away period and Record check-in"
 
   # The header has the photo, role, joined, standing, and last attended, so the
@@ -187,7 +187,7 @@ defmodule Web.Components.MemberSidebar do
           <.a
             id="member-actions-log-chore"
             navigate={~p"/teams/#{@member.team}/chores/new?#{[member: @member.id]}"}
-          >Log a chore</.a>
+          >Log chore</.a>
         </li>
         <li :if={Standing.adds_time?(@standing)}>
           <.a

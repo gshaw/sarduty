@@ -53,7 +53,7 @@ defmodule Web.FormCollectionLive do
       <h1 class="title">Forms</h1>
       <:action :if={SaveForm.allowed?(@owner, @current_user)}>
         <.button id="new-form" navigate={FormOwner.new_path(@owner)} variant={:success}>
-          New form
+          Add form
         </.button>
       </:action>
     </.heading_row>
@@ -64,7 +64,7 @@ defmodule Web.FormCollectionLive do
     </p>
 
     <.empty_state :if={@forms == []} id="no-forms" title="No forms yet" class="mt-8">
-      Choose New form and give SAR Duty the agency's PDF.
+      Select Add form and give SAR Duty the agency's PDF.
     </.empty_state>
 
     <%!-- A reader's width, so each row's chevron sits by its words, as on a team's tab. --%>
@@ -108,12 +108,12 @@ defmodule Web.FormCollectionLive do
           </h2>
           <:action :if={SaveForm.allowed?(@owner, @current_user)}>
             <.button id="new-form" navigate={FormOwner.new_path(@owner)} variant={:success}>
-              New form
+              Add form
             </.button>
           </:action>
         </.heading_row>
         <p :if={@forms == []} id="no-forms" class="hint">
-          None yet. New form starts one from the agency's PDF.
+          None yet. Add form starts one from the agency's PDF.
         </p>
         <.form_rows
           id="forms"
