@@ -34,10 +34,12 @@ defmodule Web.HoneybadgerNoticeTest do
 
     assert response.status == 500
 
-    # Bandit logs the crash after the 500 goes out, and Honeybadger's logger
-    # backend hears it in Logger's own process, so wait for both to finish.
+    # Bandit logs the crash after the 500 goes out, Honeybadger's logger backend
+    # hears it in Logger's own process, and the client traces a cast only once it
+    # takes it in, so wait for all three.
     assert_receive :connection_stopped, 2_000
     Logger.flush()
+    :sys.get_state(client)
     ref = :erlang.trace_delivered(client)
     assert_receive {:trace_delivered, ^client, ^ref}
 
