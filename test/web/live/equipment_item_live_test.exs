@@ -119,6 +119,50 @@ defmodule Web.EquipmentItemLiveTest do
     refute has_element?(lv, "#item-actions-change-fields")
   end
 
+  describe "the Activities tab's count (#1190)" do
+    setup %{conn: conn} do
+      %{user: user, team: team} = user_with_team_fixture()
+      item = equipment_item_fixture(team)
+      %{conn: log_in_user(conn, user), team: team, item: item}
+    end
+
+    defp use_on_activities(team, item, n) do
+      for _ <- 1..n//1, do: equipment_usage_fixture(activity_fixture(team), item)
+    end
+
+    test "6 activities get the line over the table, under a hidden heading", %{
+      conn: conn,
+      team: team,
+      item: item
+    } do
+      use_on_activities(team, item, 6)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
+
+      assert has_element?(lv, "#item-activities #item-usages-count", "6 activities")
+      assert has_element?(lv, "#item-activities h2.sr-only", ~r/^\s*Activities\s*$/)
+    end
+
+    test "5 activities get no line", %{conn: conn, team: team, item: item} do
+      use_on_activities(team, item, 5)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
+
+      assert has_element?(lv, "#item-usages")
+      refute has_element?(lv, "#item-usages-count")
+    end
+
+    test "no activities: the sentence alone, no line and no 0", %{
+      conn: conn,
+      team: team,
+      item: item
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
+
+      assert has_element?(lv, "#item-activities p", "No activities have this item.")
+      refute has_element?(lv, "#item-usages-count")
+      refute has_element?(lv, "#item-activities", "0")
+    end
+  end
+
   test "History shows Change item and what the refresh saw (#1014)", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     custom_field_fixture(team, %{d4h_custom_field_id: 604, target: "equipment", title: "Notes"})

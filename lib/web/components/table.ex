@@ -155,6 +155,23 @@ defmodule Web.Components.Table do
     """
   end
 
+  attr :count, :integer, required: true, doc: "the rows the table or list shows"
+  attr :noun, :string, required: true, doc: ~s(what the rows are, plural: "activities")
+  attr :id, :string, default: nil
+
+  @doc """
+  The count over a table or list of 6 rows or more, "14 activities", directly above it.
+  A shorter one gets nothing: its rows are the count. Headings carry no number. See
+  /styles/table#count.
+  """
+  def row_count(assigns) do
+    ~H"""
+    <div :if={@count >= 6} class="table-summary" id={@id}>
+      <strong class="text-text">{Service.Format.number(@count)} {@noun}</strong>
+    </div>
+    """
+  end
+
   attr :row, :any, required: true
   attr :col, :list, required: true
   attr :row_id, :any, required: true

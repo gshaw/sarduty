@@ -116,6 +116,35 @@ defmodule Web.StyleGuideControllerTest do
     assert html_response(get(conn, ~p"/styles/values"), 200) =~ ~s(id="value-days-1")
   end
 
+  test "the Table page counts rows: a line from 6, none for a short table (#1190)", %{
+    conn: conn
+  } do
+    html = html_response(get(conn, ~p"/styles/table"), 200)
+    assert count(html, "#count") == 1
+    assert count(html, "#sample-count-long tr") == 6
+    assert count(html, "#sample-count-line") == 1
+    assert html =~ "6 items"
+    assert count(html, "#sample-count-short tr") == 2
+    refute html =~ "2 models"
+
+    for words <- [
+          "has no number",
+          "no total",
+          "only in amber",
+          "6 rows or more get the line",
+          "no line and no 0",
+          "stays for screen",
+          "Fields tables get no line",
+          "Count tiles are the count",
+          "keeps its line at any size",
+          "Here now · 6",
+          "Archived · 3",
+          "title rows"
+        ] do
+      assert html =~ words
+    end
+  end
+
   test "page paths use dashes", %{conn: conn} do
     assert html_response(get(conn, ~p"/styles/side-nav"), 200) =~ "<h1>Side navigation</h1>"
     assert_error_sent 404, fn -> get(conn, "/styles/side_nav") end

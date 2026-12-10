@@ -324,6 +324,50 @@
     </li>
   </ul>
 
+  <h2 id="count">Counting rows</h2>
+  <p>
+    A table or list of 6 rows or more gets one line over it that counts them: the number, then
+    what the rows are. A shorter one gets nothing, because its rows are the count.
+  </p>
+  <h3 class="subheading">Items</h3>
+  <.row_count count={length(SampleData.counted_items())} noun="items" id="sample-count-line" />
+  <.table id="sample-count-long" rows={SampleData.counted_items()} class="table-striped">
+    <:col :let={item} label="Item">
+      <.item_cell item={item} link={false} />
+    </:col>
+    <:col :let={item} label="Model" class="w-1/3">{item.model}</:col>
+  </.table>
+  <h3 class="subheading mt-8">Models</h3>
+  <.row_count count={length(SampleData.counted_models())} noun="models" />
+  <.table id="sample-count-short" rows={SampleData.counted_models()} class="table-striped">
+    <:col :let={model} label="Model">{model.title}</:col>
+    <:col :let={model} label="Items" align="right" class="w-1/3">
+      {Service.Format.number(model.items)}
+    </:col>
+  </.table>
+  <ul>
+    <li>
+      A heading names its table and has no number: "Models", not "Models · 2". A tab carries
+      no total either. It shows a number only in amber, for something that waits on you.
+    </li>
+    <li>
+      6 rows or more get the line, directly over the table, under any hint: <code>&lt;.row_count count=&#123;…&#125; noun="items" /&gt;</code>. It renders nothing under 6.
+    </li>
+    <li>No rows: no line and no 0. The sentence that says the list is empty says it once.</li>
+    <li>
+      Under a tab that names the table, the heading leaves the page and stays for screen
+      readers (<code>sr-only</code>), and the line or the table starts right under the tabs.
+    </li>
+    <li>A record's Fields tables get no line, at any size.</li>
+    <li>
+      Some numbers stay. Count tiles are the count, so the table under them gets no line. The
+      filter bar keeps its line at any size, because it says what the filters left. Take
+      attendance keeps "Here now · 6", where the number is what the page is for. A closed
+      list, such as "Archived · 3", and a grouped table's title rows keep theirs, because
+      their rows are hidden.
+    </li>
+  </ul>
+
   <h2>Select all</h2>
   <p>
     A list of changes to review, with a checkbox on each row and one button that sends the checked rows.
