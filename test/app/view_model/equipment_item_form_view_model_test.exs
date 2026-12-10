@@ -65,6 +65,11 @@ defmodule App.ViewModel.EquipmentItemFormViewModelTest do
            }
   end
 
+  test "the next form drops a new place's name once another place is chosen" do
+    values = %EquipmentItemFormViewModel{title: "Helmet 12", place: "Team", new_place: "Hall"}
+    assert %{place: "Team", new_place: nil} = EquipmentItemFormViewModel.next(values)
+  end
+
   test "notes that aren't text are a field error" do
     form = EquipmentItemFormViewModel.from_item(nil, "America/Vancouver")
     params = %{"title" => "Radio", "notes" => %{"a" => "b"}}

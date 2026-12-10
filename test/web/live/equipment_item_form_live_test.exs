@@ -443,6 +443,29 @@ defmodule Web.EquipmentItemFormLiveTest do
       assert body["location"] == %{"resourceType" => "EquipmentLocation", "id" => 5}
     end
 
+    test "a new place doesn't come back after an item added to the team",
+         %{conn: conn, team: team} do
+      stub()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+      lv |> form("#equipment-item-form", form: %{place: "new"}) |> render_change()
+
+      lv
+      |> form("#equipment-item-form",
+        form: %{title: "Helmet 11", d4h_kind_id: "7", place: "new", new_place: "Hall"}
+      )
+      |> put_submitter("#equipment-item-save-another")
+      |> render_submit()
+
+      lv
+      |> form("#equipment-item-form", form: %{place: "Team"})
+      |> put_submitter("#equipment-item-save-another")
+      |> render_submit()
+
+      assert_received {:records, "POST", "/equipment", %{"ref" => "Helmet 12"}}
+      lv |> form("#equipment-item-form", form: %{place: "new"}) |> render_change()
+      assert %{"title" => "Helmet 13", "place" => "new", "new_place" => ""} = field_values(lv)
+    end
+
     test "with no name, shows the error, sends nothing, and keeps what was typed",
          %{conn: conn, team: team} do
       stub()

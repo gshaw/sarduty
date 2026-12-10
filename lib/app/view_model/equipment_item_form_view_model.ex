@@ -90,6 +90,7 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     %__MODULE__{
       values
       | title: next_title(values.title),
+        new_place: if(values.place == "new", do: values.new_place),
         barcode: nil,
         serial: nil,
         notes: nil,
