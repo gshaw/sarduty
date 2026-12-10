@@ -7,8 +7,6 @@ defmodule App.Adapter.CleanUpTest do
   alias App.Adapter.CleanUp
   alias App.CleanUpStandIn
 
-  # Clean up's adapter (#1031, #1181): off unless config says otherwise, Cloudflare's
-  # Worker for the real one, and a stand-in for dev and tests.
   defp size(bytes) do
     image = Image.from_binary!(bytes)
     {Image.width(image), Image.height(image)}

@@ -26,7 +26,6 @@ defmodule App.Adapter.CleanUp do
   @kinds [:member]
   @timeout 30_000
 
-  @doc "Whether Clean up runs at all."
   def available?, do: mode() != :off
 
   @doc """
@@ -62,8 +61,7 @@ defmodule App.Adapter.CleanUp do
     end
   end
 
-  # Turned to level the largest face's eyes, the faces are found again in the turned photo
-  # to place it. The count stays the photo's as taken: the crop can cut a second face off.
+  # The count stays the photo's as taken: the crop can cut a second face off.
   defp level(image, [main | _rest] = faces) do
     with {_degrees, _centre} = turn <- Service.CleanUp.level(main),
          {:ok, kept} <- Service.CleanUp.straighten(image, turn) do

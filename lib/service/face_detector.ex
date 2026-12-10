@@ -82,7 +82,6 @@ defmodule Service.FaceDetector do
     end
   end
 
-  # Each cell scored 0.8 or more, with its index.
   defp scores(cls, obj) do
     cls
     |> floats()
@@ -150,7 +149,6 @@ defmodule Service.FaceDetector do
 
   defp clamp(score), do: score |> max(0.0) |> min(1.0)
 
-  # Loaded once and kept: about 230 KB.
   defp model do
     case :persistent_term.get(__MODULE__, nil) do
       nil ->

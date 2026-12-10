@@ -32,9 +32,6 @@ defmodule Service.CleanUp do
   @hair_guess 0.35
   @face_widen 1.1
 
-  @doc "The backdrop's grey, in each of red, green, and blue."
-  def grey, do: @grey
-
   @doc """
   Pure. How far to turn the photo, in degrees anticlockwise, to level `face`'s eyes,
   and about which point: `{degrees, {x, y}}`, or nil when the eyes are already level
@@ -143,7 +140,6 @@ defmodule Service.CleanUp do
     end
   end
 
-  # The person's light, 0 to 255, counted over the person only.
   defp histogram(image, person, gains) do
     [red, green, blue] = gains
 
