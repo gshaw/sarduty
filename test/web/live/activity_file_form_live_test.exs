@@ -66,6 +66,14 @@ defmodule Web.ActivityFileFormLiveTest do
       assert_raise Web.Status.NotFound, fn -> live(ctx.as_noor, add_path(ctx)) end
     end
 
+    test "nobody adds to an activity D4H deleted, a team admin either", ctx do
+      ctx.activity
+      |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert_raise Web.Status.NotFound, fn -> live(ctx.admin, add_path(ctx)) end
+    end
+
     test "nobody adds to an activity with logged time", ctx do
       chores = chore_activity_fixture(ctx.team, [60])
       path = ~p"/teams/#{ctx.team}/activities/#{chores.id}/files/new"
@@ -135,16 +143,24 @@ defmodule Web.ActivityFileFormLiveTest do
     end
 
     test "a file it can't read is refused by name as it arrives, and the rest go on", ctx do
+      for {name, bytes, type} <- [
+            {"Roster.xlsx", "PK\x03\x04 not a photo", "application/vnd.ms-excel"},
+            {"Notes.pdf", "Just some words, not a PDF.", "application/pdf"}
+          ] do
+        {:ok, lv, _html} = live(ctx.as_cam, add_path(ctx))
+        pick(lv, [{name, bytes, type}, {"Map.png", png_fixture(40, 30), "image/png"}])
+
+        assert has_element?(lv, "#flash-error", "#{name}: Select photos or PDFs.")
+        assert has_element?(lv, "#flash-error", "SAR Duty cannot read this file.")
+        assert has_element?(lv, "#files-save", "Add 1 file")
+      end
+
       {:ok, lv, _html} = live(ctx.as_cam, add_path(ctx))
 
       pick(lv, [
         {"Roster.xlsx", "PK\x03\x04 not a photo", "application/vnd.ms-excel"},
         {"Map.png", png_fixture(40, 30), "image/png"}
       ])
-
-      assert has_element?(lv, "#flash-error", "Roster.xlsx: Select photos or PDFs.")
-      assert has_element?(lv, "#flash-error", "SAR Duty cannot read this file.")
-      assert has_element?(lv, "#files-save", "Add 1 file")
 
       add(lv)
       added(lv, ctx)
