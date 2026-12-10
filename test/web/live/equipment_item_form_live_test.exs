@@ -159,6 +159,31 @@ defmodule Web.EquipmentItemFormLiveTest do
            }
   end
 
+  test "Where it is past 12 places is a combobox that always holds a pick, and saves it",
+       %{conn: conn, team: team} do
+    stub()
+    for n <- 1..12, do: records_item(team, %{title: "Bin #{n}", d4h_equipment_id: 100 + n})
+    item = records_item(team, %{title: "Rope", d4h_equipment_id: 99, d4h_container_id: 101})
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+
+    assert has_element?(lv, "#form_place-combobox[data-filled]:not([data-clearable])")
+    refute has_element?(lv, ~s(#form_place-select option[value=""]))
+    assert has_element?(lv, ~s(#form_place-select option[value="Equipment:101"][selected]))
+
+    assert has_element?(
+             lv,
+             ~s(#form_place-select option[value="Equipment:112"][data-hint="Radio"])
+           )
+
+    lv
+    |> form("#equipment-item-form", form: %{place: "Equipment:112"})
+    |> render_submit()
+
+    assert_received {:records, "PATCH", "/equipment/99", body}
+    assert body == %{"location" => %{"resourceType" => "Equipment", "id" => 112}}
+  end
+
   test "Brand and Model follow Type, and a model needs its brand (#1142)",
        %{conn: conn, team: team} do
     {:ok, lv, html} = live(conn, ~p"/teams/#{team}/equipment/new")
