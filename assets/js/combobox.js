@@ -6,7 +6,9 @@
 // box and the select, and lists every option again. A free-text one (data-free-text), such
 // as a member's role, has no picked option: the text box is the field, and its options only
 // suggest. Picking one fills the box, and nothing is highlighted until the arrow keys move,
-// so Enter keeps what was typed. The ARIA follows the
+// so Enter keeps what was typed. One that stands in for a select (data-keep-pick) keeps its
+// pick while people type, so leaving without a pick shows the last one again; with no
+// empty choice (not clearable), the x empties the text alone. The ARIA follows the
 // WAI combobox pattern: focus stays in the text box and aria-activedescendant names the
 // highlighted option. An option's data-hint shows as a line under its label.
 export const Combobox = {
@@ -16,6 +18,7 @@ export const Combobox = {
     this.list = this.el.querySelector("[role=listbox]")
     this.clearable = this.el.hasAttribute("data-clearable")
     this.freeText = this.el.hasAttribute("data-free-text")
+    this.keepPick = this.el.hasAttribute("data-keep-pick")
     this.active = -1
     this.syncText()
 
@@ -29,7 +32,7 @@ export const Combobox = {
         }
         event.stopPropagation()
         if (type !== "input") return
-        if (this.input.value !== this.selectedLabel()) this.select.value = ""
+        if (!this.keepPick && this.input.value !== this.selectedLabel()) this.select.value = ""
         this.open()
       })
     }
@@ -230,8 +233,9 @@ export const Combobox = {
       if (had) this.input.dispatchEvent(new Event("input", {bubbles: true}))
       return
     }
-    const had = this.select.value !== ""
-    this.select.value = ""
+    const empties = !this.keepPick || this.clearable
+    const had = empties && this.select.value !== ""
+    if (empties) this.select.value = ""
     this.input.value = ""
     this.input.focus()
     this.open(true)
@@ -246,8 +250,8 @@ export const Combobox = {
     return option && option.value !== "" ? option.text : ""
   },
 
-  // The text box shows the picked option. Typing clears the select, so text left
-  // without a pick shows nothing rather than sending an option the person did not pick.
+  // The text box shows the picked option. Typing clears the select unless it keeps its
+  // pick, so text left without a pick never stands beside an option it doesn't name.
   syncText() {
     if (this.freeText) return
     this.input.value = this.selectedLabel()

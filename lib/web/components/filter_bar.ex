@@ -78,12 +78,11 @@ defmodule Web.Components.FilterBar do
 
     attr :type, :string,
       values: ["select", "combobox"],
-      doc: "combobox for a long list, with All as its empty option and a default of \"\""
+      doc:
+        "a select becomes a combobox by itself past 12 options; combobox is always one, with All as its empty option and a default of \"\""
 
     attr :more, :boolean,
       doc: "behind More filters on a wide screen while at its default; on a phone, as any"
-
-    attr :all, :boolean, doc: "false for a combobox with no All, such as a period's"
 
     attr :dates, :list,
       doc: "date boxes after the menu, each `%{id, name, label, value, min, max}`"
@@ -133,7 +132,16 @@ defmodule Web.Components.FilterBar do
       </button>
       <div :if={@filters != []} id={"#{@id}-menus"} class="filter-bar-menus">
         <%= for filter <- @filters do %>
-          <.filter_menu filter={filter} />
+          <.filter_menu
+            id={filter.field.id}
+            name={filter.field.name}
+            label={filter.label}
+            options={filter.options}
+            value={filter.field.value}
+            on={filter.on?}
+            more={filter.more?}
+            combobox={filter[:type] == "combobox"}
+          />
           <div :for={box <- filter[:dates] || []} class="filter-menu filter-menu-date">
             <label for={box.id} class="filter-menu-label">{box.label}</label>
             <input
@@ -211,35 +219,58 @@ defmodule Web.Components.FilterBar do
 
   defp paged?(page), do: page != nil and page.total_pages > 1
 
-  attr :filter, :map, required: true
+  @doc """
+  One menu with its label inside it, as the bar draws each filter. A page uses it for a
+  choice of its own outside a bar, such as the year of a member's page.
 
-  defp filter_menu(%{filter: %{type: "combobox"}} = assigns) do
+  Past 12 options it is the combobox, by itself (`Core.long_list?/1`); `combobox` makes
+  it one always, with All as its empty choice, so its options leave All out. See
+  /styles/forms#select.
+
+  ## Examples
+
+      <.filter_menu id="year" name="year" label="Year" options={@years} value={@year} />
+  """
+  attr :id, :string, required: true
+  attr :name, :string, required: true
+  attr :label, :string, required: true
+  attr :options, :list, required: true
+  attr :value, :any, default: nil
+  attr :on, :boolean, default: false, doc: "not at its default, so it shows blue"
+  attr :more, :boolean, default: false, doc: "behind More filters on a wide screen"
+  attr :combobox, :boolean, default: false, doc: "always a combobox, whose empty choice is All"
+
+  def filter_menu(assigns) do
+    box =
+      cond do
+        assigns.combobox -> combobox_for([{"All", ""} | assigns.options], nil)
+        long_list?(assigns.options) -> combobox_for(assigns.options, nil)
+        true -> nil
+      end
+
+    assigns = assign(assigns, box: box, value: blank(assigns.value))
+
     ~H"""
     <div class={[
-      "filter-menu filter-menu-combobox",
-      @filter.on? && "is-on",
-      @filter.more? && "is-more"
+      "filter-menu",
+      @box && "filter-menu-combobox",
+      @on && "is-on",
+      @more && "is-more"
     ]}>
-      <label for={@filter.field.id} class="filter-menu-label">{@filter.label}</label>
+      <label for={@id} class="filter-menu-label">{@label}</label>
       <.combobox
-        id={@filter.field.id}
-        name={@filter.field.name}
-        value={@filter.field.value}
-        options={@filter.options}
-        prompt={@filter.all? && "All"}
-        placeholder={if @filter.all?, do: "All", else: "Type to search"}
-        clearable={@filter.all?}
+        :if={@box}
+        id={@id}
+        name={@name}
+        value={@value}
+        options={@box.options}
+        prompt={@box.prompt}
+        placeholder={@box.placeholder || "Type to search"}
+        clearable={@box.clearable}
+        keep_pick
       />
-    </div>
-    """
-  end
-
-  defp filter_menu(assigns) do
-    ~H"""
-    <div class={["filter-menu", @filter.on? && "is-on", @filter.more? && "is-more"]}>
-      <label for={@filter.field.id} class="filter-menu-label">{@filter.label}</label>
-      <select id={@filter.field.id} name={@filter.field.name}>
-        {Phoenix.HTML.Form.options_for_select(@filter.options, blank(@filter.field.value))}
+      <select :if={!@box} id={@id} name={@name}>
+        {Phoenix.HTML.Form.options_for_select(@options, @value)}
       </select>
     </div>
     """
@@ -249,11 +280,7 @@ defmodule Web.Components.FilterBar do
   defp mark(filter) do
     on? = on?(filter)
 
-    Map.merge(filter, %{
-      on?: on?,
-      more?: filter[:more] == true and not on?,
-      all?: filter[:all] != false
-    })
+    Map.merge(filter, %{on?: on?, more?: filter[:more] == true and not on?})
   end
 
   defp on?(filter), do: blank(filter.field.value) not in ["", filter.default]

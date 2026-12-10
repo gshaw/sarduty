@@ -87,7 +87,12 @@
 
   <h2>When to use</h2>
   <p>
-    A list that can run past about 15 options, such as a team's qualifications, groups, endorsements, or members. Add members and Who did it on Log a chore pick members from one, each pick listed under it.
+    Mostly you don't choose it. A <a href={page_path(:forms) <> "#select"}>select</a>
+    draws it by itself past 12 options, so write <code>type="select"</code>
+    for one answer from a list.
+  </p>
+  <p>
+    Write a combobox for a box that starts empty to find something to add, such as a team's qualifications, groups, endorsements, or members. Add members and Who did it on Log a chore pick members from one, each pick listed under it.
   </p>
   <p>
     With <code>free_text</code>, an answer people usually pick from what the team already uses but may type new, such as a member's role. The options are the team's own answers, most used first.
@@ -99,7 +104,9 @@
 
   <h2>When not to use</h2>
   <ul>
-    <li>A short, fixed list, such as a year, a status, or a sort. Use a select.</li>
+    <li>
+      One answer from a list, short or long, such as a status, a category, or a place. Write a select, which becomes this when its list is long.
+    </li>
     <li>
       A list too big to send with the page, such as equipment. Search on the server and show the matches in a
       <a href={page_path(:table)}>table</a>
@@ -116,6 +123,9 @@
       Text left without a pick is cleared, so the form never sends a guess. With free text it stays, and is what the form sends; nothing is highlighted until the arrow keys move, so Enter keeps it.
     </li>
     <li>The x at the end clears the box and lists every option again.</li>
+    <li>
+      One that stands in for a select with no empty choice always holds a pick: typing only searches, the x empties the text to search again, and text left without a pick goes back to the last one.
+    </li>
     <li>Groups of options show under a heading each.</li>
     <li>An option's hint shows as a muted line under its label.</li>
     <li>
@@ -139,5 +149,9 @@
   <p>
     <code>&lt;.combobox size=&#123;:sm&#125; aria-label="…" /&gt;</code>
     in a row of small controls with no label.
+  </p>
+  <p>
+    <code>keep_pick</code>
+    keeps the pick while people type, as a select does. A long select sets it; a page rarely does.
   </p>
 </.shell>

@@ -240,20 +240,16 @@ defmodule Web.Components.ReportTable do
   To after it on Pick dates (#1137).
   """
   def report_value(%{value: %Value{kind: :period}} = assigns) do
-    assigns =
-      assign(assigns,
-        combobox?: period_combobox?(assigns.value.choices),
-        boxes: date_boxes(assigns.name, assigns.id, assigns.value)
-      )
+    assigns = assign(assigns, boxes: date_boxes(assigns.name, assigns.id, assigns.value))
 
     ~H"""
     <.input
-      type={if @combobox?, do: "combobox", else: "select"}
+      type="select"
       id={@id}
       name={@name}
       value={Value.param(@value)}
       label={@value.label}
-      options={if @combobox?, do: @value.choices, else: period_lines(@value.choices)}
+      options={period_lines(@value.choices)}
     />
     <.input
       :for={box <- @boxes}
@@ -271,7 +267,7 @@ defmodule Web.Components.ReportTable do
   def report_value(%{value: %Value{kind: kind}} = assigns) when kind in [:year, :choice] do
     ~H"""
     <.input
-      type={if length(@value.choices) > 12, do: "combobox", else: "select"}
+      type="select"
       id={@id}
       name={@name}
       value={Value.param(@value)}
@@ -299,9 +295,6 @@ defmodule Web.Components.ReportTable do
     />
     """
   end
-
-  @doc "Whether a period's menu is long enough to type into: over 12 choices (#1137)."
-  def period_combobox?(choices), do: length(choices) > 12
 
   @doc """
   A period's choices with a line between Pick dates, the last days and months, and the

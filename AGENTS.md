@@ -302,6 +302,11 @@ fi
 - **A table counts its rows** (/styles/table#count): `<.row_count>` over it, counting
   `length(rows)`, which shows from 6 rows. Headings and tabs carry no number.
   `Web.RowCountTest` fails on a table with neither the line nor a reason in the test.
+- **One answer from a list is `type="select"`** (/styles/forms#select). It draws a
+  select up to 12 options and the combobox past that, by itself, so never count options
+  or pick a combobox because a list might grow. `type="combobox"` is for a box that
+  starts empty to find something to add, free text, or hints. A menu with its label
+  inside is `<.filter_menu>`. `Web.SelectTest` fails on a `<select>` written by hand.
 - **Reach for a component or a class before utilities.** Banners, warning text, empty
   states, the error summary, and the result band are components; `.hint`,
   `.lead`, `.action`, `.card`, `.media`, `.heading-row`, `.code-block`, and `.small-print` are

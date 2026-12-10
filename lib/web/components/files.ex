@@ -16,6 +16,7 @@ defmodule Web.Components.Files do
   import Web.Components.A
   import Web.Components.Columns, only: [date_cell: 1, date_fit: 1]
   import Web.Components.Core, only: [icon: 1, badge: 1]
+  import Web.Components.FilterBar, only: [filter_menu: 1]
   import Web.Components.GridOrList
   import Web.Components.Messages, only: [empty_state: 1]
   import Web.Components.StatSwitch
@@ -303,24 +304,24 @@ defmodule Web.Components.Files do
           phx-change="files-choices"
           phx-submit="files-choices"
         >
-          <div
+          <.filter_menu
             :if={@options.view == :grid}
-            class={["filter-menu", @form[:sort].value != "added-" && "is-on"]}
-          >
-            <label for="files-sort" class="filter-menu-label">Sort by</label>
-            <select id="files-sort" name="files[sort]">
-              {Phoenix.HTML.Form.options_for_select(FilesTab.grid_sorts(), @form[:sort].value)}
-            </select>
-          </div>
-          <div :if={@team_admin?} class={["filter-menu", @options.access && "is-on"]}>
-            <label for="files-access" class="filter-menu-label">Access</label>
-            <select id="files-access" name="files[access]">
-              {Phoenix.HTML.Form.options_for_select(
-                [{"All", ""}, {"Every member", "members"}, {"Team admins only", "admins"}],
-                @form[:access].value
-              )}
-            </select>
-          </div>
+            id="files-sort"
+            name="files[sort]"
+            label="Sort by"
+            options={FilesTab.grid_sorts()}
+            value={@form[:sort].value}
+            on={@form[:sort].value != "added-"}
+          />
+          <.filter_menu
+            :if={@team_admin?}
+            id="files-access"
+            name="files[access]"
+            label="Access"
+            options={[{"All", ""}, {"Every member", "members"}, {"Team admins only", "admins"}]}
+            value={@form[:access].value}
+            on={@options.access != nil}
+          />
         </.form>
         <.grid_or_list
           id="files-view"

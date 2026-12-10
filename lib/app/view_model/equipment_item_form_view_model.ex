@@ -175,8 +175,13 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
   defp containers(items, item) do
     items
     |> Enum.reject(&(item && inside?(&1, item, items)))
-    |> Enum.map(&{&1.title, "Equipment:#{&1.d4h_equipment_id}"})
+    |> Enum.map(&container_option/1)
   end
+
+  defp container_option(%EquipmentItem{kind: kind} = item) when is_binary(kind) and kind != "",
+    do: [key: item.title, value: "Equipment:#{item.d4h_equipment_id}", "data-hint": kind]
+
+  defp container_option(item), do: {item.title, "Equipment:#{item.d4h_equipment_id}"}
 
   # Whether `candidate` is `item` or sits inside it, at any depth.
   defp inside?(candidate, item, items) do

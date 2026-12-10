@@ -114,9 +114,10 @@
     slot per menu, each with its <code>default</code>, and <code>more</code>
     on the ones that can wait behind More filters. A
     <a href={page_path(:stat_switch)}>stat switch</a>
-    goes above it. Put a long menu, such as groups, in a <code>type="combobox"</code>
-    filter, and <code>all={"{false}"}</code>
-    for one with no All, such as a period's. A filter's <code>dates</code>
+    goes above it. A menu past 12 options becomes a combobox by itself, as a
+    <a href={page_path(:forms) <> "#select"}>select</a>
+    does; <code>type="combobox"</code>
+    makes it one always, with All as its empty choice. A filter's <code>dates</code>
     draws date boxes after its menu, and the bar's <code>dates</code>
     follows the count. Give the sort to <code>hidden</code>
     so a change keeps it. It is a <code>&lt;.filter_form&gt;</code>, which sends
