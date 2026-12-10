@@ -182,7 +182,7 @@ them (#307, [templates.md](templates.md#fields)).
 - **An equipment item's**, every equipment field.
 
 Each field is its type's input: text, a box for text areas, a number, a date or time, a
-select (a combobox past 10 options), or boxes to tick. On an activity a required one
+select (a combobox past 12 options), or boxes to tick. On an activity a required one
 is tagged Needed to publish. On a draft incident one left empty is tagged Missing, with
 the error's bar in amber (`field-missing`), and a count over the form says saving still
 works; both change as the person types. Never a red error: D4H saves them blank and
