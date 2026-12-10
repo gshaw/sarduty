@@ -224,6 +224,17 @@ and the form says so.
   none until the first sync after this shipped. A blank field isn't sent, since D4H's add
   takes no null, and nor is the team as the place: D4H adds an item there when it names
   none. A brand or model is found or added by name, as on Records.
+- **Add and start another** (#1193), on Add item on both kinds of team, adds the item as
+  Add item does and opens the form again for the next one, as Log chore's Log and start
+  another does. A team that buys 10 helmets adds them one after another, scanning each
+  barcode as it's unboxed. The next form keeps Category, Brand, Model, Where it is, and
+  Expires, and on Records Type and Status too. It clears Barcode, Serial number, and
+  Notes, which belong to one item: a copied barcode is a duplicate waiting to happen. A
+  number at the end of the name goes up by one, keeping leading zeros' width: "Helmet
+  09" becomes "Helmet 10". A new place carries as its name, and the next save finds the
+  one the first added. Focus goes to Barcode, so a scanner types straight into it. The
+  form decides what carries over, with no checkboxes: one per field would add 8 controls
+  to a form most people fill in once.
 - **Delete item** is in Actions on both kinds of team (#1149): D4H's API deletes items.
   Its confirm says to retire the item instead to keep its history.
 

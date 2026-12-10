@@ -258,6 +258,36 @@
     around it.
   </p>
 
+  <h2 id="start-another">Start another</h2>
+  <div class="demo">
+    <.input id="e-item-name" name="e-item-name" label="Name" value="Helmet 12" />
+    <.input id="e-item-barcode" name="e-item-barcode" label="Barcode (optional)" value="" />
+    <.form_actions>
+      <.button type="button" variant={:success}>Add item</.button>
+      <.button type="button">Add and start another</.button>
+      <.button type="button">Cancel</.button>
+    </.form_actions>
+  </div>
+  <ul>
+    <li>
+      A grey button after the save button, on new records only, for adding several in a row.
+    </li>
+    <li>
+      It saves, then opens the form again. It carries over what the next record likely shares and clears what belongs to one. The form decides which, never checkboxes.
+    </li>
+    <li>A number at the end of the name goes up by one: Helmet 11 becomes Helmet 12.</li>
+    <li>The toast names what was saved and ends "Add the next one."</li>
+    <li>Focus goes to the first field it cleared, so a scanner types straight into Barcode.</li>
+    <li>
+      The label is the save's verb and "start another": Add and start another, Log and start another.
+    </li>
+  </ul>
+  <p class="spec">
+    Add item and Log a chore use it. The button is <code>name="another" value="true"</code>
+    on the form, and the page pushes <code>focus-field</code>
+    with the field's id.
+  </p>
+
   <h2>How it works</h2>
   <ul>
     <li>Label md semibold. Hint sm muted. Error md bold in <code>--danger</code>. Input md.</li>
