@@ -44,10 +44,13 @@ defmodule Web.CertificateCollectionLive do
     assigns = assign(assigns, views: @views)
 
     ~H"""
-    <.heading_row>
-      <h1 class="title">Certificates</h1>
+    <h1 class="title">Certificates</h1>
+    <p class="lead measure">
+      Members send a certificate. Accepting one records the award and attaches the certificate.
+    </p>
+    <.page_actions id="certificates-actions">
       <%!-- A team admin who is a member sends their own from here too (#645). --%>
-      <:action :if={@current_member}>
+      <:add :if={@current_member}>
         <.button
           id="certificate-add"
           variant={:success}
@@ -55,11 +58,8 @@ defmodule Web.CertificateCollectionLive do
         >
           Add certificate
         </.button>
-      </:action>
-    </.heading_row>
-    <p class="lead measure">
-      Members send a certificate. Accepting one records the award and attaches the certificate.
-    </p>
+      </:add>
+    </.page_actions>
 
     <.stat_switch id="certificates-switch" label="Certificates">
       <:view

@@ -35,9 +35,9 @@ defmodule Web.EndorsementCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">{@page_title}</h1>
-      <:action>
+    <h1 class="title">{@page_title}</h1>
+    <.page_actions id="endorsements-actions">
+      <:add>
         <.button
           id="endorsement-add"
           variant={:success}
@@ -45,8 +45,8 @@ defmodule Web.EndorsementCollectionLive do
         >
           Add endorsement
         </.button>
-      </:action>
-    </.heading_row>
+      </:add>
+    </.page_actions>
 
     <.banner
       :if={@problems != []}

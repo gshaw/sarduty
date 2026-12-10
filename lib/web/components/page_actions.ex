@@ -1,24 +1,34 @@
 defmodule Web.Components.PageActions do
   @moduledoc """
-  A page's own actions when it has no sidebar for an Actions list, such as a report: a
-  line of arrow links under the title and lead, after a byline when the page has one
-  (#784). A list on the report engine ends with the same line (ReportPage). Links, never buttons: buttons stay for making something and for a form's Save.
-  See /styles/page-actions.
+  The actions under a title or a heading, in one row from the leading edge: the Add for
+  the table under it, in green, then arrow links (#784). Nothing sits beside a title or a
+  heading, so this row is where their actions go. A page about one record with no sidebar,
+  such as a report, has only links, after a byline when it has one. A list on the report
+  engine ends with the same line (ReportPage). See /styles/page-actions and
+  /styles/page-slots.
   """
   use Web, :function_component
 
   attr :id, :string, required: true
   attr :class, :any, default: nil
   slot :byline, doc: "who made the page's record and when, or what the page is, in hint text"
-  slot :action, required: true, doc: "one link each, in the Actions order (ActionOrderTest)"
+  slot :add, doc: "the one button that adds a row to the table under it, in green"
+  slot :action, doc: "one link each, in the Actions order (ActionOrderTest)"
 
   def page_actions(assigns) do
     ~H"""
-    <div id={@id} class={["page-actions", @class]}>
+    <div
+      :if={@byline != [] or @add != [] or @action != []}
+      id={@id}
+      class={["page-actions", @class]}
+    >
       <p :for={byline <- @byline} class="hint">{render_slot(byline)}</p>
-      <ul class="page-actions-list">
-        <li :for={action <- @action}>{render_slot(action)}</li>
-      </ul>
+      <div :if={@add != [] or @action != []} class="page-actions-row">
+        {render_slot(@add)}
+        <ul :if={@action != []} class="page-actions-list">
+          <li :for={action <- @action}>{render_slot(action)}</li>
+        </ul>
+      </div>
     </div>
     """
   end

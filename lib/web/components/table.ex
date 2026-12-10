@@ -139,8 +139,8 @@ defmodule Web.Components.Table do
   attr :table, :string, required: true, doc: "the grouped table's id"
 
   @doc """
-  Collapses every group of a grouped table, or expands them once all are collapsed. It sits
-  at the right end of the line above the table, such as the filter bar's `summary_end`.
+  Collapses every group of a grouped table, or expands them once all are collapsed. It is
+  last on the line above the table, after the count, such as the filter bar's `summary_end`.
   """
   def collapse_all(assigns) do
     ~H"""

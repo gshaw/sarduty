@@ -92,9 +92,9 @@ defmodule Web.GroupCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">{@page_title}</h1>
-      <:action>
+    <h1 class="title">{@page_title}</h1>
+    <.page_actions id="groups-actions">
+      <:add>
         <.button
           id="group-add"
           variant={:success}
@@ -102,8 +102,8 @@ defmodule Web.GroupCollectionLive do
         >
           Add group
         </.button>
-      </:action>
-    </.heading_row>
+      </:add>
+    </.page_actions>
 
     <.stat_switch :if={@any?} label="Groups">
       <:view

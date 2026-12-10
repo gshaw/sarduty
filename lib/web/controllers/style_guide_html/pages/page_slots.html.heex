@@ -1,0 +1,210 @@
+<.shell current={:page_slots} theme={@theme}>
+  <h1>Page slots</h1>
+  <p class="lead">
+    Everything on a page has a slot. A page is two columns at most, and every slot starts at
+    the leading edge of its column.
+  </p>
+
+  <h2>A list page</h2>
+  <div class="example">
+    <h1 class="title">Equipment</h1>
+    <p class="lead measure">What your team owns: vehicles, radios, and supplies.</p>
+    <.page_actions id="sample-list-actions">
+      <:add><.button variant={:success}>Add item</.button></:add>
+      <:action><.a href="#">Equipment settings</.a></:action>
+    </.page_actions>
+    <.row_count count={length(SampleData.counted_items())} noun="items" />
+    <.table id="sample-list-page" rows={SampleData.counted_items()} class="table-striped">
+      <:col :let={item} label="Item">
+        <.item_cell item={item} link={false} />
+      </:col>
+      <:col :let={item} label="Model" class="w-1/3">{item.model}</:col>
+    </.table>
+  </div>
+
+  <h2>A page about one record</h2>
+  <div class="example">
+    <h1 class="title">Rope team</h1>
+    <div class="content-wrapper">
+      <div class="content-1/3">
+        <dl>
+          <dt>Actions</dt>
+          <dd>
+            <ul class="action-list">
+              <li><.a href="#">Rename group</.a></li>
+              <li><.a href="#">Add rules</.a></li>
+              <li><.a href="#">Delete group</.a></li>
+            </ul>
+          </dd>
+        </dl>
+      </div>
+      <div class="content-2/3">
+        <h2 class="subheading">Members</h2>
+        <.page_actions id="sample-record-actions">
+          <:add><.button variant={:success}>Add to group</.button></:add>
+        </.page_actions>
+        <.table
+          id="sample-record-page"
+          rows={Enum.flat_map(SampleData.member_groups(), & &1.rows)}
+          row_id={&"sample-record-#{&1.id}"}
+          class="table-striped"
+        >
+          <:col :let={member} label="Member">
+            <.member_cell member={member} team={sample_team()} path="#" />
+          </:col>
+          <:col :let={member} label="Last attended" class="w-px whitespace-nowrap">
+            <.last_attended_cell value={member.last_attended} timezone={sample_team().timezone} />
+          </:col>
+        </.table>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="slots">The slots</h2>
+  <p>Top to bottom, in this order. A page has only the ones it needs.</p>
+  <h3 class="subheading">The page</h3>
+  <ol class="list-decimal list-inside paragraph">
+    <li>
+      <strong>Breadcrumbs.</strong>
+      Where the page sits. Not on a top-level list. See <a href={page_path(:breadcrumbs)}>breadcrumbs</a>.
+    </li>
+    <li><strong>Title.</strong> The <code>h1</code>. Nothing sits beside it.</li>
+    <li>
+      <strong>Subtitle.</strong> One hint line of facts, such as a member's role and dates.
+    </li>
+    <li><strong>Lead.</strong> One or two sentences on what the page is for.</li>
+    <li>
+      <strong>Actions.</strong>
+      On a page with no sidebar: its table's Add, then links. See <a href={
+        page_path(:page_actions)
+      }>page actions</a>.
+    </li>
+    <li>
+      <strong>Panel.</strong>
+      An activity at a glance. See the <a href={page_path(:activity_panel)}>activity panel</a>.
+    </li>
+    <li>
+      <strong>Tabs.</strong>
+      Then every slot below belongs to the tab. See <a href={page_path(:tabs)}>tabs</a>.
+    </li>
+  </ol>
+  <h3 class="subheading">Each table, under its heading</h3>
+  <ol start="8" class="list-decimal list-inside paragraph">
+    <li>
+      <strong>Heading.</strong>
+      The <code>h2</code>. Nothing sits beside it. A list page has none: its title is the heading.
+    </li>
+    <li>
+      <strong>Lead.</strong> A sentence or a hint, such as when reminders last went out.
+    </li>
+    <li>
+      <strong>Add.</strong>
+      The table's Add in green, or a picker and its Add. Then a link to the whole list.
+    </li>
+    <li>
+      <strong>Filters.</strong>
+      A <a href={page_path(:stat_switch)}>stat switch</a>, a <a href={page_path(:filter_bar)}>filter bar</a>, or one menu. Always a row of their own, even one Year menu.
+    </li>
+    <li><strong>Totals.</strong> <a href={page_path(:stat)}>Stats</a> that add the rows up.</li>
+    <li>
+      <strong>Count.</strong>
+      The <a href={page_path(:table) <> "#count"}>count line</a>, on the table.
+    </li>
+    <li>
+      <strong>Table.</strong>
+      Or its <a href={page_path(:empty_state)}>empty state</a>, which says how to add the first row.
+    </li>
+    <li>
+      <strong>More.</strong>
+      <a href={page_path(:pagination)}>Pages</a>, or a link to every row.
+    </li>
+  </ol>
+  <h3 class="subheading">The sidebar, on a page about one record</h3>
+  <ol start="16" class="list-decimal list-inside paragraph">
+    <li><strong>Facts.</strong> What the record is: its kind, dates, and place.</li>
+    <li>
+      <strong>Actions.</strong>
+      Everything you can do to the record, as arrow links. See the <a href={
+        page_path(:detail_list)
+      }>detail list</a>.
+    </li>
+  </ol>
+
+  <h2 id="actions">Where an action goes</h2>
+  <p>The first line that fits, so no action is a judgement call.</p>
+  <ol class="list-decimal list-inside paragraph">
+    <li>
+      It adds a row to a table on this page: over that table, in slot 10, or slot 5 on a list page.
+    </li>
+    <li>Anything else, on a page with a sidebar: the sidebar's Actions, slot 17.</li>
+    <li>Anything else, on a page with no sidebar: after the Add, under the title, in slot 5.</li>
+  </ol>
+  <p>
+    An Add on a record's page is in its Actions too when it opens a page, so the sidebar lists
+    everything you can do to the record.
+  </p>
+
+  <h2 id="looks">What an action looks like</h2>
+  <ul>
+    <li>
+      <.button variant={:success}>Add activity</.button>
+      It adds a row to the table it sits over, or says yes to an activity. One for each table:
+      Add activity, Log chore, Add to group, I'll be there.
+    </li>
+    <li>
+      <.button variant={:primary}>Take attendance</.button>
+      It is the one thing the page is for doing now. One on a page: Take attendance, Review
+      changes, a form's Save.
+    </li>
+    <li>
+      <.button>Cancel</.button> Any other button: Cancel, a row's Remove, Can't make it.
+    </li>
+    <li>
+      <.button variant={:danger}>Delete place</.button>
+      It deletes, in a form's row of buttons. It is the one button set apart at the trailing end.
+    </li>
+    <li>
+      <span class="action"><.a href="#">Rename group</.a></span>
+      It is in Actions, or it only opens a page: Add rules, Rename group, Delete group, Your chores.
+    </li>
+  </ul>
+  <ul>
+    <li>
+      An Add is a verb and the table's noun, with no article: Add item, Log chore, Post note.
+      Never New report or Add a certificate.
+    </li>
+    <li>
+      A list the team changes in {App.Adapter.D4H.service_name(sample_team())}, not here, has
+      a link there in place of Add, named for what it opens. The lead says who keeps the list.
+    </li>
+  </ul>
+
+  <h2 id="trailing">What stays at the trailing end</h2>
+  <p>
+    A page's actions start at the leading edge. Inside a row, what you do to that row is at
+    its trailing end.
+  </p>
+  <ul>
+    <li>A table row's buttons, in its last column, and its numbers.</li>
+    <li>A <a href={page_path(:row_link)}>row link's</a> chevron.</li>
+    <li>
+      The <a href={page_path(:activity_panel)}>activity panel's</a>
+      one button, Take attendance. A panel is a row: the day, what it is, then the one thing to do.
+    </li>
+    <li>A form's Delete, set apart from Save and Cancel.</li>
+    <li>The sidebar itself.</li>
+  </ul>
+  <p>
+    A panel or a card takes one button there, never a cluster. A second action goes in the
+    sidebar's Actions or under the title.
+  </p>
+
+  <p class="spec">
+    In the app: an <code>h1</code>
+    with <code>class="title"</code>, <code>&lt;.page_actions&gt;</code>
+    with an <code>&lt;:add&gt;</code>
+    slot, <code>&lt;.row_count&gt;</code>, and <code>&lt;.table&gt;</code>. A test fails on an Add that
+    is not one green button, on a label that starts with New or has an article, and on
+    anything put beside a title or a heading.
+  </p>
+</.shell>

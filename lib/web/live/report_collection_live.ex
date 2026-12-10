@@ -97,17 +97,17 @@ defmodule Web.ReportCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">{@page_title}</h1>
-      <:action>
-        <.button id="report-new" variant={:success} navigate={~p"/teams/#{@current_team}/reports/new"}>
-          Add report
-        </.button>
-      </:action>
-    </.heading_row>
+    <h1 class="title">{@page_title}</h1>
     <p class="lead">
       Questions about your team's records, as tables you can download. Every report runs here, on your records.
     </p>
+    <.page_actions id="reports-actions">
+      <:add>
+        <.button id="report-new" variant={:success} navigate={~p"/teams/#{@current_team}/reports/new"}>
+          Add report
+        </.button>
+      </:add>
+    </.page_actions>
 
     <.stat_switch id="report-switch" label="Reports">
       <:view

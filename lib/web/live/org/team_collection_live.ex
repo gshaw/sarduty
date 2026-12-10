@@ -79,9 +79,9 @@ defmodule Web.Org.TeamCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">Teams</h1>
-      <:action :if={@current_user.is_admin}>
+    <h1 class="title">Teams</h1>
+    <.page_actions id="teams-actions">
+      <:add :if={@current_user.is_admin}>
         <.button
           id="add-team"
           navigate={~p"/orgs/#{@current_organization}/teams/new"}
@@ -89,8 +89,8 @@ defmodule Web.Org.TeamCollectionLive do
         >
           Add team
         </.button>
-      </:action>
-    </.heading_row>
+      </:add>
+    </.page_actions>
 
     <.empty_state :if={@teams == []} id="no-teams" title="No teams yet">
       A SAR Duty site admin adds {@current_organization.short_name}'s teams.

@@ -33,11 +33,11 @@ defmodule Web.Settings.ChoreCategoryCollectionLive do
   def render(assigns) do
     ~H"""
     <.team_settings_tabs team={@current_team} current={:chore_categories} />
-    <.heading_row>
-      <p class="lead measure">
-        Members pick a category when they log a chore. Each send makes one activity for each category and year.
-      </p>
-      <:action>
+    <p class="lead measure">
+      Members pick a category when they log a chore. Each send makes one activity for each category and year.
+    </p>
+    <.page_actions id="chore-categories-actions">
+      <:add>
         <.button
           id="chore-category-add"
           variant={:success}
@@ -45,8 +45,8 @@ defmodule Web.Settings.ChoreCategoryCollectionLive do
         >
           Add category
         </.button>
-      </:action>
-    </.heading_row>
+      </:add>
+    </.page_actions>
 
     <.row_count count={length(@categories)} noun="categories" id="chore-categories-count" />
     <.table

@@ -72,22 +72,20 @@ defmodule Web.Settings.FieldsLive do
 
     ~H"""
     <.team_settings_tabs team={@current_team} current={:fields} />
-    <.heading_row>
-      <div class="measure">
-        <p class="lead">
-          The fields on your team's records, from your team and your organization. Reports,
-          forms, and agents read them by title.
-        </p>
-        <p :if={@can_change} id="fields-who-changes">
-          Add and change your team's own fields here.
-          <span :if={@organization_name}>Only {@organization_name} can change its fields.</span>
-        </p>
-        <p :if={!@can_change} id="fields-key-cannot">
-          Your team's access key cannot add or change fields, so change them in {@service}. To change them here, save a key from a {@service} Owner.
-          <.a navigate={~p"/teams/#{@current_team}/settings/access-key"}>Change the access key</.a>
-        </p>
-      </div>
-    </.heading_row>
+    <div class="measure">
+      <p class="lead">
+        The fields on your team's records, from your team and your organization. Reports,
+        forms, and agents read them by title.
+      </p>
+      <p :if={@can_change} id="fields-who-changes">
+        Add and change your team's own fields here.
+        <span :if={@organization_name}>Only {@organization_name} can change its fields.</span>
+      </p>
+      <p :if={!@can_change} id="fields-key-cannot">
+        Your team's access key cannot add or change fields, so change them in {@service}. To change them here, save a key from a {@service} Owner.
+        <.a navigate={~p"/teams/#{@current_team}/settings/access-key"}>Change the access key</.a>
+      </p>
+    </div>
 
     <.empty_state :if={@counts == []} id="no-fields" title="No fields yet" class="mt-8">
       Your team and organization have added no fields to records.
@@ -135,22 +133,25 @@ defmodule Web.Settings.FieldsLive do
         team_logo={@team_logo}
         organization_logo={@organization_logo}
       >
-        <:team_action :if={@can_change}>
-          <.button
-            :if={@own_count > 1}
-            id="field-order"
-            navigate={~p"/teams/#{@current_team}/settings/fields/order?kind=#{@kind}"}
-          >
-            Change order
-          </.button>
-          <.button
-            id="field-add"
-            variant={:success}
-            navigate={~p"/teams/#{@current_team}/settings/fields/new?kind=#{@kind}"}
-          >
-            Add field
-          </.button>
-        </:team_action>
+        <:team_actions :if={@can_change}>
+          <.page_actions id="fields-team-actions">
+            <:add>
+              <.button
+                id="field-add"
+                variant={:success}
+                navigate={~p"/teams/#{@current_team}/settings/fields/new?kind=#{@kind}"}
+              >
+                Add field
+              </.button>
+            </:add>
+            <:action :if={@own_count > 1}>
+              <.a
+                id="field-order"
+                navigate={~p"/teams/#{@current_team}/settings/fields/order?kind=#{@kind}"}
+              >Change order</.a>
+            </:action>
+          </.page_actions>
+        </:team_actions>
       </.field_list>
 
       <details :if={@archived_fields != []} id="archived-fields" class="mt-8">

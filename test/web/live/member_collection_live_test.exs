@@ -120,6 +120,15 @@ defmodule Web.MemberCollectionLiveTest do
     refute has_element?(lv, "#last-attended-#{drifting.id}")
   end
 
+  test "the Attended hint follows the table, so the count stays on it", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    member_fixture(team)
+
+    {:ok, _lv, html} = live(conn |> log_in_user(user), ~p"/teams/#{team}/members?attended=365")
+
+    assert html =~ ~r/id="member_collection".*id="attended-hint"/s
+  end
+
   test "an empty Attended filter shows no clock, the same as All", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     member = member_fixture(team)
@@ -684,6 +693,7 @@ defmodule Web.MemberCollectionLiveTest do
       assert has_element?(lv, "#flash-info", "1 member added to Trainees.")
       assert has_element?(lv, "#group-not-changed", "1 member not added to Trainees")
       assert has_element?(lv, "#not-changed-#{refused.id}", "Sky Refused")
+      assert render(lv) =~ ~r/id="group-not-changed".*id="member-filters"/s
       assert GroupMember.member_ids(ctx.team.id, ctx.trainees.id) == MapSet.new([ctx.avery.id])
 
       assert [%{error: error}] =

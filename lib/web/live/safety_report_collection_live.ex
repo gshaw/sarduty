@@ -84,9 +84,15 @@ defmodule Web.SafetyReportCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">Safety reports</h1>
-      <:action :if={@writer}>
+    <h1 class="title">Safety reports</h1>
+    <p :if={@team_admin?} class="lead measure">
+      Accepting a report sends it to {@service} with its photos. Only team admins and the member who wrote it see a report.
+    </p>
+    <p :if={!@team_admin?} class="lead measure">
+      Tell team admins when someone is hurt or ill, something is lost or damaged, or something nearly goes wrong. Only you and team admins see your reports.
+    </p>
+    <.page_actions id="safety-reports-actions">
+      <:add :if={@writer}>
         <.button
           id="safety-report-write"
           variant={:success}
@@ -94,14 +100,8 @@ defmodule Web.SafetyReportCollectionLive do
         >
           Write report
         </.button>
-      </:action>
-    </.heading_row>
-    <p :if={@team_admin?} class="lead measure">
-      Accepting a report sends it to {@service} with its photos. Only team admins and the member who wrote it see a report.
-    </p>
-    <p :if={!@team_admin?} class="lead measure">
-      Tell team admins when someone is hurt or ill, something is lost or damaged, or something nearly goes wrong. Only you and team admins see your reports.
-    </p>
+      </:add>
+    </.page_actions>
 
     <.stat_switch :if={@team_admin?} id="safety-reports-switch" label="Safety reports">
       <:view

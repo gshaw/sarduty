@@ -209,10 +209,8 @@ defmodule Web.MeLive do
   defp activities(assigns) do
     ~H"""
     <section id="activities">
-      <.heading_row>
-        <h2 class="heading">Activities</h2>
-        <:action><.year_menu years={@years} year={@year} class={nil} /></:action>
-      </.heading_row>
+      <h2 class="heading">Activities</h2>
+      <.year_menu years={@years} year={@year} />
       <div :if={@activities != []} id="year-stats" class="chart-stats">
         <.stat id="stat-total" value={Format.hours(@hours.total_minutes)} label="Total hours" />
         <.stat
@@ -279,19 +277,21 @@ defmodule Web.MeLive do
   defp chores(assigns) do
     ~H"""
     <section id="chores" class="mt-8">
-      <.heading_row>
-        <h2 class="heading">Chores</h2>
-        <:action>
-          <.a id="chore-log" navigate={~p"/teams/#{@team}/chores/new"}>Log chore</.a>
-        </:action>
-      </.heading_row>
+      <h2 class="heading">Chores</h2>
       <p :if={!@chores.any?} id="no-chores">
         Log a chore after you do one, such as fixing equipment or admin. It counts once a team admin accepts it.
       </p>
       <p :if={@chores.any?} id="chores-summary">{chores_summary(@chores)}</p>
-      <p :if={@chores.any?} class="action mt-2">
-        <.a id="all-chores" navigate={Web.ChoreCollectionLive.view_path(@team, :yours)}>Your chores</.a>
-      </p>
+      <.page_actions id="chores-actions">
+        <:add>
+          <.button id="chore-log" variant={:success} navigate={~p"/teams/#{@team}/chores/new"}>
+            Log chore
+          </.button>
+        </:add>
+        <:action :if={@chores.any?}>
+          <.a id="all-chores" navigate={Web.ChoreCollectionLive.view_path(@team, :yours)}>Your chores</.a>
+        </:action>
+      </.page_actions>
     </section>
     """
   end
@@ -322,12 +322,18 @@ defmodule Web.MeLive do
 
     ~H"""
     <section id="qualifications" class="mt-8">
-      <.heading_row>
-        <h2 class="heading">Qualifications</h2>
-        <:action :if={@certificates}>
-          <.a id="certificate-add" navigate={~p"/teams/#{@team}/certificates/new"}>Add certificate</.a>
-        </:action>
-      </.heading_row>
+      <h2 class="heading">Qualifications</h2>
+      <.page_actions id="qualifications-actions">
+        <:add :if={@certificates}>
+          <.button
+            id="certificate-add"
+            variant={:success}
+            navigate={~p"/teams/#{@team}/certificates/new"}
+          >
+            Add certificate
+          </.button>
+        </:add>
+      </.page_actions>
       <.empty_state :if={@rows == []} id="no-qualifications" title="No qualifications yet">
         Qualifications your team records show here.
       </.empty_state>
