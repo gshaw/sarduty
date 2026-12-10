@@ -105,9 +105,8 @@ window.addEventListener("sarduty:clear", event => {
   input.dispatchEvent(new Event("input", {bubbles: true}))
 })
 
-// push_event("focus-field", %{id: …}) puts the cursor in that field, as after Add and
-// start another. LiveView puts focus back on the submit button once the reply arrives,
-// which would undo a focus now and let a scanner's Enter submit again, so wait a frame.
+// LiveView puts focus back on the submit button once the reply arrives, which would undo
+// a focus now and let a scanner's Enter submit again, so wait a frame.
 window.addEventListener("phx:focus-field", event => {
   requestAnimationFrame(() => document.getElementById(event.detail.id)?.focus())
 })

@@ -80,12 +80,8 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     }
   end
 
-  @doc """
-  The form Add and start another opens after adding `values` (#1193): what the next item
-  likely shares carries over, including a new place by its name, so the next save finds
-  the place the first one added. Barcode, serial number, and notes belong to one item
-  and clear, and the name's trailing number goes up by one.
-  """
+  # A new place carries as its name: the next save finds the place the first one added
+  # by name, rather than adding a second.
   def next(%__MODULE__{} = values) do
     %__MODULE__{
       values
@@ -98,11 +94,7 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     }
   end
 
-  @doc """
-  The name with its trailing number one higher, keeping any leading zeros' width:
-  "Helmet 09" becomes "Helmet 10", "Helmet 099" "Helmet 100". A name with no number at
-  the end stays as it is.
-  """
+  # Leading zeros keep their width, so "Helmet 09" is followed by "Helmet 10".
   def next_title(title) when is_binary(title) do
     case Regex.run(~r/\A(.*?)(\d+)\z/s, title) do
       [_whole, start, digits] ->
