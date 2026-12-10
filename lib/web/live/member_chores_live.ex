@@ -59,7 +59,7 @@ defmodule Web.MemberChoresLive do
         <.a
           id="member-chore-log"
           navigate={~p"/teams/#{@current_team}/chores/new?#{[member: @member.id]}"}
-        >Log a chore</.a>
+        >Log chore</.a>
       </p>
 
       <.empty_state :if={@chores == []} id="no-member-chores" title="No chores yet">

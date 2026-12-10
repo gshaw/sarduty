@@ -412,7 +412,7 @@ defmodule Web.ChoreLiveTest do
     assert has_element?(lv, "#chores-view-yours[aria-current]")
   end
 
-  test "a SAR Duty admin who isn't on the team gets no Yours and no Log a chore", ctx do
+  test "a SAR Duty admin who isn't on the team gets no Yours and no Log chore", ctx do
     %{conn: conn, team: team} = ctx
     admin = App.AccountsFixtures.user_fixture() |> make_admin()
     conn = log_in_user(conn, admin)

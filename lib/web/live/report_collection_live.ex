@@ -101,7 +101,7 @@ defmodule Web.ReportCollectionLive do
       <h1 class="title">{@page_title}</h1>
       <:action>
         <.button id="report-new" variant={:success} navigate={~p"/teams/#{@current_team}/reports/new"}>
-          New report
+          Add report
         </.button>
       </:action>
     </.heading_row>
@@ -169,7 +169,7 @@ defmodule Web.ReportCollectionLive do
     </.table>
 
     <.empty_state :if={@rows == []} id="reports-empty" title="Your team has no reports yet">
-      New report makes one. Copy report on a built-in report starts from that one.
+      Add report makes one. Copy report on a built-in report starts from that one.
     </.empty_state>
     """
   end

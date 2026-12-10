@@ -59,12 +59,17 @@
   </ol>
   <ul>
     <li>
+      The button is a verb and the list's noun, with no article: Add item, Log chore, Post
+      note. Never New report or Add a certificate.
+    </li>
+    <li>
       On a phone the button goes under the title, on every page. Left to wrap, a short label
       stayed beside the title and a long one dropped under it.
     </li>
     <li>
-      A list the team changes in D4H, not here, has a link there in place of Add: Open
-      location bookmarks in D4H. One line under the lead says who keeps the list.
+      A list the team changes in {App.Adapter.D4H.service_name(sample_team())}, not here, has
+      a link there in place of Add, named for what it opens. One line under the lead says
+      who keeps the list.
     </li>
     <li>
       A button that is not an Add, such as Adminland's Refresh all teams, stays grey and is
@@ -87,6 +92,6 @@
 
   <p class="spec">
     In the app: <code>&lt;.heading_row&gt;</code>, <code>&lt;.page_actions&gt;</code>, <code>&lt;.row_count&gt;</code>, and <code>&lt;.table&gt;</code>. A test fails on a title row
-    with a grey Add or a second button.
+    with a grey Add, a second button, or a label that starts with New or has an article.
   </p>
 </.shell>

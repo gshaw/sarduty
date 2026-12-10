@@ -267,7 +267,7 @@ defmodule Web.ChoreCollectionLive do
       <h1 class="title">Chores</h1>
       <:action :if={@current_member}>
         <.button id="chore-log" variant={:success} navigate={~p"/teams/#{@current_team}/chores/new"}>
-          Log a chore
+          Log chore
         </.button>
       </:action>
     </.heading_row>

@@ -35,7 +35,7 @@ defmodule Web.CertificateFormLive do
     |> assign(member: member, certificate: certificate, latest: latest)
     |> assign_parent()
     |> assign(qualifications: qualifications, options: options(qualifications, latest))
-    |> assign(page_title: if(certificate, do: "Change certificate", else: "Add a certificate"))
+    |> assign(page_title: if(certificate, do: "Change certificate", else: "Add certificate"))
     |> assign(expiry: CertificateExpiry.new(certificate))
     |> allow_upload(:certificate,
       accept: ~w(image/* application/pdf),

@@ -31,7 +31,7 @@ defmodule Web.FormChangeLive do
   # the agency's new PDF and asks AI to fit the form to it. Undo, Stop, or a failed ask
   # puts the old PDF back, and Save form saves both.
   #
-  # New form's Write form opens it with its first ask, What it's for, in the flash, so a
+  # Add form's Write form opens it with its first ask, What it's for, in the flash, so a
   # reload never asks again. A form with no text, as after Stop or a failed ask, asks the
   # same in the box: What it's for and Write form, until it has text. Nothing
   # is saved until Save form, which keeps the form's state.

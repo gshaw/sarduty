@@ -98,7 +98,7 @@ defmodule Web.MemberChoresLiveTest do
            )
   end
 
-  test "a member sees only accepted chores, not linked, and no Log a chore", ctx do
+  test "a member sees only accepted chores, not linked, and no Log chore", ctx do
     %{team: team, cameron: cameron, today: today} = ctx
     c = chores(ctx)
 

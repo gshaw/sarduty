@@ -57,8 +57,9 @@ defmodule Web.Components.HeadingRowTest do
 
   # A list page's title row holds one button, the list's Add, in green; under tabs the
   # tab's lead is the title row (/styles/list-page). Half the lists had a grey Add, and
-  # Equipment a second button that only went to a page. A title row's other button is
-  # listed here by id with why.
+  # Equipment a second button that only went to a page. Its label is a verb and the
+  # list's noun: the lists had Add item, Add a certificate, and New report. A title row's
+  # other button is listed here by id with why.
   @not_an_add %{
     "refresh-all" => "Adminland's Teams runs every team's refresh, and adds nothing",
     "open-team" => "Adminland's team page leaves for the team's own space, beside its title"
@@ -73,8 +74,9 @@ defmodule Web.Components.HeadingRowTest do
           do: "#{path}: #{problem}"
 
     assert found == [], """
-    A title row takes one green button, the list's Add. Make anything else that opens a
-    page a link in <.page_actions> under it (/styles/list-page):
+    A title row takes one green button, the list's Add, named with a verb and the list's
+    noun, such as Add item. Make anything else that opens a page a link in
+    <.page_actions> under it (/styles/list-page):
 
     #{Enum.join(found, "\n")}
     """
@@ -82,14 +84,23 @@ defmodule Web.Components.HeadingRowTest do
 
   defp title_row_problem(row) do
     buttons =
-      for [tag] <- Regex.scan(~r/<\.button\b[^>]*>/s, row),
+      for [_, tag, label] <- Regex.scan(~r/(<\.button\b[^>]*>)(.*?)<\/\.button>/s, row),
           not Map.has_key?(@not_an_add, button_id(tag)),
-          do: tag
+          do: {tag, String.trim(label)}
 
     case buttons do
       [] -> nil
-      [tag] -> if tag =~ "variant={:success}", do: nil, else: "#{button_id(tag)} is not green"
-      tags -> "#{length(tags)} buttons: #{Enum.map_join(tags, ", ", &button_id/1)}"
+      [{tag, label}] -> add_problem(tag, label)
+      many -> "#{length(many)} buttons: #{Enum.map_join(many, ", ", &button_id(elem(&1, 0)))}"
+    end
+  end
+
+  defp add_problem(tag, label) do
+    cond do
+      not (tag =~ "variant={:success}") -> "#{button_id(tag)} is not green"
+      label =~ ~r/^New\b/ -> "“#{label}” starts with New, not a verb"
+      label =~ ~r/^\w+ (a|an|the) /i -> "“#{label}” has an article"
+      true -> nil
     end
   end
 

@@ -65,14 +65,14 @@ defmodule Web.FormPagesTest do
       assert has_element?(lv, "#form-#{form.id}-name", "Task report")
       assert has_element?(lv, "#form-#{form.id}-state", "Off")
       assert has_element?(lv, "#side-nav a[href='/orgs/wsara/forms']")
-      assert has_element?(lv, "#new-form[href='/orgs/wsara/forms/new']", "New form")
+      assert has_element?(lv, "#new-form[href='/orgs/wsara/forms/new']", "Add form")
     end
 
     test "says to start one from the agency's PDF when there are none",
          %{conn: conn, dana: dana, form: form} do
       Repo.delete!(form)
       {:ok, lv, _html} = conn |> log_in_user(dana) |> live(~p"/orgs/wsara/forms")
-      assert has_element?(lv, "#no-forms", "Choose New form and give SAR Duty the agency's PDF.")
+      assert has_element?(lv, "#no-forms", "Select Add form and give SAR Duty the agency's PDF.")
     end
   end
 
@@ -178,8 +178,8 @@ defmodule Web.FormPagesTest do
     end
   end
 
-  # The same New form and Change form a team has (#1089), for its organization admins.
-  describe "an organization's New form and Change form" do
+  # The same Add form and Change form a team has (#1089), for its organization admins.
+  describe "an organization's Add form and Change form" do
     test "its organization admin starts one from the agency's PDF", ctx do
       %{conn: conn, dana: dana, organization: organization, page: page} = ctx
       conn = log_in_user(conn, dana)

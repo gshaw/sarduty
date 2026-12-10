@@ -92,7 +92,7 @@ defmodule Web.SafetyReportCollectionLive do
           variant={:success}
           navigate={~p"/teams/#{@current_team}/safety-reports/new"}
         >
-          Write a report
+          Write report
         </.button>
       </:action>
     </.heading_row>
@@ -260,8 +260,7 @@ defmodule Web.SafetyReportCollectionLive do
   defp empty_text(:declined, _service), do: "Reports you decline show here, with the reason."
 
   defp empty_text(:yours, _service),
-    do:
-      "Select Write a report when something happens. Your reports show here after you send them."
+    do: "Select Write report when something happens. Your reports show here after you send them."
 
   def handle_event("delete", %{"id" => id}, socket) do
     member = socket.assigns.writer
