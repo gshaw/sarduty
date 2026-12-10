@@ -299,8 +299,8 @@ fi
   the rest; every other column fits its longest values (`fit`, with `date_fit/2` and
   the other fits in `Web.Components.Columns`) or takes a set share, such as `w-1/3`.
   `Web.TableFitTest` fails on one that doesn't.
-- **A table counts its rows** (/styles/table#count): `<.row_count count={length(rows)}
-noun="…" />` over it, which shows from 6 rows. Headings and tabs carry no number.
+- **A table counts its rows** (/styles/table#count): `<.row_count>` over it, counting
+  `length(rows)`, which shows from 6 rows. Headings and tabs carry no number.
   `Web.RowCountTest` fails on a table with neither the line nor a reason in the test.
 - **Reach for a component or a class before utilities.** Banners, warning text, empty
   states, the error summary, and the result band are components; `.hint`,
