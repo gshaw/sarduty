@@ -322,7 +322,7 @@ defmodule App.ViewData.ChangeHistory do
 
   # An item's fields in the item page's order, each with its row keys and D4H change
   # fields, which are the same names.
-  @item_fields ~w(title item_type kind brand model status where barcode serial expires_at custom_values
+  @item_fields ~w(title item_type kind brand model status where barcode serial notes expires_at custom_values
                   cost_per_km_cents cost_per_hour_cents cost_per_use_cents)
 
   # A sentence for each of `fields` that changed, in the page's order.
@@ -355,6 +355,8 @@ defmodule App.ViewData.ChangeHistory do
   defp item_line("where", old, new, _tz), do: ["Moved from #{old} to #{new}"]
   defp item_line("barcode", old, new, _tz), do: [number_line("Barcode", old, new)]
   defp item_line("serial", old, new, _tz), do: [number_line("Serial number", old, new)]
+  # No values: notes can hold anything, as an activity's description can.
+  defp item_line("notes", _old, _new, _tz), do: ["Notes changed"]
   defp item_line("expires_at", _old, nil, _tz), do: ["Expiry cleared"]
   defp item_line("expires_at", _old, new, tz), do: ["Expiry changed to #{day(new, tz)}"]
 

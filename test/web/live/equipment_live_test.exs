@@ -1197,19 +1197,25 @@ defmodule Web.EquipmentLiveTest do
     assert has_element?(lv, "#equipment-add-last[disabled]", "Add 0 items")
   end
 
-  test "a D4H team cannot add or delete items here", ctx do
+  test "a D4H team adds and deletes items here, and opens them in D4H (#1149)", ctx do
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment")
-    refute has_element?(lv, "#equipment-add")
+    assert has_element?(lv, "#equipment-add", "Add item")
 
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck.id}")
-    refute has_element?(lv, "#item-delete")
+
+    actions =
+      lv
+      |> render()
+      |> Floki.parse_document!()
+      |> Floki.find("#item-actions li")
+      |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
+
+    assert actions == ["Change item", "Open in D4H", "Delete item"]
 
     assert has_element?(
              lv,
              ~s(#item-actions a[href$="/team/equipment/view/#{ctx.truck.d4h_equipment_id}"]),
              "Open in D4H"
            )
-
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/teams/#{ctx.team}/equipment/new") end
   end
 end

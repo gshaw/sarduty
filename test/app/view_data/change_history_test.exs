@@ -419,7 +419,11 @@ defmodule App.ViewData.ChangeHistoryTest do
     end
 
     test "a row with nothing a sentence names keeps its line" do
-      assert item_row(%{}, %{"notes" => "Dented"}) == "Changed in SAR Duty"
+      assert item_row(%{}, %{"is_critical" => true}) == "Changed in SAR Duty"
+    end
+
+    test "notes say they changed, never what they say (#1149)" do
+      assert item_row(%{"notes" => nil}, %{"notes" => "Dented"}) == "Notes changed"
     end
   end
 end

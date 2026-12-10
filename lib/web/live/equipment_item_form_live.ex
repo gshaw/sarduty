@@ -3,32 +3,23 @@ defmodule Web.EquipmentItemFormLive do
 
   alias App.Adapter.D4H
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentKind
   alias App.Model.Member
   alias App.Operation.SaveEquipmentItem
   alias App.Repo
   alias App.ViewModel.EquipmentItemFormViewModel
 
-  # Adding and changing equipment items of a team on SAR Duty Records (#271,
-  # docs/records.md). A D4H team changes only an item's status and barcode here: D4H's
-  # PATCH takes no other field, and D4H adds and deletes items in its web app. Delete
-  # is on the item's page, in Actions (docs/urls.md).
   def mount(params, _session, socket) do
     team = socket.assigns.current_team
 
-    unless D4H.records?(team) or socket.assigns.live_action == :edit,
-      do: raise(Web.Status.NotFound)
-
     item = if id = params["id"], do: team |> EquipmentItem.find!(id) |> Repo.preload(:member)
     form = EquipmentItemFormViewModel.from_item(item, team.timezone)
-    now = DateTime.utc_now()
-    members = team.id |> Member.get_all() |> Enum.filter(&Member.current?(&1, now))
-    items = EquipmentItem.get_all(team.id)
-    places = EquipmentItemFormViewModel.places(items, members, item)
 
     socket =
       socket
       |> assign(page_title: page_title(item, socket.assigns.live_action))
-      |> assign(item: item, items: items, form_data: form, places: places)
+      |> assign(item: item, form_data: form)
+      |> assign_choices(team, item)
       |> assign(records?: D4H.records?(team), service: D4H.service(team))
       |> assign(service_name: D4H.service_name(team))
       |> assign_form(EquipmentItemFormViewModel.changeset(form, %{}, D4H.service(team)))
@@ -57,22 +48,37 @@ defmodule Web.EquipmentItemFormLive do
       class="measure"
     >
       <.error_summary form={@form} />
-      <%= if @records? do %>
+      <%= if @records? or !@item do %>
+        <p :if={!@records?} id="equipment-item-elsewhere" class="hint">
+          {@service_name} takes changes to status, barcode, and notes later. Change the rest in {@service_name}.
+        </p>
         <.input field={@form[:title]} label="Name" />
-        <.input
-          field={@form[:item_type]}
-          type="select"
-          label="Type"
-          options={EquipmentItemFormViewModel.types()}
-        >
-          Activities take hours for equipment only.
-        </.input>
-        <.input
-          field={@form[:status]}
-          type="select"
-          label="Status"
-          options={EquipmentItemFormViewModel.statuses()}
-        />
+        <%= if @records? do %>
+          <.input
+            field={@form[:item_type]}
+            type="select"
+            label="Type"
+            options={EquipmentItemFormViewModel.types()}
+          >
+            Activities take hours for equipment only.
+          </.input>
+          <.input
+            field={@form[:status]}
+            type="select"
+            label="Status"
+            options={EquipmentItemFormViewModel.statuses()}
+          />
+        <% else %>
+          <.input
+            field={@form[:d4h_kind_id]}
+            type="select"
+            label="Category"
+            prompt=""
+            options={@categories}
+          >
+            Its type and costs come from the category, as in {@service_name}.
+          </.input>
+        <% end %>
         <div class="grid md:grid-cols-2 gap-x-6">
           <.input
             field={@form[:brand]}
@@ -98,7 +104,9 @@ defmodule Web.EquipmentItemFormLive do
           <.input field={@form[:serial]} label="Serial number (optional)" />
         </div>
         <.input field={@form[:expires_on]} type="date" label="Expires (optional)" />
-      <% else %>
+        <.input field={@form[:notes]} type="textarea" label="Notes (optional)" />
+      <% end %>
+      <%= if !@records? and @item do %>
         <p id="equipment-item-elsewhere" class="hint">
           Name, type, place, brand, model, serial number, and expiry change in {@service_name}.
         </p>
@@ -110,6 +118,7 @@ defmodule Web.EquipmentItemFormLive do
           options={EquipmentItemFormViewModel.statuses(@service)}
         />
         <.input field={@form[:barcode]} label="Barcode (optional)" />
+        <.input field={@form[:notes]} type="textarea" label="Notes (optional)" />
       <% end %>
       <.form_actions>
         <.button variant={:success} phx-disable-with={if @item, do: "Saving…", else: "Adding…"}>
@@ -128,6 +137,18 @@ defmodule Web.EquipmentItemFormLive do
       </.form_actions>
     </.form>
     """
+  end
+
+  defp assign_choices(socket, team, item) do
+    now = DateTime.utc_now()
+    members = team.id |> Member.get_all() |> Enum.filter(&Member.current?(&1, now))
+    items = EquipmentItem.get_all(team.id)
+
+    assign(socket,
+      items: items,
+      places: EquipmentItemFormViewModel.places(items, members, item),
+      categories: team |> EquipmentKind.get_all() |> Enum.map(&{&1.title, &1.d4h_kind_id})
+    )
   end
 
   defp page_title(nil, :new), do: "Add item"

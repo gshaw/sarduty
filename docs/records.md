@@ -50,8 +50,9 @@ buttons. The exceptions: every team adds, renames, and deletes groups and change
 in them ([group-rules.md](group-rules.md#groups-kept-by-hand-546)), a D4H team adds and
 changes activities (#585), a D4H team changes a member's details and the custom fields
 of members and items (#705) and members' photos (#1028), but not access or leaving
-([members.md](members.md#changing-a-members-details)), and a D4H team changes an item's
-status and barcode ([equipment.md](equipment.md#changing-an-item-on-a-d4h-team)). Each change is a change set of one row, source `:edit`,
+([members.md](members.md#changing-a-members-details)), and a D4H team adds and deletes
+items and changes an item's status, barcode, and notes
+([equipment.md](equipment.md#changing-an-item-on-a-d4h-team)). Each change is a change set of one row, source `:edit`,
 applied at once by [App.Operation.ApplyEdit](../lib/app/operation/apply_edit.ex) through
 `ApplyChangeSet`, then the sync copies it back, except a group's, whose copy is written
 from the answer. The row names only the fields that changed, with their old values, so it
@@ -103,8 +104,9 @@ that title.
 
 - **Equipment items**: add, change, move, delete (#271, [equipment.md](equipment.md)).
   `POST`, `PATCH`, and `DELETE` on `/equipment` are D4H's, but `type` and changing
-  anything beyond status and barcode are Records' own. A new place is D4H's
-  `POST /equipment-locations`.
+  anything beyond status, barcode, and notes are Records' own. A new place is D4H's
+  `POST /equipment-locations`. The copy reads D4H's brands, models, kinds, places, and
+  retired reasons too (#1149), so Records serves each list.
 
 - **Whiteboard notes** (#515): Records serves D4H's `/whiteboard` in its shape, so the
   Dashboard card and the Whiteboard page work as for a D4H team. Records always

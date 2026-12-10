@@ -152,6 +152,15 @@ refresh. South Fraser's D4H, read 2026-11-07, prices its vehicles at 67 per km, 
 $0.67, so the unit is cents. Reports read them in dollars as `cost_per_km`,
 `cost_per_hour`, and `cost_per_use`. SAR Duty Records has no costs, so they're blank.
 
+The copy also keeps the team's brands, models, kinds, places, and retired reasons, each
+with its D4H id and including the ones no item has, and each item keeps the ids of its
+brand, model, kind, and retired reason, its notes, and its retired date (#1149). The
+brands, models, and kinds a team's list includes from its organization are marked as the
+organization's. Every list is read inside the equipment's 403 and 404 check, so a list
+SAR Duty Records doesn't serve skips the whole copy, not half of it; Records serves each
+before this shipped. The migration that added them forgot every team's equipment head,
+so the next sync read the equipment whole, and that first read added no History line.
+
 Each item keeps the titles of its D4H brand and model (#1142), read from the item, where
 D4H embeds both; its "none" is an object with no title. The Equipment tables show them as
 one Model column after Item, "Motorola APX 900", the item page as Brand and Model, and
@@ -183,18 +192,34 @@ barcodes" and the equipment page shows "Scan a barcode". Both use the door's
 
 ## Changing an item on a D4H team
 
-A team admin on a D4H team changes an item's status and barcode from Change item in its
-Actions (`/equipment/:id/edit`, decided 2026-10-29). D4H's `PATCH /equipment/<id>` takes
-only those, `isCritical`, `isMonitor`, `notes`, and custom fields (spec 2026-10-29). So
-name, type, place, serial, and expiry change in D4H, and the form says so.
+A team admin on a D4H team changes an item's status, barcode, and notes from Change item
+in its Actions (`/equipment/:id/edit`, decided 2026-10-29, notes with #1149). D4H's
+`PATCH /equipment/<id>` takes only those, `isCritical`, `isMonitor`, and custom fields
+(spec 2026-10-29). So name, type, place, brand, model, serial, and expiry change in D4H,
+and the form says so.
 
 - **Status** is In service, Unserviceable, or Lost. D4H's PATCH has no `RETIRED`, so a
   retired item's form has no Status, and retiring stays in D4H.
 - **Barcode** is what a scan matches ([Scanning barcodes](#scanning-barcodes)), so
   giving an item one here makes it scannable after the next sync.
+- **Notes** keep their line breaks, and show on the item's page after Serial number.
+  Emptying the box clears them, sent as null. History says "Notes changed", never what
+  they say.
 - Saving is one `update_equipment_item` row naming only what changed, through
   [SaveEquipmentItem](../lib/app/operation/save_equipment_item.ex) and ApplyEdit
-  (`ApplyEdit.d4h_takes?/1`). Adding and deleting stay a Records team's only.
+  (`ApplyEdit.d4h_takes?/1`).
+- **Add item** (#1149): D4H's `POST /equipment` adds an item, so Equipment shows Add item
+  on D4H teams too. The form says D4H takes changes to status, barcode, and notes later,
+  so the team admin checks the rest now. It has Name, Category, Brand, Model, Where it
+  is, Barcode, Serial number, Expires, and Notes, and no Type or Status: D4H takes the
+  type from the category and adds every item In service. Category is required, as D4H
+  needs a kind (the app's category) and the category D4H files it under, `kindId` and
+  `categoryId`, both from the copy's kinds. Its choices are the copy's, so a team has
+  none until the first sync after this shipped. A blank field isn't sent, since D4H's add
+  takes no null, and nor is the team as the place: D4H adds an item there when it names
+  none. A brand or model is found or added by name, as on Records.
+- **Delete item** is in Actions on both kinds of team (#1149): D4H's API deletes items.
+  Its confirm says to retire the item instead to keep its history.
 
 ## History
 
@@ -206,15 +231,15 @@ its Activities tab. See [change-history.md](change-history.md).
 ## Teams on SAR Duty Records
 
 Records serves D4H's equipment endpoints (its `Docs/api.md`), so a Records team gets the
-same pages, templates, and "Add equipment". It also has nowhere else to keep its items, so
-SAR Duty shows "Add item" on the equipment page, and "Delete item" in an item's Actions,
-for Records teams only, and every field on Change item ([EquipmentItemFormLive](../lib/web/live/equipment_item_form_live.ex),
+same pages, templates, "Add equipment", "Add item", and "Delete item". It also has nowhere
+else to keep its items, so its Change item has every field
+([EquipmentItemFormLive](../lib/web/live/equipment_item_form_live.ex),
 [SaveEquipmentItem](../lib/app/operation/save_equipment_item.ex)). Each change is an
 `:edit` change set row, as for members ([records.md](records.md)).
 
-- The form has a name, type (equipment, vehicle, or supply), status, where it is,
-  barcode, serial, and expiry. Kinds are left out for now; an item's type is set
-  directly, which only Records takes.
+- The form has a name, type (equipment, vehicle, or supply), status, brand, model, where
+  it is, barcode, serial, expiry, and notes. Kinds are left out for now; an item's type
+  is set directly, which only Records takes.
 - **Where it is**: the team, one of the places items already sit in, inside another
   item, with a member, or a new place by name. The adapter finds a location with that
   title, ignoring case, or adds it, so a retry never makes a second. An item cannot go

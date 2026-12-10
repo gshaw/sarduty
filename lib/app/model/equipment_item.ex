@@ -10,7 +10,8 @@ defmodule App.Model.EquipmentItem do
   # A copy of one D4H equipment item (#271). An item sits in one place: a D4H location
   # (the yard), inside another item (a truck's drawer), or with a member. D4H calls the
   # item's name its `ref`. `item_type` is D4H's type, lowercased: equipment, vehicle, or
-  # supply. `kind` is D4H's kind title, such as "Rescue Truck".
+  # supply. `kind` is D4H's kind title, such as "Rescue Truck". The brand, model, kind,
+  # and retired reason ids are D4H's, for the team's lists of each (#1149).
   schema "equipment_items" do
     belongs_to :team, Team
     belongs_to :member, Member
@@ -18,8 +19,11 @@ defmodule App.Model.EquipmentItem do
     field :title, TrimmedString
     field :item_type, :string
     field :kind, :string
+    field :d4h_kind_id, :integer
     field :brand, :string
+    field :d4h_brand_id, :integer
     field :model, :string
+    field :d4h_model_id, :integer
     field :status, :string
     field :barcode, :string
     field :serial, :string
@@ -27,6 +31,9 @@ defmodule App.Model.EquipmentItem do
     field :location_title, :string
     field :d4h_container_id, :integer
     field :expires_at, :utc_datetime
+    field :notes, :string, redact: true
+    field :retired_at, :utc_datetime
+    field :d4h_retired_reason_id, :integer
     # D4H custom field values by D4H field id (#681): see App.Model.CustomField. Nil
     # until the first refresh after they were added copies them.
     field :custom_values, :map
@@ -45,8 +52,11 @@ defmodule App.Model.EquipmentItem do
     :title,
     :item_type,
     :kind,
+    :d4h_kind_id,
     :brand,
+    :d4h_brand_id,
     :model,
+    :d4h_model_id,
     :status,
     :barcode,
     :serial,
@@ -54,6 +64,9 @@ defmodule App.Model.EquipmentItem do
     :location_title,
     :d4h_container_id,
     :expires_at,
+    :notes,
+    :retired_at,
+    :d4h_retired_reason_id,
     :custom_values,
     :cost_per_km_cents,
     :cost_per_hour_cents,

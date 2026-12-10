@@ -34,10 +34,9 @@ defmodule Web.DeleteConfirm do
     end
   end
 
-  @doc "An equipment item: its activities lose it, so Retired is offered instead."
   def item(item) do
     simple(
-      "Delete #{item.title}? Its activities lose it too. To keep its history, set its status to Retired instead.",
+      "Delete #{item.title}? Its activities lose it too. To keep its history, retire it instead.",
       "Delete item"
     )
   end

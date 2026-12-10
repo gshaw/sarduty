@@ -188,7 +188,6 @@ defmodule Web.EquipmentCollectionLive do
       <h1 class="title">{@page_title}</h1>
       <:action>
         <.button
-          :if={D4H.records?(@current_team)}
           id="equipment-add"
           variant={:success}
           navigate={~p"/teams/#{@current_team}/equipment/new"}

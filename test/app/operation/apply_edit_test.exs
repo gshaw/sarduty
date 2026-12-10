@@ -37,14 +37,37 @@ defmodule App.Operation.ApplyEditTest do
            })
   end
 
-  test "an item sends only its status, barcode, and custom fields" do
+  test "an item sends only its status, barcode, notes, and custom fields" do
     item = %ChangeSetRow{action: :update_equipment_item, new_value: %{"custom_values" => %{}}}
     assert ApplyEdit.d4h_takes?(item)
     assert ApplyEdit.d4h_takes?(%{item | new_value: %{"status" => "lost", "barcode" => "R1"}})
+    assert ApplyEdit.d4h_takes?(%{item | new_value: %{"notes" => nil}})
     refute ApplyEdit.d4h_takes?(%{item | new_value: %{"title" => "Rope"}})
     refute ApplyEdit.d4h_takes?(%{item | new_value: %{"status" => "lost", "serial" => "9"}})
     refute ApplyEdit.d4h_takes?(%{item | new_value: %{}})
-    refute ApplyEdit.d4h_takes?(%ChangeSetRow{action: :delete_equipment_item, new_value: %{}})
+  end
+
+  test "an item is added with a category, and deleted, in D4H (#1149)" do
+    add = %ChangeSetRow{
+      action: :create_equipment_item,
+      new_value: %{
+        "title" => "Radio 1",
+        "kind" => "Radio",
+        "d4h_kind_id" => 12,
+        "d4h_category_id" => 3
+      }
+    }
+
+    assert ApplyEdit.d4h_takes?(add)
+    refute ApplyEdit.d4h_takes?(%{add | new_value: Map.delete(add.new_value, "d4h_kind_id")})
+
+    refute ApplyEdit.d4h_takes?(%{
+             add
+             | new_value: Map.put(add.new_value, "item_type", "vehicle")
+           })
+
+    refute ApplyEdit.d4h_takes?(%{add | new_value: Map.put(add.new_value, "status", "lost")})
+    assert ApplyEdit.d4h_takes?(%ChangeSetRow{action: :delete_equipment_item, new_value: %{}})
   end
 
   test "a member's photo is set and removed in D4H (#1028)" do

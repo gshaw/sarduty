@@ -79,17 +79,26 @@ defmodule App.Operation.ApplyEdit do
 
   # What D4H's equipment PATCH takes: an item's name, place, serial, and expiry change
   # only in its web app.
-  @d4h_item_keys ~w(status barcode custom_values)
+  @d4h_item_keys ~w(status barcode notes custom_values)
+
+  # What a D4H team's Add item sends (#1149): no type or status, which D4H sets itself.
+  @d4h_new_item_keys ~w(title kind d4h_kind_id d4h_category_id brand model place barcode serial
+                        expires_at notes)
 
   @doc """
   Whether a D4H team may send `row`: a member or item row with only the fields D4H's
-  PATCH takes.
+  PATCH takes, an item added with a category, or an item deleted.
   """
   def d4h_takes?(%ChangeSetRow{action: :update_member, new_value: new_value}),
     do: only?(new_value, @d4h_member_keys)
 
   def d4h_takes?(%ChangeSetRow{action: :update_equipment_item, new_value: new_value}),
     do: only?(new_value, @d4h_item_keys)
+
+  def d4h_takes?(%ChangeSetRow{action: :create_equipment_item, new_value: new_value}),
+    do: only?(new_value, @d4h_new_item_keys) and is_integer(new_value["d4h_kind_id"])
+
+  def d4h_takes?(%ChangeSetRow{action: :delete_equipment_item}), do: true
 
   # A member's photo or the team's logo, as a document D4H makes the profile image
   # (#1028, #1075), and retiring or rejoining a member (#1053).

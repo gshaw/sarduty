@@ -2,7 +2,12 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
   import Ecto.Query
 
   alias App.Adapter.D4H
+  alias App.Model.EquipmentBrand
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentKind
+  alias App.Model.EquipmentModel
+  alias App.Model.EquipmentPlace
+  alias App.Model.EquipmentRetiredReason
   alias App.Model.Member
   alias App.Operation.RecordD4HChanges
   alias App.Operation.RefreshD4HData.Progress
@@ -17,7 +22,8 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
 
   def call(d4h, team, progress) do
     case fetch(d4h) do
-      {:ok, items} ->
+      {:ok, %{items: items} = equipment} ->
+        replace_lists(team.id, equipment, DateTime.utc_now())
         progress = Progress.update_stage(progress, "Equipment", length(items))
         members = member_ids(team.id)
         existing = existing(team.id)
@@ -38,7 +44,49 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
       if error.status in @no_equipment, do: :none, else: reraise(error, __STACKTRACE__)
   end
 
-  defp fetch(d4h), do: no_equipment(fn -> D4H.fetch_equipment_items(d4h) end)
+  # Every list is read inside no_equipment/1, so a 404 from one SAR Duty Records doesn't
+  # serve yet skips the whole copy rather than half of it.
+  defp fetch(d4h), do: no_equipment(fn -> D4H.fetch_equipment(d4h) end)
+
+  @lists [
+    {:brands, EquipmentBrand, :d4h_brand_id, [:title, :organization_owned]},
+    {:models, EquipmentModel, :d4h_model_id, [:d4h_brand_id, :title, :organization_owned]},
+    {:kinds, EquipmentKind, :d4h_kind_id,
+     [:title, :item_type, :d4h_category_id, :organization_owned]},
+    {:places, EquipmentPlace, :d4h_location_id, [:title]},
+    {:retired_reasons, EquipmentRetiredReason, :d4h_retired_reason_id, [:title]}
+  ]
+
+  defp replace_lists(team_id, equipment, now) do
+    Repo.transaction(fn ->
+      for {list, schema, id_field, fields} <- @lists,
+          do: replace(team_id, Map.fetch!(equipment, list), schema, id_field, fields, now)
+    end)
+  end
+
+  defp replace(team_id, records, schema, id_field, fields, now) do
+    rows =
+      records
+      |> Enum.uniq_by(&Map.fetch!(&1, id_field))
+      |> Enum.map(fn record ->
+        record
+        |> Map.take([id_field | fields])
+        |> Map.merge(%{team_id: team_id, inserted_at: now, updated_at: now})
+      end)
+
+    for chunk <- Enum.chunk_every(rows, 1000) do
+      Repo.insert_all(schema, chunk,
+        on_conflict: {:replace, [:updated_at | fields]},
+        conflict_target: [:team_id, id_field]
+      )
+    end
+
+    ids = Enum.map(rows, &Map.fetch!(&1, id_field))
+
+    schema
+    |> where([r], r.team_id == ^team_id and field(r, ^id_field) not in ^ids)
+    |> Repo.delete_all()
+  end
 
   # An item D4H deleted takes its usages, its place in templates, and its history with it:
   # nothing shows the history of an item that has no page.

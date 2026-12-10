@@ -4,9 +4,16 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
   import App.DataFixtures
 
   alias App.Adapter.D4H
+  alias App.Model.D4HChange
+  alias App.Model.EquipmentBrand
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentKind
+  alias App.Model.EquipmentModel
+  alias App.Model.EquipmentPlace
+  alias App.Model.EquipmentRetiredReason
   alias App.Model.EquipmentUsage
   alias App.Model.TemplateItem
+  alias App.Operation.RecordD4HChanges
   alias App.Operation.RefreshD4HData.Progress
   alias App.Operation.RefreshD4HData.UpsertEquipmentItems
   alias App.Operation.RefreshD4HData.UpsertEquipmentUsages
@@ -159,5 +166,149 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
     run(team)
 
     assert brand_and_model.(200) == {"Motorola", "APX 8000"}
+  end
+
+  describe "the lists (#1149)" do
+    @team_owner %{"resourceType" => "Team", "id" => 422}
+    @org_owner %{"resourceType" => "Organisation", "id" => 7}
+
+    defp lists(overrides \\ %{}) do
+      Map.merge(
+        %{
+          "equipment-brands" => [
+            %{"id" => 7, "title" => "Motorola", "owner" => @team_owner},
+            %{"id" => 8, "title" => "Garmin", "owner" => @team_owner},
+            %{"id" => 9, "title" => "Kenwood", "owner" => @org_owner}
+          ],
+          "equipment-models" => [
+            %{"id" => 70, "title" => "APX 900", "brand" => %{"id" => 7}, "owner" => @team_owner},
+            %{"id" => 71, "title" => "APX 6000", "brand" => %{"id" => 7}, "owner" => @org_owner}
+          ],
+          "equipment-kinds" => [
+            %{
+              "id" => 12,
+              "title" => "Radio",
+              "type" => "EQUIPMENT",
+              "category" => %{"id" => 3, "title" => "Comms"},
+              "owner" => @org_owner
+            }
+          ],
+          "equipment-locations" => [
+            %{"id" => 875, "title" => "Hall"},
+            %{"id" => 876, "title" => "Truck bay"}
+          ],
+          "equipment-retired-reasons" => [
+            %{"id" => 17, "title" => "Expired", "owner" => @team_owner},
+            %{"id" => 18, "title" => "Damage beyond repair", "owner" => @team_owner}
+          ],
+          "equipment" => [
+            %{
+              "id" => 300,
+              "ref" => "RADIO 1",
+              "type" => "EQUIPMENT",
+              "status" => "RETIRED",
+              "kind" => %{"id" => 12},
+              "brand" => %{"id" => 7, "title" => "Motorola"},
+              "model" => %{"id" => 70, "title" => "APX 900"},
+              "notes" => "Spare battery\nin the lid",
+              "dateRetired" => "2026-12-03T08:00:00Z",
+              "retiredReason" => %{"id" => 17, "resourceType" => "EquipmentRetiredReason"},
+              "location" => %{"resourceType" => "EquipmentLocation", "id" => 875}
+            }
+          ]
+        },
+        overrides
+      )
+    end
+
+    defp titles(schema, team),
+      do: schema |> where(team_id: ^team.id) |> Repo.all() |> Enum.map(& &1.title) |> Enum.sort()
+
+    test "a refresh copies every list with its D4H ids, and each item's ids, notes, and retirement" do
+      team = team_fixture(%{d4h_access_key: "team-key"})
+      stub(lists())
+      run(team)
+
+      assert titles(EquipmentBrand, team) == ["Garmin", "Kenwood", "Motorola"]
+      assert Repo.get_by!(EquipmentBrand, team_id: team.id, d4h_brand_id: 9).organization_owned
+      refute Repo.get_by!(EquipmentBrand, team_id: team.id, d4h_brand_id: 7).organization_owned
+
+      model = Repo.get_by!(EquipmentModel, team_id: team.id, d4h_model_id: 71)
+      assert {model.title, model.d4h_brand_id, model.organization_owned} == {"APX 6000", 7, true}
+
+      kind = Repo.get_by!(EquipmentKind, team_id: team.id, d4h_kind_id: 12)
+
+      assert {kind.title, kind.item_type, kind.d4h_category_id, kind.organization_owned} ==
+               {"Radio", "equipment", 3, true}
+
+      assert titles(EquipmentPlace, team) == ["Hall", "Truck bay"]
+      assert titles(EquipmentRetiredReason, team) == ["Damage beyond repair", "Expired"]
+
+      item = Repo.get_by!(EquipmentItem, team_id: team.id, d4h_equipment_id: 300)
+
+      assert {item.d4h_brand_id, item.d4h_model_id, item.d4h_kind_id} == {7, 70, 12}
+      assert item.notes == "Spare battery\nin the lid"
+      assert item.retired_at == ~U[2026-12-03 08:00:00Z]
+      assert item.d4h_retired_reason_id == 17
+    end
+
+    test "keeps a brand no item has, and deletes what the service stops listing" do
+      team = team_fixture(%{d4h_access_key: "team-key"})
+      other_team = team_fixture()
+      Repo.insert!(%EquipmentBrand{team_id: other_team.id, d4h_brand_id: 8, title: "Garmin"})
+
+      stub(lists())
+      run(team)
+
+      stub(
+        lists(%{
+          "equipment-brands" => [%{"id" => 7, "title" => "Motorola", "owner" => @team_owner}],
+          "equipment-locations" => [%{"id" => 875, "title" => "The hall"}],
+          "equipment-retired-reasons" => []
+        })
+      )
+
+      run(team)
+
+      assert titles(EquipmentBrand, team) == ["Motorola"]
+      assert titles(EquipmentPlace, team) == ["The hall"]
+      assert titles(EquipmentRetiredReason, team) == []
+      assert titles(EquipmentBrand, other_team) == ["Garmin"]
+    end
+
+    test "a list SAR Duty Records doesn't serve yet skips the whole copy" do
+      team = team_fixture(%{d4h_access_key: "team-key"})
+      item = equipment_item_fixture(team)
+      stub(lists(%{"equipment-retired-reasons" => {:status, 404}}))
+
+      assert {0, _progress} = run(team)
+      assert Repo.get(EquipmentItem, item.id)
+      assert titles(EquipmentBrand, team) == []
+    end
+
+    test "the first copy of the new fields adds no History line" do
+      synced = ~U[2026-12-07 08:00:00Z]
+      team = team_fixture(%{d4h_refreshed_at: synced, d4h_synced_at: synced})
+
+      before =
+        equipment_item_fixture(team, %{
+          d4h_equipment_id: 300,
+          title: "RADIO 1",
+          item_type: "equipment",
+          status: "retired",
+          kind: "Radio",
+          brand: "Motorola",
+          model: "APX 900",
+          d4h_location_id: 875,
+          location_title: "Hall"
+        })
+
+      stub(lists())
+      RecordD4HChanges.recording(team, ~U[2026-12-07 09:00:00Z], fn -> run(team) end)
+
+      assert Repo.get!(EquipmentItem, before.id).notes == "Spare battery\nin the lid"
+      changes = from c in D4HChange, where: c.equipment_item_id == ^before.id
+      assert Repo.all(changes) == []
+    end
   end
 end
