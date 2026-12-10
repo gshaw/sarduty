@@ -250,7 +250,7 @@ defmodule Web.ActivityLiveTest do
 
       assert has_element?(
                lv,
-               ~s{#activity-members .action #members-add[href="/teams/#{team.subdomain}/activities/#{activity.id}/members/add"]},
+               ~s{#activity-members .page-actions #members-add[href="/teams/#{team.subdomain}/activities/#{activity.id}/members/add"]},
                "Add members"
              )
 

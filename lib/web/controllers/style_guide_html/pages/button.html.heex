@@ -31,9 +31,11 @@
     <li><strong>Primary</strong>: the one main action on a page.</li>
     <li><strong>Secondary</strong>: everything else, including Cancel and Reset.</li>
     <li>
-      <strong>Success</strong>: an action that creates or adds. Every list's Add in its
-      <a href={page_path(:list_page)}>title row</a>
-      is green, and so is a create in a table row, where green helps scanning.
+      <strong>Success</strong>: an action that creates or adds. Every table's Add is green, in the
+      <a href={page_path(:page_actions)}>page actions</a>
+      over it, and so is a create in a table row, where green helps scanning.
+      <a href={page_path(:page_slots) <> "#looks"}>Page slots</a>
+      says which kind every action gets.
     </li>
     <li><strong>Danger</strong>: deletes or removes. Ask first when it cannot be undone.</li>
     <li><strong>Link</strong>: a quiet action inside text or beside other buttons.</li>

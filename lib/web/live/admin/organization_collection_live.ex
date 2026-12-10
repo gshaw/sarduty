@@ -21,14 +21,14 @@ defmodule Web.Admin.OrganizationCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">Organizations</h1>
-      <:action>
-        <.button navigate={~p"/admin/orgs/new"} variant={:success}>
+    <h1 class="title">Organizations</h1>
+    <.page_actions id="organizations-actions">
+      <:add>
+        <.button id="organization-add" navigate={~p"/admin/orgs/new"} variant={:success}>
           Add organization
         </.button>
-      </:action>
-    </.heading_row>
+      </:add>
+    </.page_actions>
     <.empty_state :if={@organizations == []} id="no-organizations" title="No organizations yet">
       Add organization makes one.
     </.empty_state>

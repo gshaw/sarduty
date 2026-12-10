@@ -1,7 +1,6 @@
 defmodule Web.Components.FieldDefinitions do
   use Web, :function_component
 
-  import Web.Components.HeadingRow
   import Web.Components.OrgLogo
   import Web.Components.RowLink
 
@@ -31,27 +30,23 @@ defmodule Web.Components.FieldDefinitions do
 
   attr :organization_logo, :string, default: nil, doc: "the organization's logo URL"
 
-  slot :team_action,
-    doc: "buttons on the team's heading, which shows even with no fields of its own"
+  slot :team_actions,
+    doc: "a <.page_actions> under the team's heading, which shows even with no fields of its own"
 
   def field_list(assigns) do
     assigns = assign(assigns, :sections, sections(assigns))
 
     ~H"""
     <section :for={{key, heading, fields} <- @sections} id={"#{@id}-#{key}"} class="mb-8">
-      <.heading_row :if={heading} class="mb-4">
-        <h2 class="heading flex items-center gap-3">
-          <.org_logo
-            id={"#{@id}-#{key}-logo"}
-            src={logo(key, @team_logo, @organization_logo)}
-            name={if key == "team", do: @team_name, else: @organization_name || heading}
-          />
-          {heading}
-        </h2>
-        <:action :if={key == "team" and @team_action != []}>
-          {render_slot(@team_action)}
-        </:action>
-      </.heading_row>
+      <h2 :if={heading} class="heading flex items-center gap-3 mb-4">
+        <.org_logo
+          id={"#{@id}-#{key}-logo"}
+          src={logo(key, @team_logo, @organization_logo)}
+          name={if key == "team", do: @team_name, else: @organization_name || heading}
+        />
+        {heading}
+      </h2>
+      {if key == "team", do: render_slot(@team_actions)}
       <p :if={fields == []} class="hint">None yet.</p>
       <div
         :for={{bundle, fields} <- CustomField.grouped(fields)}
@@ -92,7 +87,7 @@ defmodule Web.Components.FieldDefinitions do
       {"organization", "#{organization_name || "Your organization"}'s fields", organization}
     ]
     |> Enum.reject(fn {key, _heading, fields} ->
-      fields == [] and not (key == "team" and assigns.team_action != [])
+      fields == [] and not (key == "team" and assigns.team_actions != [])
     end)
   end
 

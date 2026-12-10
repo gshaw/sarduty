@@ -71,21 +71,16 @@ defmodule Web.Admin.TeamLive do
       <:item label="Teams" path={~p"/admin"} />
       <:item label={@team.name} />
     </.breadcrumbs>
-    <.heading_row>
-      <div class="media">
-        <img
-          src={Web.TeamController.logo_url(@team, :square)}
-          width="48"
-          height="48"
-          class="size-12 rounded"
-          alt=""
-        />
-        <h1 class="title mb-0">{@team.name}</h1>
-      </div>
-      <:action>
-        <.button id="open-team" navigate={~p"/teams/#{@team}"}>Open team</.button>
-      </:action>
-    </.heading_row>
+    <div class="media mb-4">
+      <img
+        src={Web.TeamController.logo_url(@team, :square)}
+        width="48"
+        height="48"
+        class="size-12 rounded"
+        alt=""
+      />
+      <h1 class="title mb-0">{@team.name}</h1>
+    </div>
 
     <div class="content-wrapper">
       <aside class="content-1/3">
@@ -118,6 +113,7 @@ defmodule Web.Admin.TeamLive do
           <dt>Actions</dt>
           <dd>
             <ul class="action-list">
+              <li><.a id="open-team" navigate={~p"/teams/#{@team}"}>Open team</.a></li>
               <li><.a navigate={~p"/admin/events?team=#{@team.id}"}>Events for this team</.a></li>
             </ul>
           </dd>

@@ -184,9 +184,9 @@ defmodule Web.EquipmentCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">{@page_title}</h1>
-      <:action>
+    <h1 class="title">{@page_title}</h1>
+    <.page_actions id="equipment-actions">
+      <:add>
         <.button
           id="equipment-add"
           variant={:success}
@@ -194,9 +194,7 @@ defmodule Web.EquipmentCollectionLive do
         >
           Add item
         </.button>
-      </:action>
-    </.heading_row>
-    <.page_actions id="equipment-links">
+      </:add>
       <:action>
         <.a id="equipment-settings" navigate={~p"/teams/#{@current_team}/equipment/settings"}>Equipment settings</.a>
       </:action>

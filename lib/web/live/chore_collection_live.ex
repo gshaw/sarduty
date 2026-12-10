@@ -263,20 +263,20 @@ defmodule Web.ChoreCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">Chores</h1>
-      <:action :if={@current_member}>
-        <.button id="chore-log" variant={:success} navigate={~p"/teams/#{@current_team}/chores/new"}>
-          Log chore
-        </.button>
-      </:action>
-    </.heading_row>
+    <h1 class="title">Chores</h1>
     <p :if={@team_admin?} class="lead measure">
       Accepting a chore counts it and sends it. Each chore category gets one activity a month.
     </p>
     <p :if={!@team_admin?} class="lead measure">
       Time you give the team outside activities, such as fixing equipment or admin. A team admin accepts each chore before it counts.
     </p>
+    <.page_actions id="chores-actions">
+      <:add :if={@current_member}>
+        <.button id="chore-log" variant={:success} navigate={~p"/teams/#{@current_team}/chores/new"}>
+          Log chore
+        </.button>
+      </:add>
+    </.page_actions>
 
     <.banner :if={@to_send > 0} kind={:warning} title="Changes not sent" id="chores-to-send">
       <p>
@@ -394,17 +394,15 @@ defmodule Web.ChoreCollectionLive do
         </p>
 
         <section :for={row <- @events} id={"chore-event-#{row.event.id}"} class="mt-8">
-          <.heading_row>
-            <h2 class="subheading">
-              {Format.month_year_long(row.event.month)} · {row.event.chore_category.title}
-            </h2>
-            <:note>
+          <h2 class="subheading">
+            {Format.month_year_long(row.event.month)} · {row.event.chore_category.title}
+          </h2>
+          <p class="hint mb-4">
+            <span class="block">
               Activity total: {Format.count(row.members, one: "1 member", many: "%d members")} · {Format.duration(
                 row.minutes
               )}
-            </:note>
-          </.heading_row>
-          <p class="hint mb-4">
+            </span>
             <span :if={row.activity}>
               Activity
               <.a navigate={~p"/teams/#{@current_team}/activities/#{row.activity.id}"}>{row.activity.ref_id}</.a>
@@ -505,10 +503,8 @@ defmodule Web.ChoreCollectionLive do
     </div>
 
     <section :for={month <- @months} id={"chores-#{Date.to_iso8601(month.month)}"} class="mt-8">
-      <.heading_row>
-        <h2 class="subheading">{Format.month_year_long(month.month)}</h2>
-        <:note>{ChoreText.summary(month)}</:note>
-      </.heading_row>
+      <h2 class="subheading">{Format.month_year_long(month.month)}</h2>
+      <p class="hint">{ChoreText.summary(month)}</p>
       <.row_count
         count={length(month.chores)}
         noun="chores"

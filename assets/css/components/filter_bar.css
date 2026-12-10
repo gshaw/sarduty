@@ -80,14 +80,14 @@
   /* Actions on a list's ticked rows, such as Add to group: sized like the bar above. A
      touch screen still gets 44px buttons. */
 
-  /* The line over a table: the count and Clear filters, and which rows a page shows. Quiet
+  /* The line over a table: the count, with the rows a page shows, then Clear filters. It
+     starts at the table's leading edge, so it is in the same place on every table. Quiet
      and tight on the table, so "10 activities" under an Activities heading reads as a
      note about the table, not a second heading. */
   .table-summary {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--sp-2);
+    gap: var(--sp-1) var(--sp-4);
     font-size: var(--fs-sm);
     line-height: var(--lh-sm);
     color: var(--text-muted);

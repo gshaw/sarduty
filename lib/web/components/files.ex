@@ -15,10 +15,11 @@ defmodule Web.Components.Files do
 
   import Web.Components.A
   import Web.Components.Columns, only: [date_cell: 1, date_fit: 1]
-  import Web.Components.Core, only: [icon: 1, badge: 1]
+  import Web.Components.Core, only: [icon: 1, badge: 1, button: 1]
   import Web.Components.FilterBar, only: [filter_menu: 1]
   import Web.Components.GridOrList
   import Web.Components.Messages, only: [empty_state: 1]
+  import Web.Components.PageActions
   import Web.Components.StatSwitch
   import Web.Components.Table
 
@@ -327,6 +328,13 @@ defmodule Web.Components.Files do
 
     ~H"""
     <section id={@id}>
+      <.page_actions id="files-actions">
+        <:add :if={@may_add? and @files != []}>
+          <.button id="files-add" variant={:success} navigate={add_path(@team, @on)}>
+            Add files
+          </.button>
+        </:add>
+      </.page_actions>
       <.stat_switch id="files-kinds" label="Kind">
         <:view
           id="files-kind-all"
@@ -387,9 +395,6 @@ defmodule Web.Components.Files do
           current={@options.view}
         />
       </div>
-      <p :if={@may_add? and @files != []} class="action">
-        <.a id="files-add" navigate={add_path(@team, @on)}>Add files</.a>
-      </p>
       <.empty_state :if={@files == []} id="files-none" title="No files yet">
         Photos and documents added to this {@noun} show here.
         <:action :if={@may_add?}>

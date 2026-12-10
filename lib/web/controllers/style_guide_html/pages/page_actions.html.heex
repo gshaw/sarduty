@@ -1,7 +1,18 @@
 <.shell current={:page_actions} theme={@theme}>
   <h1>Page actions</h1>
-  <p class="lead">A page's own actions, when it has no sidebar to hold them.</p>
+  <p class="lead">
+    The actions under a title or a heading: the table's Add, then links, from the leading edge.
+  </p>
 
+  <div class="demo">
+    <h1 class="title">Equipment</h1>
+    <.page_actions id="demo-list-actions">
+      <:add><.button variant={:success}>Add item</.button></:add>
+      <:action><.a href="#">Equipment settings</.a></:action>
+    </.page_actions>
+  </div>
+
+  <h3>A page about one thing, with no sidebar</h3>
   <div class="demo">
     <h1 class="title">Incident hours</h1>
     <p class="lead">Incidents since a date, most hours first.</p>
@@ -16,49 +27,57 @@
   <h2>When to use</h2>
   <ul>
     <li>
-      A page about one thing with no sidebar, such as a report: changing it, downloading it, deleting it.
+      The Add for a table: under the page's title on a list page, or under the table's
+      heading on a page with several. Nothing sits beside a title or a heading.
     </li>
     <li>
-      A <a href={page_path(:list_page)}>list page's</a>
-      links to related pages, such as Equipment settings from Equipment. They are never a
-      second button beside Add.
+      A list page's links to related pages, such as Equipment settings from Equipment, after
+      its Add. They are never a second button.
+    </li>
+    <li>
+      A page about one thing with no sidebar, such as a report: changing it, downloading it, deleting it.
     </li>
   </ul>
 
   <h2>When not to use</h2>
   <ul>
     <li>
-      A record page with a sidebar. Its actions go in the Actions list in its <a href={
+      What you do to a record, on a page with a sidebar. That goes in the Actions list in its <a href={
         page_path(:detail_list)
-      }>details</a>, and so do its <a href={page_path(:tabs)}>tabs'</a>
-      that open a page.
+      }>details</a>.
     </li>
-    <li>
-      Making something on a list page, such as Add activity. That's a button in a <a href={
-        page_path(:heading_row)
-      }>heading row</a>.
-    </li>
+    <li>A second button. One Add for each table, then links.</li>
   </ul>
 
   <h2>How it works</h2>
   <ul>
-    <li>It goes under the title and its lead, before the page's content.</li>
+    <li>It goes under the title and its lead, or under a heading and its hint.</li>
     <li>A byline first when the page has one: who made it, and when.</li>
     <li>
-      Then the actions, side by side, each an arrow link. They wrap on a phone, and each takes
+      Then the Add, in green at the default size, named with a verb and the table's noun:
+      Add item, Log chore.
+    </li>
+    <li>
+      Then the links, side by side, each an arrow link. They wrap on a phone, and each takes
       a 44px row on a touch screen.
     </li>
     <li>The order is the Actions list's: change, send, reports, Open in D4H, Delete.</li>
     <li>
       Delete opens the <a href={page_path(:confirm_dialog)}>confirm dialog</a>, as it does in a sidebar.
     </li>
+    <li>With no Add and no links, it shows nothing and takes no space.</li>
   </ul>
+  <p>
+    <a href={page_path(:page_slots)}>Page slots</a>
+    has every slot on a page, and where an action goes.
+  </p>
 
   <h2>In the app</h2>
   <p>
     <code>&lt;.page_actions id="…"&gt;</code>
-    with a <code>&lt;:byline&gt;</code>
-    slot and one <code>&lt;:action&gt;</code>
-    slot per link.
+    with an <code>&lt;:add&gt;</code>
+    slot for the button, a <code>&lt;:byline&gt;</code>
+    slot, and one <code>&lt;:action&gt;</code>
+    slot per link. A test fails on an Add that is not one green button.
   </p>
 </.shell>

@@ -26,11 +26,14 @@ defmodule Web.Settings.PlaceCollectionLive do
   def render(assigns) do
     ~H"""
     <.team_settings_tabs team={@current_team} current={:places} />
-    <.heading_row>
-      <p class="lead measure">
-        Places your team uses, by name. The Address box on an activity finds them by name, and shows the name for an address within 150 m.
-      </p>
-      <:action :if={@records?}>
+    <p class="lead measure">
+      Places your team uses, by name. The Address box on an activity finds them by name, and shows the name for an address within 150 m.
+    </p>
+    <p :if={!@records?} id="places-in-service" class="measure">
+      These are your team's location bookmarks in {@service}. {@service} does not let SAR Duty change them, so add or change them there. SAR Duty follows within 10 minutes.
+    </p>
+    <.page_actions id="places-actions">
+      <:add :if={@records?}>
         <.button
           id="place-add"
           variant={:success}
@@ -38,7 +41,7 @@ defmodule Web.Settings.PlaceCollectionLive do
         >
           Add place
         </.button>
-      </:action>
+      </:add>
       <:action :if={!@records?}>
         <.a
           id="places-in-service-link"
@@ -46,11 +49,7 @@ defmodule Web.Settings.PlaceCollectionLive do
           href={D4H.build_url(@current_team, "/team/settings/locations")}
         >Open location bookmarks in {@service}</.a>
       </:action>
-    </.heading_row>
-
-    <p :if={!@records?} id="places-in-service" class="measure mb-6">
-      These are your team's location bookmarks in {@service}. {@service} does not let SAR Duty change them, so add or change them there. SAR Duty follows within 10 minutes.
-    </p>
+    </.page_actions>
 
     <.row_count count={length(@places)} noun="places" id="places-count" />
     <.table

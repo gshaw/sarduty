@@ -939,12 +939,17 @@ defmodule Web.ActivityLive do
   def equipment_section(assigns) do
     ~H"""
     <section id="activity-equipment">
-      <p :if={add_equipment?(@activity, @team_admin?)} class="action">
-        <.a
-          id="activity-equipment-add"
-          navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/equipment/add"}
-        >Add equipment</.a>
-      </p>
+      <.page_actions id="activity-equipment-actions">
+        <:add :if={add_equipment?(@activity, @team_admin?)}>
+          <.button
+            id="activity-equipment-add"
+            variant={:success}
+            navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/equipment/add"}
+          >
+            Add equipment
+          </.button>
+        </:add>
+      </.page_actions>
       <.row_count count={length(@usages)} noun="items" id="activity-equipment-count" />
       <.table
         :if={@usages != []}

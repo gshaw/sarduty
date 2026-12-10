@@ -128,19 +128,18 @@ defmodule Web.MemberCollectionLive do
       assign(assigns, standing: assigns.view.switch.picked, change: change(assigns))
 
     ~H"""
-    <.heading_row>
-      <h1 class="title">{@page_title}</h1>
-      <:action>
+    <h1 class="title">{@page_title}</h1>
+    <.page_actions id="members-actions">
+      <:add :if={@team_admin? and D4H.records?(@current_team)}>
         <.button
-          :if={@team_admin? and D4H.records?(@current_team)}
           id="member-add"
           variant={:success}
           navigate={~p"/teams/#{@current_team}/members/new"}
         >
           Add member
         </.button>
-      </:action>
-    </.heading_row>
+      </:add>
+    </.page_actions>
 
     <.report_page
       id="member"

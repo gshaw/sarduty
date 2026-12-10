@@ -20,10 +20,13 @@
     with <code>class="title"</code>, which keeps 16px under it. A page's actions sit with its content, not in the header.
   </p>
 
-  <h2>A heading with an action</h2>
+  <h2>What goes where</h2>
   <p>
-    A <a href={page_path(:heading_row)}>heading row</a>: the heading on the left, its note and
-    action on the right.
+    Nothing sits beside a title or a heading. Its actions go under it, in <a href={
+      page_path(:page_actions)
+    }>page actions</a>, and a note goes under it as a hint.
+    <a href={page_path(:page_slots)}>Page slots</a>
+    has every slot on a page, top to bottom.
   </p>
 
   <h2>A picture beside its words</h2>

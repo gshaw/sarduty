@@ -307,11 +307,14 @@ fi
   or pick a combobox because a list might grow. `type="combobox"` is for a box that
   starts empty to find something to add, free text, or hints. A menu with its label
   inside is `<.filter_menu>`. `Web.SelectTest` fails on a `<select>` written by hand.
-- **A list page runs in one order** (/styles/list-page): the title row with one green
-  button, the list's Add; a lead; links to related pages in `<.page_actions>`, never a
-  second button; tiles and filters; the count line; the table. Under tabs, the tab's
-  lead is the title row. `Web.Components.HeadingRowTest` fails on a grey Add or a second
-  button.
+- **Everything on a page has a slot** (/styles/page-slots), and every slot starts at the
+  leading edge of its column. Nothing sits beside a title or a heading. A table's Add is
+  one green button under it, in the `<:add>` of `<.page_actions>`, then links; filters
+  take a row of their own; the count line is on the table. What you do to a record on a
+  page with a sidebar goes in the sidebar's Actions. Only a row keeps its button at the
+  trailing end: a table row, and the activity panel's Take attendance.
+  `Web.Components.PageActionsTest` fails on an Add that isn't one green button, and on
+  anything beside a heading.
 - **Reach for a component or a class before utilities.** Banners, warning text, empty
   states, the error summary, and the result band are components; `.hint`,
   `.lead`, `.action`, `.card`, `.media`, `.heading-row`, `.code-block`, and `.small-print` are

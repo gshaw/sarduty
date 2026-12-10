@@ -1155,7 +1155,7 @@ defmodule Web.EquipmentLiveTest do
 
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/activities/#{activity.id}/equipment")
     assert has_element?(lv, "#activity-equipment-table", "Radio 7")
-    assert has_element?(lv, "#activity-equipment .action #activity-equipment-add")
+    assert has_element?(lv, "#activity-equipment .page-actions #activity-equipment-add")
 
     assert has_element?(
              lv,
