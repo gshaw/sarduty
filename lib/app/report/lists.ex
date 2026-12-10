@@ -73,6 +73,25 @@ defmodule App.Report.Lists do
       sort retired 'Retired' left_at nulls last
       page 50
       """
+    },
+    %{
+      slug: "milestones",
+      name: "Milestones",
+      query: """
+      select reached, member, milestone, activity
+      from milestones
+      where reached_in(:when)
+      order by date(reached) desc, member.name, id
+      label reached 'Date'
+      switch kind 'Kind'
+        option hours 'Hours' where kind = 'hours'
+        option years 'Years' where kind = 'years'
+        option incidents 'Incidents' where kind = 'incidents'
+      filter member 'Member'
+        each member where member = :member
+      filter when 'Period' default '90d'
+      page 50
+      """
     }
   ]
 
@@ -89,4 +108,11 @@ defmodule App.Report.Lists do
   held, and access are built-in reports, not filters here (#784 feedback).
   """
   def members, do: get("members")
+
+  @doc """
+  The Milestones list (#1187): every current member's milestones, newest day first, then
+  members by name, then each member's years, hours, and incidents. It opens on the last
+  90 days, for thanking people at a meeting or in a newsletter.
+  """
+  def milestones, do: get("milestones")
 end

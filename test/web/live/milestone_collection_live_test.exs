@@ -125,4 +125,44 @@ defmodule Web.MilestoneCollectionLiveTest do
     assert has_element?(lv, "#milestones-#{sam.id}-incidents-1", "Missing hiker")
     assert has_element?(lv, "#side-nav-milestones[aria-current=page]")
   end
+
+  test "a year with anniversaries and no activities keeps its pick, on the page and in the CSV",
+       %{conn: conn, team: team} do
+    sam = member_fixture(team, %{name: "Sam Rivera", joined_at: ~U[2015-06-01 20:00:00Z]})
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/milestones?when=2020")
+    assert has_element?(lv, "#milestones-#{sam.id}-years-5")
+    refute has_element?(lv, "#milestones-#{sam.id}-years-10")
+
+    assert has_element?(
+             lv,
+             ~s|#milestone-csv[href="/teams/#{team.subdomain}/reports/milestones/csv?when=2020"]|
+           )
+
+    conn = get(conn, ~p"/teams/#{team}/reports/milestones/csv?when=2020")
+    assert [_header, row] = conn.resp_body |> String.trim() |> String.split(~r/\r?\n/)
+    assert row =~ "Sam Rivera,5 years on the team"
+  end
+
+  test "a team admin can save it as a report, with the picks; a member can't",
+       %{conn: conn, team: team} do
+    sam = member_fixture(team, %{joined_at: ~U[2024-01-01 20:00:00Z]})
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/milestones?member=#{sam.id}&when=all")
+
+    assert has_element?(
+             lv,
+             ~s|#milestone-save-report[href="/teams/#{team.subdomain}/reports/new?list=milestones&member=#{sam.id}&when=all"]|
+           )
+
+    assert has_element?(
+             lv,
+             ~s|#milestone-csv[href="/teams/#{team.subdomain}/reports/milestones/csv?member=#{sam.id}&when=all"]|
+           )
+
+    %{team: team, user: user} = member_with_login_fixture()
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/milestones")
+    refute has_element?(lv, "#milestone-save-report")
+    refute has_element?(lv, "#milestone-csv")
+  end
 end

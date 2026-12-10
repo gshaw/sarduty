@@ -27,7 +27,7 @@ defmodule App.Report.ListsTest do
   test "every list's text checks" do
     team = team_fixture()
 
-    for slug <- ["activities", "members"] do
+    for slug <- ["activities", "members", "milestones"] do
       assert {:ok, _plan} = Report.check(Lists.get(slug).query, team, %{}, @now)
       assert {:ok, _view} = Report.page(Lists.get(slug).query, team, %{}, @now)
 
@@ -185,6 +185,79 @@ defmodule App.Report.ListsTest do
                Report.page(BuiltIn.get("hours-in-a-tag").query, team, %{"tag" => "Rope"}, @now)
 
       assert [[_id, 1, 120]] = view.result.rows
+    end
+  end
+
+  describe "Milestones (#1187)" do
+    setup do
+      team = team_fixture(%{timezone: "America/Vancouver"})
+      # Joined May 1, 2025 in Vancouver: 1 year on May 1, 2026.
+      ann = member_fixture(team, %{name: "Ann", joined_at: ~U[2025-05-01 19:00:00Z]})
+      bo = member_fixture(team, %{name: "Bo", joined_at: ~U[2025-05-01 19:00:00Z]})
+      gone = member_fixture(team, %{name: "Gone", joined_at: ~U[2020-01-01 19:00:00Z]})
+      gone |> Ecto.Changeset.change(left_at: ~U[2026-01-01 00:00:00Z]) |> Repo.update!()
+
+      search =
+        activity_fixture(team, %{
+          title: "Long search",
+          activity_kind: "incident",
+          started_at: ~U[2026-05-01 18:00:00Z],
+          finished_at: ~U[2026-05-06 00:00:00Z]
+        })
+
+      for member <- [bo, ann], do: attendance_fixture(search, member)
+      %{team: team, ann: ann, bo: bo}
+    end
+
+    defp milestones!(team, params, now \\ @now) do
+      {:ok, view} = Report.page(Lists.milestones().query, team, params, now)
+      view
+    end
+
+    test "newest day first, members by name, then years, hours, and incidents", %{
+      team: team,
+      ann: ann,
+      bo: bo
+    } do
+      view = milestones!(team, %{"when" => "all"})
+
+      assert Enum.map(view.result.rows, &Enum.at(&1, 1)) ==
+               List.duplicate(ann.id, 3) ++ List.duplicate(bo.id, 3)
+
+      assert Enum.map(view.result.rows, &Enum.at(&1, 2)) == [
+               "1 year on the team",
+               "100 hours",
+               "First incident",
+               "1 year on the team",
+               "100 hours",
+               "First incident"
+             ]
+
+      assert Enum.map(view.result.columns, & &1.label) == [
+               "Date",
+               "Member",
+               "Milestone",
+               "Activity"
+             ]
+
+      assert tiles(view) == %{"all" => 6, "hours" => 2, "years" => 2, "incidents" => 2}
+    end
+
+    test "one member's, by their id, and only a kind", %{team: team, bo: bo} do
+      view =
+        milestones!(team, %{"when" => "all", "member" => to_string(bo.id), "kind" => "hours"})
+
+      assert [[_reached, member_id, "100 hours", _activity]] = view.result.rows
+      assert member_id == bo.id
+
+      [filter] = Enum.filter(view.filters, &(&1.name == "member"))
+      assert {"Ann", _} = Enum.find(filter.options, &(elem(&1, 0) == "Ann"))
+      refute Enum.any?(filter.options, &(elem(&1, 0) == "Gone"))
+    end
+
+    test "opens on the last 90 days", %{team: team} do
+      assert milestones!(team, %{}).total == 6
+      assert milestones!(team, %{}, ~U[2026-09-15 19:00:00Z]).total == 0
     end
   end
 end

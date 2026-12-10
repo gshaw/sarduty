@@ -295,6 +295,61 @@ defmodule App.ReportTest do
   def forward(event, _measurements, _metadata, test),
     do: if(self() == test, do: send(test, {:query, event}))
 
+  test "milestones by month pivot by kind on Coast Range SAR (#1187)" do
+    {:ok, result} =
+      Report.run_sample("""
+      select month(reached), count(id) from milestones
+      where reached_in('all')
+      group by month(reached) pivot kind order by month(reached)
+      chart columns
+      """)
+
+    assert Enum.map(result.columns, & &1.label) == ["Month", "Hours", "Years", "Incidents"]
+
+    for i <- 1..3,
+        do: assert(Enum.any?(result.rows, &(is_integer(Enum.at(&1, i)) and Enum.at(&1, i) > 0)))
+  end
+
+  test "this year's milestones chart by month, a series per kind (#1187)" do
+    team = team_fixture()
+    ann = member_fixture(team, %{joined_at: ~U[2025-03-10 19:00:00Z]})
+    member_fixture(team, %{joined_at: ~U[2024-02-01 19:00:00Z]})
+
+    incident =
+      activity_fixture(team, %{activity_kind: "incident", started_at: ~U[2026-04-05 18:00:00Z]})
+
+    attendance_fixture(incident, ann, %{
+      duration_in_minutes: 6000,
+      finished_at: DateTime.add(incident.started_at, 6000 * 60)
+    })
+
+    {:ok, view} =
+      Report.page(
+        """
+        select month(reached), count(id) from milestones
+        where reached_in('2026')
+        group by month(reached) pivot kind order by month(reached)
+        chart columns
+        """,
+        team,
+        %{},
+        @now
+      )
+
+    %{series: series, columns: columns} = view.chart.data
+    assert Enum.map(series, &elem(&1, 1)) == ["Hours", "Years", "Incidents"]
+
+    counts =
+      for column <- columns do
+        {column.label, Map.new(series, fn {key, label} -> {label, column.values[key]} end)}
+      end
+
+    assert counts == [
+             {"Mar", %{"Hours" => 0, "Years" => 1, "Incidents" => 0}},
+             {"Apr", %{"Hours" => 1, "Years" => 0, "Incidents" => 1}}
+           ]
+  end
+
   test "hours by member pivots by kind, with a total row and column" do
     team = team_fixture()
     avery = member_fixture(team, %{name: "Avery Chen"})
