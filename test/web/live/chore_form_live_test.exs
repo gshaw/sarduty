@@ -270,7 +270,10 @@ defmodule Web.ChoreFormLiveTest do
     pick(lv, cameron)
 
     html =
-      lv |> form("#chore-form", chore: chore_params(ctx)) |> render_submit(%{another: "true"})
+      lv
+      |> form("#chore-form", chore: chore_params(ctx))
+      |> put_submitter("#chore-save-another")
+      |> render_submit()
 
     assert html =~ "Logged 2 chores."
     assert html =~ "Add the next one."

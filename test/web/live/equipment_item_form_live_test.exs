@@ -406,7 +406,8 @@ defmodule Web.EquipmentItemFormLiveTest do
 
       lv
       |> form("#equipment-item-form", form: @helmet)
-      |> render_submit(%{another: "true"})
+      |> put_submitter("#equipment-item-save-another")
+      |> render_submit()
 
       assert_received {:records, "POST", "/equipment", %{"ref" => "Helmet 11"}}
       refute_received {:records, "POST", "/equipment", _body}
@@ -430,7 +431,8 @@ defmodule Web.EquipmentItemFormLiveTest do
       |> form("#equipment-item-form",
         form: %{title: "Helmet 11", d4h_kind_id: "7", place: "new", new_place: "Hall"}
       )
-      |> render_submit(%{another: "true"})
+      |> put_submitter("#equipment-item-save-another")
+      |> render_submit()
 
       assert_received {:records, "POST", "/equipment-locations", %{"title" => "Hall"}}
       assert %{"place" => "new", "new_place" => "Hall"} = field_values(lv)
@@ -474,7 +476,8 @@ defmodule Web.EquipmentItemFormLiveTest do
       html =
         lv
         |> form("#equipment-item-form", form: %{@helmet | title: ""})
-        |> render_submit(%{another: "true"})
+        |> put_submitter("#equipment-item-save-another")
+        |> render_submit()
 
       assert html =~ "Enter a name."
       refute_received {:records, "POST", _path, _body}
@@ -722,7 +725,8 @@ defmodule Web.EquipmentItemFormLiveTest do
       |> form("#equipment-item-form",
         form: @helmet |> Map.drop([:item_type, :status]) |> Map.put(:d4h_kind_id, "12")
       )
-      |> render_submit(%{another: "true"})
+      |> put_submitter("#equipment-item-save-another")
+      |> render_submit()
 
       assert_received {:records, "POST", "/equipment", %{"ref" => "Helmet 11"}}
       refute_received {:records, "POST", "/equipment", _body}
