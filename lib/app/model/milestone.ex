@@ -149,25 +149,30 @@ defmodule App.Model.Milestone do
   # `mem` is the members, `lines` every line, and `att` their attended rows. The running
   # totals cross the hours and incidents lines; each anniversary is moved past the away
   # periods before it, merged first, one period at a time, since a move can reach the
-  # next. Params, in order: the team, then today twice.
+  # next. Only the lines some member reaches join the rows: all of them took South
+  # Fraser's 16,000 rows from 80 ms to 1 s. Params, in order: the team, then today twice.
   defp body(timezone) do
     local_day = &["date(", LocalTime.args(&1, timezone), ")"]
 
     [
       """
-      , run AS (
+      , run AS MATERIALIZED (
         SELECT att.*,
           SUM(att.minutes) OVER w AS through,
           SUM(att.minutes) OVER w - att.minutes AS before,
           SUM(att.incident) OVER w AS incidents
         FROM att WHERE att.member_id IN (SELECT id FROM mem)
         WINDOW w AS (PARTITION BY att.member_id ORDER BY att.started_at, att.id ROWS UNBOUNDED PRECEDING)
+      ), reachable AS MATERIALIZED (
+        SELECT kind, n FROM lines
+        WHERE n <= CASE kind WHEN 'hours' THEN (SELECT max(through) FROM run) / 60
+          WHEN 'incidents' THEN (SELECT max(incidents) FROM run) ELSE n END
       ), crossed AS (
         SELECT r.member_id, 'hours' AS kind, l.n AS count, r.started_at AS reached, r.activity_id
-        FROM run AS r JOIN lines AS l ON l.kind = 'hours' AND l.n * 60 > r.before AND l.n * 60 <= r.through
+        FROM run AS r JOIN reachable AS l ON l.kind = 'hours' AND l.n * 60 > r.before AND l.n * 60 <= r.through
         UNION ALL
         SELECT r.member_id, 'incidents', l.n, r.started_at, r.activity_id
-        FROM run AS r JOIN lines AS l ON l.kind = 'incidents' AND l.n = r.incidents
+        FROM run AS r JOIN reachable AS l ON l.kind = 'incidents' AND l.n = r.incidents
         WHERE r.incident
       ), joined AS (
         SELECT id AS member_id, \
