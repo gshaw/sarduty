@@ -146,6 +146,8 @@ config :honeybadger,
   insights_enabled: true,
   insights_config: %{ecto: %{disabled: true}},
   use_logger: true,
+  # Web.Router reports every crash in a request; Bandit's log of it has no request.
+  ignored_domains: [:bandit],
   ecto_repos: [App.Repo],
   filter: Web.HoneybadgerFilter,
   notice_filter: Web.HoneybadgerFilter,
