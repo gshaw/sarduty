@@ -21,10 +21,18 @@ defmodule Web.SelectTest do
     |> Enum.reject(&String.starts_with?(&1, "lib/web/controllers/style_guide_html/"))
   end
 
-  defp count(path, pattern), do: length(Regex.scan(pattern, File.read!(path)))
+  defp selects(source), do: length(Regex.scan(~r/(?<!`)<select[\s>]/, source))
+
+  test "the select count finds a bare tag, and not one named in a doc" do
+    assert selects("<select><option>A</option></select>") == 1
+    assert selects("<select\n  id={@id}>") == 1
+    assert selects("Up to 12 options it is a `<select>`.") == 0
+  end
 
   test "no page writes its own <select>" do
-    found = for path <- files(), n = count(path, ~r/<select\s/), n > 0, into: %{}, do: {path, n}
+    found =
+      for path <- files(), n = selects(File.read!(path)), n > 0, into: %{}, do: {path, n}
+
     listed = Map.new(@own_select, fn {path, {n, _why}} -> {path, n} end)
 
     assert found == listed, """
