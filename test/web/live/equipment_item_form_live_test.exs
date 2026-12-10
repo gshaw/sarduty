@@ -142,6 +142,7 @@ defmodule Web.EquipmentItemFormLiveTest do
 
     refute has_element?(lv, ~s(#form_place option[value="Equipment:11"]))
     refute has_element?(lv, ~s(#form_place option[value="Equipment:10"]))
+    refute has_element?(lv, "#equipment-item-save-another")
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{drawer.id}/edit")
     assert has_element?(lv, ~s(#form_place option[value="Equipment:10"][selected]))
@@ -311,6 +312,179 @@ defmodule Web.EquipmentItemFormLiveTest do
     assert body == %{"barcode" => "R2"}
   end
 
+  defp field_values(lv) do
+    doc = lv |> render() |> Floki.parse_document!()
+
+    ~w(title item_type status d4h_kind_id brand model place new_place barcode serial expires_on notes)
+    |> Map.new(&{&1, field_value(doc, "#form_#{&1}")})
+    |> Map.reject(fn {_field, value} -> value == :none end)
+  end
+
+  # A combobox's box keeps what was typed in the browser (phx-update="ignore"), so its
+  # value from the server is the hidden select's.
+  defp field_value(doc, selector) do
+    case Floki.find(doc, selector <> "-select") do
+      [] ->
+        input_value(doc, selector)
+
+      _select ->
+        doc
+        |> Floki.find(selector <> "-select option[selected]")
+        |> Floki.attribute("value")
+        |> List.first()
+    end
+  end
+
+  defp input_value(doc, selector) do
+    case Floki.find(doc, selector) do
+      [{"select", _attrs, _options}] ->
+        doc
+        |> Floki.find(selector <> " option[selected]")
+        |> Floki.attribute("value")
+        |> List.first()
+
+      [{"textarea", _attrs, _text} = box] ->
+        box |> Floki.text() |> String.trim()
+
+      [input | _] ->
+        input |> Floki.attribute("value") |> List.first() |> Kernel.||("")
+
+      [] ->
+        :none
+    end
+  end
+
+  # A browser's Brand and Model boxes keep their text after a save (phx-update="ignore"),
+  # and the test's copy of the page keeps them as first rendered, so they're sent here.
+  defp browser(params), do: Map.merge(%{brand: "Black Diamond", model: "Half Dome"}, params)
+
+  @helmet %{
+    title: "Helmet 11",
+    item_type: "equipment",
+    status: "unserviceable",
+    d4h_kind_id: "7",
+    brand: "Black Diamond",
+    model: "Half Dome",
+    place: "EquipmentLocation:875",
+    barcode: "H11",
+    serial: "S11",
+    expires_on: "2030-01-01",
+    notes: "Scratched"
+  }
+
+  @next_helmet %{
+    "title" => "Helmet 12",
+    "item_type" => "equipment",
+    "status" => "unserviceable",
+    "d4h_kind_id" => "7",
+    "brand" => "Black Diamond",
+    "model" => "Half Dome",
+    "place" => "EquipmentLocation:875",
+    "barcode" => "",
+    "serial" => "",
+    "expires_on" => "2030-01-01",
+    "notes" => ""
+  }
+
+  describe "Add and start another (#1193)" do
+    setup %{team: team} do
+      equipment_item_fixture(team, %{
+        d4h_location_id: 875,
+        location_title: "Hall",
+        brand: "Black Diamond",
+        model: "Half Dome"
+      })
+
+      :ok
+    end
+
+    test "adds the item once, stays, and opens the next form with the shared details",
+         %{conn: conn, team: team} do
+      stub()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+      assert has_element?(lv, "#equipment-item-save-another", "Add and start another")
+
+      lv
+      |> form("#equipment-item-form", form: @helmet)
+      |> put_submitter("#equipment-item-save-another")
+      |> render_submit()
+
+      assert_received {:records, "POST", "/equipment", %{"ref" => "Helmet 11"}}
+      refute_received {:records, "POST", "/equipment", _body}
+      assert has_element?(lv, "#flash-info .toast-title", "Added Helmet 11.")
+      assert has_element?(lv, "#flash-info .toast-sub", "Add the next one.")
+      assert_push_event(lv, "focus-field", %{id: "form_barcode"})
+
+      assert field_values(lv) == @next_helmet
+
+      lv |> form("#equipment-item-form", form: browser(%{serial: "S12"})) |> render_change()
+      assert field_values(lv) == %{@next_helmet | "serial" => "S12"}
+    end
+
+    test "a new place is found by its name on the next save, not added twice",
+         %{conn: conn, team: team} do
+      stub()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+      lv |> form("#equipment-item-form", form: %{place: "new"}) |> render_change()
+
+      lv
+      |> form("#equipment-item-form",
+        form: %{title: "Helmet 11", d4h_kind_id: "7", place: "new", new_place: "Hall"}
+      )
+      |> put_submitter("#equipment-item-save-another")
+      |> render_submit()
+
+      assert_received {:records, "POST", "/equipment-locations", %{"title" => "Hall"}}
+      assert %{"place" => "new", "new_place" => "Hall"} = field_values(lv)
+
+      RecordsStub.stub(&reply/3, %{"/equipment-locations" => [%{"id" => 5, "title" => "Hall"}]})
+      lv |> form("#equipment-item-form", form: %{barcode: "H12"}) |> render_submit()
+
+      refute_received {:records, "POST", "/equipment-locations", _body}
+      assert_received {:records, "POST", "/equipment", %{"ref" => "Helmet 12"} = body}
+      assert body["location"] == %{"resourceType" => "EquipmentLocation", "id" => 5}
+    end
+
+    test "a new place doesn't come back after an item added to the team",
+         %{conn: conn, team: team} do
+      stub()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+      lv |> form("#equipment-item-form", form: %{place: "new"}) |> render_change()
+
+      lv
+      |> form("#equipment-item-form",
+        form: %{title: "Helmet 11", d4h_kind_id: "7", place: "new", new_place: "Hall"}
+      )
+      |> put_submitter("#equipment-item-save-another")
+      |> render_submit()
+
+      lv
+      |> form("#equipment-item-form", form: %{place: "Team"})
+      |> put_submitter("#equipment-item-save-another")
+      |> render_submit()
+
+      assert_received {:records, "POST", "/equipment", %{"ref" => "Helmet 12"}}
+      lv |> form("#equipment-item-form", form: %{place: "new"}) |> render_change()
+      assert %{"title" => "Helmet 13", "place" => "new", "new_place" => ""} = field_values(lv)
+    end
+
+    test "with no name, shows the error, sends nothing, and keeps what was typed",
+         %{conn: conn, team: team} do
+      stub()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+
+      html =
+        lv
+        |> form("#equipment-item-form", form: %{@helmet | title: ""})
+        |> put_submitter("#equipment-item-save-another")
+        |> render_submit()
+
+      assert html =~ "Enter a name."
+      refute_received {:records, "POST", _path, _body}
+      assert %{"title" => "", "barcode" => "H11", "serial" => "S11"} = field_values(lv)
+    end
+  end
+
   describe "on a D4H team" do
     setup %{conn: conn} do
       %{user: user, team: team} = user_with_team_fixture(%{team: %{d4h_access_key: "d4h_key"}})
@@ -327,6 +501,7 @@ defmodule Web.EquipmentItemFormLiveTest do
       assert has_element?(lv, "#form_status")
       assert labels(html) == ["Status", "Barcode (optional)", "Notes (optional)"]
       refute has_element?(lv, ~s(#form_status option[value="retired"]))
+      refute has_element?(lv, "#equipment-item-save-another")
       refute has_element?(lv, "#form_title")
       refute has_element?(lv, "#form_place")
       refute has_element?(lv, "#form_serial")
@@ -526,6 +701,64 @@ defmodule Web.EquipmentItemFormLiveTest do
                "serial" => "S1",
                "dateExpires" => "2027-01-01T07:00:00Z",
                "notes" => "Spare battery"
+             }
+    end
+
+    test "Add and start another adds the item, and the next save keeps the shared details (#1193)",
+         %{conn: conn, team: team} do
+      radio_kind(team)
+
+      RecordsStub.stub(&add_reply/3, %{
+        "/equipment-locations" => [%{"id" => 875, "title" => "Hall"}]
+      })
+
+      equipment_item_fixture(team, %{
+        d4h_location_id: 875,
+        location_title: "Hall",
+        brand: "Black Diamond",
+        model: "Half Dome"
+      })
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+
+      lv
+      |> form("#equipment-item-form",
+        form: @helmet |> Map.drop([:item_type, :status]) |> Map.put(:d4h_kind_id, "12")
+      )
+      |> put_submitter("#equipment-item-save-another")
+      |> render_submit()
+
+      assert_received {:records, "POST", "/equipment", %{"ref" => "Helmet 11"}}
+      refute_received {:records, "POST", "/equipment", _body}
+      assert has_element?(lv, "#flash-info .toast-title", "Added Helmet 11.")
+      assert has_element?(lv, "#flash-info .toast-sub", "Add the next one.")
+      assert_push_event(lv, "focus-field", %{id: "form_barcode"})
+
+      assert field_values(lv) == %{
+               "title" => "Helmet 12",
+               "d4h_kind_id" => "12",
+               "brand" => "Black Diamond",
+               "model" => "Half Dome",
+               "place" => "EquipmentLocation:875",
+               "barcode" => "",
+               "serial" => "",
+               "expires_on" => "2030-01-01",
+               "notes" => ""
+             }
+
+      lv |> form("#equipment-item-form", form: browser(%{barcode: "H12"})) |> render_submit()
+
+      assert_received {:records, "POST", "/equipment", body}
+
+      assert body == %{
+               "ref" => "Helmet 12",
+               "kindId" => 12,
+               "categoryId" => 3,
+               "brandId" => 7,
+               "modelId" => 9,
+               "location" => %{"resourceType" => "EquipmentLocation", "id" => 875},
+               "barcode" => "H12",
+               "dateExpires" => "2030-01-01T07:00:00Z"
              }
     end
 

@@ -80,6 +80,34 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     }
   end
 
+  # A new place carries as its name: the next save finds the place the first one added
+  # by name, rather than adding a second.
+  def next(%__MODULE__{} = values) do
+    %__MODULE__{
+      values
+      | title: next_title(values.title),
+        new_place: if(values.place == "new", do: values.new_place),
+        barcode: nil,
+        serial: nil,
+        notes: nil,
+        adding: true
+    }
+  end
+
+  # Leading zeros keep their width, so "Helmet 09" is followed by "Helmet 10".
+  def next_title(title) when is_binary(title) do
+    case Regex.run(~r/\A(.*?)(\d+)\z/s, title) do
+      [_whole, start, digits] ->
+        number = Integer.to_string(String.to_integer(digits) + 1)
+        start <> String.pad_leading(number, String.length(digits), "0")
+
+      nil ->
+        title
+    end
+  end
+
+  def next_title(title), do: title
+
   @doc "Where an item is, as a `place` value. Its member must be preloaded."
   def place(%EquipmentItem{d4h_container_id: id}) when is_integer(id), do: "Equipment:#{id}"
   def place(%EquipmentItem{member: %{d4h_member_id: id}}), do: "Member:#{id}"

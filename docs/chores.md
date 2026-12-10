@@ -35,8 +35,8 @@ what they did, a date, and a time ([Chore](../lib/app/model/chore.ex),
   is not a person. A member stays on it; a team admin can take themselves off. Nobody
   listed is told, and nothing goes to D4H until a team admin accepts.
 - **Most chores are the reader's own**, so Who did it starts as one line, the reader,
-  and Add others opens the picker. Once open it stays open, through Log and add another,
-  which keeps the list. A member's Chores tab opens it with that member.
+  and Add others opens the picker. Once open it stays open, through Log and start
+  another, which keeps the list. A member's Chores tab opens it with that member.
 - **Chores logged together share a `logged_together_id`**, a UUID, and each records its
   logger, `logged_by_member_id`. Not "group id", which reads as a D4H group here. Chores
   logged before #1102 have neither, so nobody is recorded as their logger. There is no
@@ -58,8 +58,9 @@ what they did, a date, and a time ([Chore](../lib/app/model/chore.ex),
 - **A new chore starts with no category.** The category decides primary or secondary
   hours, and a default gets left as is. Starting on the member's last category shipped
   in v406 and came out the same day (2026-10-29).
-- **Log and add another** saves and opens the form again on the same date and category.
-  Members often log 2 or 3 chores for one day.
+- **Log and start another** saves and opens the form again on the same date and
+  category, with focus in What you did. Members often log 2 or 3 chores for one day.
+  It was Log and add another until Add item got the same button (#1193).
 
 - **Each chore is its own row.** D4H gets one attendance per member per event, but SAR
   Duty keeps every chore with its date and minutes. No start time.

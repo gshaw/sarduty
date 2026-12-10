@@ -139,6 +139,15 @@ defmodule Web.EquipmentItemFormLive do
           {if @item, do: "Save item", else: "Add item"}
         </.button>
         <.button
+          :if={!@item}
+          id="equipment-item-save-another"
+          name="another"
+          value="true"
+          phx-disable-with="Adding…"
+        >
+          Add and start another
+        </.button>
+        <.button
           id="equipment-item-cancel"
           navigate={
             if @item,
@@ -180,27 +189,42 @@ defmodule Web.EquipmentItemFormLive do
     {:noreply, assign_form(socket, changeset)}
   end
 
-  def handle_event("save", %{"form" => params}, socket) do
+  def handle_event("save", %{"form" => params} = submit, socket) do
     %{current_team: team, current_user: user, item: item} = socket.assigns
 
     case SaveEquipmentItem.call(team, item, params, user, DateTime.utc_now()) do
-      {:ok, saved} ->
-        path =
-          if saved,
-            do: ~p"/teams/#{team}/equipment/#{saved.id}",
-            else: ~p"/teams/#{team}/equipment"
-
-        {:noreply,
-         socket
-         |> put_flash(:info, "Saved #{params["title"] || item.title}.")
-         |> push_navigate(to: path)}
-
-      {:error, %Ecto.Changeset{} = changeset} ->
-        {:noreply, assign_form(socket, changeset)}
-
-      {:error, text} ->
-        {:noreply, put_flash(socket, :error, text)}
+      {:ok, saved} -> {:noreply, saved(socket, saved, params, is_map_key(submit, "another"))}
+      {:error, %Ecto.Changeset{} = changeset} -> {:noreply, assign_form(socket, changeset)}
+      {:error, text} -> {:noreply, put_flash(socket, :error, text)}
     end
+  end
+
+  defp saved(%{assigns: %{item: nil}} = socket, _saved, params, true = _another),
+    do: start_another(socket, params)
+
+  defp saved(socket, saved, params, _another) do
+    %{current_team: team, item: item} = socket.assigns
+
+    socket
+    |> put_flash(:info, "Saved #{params["title"] || item.title}.")
+    |> push_navigate(to: saved_path(team, saved))
+  end
+
+  defp saved_path(team, nil), do: ~p"/teams/#{team}/equipment"
+  defp saved_path(team, saved), do: ~p"/teams/#{team}/equipment/#{saved.id}"
+
+  # The next form comes from what was submitted, never the saved item, which the copy may
+  # not have yet and which has no "A new place…" (#1193).
+  defp start_another(socket, params) do
+    %{form_data: form, service: service} = socket.assigns
+    {:ok, values} = EquipmentItemFormViewModel.validate(form, params, service)
+    next = EquipmentItemFormViewModel.next(values)
+
+    socket
+    |> put_flash(:info, "Added #{values.title}. Add the next one.")
+    |> assign(form_data: next)
+    |> assign_form(EquipmentItemFormViewModel.changeset(next, %{}, service))
+    |> push_event("focus-field", %{id: "form_barcode"})
   end
 
   defp assign_form(socket, changeset), do: assign(socket, :form, to_form(changeset, as: "form"))

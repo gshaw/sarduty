@@ -22,6 +22,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   notes on an item.
 - Retire an equipment item from its page, with the day, a reason, and a note, and
   return it to service the same way. Works on D4H teams too.
+- Add item has Add and start another: add 10 helmets one after another, with the
+  category, brand, model, and place kept and the number in the name counting up. Log
+  chore's button is now Log and start another.
 - ⭐ Equipment settings: fix a brand's or model's typo on every item at once, merge two
   brands that are one, and rename or delete item places and categories. SAR Duty
   Records teams add categories there and pick one on every item.

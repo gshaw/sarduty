@@ -44,7 +44,7 @@ defmodule Web.ChoreCollectionLiveTest do
     assert has_element?(lv, "#stat-waiting", "1h 30m")
   end
 
-  test "Log and add another keeps the date and category for the next chore", ctx do
+  test "Log and start another keeps the date and category for the next chore", ctx do
     %{conn: conn, team: team, member: member, category: category} = ctx
     chore_category_fixture(team, %{title: "Board work", description: "Meetings and minutes"})
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/chores/new")
