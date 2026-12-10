@@ -85,6 +85,10 @@ config :sarduty, App.Adapter.R2,
 
 config :sarduty, App.Adapter.Website, plug: {Req.Test, App.Adapter.Website}
 
+# Clean up's Worker too (App.Adapter.CleanUp), though Clean up stays off unless a test
+# turns it on.
+config :sarduty, App.Adapter.CleanUp, plug: {Req.Test, App.Adapter.CleanUp}
+
 # Wallet pass pushes go to Req.Test too, so no test reaches Apple.
 config :sarduty, App.Adapter.APNs, plug: {Req.Test, App.Adapter.APNs}
 

@@ -7,8 +7,8 @@ defmodule App.Adapter.CleanUpTest do
   alias App.Adapter.CleanUp
   alias App.CleanUpStandIn
 
-  # Clean up's adapter (#1031): off unless config says otherwise, and a stand-in for dev
-  # and tests until the function exists.
+  # Clean up's adapter (#1031, #1181): off unless config says otherwise, Cloudflare's
+  # Worker for the real one, and a stand-in for dev and tests.
   defp size(bytes) do
     image = Image.from_binary!(bytes)
     {Image.width(image), Image.height(image)}
@@ -58,5 +58,76 @@ defmodule App.Adapter.CleanUpTest do
   test "an answer that crashes is an error, not the caller's crash" do
     CleanUpStandIn.turn_on(answer: fn _jpeg, :member -> raise "no function" end)
     assert {:error, %RuntimeError{message: "no function"}} = CleanUp.call("jpeg", :member)
+  end
+
+  describe "Cloudflare" do
+    setup do
+      original = Application.get_env(:sarduty, CleanUp, [])
+
+      Application.put_env(
+        :sarduty,
+        CleanUp,
+        Keyword.merge(original, mode: :cloudflare, url: "https://clean-up.test/", key: "test-key")
+      )
+
+      on_exit(fn -> Application.put_env(:sarduty, CleanUp, original) end)
+    end
+
+    # The Worker's answer: the photo it was sent, as a PNG, transparent on its right half.
+    # The adapter calls it from its own process, so it tells `test` what it was sent.
+    defp cut_out(conn, test) do
+      {:ok, jpeg, conn} = Plug.Conn.read_body(conn, length: 20_000_000)
+      send(test, {:sent, Plug.Conn.get_req_header(conn, "authorization"), jpeg})
+      photo = Image.from_binary!(jpeg)
+      {width, height} = {Image.width(photo), Image.height(photo)}
+
+      alpha =
+        width
+        |> Image.new!(height, color: 0, bands: 1)
+        |> Image.Draw.rect!(0, 0, div(width, 2), height, color: 255)
+
+      png = photo |> Image.add_alpha!(alpha) |> Image.write!(:memory, suffix: ".png")
+
+      conn
+      |> Plug.Conn.put_resp_content_type("image/png")
+      |> Plug.Conn.send_resp(200, png)
+    end
+
+    test "levels the eyes, sends the photo with the key, and puts the person on grey" do
+      test = self()
+      Req.Test.stub(CleanUp, &cut_out(&1, test))
+      # A generated face, 400 px square, its eyes 8.5° off level.
+      jpeg = File.read!("test/support/fixtures/files/generated-face.jpg")
+
+      assert {:ok, %{bytes: cleaned, faces: 1, face: face}} = CleanUp.call(jpeg, :member)
+      assert_received {:sent, ["Bearer test-key"], sent}
+
+      # Turned, its corners cropped off the sides and bottom: ceil(sin 8.5° × 400) is 60.
+      assert size(sent) == {280, 340}
+      assert size(cleaned) == {280, 340}
+
+      # Where the Worker cut the background, the grey.
+      assert [224, 224, 224] = cleaned |> Image.from_binary!() |> Image.get_pixel!(270, 20)
+
+      assert face.x > 0.4 and face.x < 0.6
+      assert face.width > 0.5 and face.width < 1.0
+      assert face.y - face.height / 2 >= 0
+    end
+
+    test "a photo with no face is cut out as it is, and says so" do
+      test = self()
+      Req.Test.stub(CleanUp, &cut_out(&1, test))
+      jpeg = 300 |> Image.new!(200, color: :steelblue) |> Image.write!(:memory, suffix: ".jpg")
+
+      assert {:ok, %{bytes: cleaned, faces: 0, face: nil}} = CleanUp.call(jpeg, :member)
+      assert_received {:sent, ["Bearer test-key"], _sent}
+      assert size(cleaned) == {300, 200}
+    end
+
+    test "an error from the Worker is an error" do
+      Req.Test.stub(CleanUp, &Plug.Conn.send_resp(&1, 401, "No"))
+      jpeg = 300 |> Image.new!(200, color: :steelblue) |> Image.write!(:memory, suffix: ".jpg")
+      assert CleanUp.call(jpeg, :member) == {:error, {:cut_out, 401}}
+    end
   end
 end

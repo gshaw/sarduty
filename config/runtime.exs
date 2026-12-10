@@ -52,11 +52,21 @@ if config_env() != :test do
       secret_access_key: System.fetch_env!("FILES_SECRET_ACCESS_KEY")
   end
 
-  # Clean up (#1031, App.Adapter.CleanUp) is off until its function exists. Dev can run
-  # the stand-in, which needs no AWS: it cuts a photo to a centred square. Production
-  # never reads this.
-  if config_env() == :dev and System.get_env("CLEAN_UP") == "stand-in" do
-    config :sarduty, App.Adapter.CleanUp, mode: :stand_in
+  # Clean up (App.Adapter.CleanUp, docs/photos.md#clean-up) is off without its Cloudflare
+  # Worker's URL and key. Dev can run the stand-in instead, which needs no Worker: it cuts
+  # a photo to a centred square.
+  cond do
+    System.get_env("CLEAN_UP_URL") not in [nil, ""] ->
+      config :sarduty, App.Adapter.CleanUp,
+        mode: :cloudflare,
+        url: System.fetch_env!("CLEAN_UP_URL"),
+        key: System.fetch_env!("CLEAN_UP_KEY")
+
+    config_env() == :dev and System.get_env("CLEAN_UP") == "stand-in" ->
+      config :sarduty, App.Adapter.CleanUp, mode: :stand_in
+
+    true ->
+      nil
   end
 
   # The key a script sends to make a test demo, for checking SAR Duty on a live server

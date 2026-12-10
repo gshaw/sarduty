@@ -190,27 +190,39 @@ don't collide.
 
 ## Clean up
 
-[App.Adapter.CleanUp](../lib/app/adapter/clean_up.ex) removes a photo's background and
-centres the face, for Add a photo ([photos.md](photos.md#clean-up), #1031). It will call
-a function on AWS in Calgary, which does not exist yet: SAR Duty will send it one photo
-and what kind it is, and get back the cleaned-up photo, how many faces it found, and
-where the face is. The call is made while the person waits, and gives up after 30
-seconds. Nothing calls out today, and there is no key, library, or account.
+[App.Adapter.CleanUp](../lib/app/adapter/clean_up.ex) cleans up a photo for Add a photo
+([photos.md](photos.md#clean-up), #1031, #1181). SAR Duty finds the faces and levels the
+eyes itself, then posts the photo to a Cloudflare Worker, which passes it to Cloudflare
+Images to cut the person out (`segment: "foreground"`) and sends back a PNG with the
+background transparent. Cloudflare keeps nothing: the Worker stores and caches no photo
+and logs timings only. The call is made while the person waits, and gives up after 30
+seconds.
 
-**It is off.** Production runs with it off, so no page mentions Clean up, and no photo
-is cleaned up. The adapter has three modes, set by `config :sarduty, App.Adapter.CleanUp,
-mode:`:
+The Worker lives in sarduty-ops, in tofu, and doesn't exist yet. Until it does,
+**production runs with Clean up off**, so no page mentions it. The adapter has three
+modes, set by `config :sarduty, App.Adapter.CleanUp, mode:`:
 
 - `:off`, the default.
+- `:cloudflare`, the real one, whenever `CLEAN_UP_URL` is set.
 - `:stand_in`, for dev and tests: it cuts the photo to a centred square and reports 1
-  face, with no AWS, so the whole flow can be tried.
-- The function, in its own issue. It gets its variables, its row in Adminland ›
-  Integrations, and the privacy page's line then.
+  face, with no Worker, so the whole flow can be tried.
 
-One variable picks the mode, in dev only:
+Its variables, read by config/runtime.exs in dev and production:
 
-- `CLEAN_UP` — dev only, optional: `CLEAN_UP=stand-in` turns the stand-in on. Any other
-  value, or none, leaves Clean up off. Production and tests never read it.
+- `CLEAN_UP_URL` — optional: the Worker's URL. Set, Clean up is on; unset, off.
+- `CLEAN_UP_KEY` — required with `CLEAN_UP_URL`: the key the Worker checks, sent as
+  `Authorization: Bearer <key>`. In production, a Fly secret.
+- `CLEAN_UP` — dev only, optional: `CLEAN_UP=stand-in` turns the stand-in on when
+  `CLEAN_UP_URL` is unset. Production and tests never read it.
+
+The Worker takes the photo as a JPEG in the request's body and answers 200 with the
+PNG, the same size, or 401 without the key. Any other answer is an error, and the page
+says Clean up did not answer. Without the Worker, nothing else breaks: the person places
+the photo by hand.
+
+Finding the faces needs no service: YuNet runs in the app through Ortex
+([photos.md](photos.md#how-clean-up-works)). Ortex builds its ONNX Runtime NIF with Rust,
+so `.mise.toml` pins Rust and the Dockerfile's build stage installs it.
 
 ## Litestream and Cloudflare R2
 

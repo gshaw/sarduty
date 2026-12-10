@@ -1,27 +1,32 @@
 defmodule App.Adapter.CleanUp do
   @moduledoc """
-  Clean up (#1031): removes a photo's background and centres the face. It will run on a
-  function in Calgary, which does not exist yet, and this module is the only place that
-  will know it. `config :sarduty, App.Adapter.CleanUp, mode:` picks one of three modes:
+  Clean up (#1031, #1181): removes a photo's background, levels the eyes, evens the light,
+  and finds the face. `config :sarduty, App.Adapter.CleanUp, mode:` picks one of three
+  modes:
 
-  - `:off`, the default and what production runs. Clean up is not available, and no
-    page mentions it.
-  - `:stand_in`, for dev and tests, with no AWS: it cuts the photo to a centred square
-    and reports 1 face, where the oval is. A dev turns it on with `CLEAN_UP=stand-in`
-    (config/runtime.exs).
-  - The function, later, in its own issue: a clause of `answer/3`, and nothing else
-    changes.
+  - `:off`, the default. Clean up is not available, and no page mentions it.
+  - `:cloudflare`, the real one (docs/photos.md#clean-up). SAR Duty finds the faces
+    (Service.FaceDetector) and turns the photo to level the eyes, a Cloudflare Worker
+    cuts the person out with Cloudflare Images, and SAR Duty puts them on grey
+    (Service.CleanUp). It needs `url:` and `key:`, the Worker's, which
+    config/runtime.exs reads from `CLEAN_UP_URL` and `CLEAN_UP_KEY`.
+  - `:stand_in`, for dev and tests, with no Worker: it cuts the photo to a centred
+    square and reports 1 face, where the oval is. A dev turns it on with
+    `CLEAN_UP=stand-in` (config/runtime.exs).
 
   The person is waiting, so the call is made inline (docs/jobs.md) and gives up after 30
   seconds. A test gives the stand-in its own answer with `answer:`, a function of the
   photo and its kind, and a shorter wait with `timeout:`.
   """
 
+  # cspell:ignore srgb (Image's name for sRGB)
+  alias Service.FaceDetector
+
   # What the photo is: a member's, for their ID card. An activity's comes with #1035.
   @kinds [:member]
   @timeout 30_000
 
-  @doc "Whether Clean up runs at all. False in production until the function exists."
+  @doc "Whether Clean up runs at all."
   def available?, do: mode() != :off
 
   @doc """
@@ -38,9 +43,70 @@ defmodule App.Adapter.CleanUp do
     end
   end
 
-  # The function goes here, as its own mode: it sends the photo and reads this same
-  # answer. No AWS key, library, or account until then.
+  defp answer(:cloudflare, jpeg, :member) do
+    with {:ok, image} <- read(jpeg),
+         {image, faces} = level(image, FaceDetector.faces(image)),
+         {:ok, mask} <- cut_out(image),
+         {:ok, bytes} <- Service.CleanUp.finish(image, mask) do
+      {:ok, %{bytes: bytes, faces: length(faces), face: face(faces, mask)}}
+    end
+  end
+
   defp answer(:stand_in, jpeg, kind), do: (config()[:answer] || (&stand_in/2)).(jpeg, kind)
+
+  defp read(jpeg) do
+    with {:ok, taken} <- Image.from_binary(jpeg),
+         {:ok, image} <- Image.to_colorspace(taken, :srgb) do
+      Image.flatten(image)
+    end
+  end
+
+  # Turned to level the largest face's eyes, the faces are found again in the turned photo.
+  defp level(image, [main | _rest] = faces) do
+    with {_degrees, _centre} = turn <- Service.CleanUp.level(main),
+         {:ok, kept} <- Service.CleanUp.straighten(image, turn) do
+      {kept, FaceDetector.faces(kept)}
+    else
+      _level_enough -> {image, faces}
+    end
+  end
+
+  defp level(image, []), do: {image, []}
+
+  defp face([main | _rest], mask),
+    do: Service.CleanUp.face_box(main, Service.CleanUp.cover(mask, main), size(mask))
+
+  defp face([], _mask), do: nil
+
+  defp size(image), do: {Image.width(image), Image.height(image)}
+
+  # The Worker answers the photo with a PNG of the same size, the background transparent.
+  # It keeps nothing.
+  defp cut_out(image) do
+    with {:ok, jpeg} <- Image.write(image, :memory, suffix: ".jpg", quality: 90),
+         {:ok, png} <- post(jpeg) do
+      Service.CleanUp.mask(png, size(image))
+    end
+  end
+
+  defp post(jpeg) do
+    request =
+      Req.new(
+        url: config()[:url],
+        body: jpeg,
+        auth: {:bearer, config()[:key]},
+        headers: [content_type: "image/jpeg"],
+        decode_body: false,
+        retry: false,
+        receive_timeout: @timeout
+      )
+
+    case request |> Req.merge(Keyword.take(config(), [:plug])) |> Req.post() do
+      {:ok, %Req.Response{status: 200, body: png}} -> {:ok, png}
+      {:ok, %Req.Response{status: status}} -> {:error, {:cut_out, status}}
+      {:error, reason} -> {:error, reason}
+    end
+  end
 
   defp stand_in(jpeg, :member) do
     with {:ok, image} <- Image.from_binary(jpeg),

@@ -11,6 +11,8 @@ erlang = "29.1.2"
 "github:gshaw/stet" = "0.2.1"
 hk = "2.12.0"
 oxipng = "10.2.1"
+# Ortex compiles its ONNX Runtime NIF with cargo (YuNet for Clean up, #1181).
+rust = "1.98.1"
 typst = "0.15.1"
 
 # Every `mise install` also fetches the Mix deps, so a fresh checkout compiles; from

@@ -23,6 +23,9 @@ words:
   - typst # makes tax credit letters as PDFs (#918)
   - mupdf # the PDF library whose mutool reads a team form's page (#1083)
   - mutool # MuPDF's command line program (Service.PDFGeometry, #1083)
+  - ortex # runs YuNet's ONNX model in the app, for Clean up (#1181)
+  - onnx # the model format Ortex runs
+  - yunet # OpenCV's face detector, in priv/models (#1181)
   - unapprove # D4H takes a safety report's approval back before a change (#1152)
   - unapproves
   - moveto # MuPDF's trace output: a path's points (Service.PDFGeometry and its test)
