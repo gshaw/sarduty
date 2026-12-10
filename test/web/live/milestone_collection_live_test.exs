@@ -101,6 +101,20 @@ defmodule Web.MilestoneCollectionLiveTest do
     assert has_element?(lv, "#member-milestones", "None")
   end
 
+  # The page lists current members only, so a retired member's link would open everyone's.
+  test "a retired member's sidebar lists their milestones with no link to the page",
+       %{conn: conn, team: team} do
+    gone =
+      member_fixture(team, %{
+        joined_at: ~U[2020-01-01 20:00:00Z],
+        left_at: ~U[2026-01-01 00:00:00Z]
+      })
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{gone.id}")
+    assert has_element?(lv, "#member-milestones", "5 years on the team")
+    refute has_element?(lv, "#member-milestones-all")
+  end
+
   # Built from attendance members see already (#440).
   test "a member sees every member's milestones", %{conn: conn} do
     %{team: team, user: user} = member_with_login_fixture()

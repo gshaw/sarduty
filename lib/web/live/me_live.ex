@@ -15,6 +15,7 @@ defmodule Web.MeLive do
   alias App.Model.EquipmentItem
   alias App.Model.MemberCard
   alias App.Model.MemberPhoto
+  alias App.Model.Milestone
   alias App.Model.Standing
   alias App.Model.TaxCreditLetter
   alias App.Model.Team
@@ -22,7 +23,6 @@ defmodule Web.MeLive do
   alias App.Operation.SaveCertificate
   alias App.ViewData.EquipmentList
   alias App.ViewData.MemberChores
-  alias App.ViewData.MemberMilestones
   alias App.ViewData.MemberRecords
   alias App.ViewData.MemberYear
   alias Service.Format
@@ -55,12 +55,12 @@ defmodule Web.MeLive do
       |> assign(:qualifications, MemberRecords.qualifications(member, now))
       |> assign(:certificates, sent_certificates(member))
       |> assign(:equipment, team |> EquipmentItem.held_by(member) |> EquipmentList.held_rows())
-      |> assign_sidebar(attended)
+      |> assign_sidebar()
 
     {:ok, socket}
   end
 
-  defp assign_sidebar(socket, attended) do
+  defp assign_sidebar(socket) do
     %{member: member, team: team, now: now} = socket.assigns
 
     assign(socket,
@@ -68,7 +68,7 @@ defmodule Web.MeLive do
       photo: own_photo(team, member, now),
       letter: member |> TaxCreditLetter.get_all_for_member() |> List.first(),
       fields?: CustomField.member_fields(team.id, :self) != [],
-      milestones: MemberMilestones.for_member(member, now, attended)
+      milestones: Milestone.for_member(member, now)
     )
   end
 

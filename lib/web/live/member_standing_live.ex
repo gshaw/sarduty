@@ -9,6 +9,7 @@ defmodule Web.MemberStandingLive do
   alias App.Model.Member
   alias App.Model.MemberAwayPeriod
   alias App.Model.MemberCheckIn
+  alias App.Model.Milestone
   alias App.Model.NoShow
   alias App.Model.Standing
   alias App.Operation.DeleteAwayPeriod
@@ -18,7 +19,6 @@ defmodule Web.MemberStandingLive do
   alias App.Operation.SetMemberNotAPerson
   alias App.Operation.SetMemberRetired
   alias App.Repo
-  alias App.ViewData.MemberMilestones
   alias Web.Components.MemberSidebar
 
   # A member's standing (#366), and the one place a team admin changes it (#1053): Active,
@@ -173,7 +173,7 @@ defmodule Web.MemberStandingLive do
         team.retiring_d4h_group_id &&
           Group.get_by(team_id: team.id, d4h_group_id: team.retiring_d4h_group_id),
       # An away period moves the years on the team, so they load with it.
-      milestones: MemberMilestones.for_member(member, now)
+      milestones: Milestone.for_member(member, now)
     )
   end
 
