@@ -480,13 +480,8 @@ defmodule Web.ReportLiveTest do
       {:ok, lv, _html} = live(conn |> log_in_user(user), path)
 
       refute has_element?(lv, "#report-filters select[name='values[when]']:not(.hidden)")
-      assert has_element?(lv, "#values_when-combobox:not([data-clearable])")
-
-      assert has_element?(
-               lv,
-               "#values_when-select option:nth-child(2)",
-               "Pick dates…"
-             )
+      assert has_element?(lv, "#values_when-combobox[data-filled]:not([data-clearable])")
+      assert has_element?(lv, "#values_when-select option:first-child", "Pick dates…")
 
       refute has_element?(lv, "#values_when-select option", "All")
     end

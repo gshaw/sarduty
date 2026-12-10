@@ -109,7 +109,7 @@ defmodule Web.EquipmentItemFormLive do
             free_text
           />
         </div>
-        <.input field={@form[:place]} type="combobox" label="Where it is" options={@places} />
+        <.input field={@form[:place]} type="select" label="Where it is" options={@places} />
         <.input :if={@form[:place].value == "new"} field={@form[:new_place]} label="New place">
           Such as the hall or the yard.
         </.input>

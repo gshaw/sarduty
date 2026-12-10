@@ -7,7 +7,11 @@
   <h2>Which to use</h2>
   <ul>
     <li>Text input: a short answer people type, such as a name.</li>
-    <li>Select: one answer from a long list, such as a time zone.</li>
+    <li>
+      <a href="#select">Select</a>: one answer from a list. Past 12 options it becomes a
+      <a href={page_path(:combobox)}>combobox</a>
+      by itself.
+    </li>
     <li>Radios: one answer from a few choices people should see side by side.</li>
     <li>
       Checkboxes: a yes or no setting in a form with a save button, or any number of things from a list.
@@ -65,6 +69,56 @@
       value="Subject found at 21:10, walked out with the team."
     />
   </div>
+
+  <h2 id="select">Select or combobox</h2>
+  <div class="demo">
+    <div class="measure">
+      <.input
+        id="e-short"
+        name="e-short"
+        type="select"
+        label="12 qualifications"
+        options={Enum.take(qualification_options(), 12)}
+        value={3}
+      />
+      <.input
+        id="e-long"
+        name="e-long"
+        type="select"
+        label="13 qualifications"
+        options={Enum.take(qualification_options(), 13)}
+        value={3}
+      />
+    </div>
+  </div>
+  <p class="spec">
+    Both are <code>type="select"</code>. The select counts its options: up to 12 it is the device's own select, and past 12 it draws the <a href={
+      page_path(:combobox)
+    }>combobox</a>, which people type into. 12 is about what a phone lists at once.
+  </p>
+  <ul>
+    <li>
+      One answer from a list is <code>type="select"</code>. Never count the options, and never choose a combobox because a list might get long: a team's categories, places, groups, and tags grow, and the select follows.
+    </li>
+    <li>
+      The form gets the same params either way. A select with no empty choice still always holds a pick, and an empty choice, a
+      <code>prompt</code>
+      or an option such as None, is listed first and shown while nothing is picked.
+    </li>
+    <li>
+      Write <code>type="combobox"</code>
+      only for what a select can't do: a box that starts empty to find something to add, such as a qualification, an answer people may type new, or hints under the options.
+    </li>
+    <li>
+      A menu with its label inside it, in a <a href={page_path(:filter_bar)}>filter bar</a>
+      or alone, is <code>&lt;.filter_menu&gt;</code>, which follows the same rule.
+    </li>
+    <li>
+      Never write a <code>&lt;select&gt;</code>
+      of your own. <code>Web.SelectTest</code>
+      fails on one, and on a page that counts for itself.
+    </li>
+  </ul>
 
   <h2>Read-only, disabled, and error</h2>
   <div class="demo">

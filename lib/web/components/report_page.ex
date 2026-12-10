@@ -102,7 +102,6 @@ defmodule Web.Components.ReportPage do
         default={filter.default || ""}
         more={filter.more}
         type={filter.type}
-        all={!filter[:period]}
         dates={date_boxes("values[#{filter.name}]", "#{@id}-filters-#{filter.name}", filter[:dates])}
       />
     </.filter_bar>
@@ -293,12 +292,10 @@ defmodule Web.Components.ReportPage do
   end
 
   # A combobox's empty choice is All, so its options leave All out. A period has no All:
-  # over 12 choices it's a combobox, and a select draws lines between its kinds (#1137).
-  defp menu(%{period: true} = filter, _combobox) do
-    if period_combobox?(filter.options),
-      do: Map.put(filter, :type, "combobox"),
-      else: Map.merge(filter, %{type: "select", options: period_lines(filter.options)})
-  end
+  # it's a select with lines between its kinds (#1137), which the bar makes a combobox
+  # past 12 choices, as it does any select.
+  defp menu(%{period: true} = filter, _combobox),
+    do: Map.merge(filter, %{type: "select", options: period_lines(filter.options)})
 
   defp menu(filter, combobox) do
     if filter.name in combobox or Map.get(filter, :combobox, false),
@@ -309,8 +306,6 @@ defmodule Web.Components.ReportPage do
 
   defp editor_menu(%{period: true} = filter), do: menu(filter, [])
   defp editor_menu(filter), do: Map.put(filter, :type, "select")
-
-  defp field(form, %{type: "combobox", period: true} = filter), do: form[filter.name]
 
   defp field(form, %{type: "combobox"} = filter) do
     field = form[filter.name]

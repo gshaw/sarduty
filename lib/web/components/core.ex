@@ -343,10 +343,13 @@ defmodule Web.Components.Core do
 
   This function accepts all HTML input types, considering that:
 
-    * You may also set `type="select"` to render a `<select>` tag
+    * `type="select"` is one answer from a list. Up to 12 options it is a `<select>`;
+      past that it draws the combobox by itself (`long_list?/1`), so a list that grows
+      with a team's records never needs a decision. See /styles/forms#select
 
-    * `type="combobox"` is a select you type into, for a list that can run past about 15
-      options. See `combobox/1`
+    * `type="combobox"` is always the select you type into, for what a select can't do:
+      a box that starts empty to find something to add, `free_text`, or hints. See
+      `combobox/1`
 
     * `type="radios"` is one answer from a few choices, all in view, with `options` as
       `{label, value}` or `{label, value, hint}`, and `{label, value, hint, disabled: true}`
@@ -407,6 +410,10 @@ defmodule Web.Components.Core do
   attr :keyboard, :boolean,
     default: true,
     doc: "for a combobox: false keeps a phone's keyboard closed, for a short list to read"
+
+  attr :filled, :boolean,
+    default: false,
+    doc: "for a combobox: it always holds a pick, as a select with no empty option does"
 
   slot :inner_block
   slot :below, doc: "under the box, such as what a time box read, or buttons that fill it"
@@ -515,23 +522,9 @@ defmodule Web.Components.Core do
   end
 
   def input(%{type: "select"} = assigns) do
-    ~H"""
-    <div class={["mb-6", @errors != [] && "field-error", @field_class]}>
-      <.label :if={@label != nil} for={@id}>{@label}{render_slot(@label_end)}</.label>
-      <.hint :if={@inner_block != []}>{render_slot(@inner_block)}</.hint>
-      <.error :for={msg <- @errors}>{msg}</.error>
-      <select
-        id={@id}
-        name={@name}
-        class={[@errors != [] && "is-invalid", @class]}
-        multiple={@multiple}
-        {@rest}
-      >
-        <option :if={@prompt} value="">{@prompt}</option>
-        {Phoenix.HTML.Form.options_for_select(@options, @value)}
-      </select>
-    </div>
-    """
+    if long_list?(assigns.options) and not assigns.multiple,
+      do: assigns |> as_combobox() |> input(),
+      else: select(assigns)
   end
 
   def input(%{type: "combobox"} = assigns) do
@@ -549,6 +542,7 @@ defmodule Web.Components.Core do
         clearable={@clearable}
         free_text={@free_text}
         keyboard={@keyboard}
+        filled={@filled}
         class={[@errors != [] && "is-invalid", @class]}
         {@rest}
       />
@@ -670,6 +664,85 @@ defmodule Web.Components.Core do
     """
   end
 
+  defp select(assigns) do
+    ~H"""
+    <div class={["mb-6", @errors != [] && "field-error", @field_class]}>
+      <.label :if={@label != nil} for={@id}>{@label}{render_slot(@label_end)}</.label>
+      <.hint :if={@inner_block != []}>{render_slot(@inner_block)}</.hint>
+      <.error :for={msg <- @errors}>{msg}</.error>
+      <select
+        id={@id}
+        name={@name}
+        class={[@errors != [] && "is-invalid", @class]}
+        multiple={@multiple}
+        {@rest}
+      >
+        <option :if={@prompt} value="">{@prompt}</option>
+        {Phoenix.HTML.Form.options_for_select(@options, @value)}
+      </select>
+    </div>
+    """
+  end
+
+  # More options than a phone lists at once.
+  @select_max 12
+
+  @doc """
+  Whether `options` are too many for a select: over 12, counting every group's. The one
+  place that decides between a select and a combobox: `<.input type="select">` and a
+  filter bar's menu ask it, and `Web.SelectTest` fails on a select that doesn't. See
+  /styles/forms#select.
+  """
+  def long_list?(options), do: count_options(options) > @select_max
+
+  defp count_options(options) do
+    Enum.sum_by(options, fn
+      {_group, grouped} when is_list(grouped) -> count_options(grouped)
+      :hr -> 0
+      _option -> 1
+    end)
+  end
+
+  @doc """
+  What a combobox takes to stand in for a select of `options` with `prompt`, sending the
+  same params. The select's empty choice, its prompt or an option with a blank value such
+  as None, is the combobox's own: listed first and shown while nothing is picked. With no
+  empty choice it is `filled`, so it always holds a pick as the select did. A select's
+  lines between options go.
+  """
+  def combobox_for(options, prompt) do
+    options = Enum.reject(options, &(&1 == :hr))
+    blank = Enum.find(options, &blank_option?/1)
+    options = List.delete(options, blank)
+
+    case prompt || (blank && elem(blank, 0)) do
+      nil ->
+        %{options: options, prompt: nil, clearable: false, filled: true, placeholder: nil}
+
+      "" ->
+        %{options: options, prompt: nil, clearable: false, filled: false, placeholder: nil}
+
+      label ->
+        %{options: options, prompt: label, clearable: true, filled: false, placeholder: label}
+    end
+  end
+
+  defp blank_option?({_label, value}), do: value in ["", nil]
+  defp blank_option?(_option), do: false
+
+  defp as_combobox(assigns) do
+    box = combobox_for(assigns.options, assigns.prompt)
+
+    rest =
+      if box.placeholder,
+        do: Map.put_new(assigns.rest, :placeholder, box.placeholder),
+        else: assigns.rest
+
+    assigns
+    |> assign(type: "combobox", options: box.options, prompt: box.prompt, rest: rest)
+    |> assign(clearable: box.clearable, filled: box.filled)
+  end
+
   attr :id, :string, required: true
   attr :name, :string, required: true
   attr :value, :any, required: true
@@ -773,7 +846,12 @@ defmodule Web.Components.Core do
   the field, and the options only suggest. An option given as `[key: label, value: id,
   "data-hint": text]` shows its hint under its label in the list. `keyboard={false}` is for
   a short list people read rather than search: a phone keeps its keyboard closed, so the
-  list has the screen. See /styles/combobox.
+  list has the screen. `filled` is for a pick that is never empty, as a select with no
+  empty option: typing only searches, the x empties the text to search again, and text
+  left without a pick goes back to the last one. See /styles/combobox.
+
+  `<.input type="select">` draws this by itself past 12 options, so write a select for one
+  answer from a list and this only for what a select can't do.
 
   ## Examples
 
@@ -807,6 +885,11 @@ defmodule Web.Components.Core do
     default: true,
     doc: "false keeps a phone's keyboard closed when the box is tapped, for a short list"
 
+  attr :filled, :boolean,
+    default: false,
+    doc:
+      "it always holds a pick, as a select with no empty option: text left without one goes back"
+
   # Not "name": Safari offers contacts to a field whose placeholder says it.
   attr :placeholder, :string, default: "Type to search"
   attr :size, :atom, values: [:md, :sm], default: :md
@@ -821,6 +904,7 @@ defmodule Web.Components.Core do
       phx-hook="Combobox"
       data-clearable={@clearable}
       data-free-text={@free_text}
+      data-filled={@filled}
     >
       <%!-- With free text the select only holds the suggestions and the text box is sent.
         Its blank placeholder lets the CSS hide the x while it is empty. --%>
@@ -831,7 +915,7 @@ defmodule Web.Components.Core do
         tabindex="-1"
         aria-hidden="true"
       >
-        <option value="">{@prompt}</option>
+        <option :if={!@filled} value="">{@prompt}</option>
         {Phoenix.HTML.Form.options_for_select(@options, @value)}
       </select>
       <div id={"#{@id}-ui"} phx-update="ignore">

@@ -6,6 +6,8 @@ defmodule Web.Components.MeYear do
 
   use Web, :function_component
 
+  import Web.Components.FilterBar, only: [filter_menu: 1]
+
   @doc "The year `?year=` asks for, this year when it's missing, or a 404."
   def year!(nil, [this_year | _older]), do: this_year
 
@@ -24,12 +26,7 @@ defmodule Web.Components.MeYear do
   def year_menu(assigns) do
     ~H"""
     <form :if={length(@years) > 1} id="years" class={@class} phx-change="year">
-      <div class="filter-menu">
-        <label for="year" class="filter-menu-label">Year</label>
-        <select id="year" name="year">
-          {Phoenix.HTML.Form.options_for_select(@years, @year)}
-        </select>
-      </div>
+      <.filter_menu id="year" name="year" label="Year" options={@years} value={@year} />
     </form>
     """
   end

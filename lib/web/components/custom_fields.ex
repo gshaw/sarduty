@@ -251,11 +251,10 @@ defmodule Web.Components.CustomFields do
     <.input
       id={@id}
       name={@name}
-      type={if length(@options) > 10, do: "combobox", else: "select"}
+      type="select"
       label={@field.title}
       field_class={@mark == :missing && "field-missing"}
       prompt={if @field.required, do: "Select an answer", else: "None"}
-      clearable
       options={@options}
       value={@selected}
       errors={@errors}

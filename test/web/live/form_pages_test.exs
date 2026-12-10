@@ -127,9 +127,15 @@ defmodule Web.FormPagesTest do
 
       # The sample prints after the page loads, drawn as pictures.
       render_async(lv, 10_000)
-      assert has_element?(lv, "#form-try-activity option", "Missing hiker")
+      assert has_element?(lv, "#form-try-form select[name=activity] option", "Missing hiker")
       assert has_element?(lv, "#form-page-1[alt='Page 1 of 2, marked SAMPLE']")
-      [activity_id] = lv |> element("#form-try-activity option[selected]") |> render() |> ids()
+
+      [activity_id] =
+        lv
+        |> element("#form-try-form select[name=activity] option[selected]")
+        |> render()
+        |> ids()
+
       assert has_element?(lv, "#form-try-download[href$='?activity=#{activity_id}']")
 
       conn = get(conn, ~p"/orgs/wsara/forms/#{form}/try?#{[activity: activity_id]}")
@@ -215,7 +221,7 @@ defmodule Web.FormPagesTest do
       {:ok, lv, _html} = live(conn, ~p"/orgs/wsara/forms/#{form}/edit")
       render_async(lv, 5_000)
       assert has_element?(lv, "label[for='form-try-activity']", "Tried on Coast Range SAR")
-      assert has_element?(lv, "#form-try-activity option", "Missing hiker")
+      assert has_element?(lv, "#form-try-form select[name=activity] option", "Missing hiker")
       refute has_element?(lv, "#form-try-open")
       assert has_element?(lv, "#form-ai", "every team in WSARA has")
 
