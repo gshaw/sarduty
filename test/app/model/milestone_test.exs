@@ -5,6 +5,7 @@ defmodule App.Model.MilestoneTest do
 
   alias App.Model.Milestone
   alias App.Repo
+  alias Web.Components.MilestoneList
 
   @tz "America/Vancouver"
   @now ~U[2026-10-20 19:00:00Z]
@@ -45,6 +46,19 @@ defmodule App.Model.MilestoneTest do
     assert Milestone.lines(:incidents, 99) == [1, 10, 25, 50]
     assert Milestone.lines(:incidents, 300) == [1, 10, 25, 50, 100, 200, 300]
     assert Milestone.lines(:hours, 99) == []
+  end
+
+  test "the SQL writes each milestone's text as the page does" do
+    for {kind, max} <- [hours: 5000, years: 30, incidents: 500],
+        count <- Milestone.lines(kind, max) do
+      %{rows: [[text]]} =
+        Repo.query!(
+          ["SELECT ", Milestone.text_sql(), " FROM (SELECT ? AS kind, ? AS count)"],
+          [Atom.to_string(kind), count]
+        )
+
+      assert text == MilestoneList.title(%{kind: kind, count: count})
+    end
   end
 
   test "hours are dated by the activity that crossed the line, even one that crosses two" do

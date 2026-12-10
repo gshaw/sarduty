@@ -45,15 +45,15 @@ defmodule Web.MilestoneCollectionLiveTest do
     attend_incident(team, sam, "Missing hiker", 10)
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/milestones?member=#{sam.id}&when=all")
-    assert has_element?(lv, "#milestone-view-all", "Milestones")
-    assert has_element?(lv, "#milestone-view-incidents .icon-life-buoy")
-    assert has_element?(lv, "#milestone-view-years .icon-cake")
+    assert has_element?(lv, "#milestone-tile-all", "Milestones")
+    assert has_element?(lv, "#milestone-tile-incidents .icon-life-buoy")
+    assert has_element?(lv, "#milestone-tile-years .icon-cake")
     assert has_element?(lv, "#milestones-#{sam.id}-incidents-1 .icon-life-buoy")
-    assert has_element?(lv, "#milestone-view-incidents", "1")
-    assert has_element?(lv, "#milestone-view-all[aria-current]")
+    assert has_element?(lv, "#milestone-tile-incidents", "1")
+    assert has_element?(lv, "#milestone-tile-all[aria-current]")
 
-    lv |> element("#milestone-view-incidents") |> render_click()
-    assert_patch(lv, ~p"/teams/#{team}/milestones?member=#{sam.id}&when=all&kind=incidents")
+    lv |> element("#milestone-tile-incidents") |> render_click()
+    assert_patch(lv, ~p"/teams/#{team}/milestones?kind=incidents&member=#{sam.id}&when=all")
     assert has_element?(lv, "#milestones-#{sam.id}-incidents-1")
     refute has_element?(lv, "#milestones-#{sam.id}-years-1")
   end
@@ -124,6 +124,57 @@ defmodule Web.MilestoneCollectionLiveTest do
     {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/milestones")
     assert has_element?(lv, "#milestones-#{sam.id}-incidents-1", "Missing hiker")
     assert has_element?(lv, "#side-nav-milestones[aria-current=page]")
+  end
+
+  test "two members' milestones on one day: members by name, each one's year before their hours",
+       %{conn: conn, team: team} do
+    start = DateTime.utc_now() |> DateTime.add(-60) |> DateTime.truncate(:second)
+
+    joined =
+      start
+      |> DateTime.shift_zone!(team.timezone)
+      |> DateTime.to_date()
+      |> Date.shift(year: -1)
+      |> DateTime.new!(~T[12:00:00], team.timezone)
+      |> DateTime.shift_zone!("Etc/UTC")
+
+    bo = member_fixture(team, %{name: "Bo Lee", joined_at: joined})
+    ann = member_fixture(team, %{name: "Ann Park", joined_at: joined})
+
+    search =
+      activity_fixture(team, %{
+        title: "Long search",
+        started_at: start,
+        finished_at: DateTime.add(start, 100 * 3600)
+      })
+
+    for member <- [bo, ann], do: attendance_fixture(search, member)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/milestones")
+
+    ids =
+      lv
+      |> render()
+      |> Floki.parse_document!()
+      |> Floki.find("#milestones tr[id]")
+      |> Enum.flat_map(&Floki.attribute(&1, "id"))
+
+    assert ids == [
+             "milestones-#{ann.id}-years-1",
+             "milestones-#{ann.id}-hours-100",
+             "milestones-#{bo.id}-years-1",
+             "milestones-#{bo.id}-hours-100"
+           ]
+
+    conn = get(conn, ~p"/teams/#{team}/reports/milestones/csv")
+
+    assert [_header, ann_year, ann_hours, bo_year, bo_hours] =
+             conn.resp_body |> String.trim() |> String.split(~r/\r?\n/)
+
+    assert ann_year =~ "Ann Park,1 year on the team"
+    assert ann_hours =~ "Ann Park,100 hours"
+    assert bo_year =~ "Bo Lee,1 year on the team"
+    assert bo_hours =~ "Bo Lee,100 hours"
   end
 
   test "a year with anniversaries and no activities keeps its pick, on the page and in the CSV",

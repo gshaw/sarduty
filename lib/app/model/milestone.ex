@@ -37,6 +37,24 @@ defmodule App.Model.Milestone do
   def lines(:years, max), do: stepped([1, 5, 10], 5, max)
   def lines(:incidents, max), do: stepped([1, 10, 25, 50, 100], 100, max)
 
+  @doc "Every line the query can reach, `{kind, count}`."
+  def every,
+    do: for({kind, max} <- @most, count <- lines(kind, max), do: {kind, count})
+
+  @doc """
+  A milestone's text in SQL, from its `kind` and `count` columns: "2,000 hours", "1 year
+  on the team", "First incident", as `Web.Components.MilestoneList.title/1` writes it. A
+  test keeps the two in agreement.
+  """
+  def text_sql,
+    do: """
+    CASE kind
+      WHEN 'hours' THEN printf('%,d hours', count)
+      WHEN 'years' THEN CASE count WHEN 1 THEN '1 year on the team' ELSE printf('%d years on the team', count) END
+      ELSE CASE count WHEN 1 THEN 'First incident' ELSE printf('%,d incidents', count) END
+    END
+    """
+
   defp stepped(firsts, step, max) do
     last = List.last(firsts)
     more = Stream.iterate(last + step, &(&1 + step))
@@ -140,11 +158,7 @@ defmodule App.Model.Milestone do
   # Through a subquery, so each column keeps its name.
   defp to_sql(repo, query), do: repo.to_sql(:all, from(s in subquery(query), select: s))
 
-  defp lines_json do
-    @most
-    |> Enum.flat_map(fn {kind, max} -> for n <- lines(kind, max), do: [kind, n] end)
-    |> Jason.encode!()
-  end
+  defp lines_json, do: every() |> Enum.map(&Tuple.to_list/1) |> Jason.encode!()
 
   # `mem` is the members, `lines` every line, and `att` their attended rows. The running
   # totals cross the hours and incidents lines; each anniversary is moved past the away
@@ -234,13 +248,11 @@ defmodule App.Model.Milestone do
       SELECT
         ROW_NUMBER() OVER (ORDER BY member_id,
           CASE kind WHEN 'years' THEN 0 WHEN 'hours' THEN 1 ELSE 2 END, count DESC) AS id,
-        member_id, kind, count,
-        CASE kind
-          WHEN 'hours' THEN printf('%,d hours', count)
-          WHEN 'years' THEN CASE count WHEN 1 THEN '1 year on the team' ELSE printf('%d years on the team', count) END
-          ELSE CASE count WHEN 1 THEN 'First incident' ELSE printf('%,d incidents', count) END
-        END AS milestone,
-        reached, day, activity_id
+        member_id, kind, count, \
+      """,
+      text_sql(),
+      """
+       AS milestone, reached, day, activity_id
       FROM every
       """
     ]

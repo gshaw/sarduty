@@ -36,6 +36,39 @@ defmodule Web.ReportControllerTest do
                "Total,1.00,2.50,3.50\r\n"
   end
 
+  test "Milestones' CSV has every milestone the picks keep, past one page (#1187)", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+
+    [first | _] =
+      for i <- 1..20,
+          do: member_fixture(team, %{name: "Member #{i}", joined_at: ~U[2010-01-01 20:00:00Z]})
+
+    search =
+      activity_fixture(team, %{
+        started_at: ~U[2025-03-01 18:00:00Z],
+        finished_at: ~U[2025-03-06 00:00:00Z]
+      })
+
+    attendance_fixture(search, first)
+    conn = log_in_user(conn, user)
+
+    lines = fn params ->
+      conn
+      |> get(~p"/teams/#{team}/reports/milestones/csv?#{params}")
+      |> response(200)
+      |> String.split("\r\n", trim: true)
+    end
+
+    # 1, 5, 10, and 15 years each, and 100 hours.
+    assert [header | rows] = lines.(when: "all")
+    assert header == "Date,Member,Milestone,Activity"
+    assert length(rows) == 81
+
+    assert [_header | years] = lines.(kind: "years", when: "all")
+    assert length(years) == 80
+    assert Enum.all?(years, &(&1 =~ "on the team"))
+  end
+
   test "a period that isn't one runs the filter's default, as the page does (#1137)", %{
     conn: conn
   } do
