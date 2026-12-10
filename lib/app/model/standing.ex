@@ -179,6 +179,12 @@ defmodule App.Model.Standing do
     )
   end
 
+  @doc """
+  Whether a team admin can add an away period or a check-in: a retired member or a bot
+  has no attendance clock to restart.
+  """
+  def adds_time?(standing), do: standing not in [:not_a_person, :retired]
+
   @doc "The kind of a standing, without the away period: `:away` for `{:away, period}`."
   def kind({:away, _period}), do: :away
   def kind(standing) when is_atom(standing), do: standing

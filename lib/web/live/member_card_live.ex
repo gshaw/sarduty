@@ -282,6 +282,7 @@ defmodule Web.MemberCardLive do
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
       photo_waiting?={@photo_waiting?}
+      log_chore?={@log_chore?}
     >
       <.waiting_photo
         :if={@waiting}

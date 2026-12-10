@@ -9,7 +9,6 @@ defmodule Web.MemberChoresLive do
 
   alias App.Model.Chore
   alias App.Model.Member
-  alias App.Model.Standing
   alias App.Model.Team
   alias App.Repo
   alias App.ViewData.MemberChores
@@ -31,19 +30,11 @@ defmodule Web.MemberChoresLive do
     |> assign(page_title: "#{member.name} · Chores", member: member, today: today)
     |> assign(chores: if(team_admin?, do: chores, else: accepted(chores)))
     |> assign(stats: MemberChores.stats(chores, today.year))
-    |> assign(log?: log?(socket.assigns, member))
     |> load_sidebar()
     |> then(&{:noreply, &1})
   end
 
   defp accepted(chores), do: Enum.filter(chores, &(&1.status == :accepted))
-
-  defp log?(%{team_admin?: true, current_member: %Member{}, current_team: team}, member) do
-    Member.current?(member, DateTime.utc_now()) and
-      Member.counted?(member, Standing.retiring_ids(team))
-  end
-
-  defp log?(_assigns, _member), do: false
 
   def render(assigns) do
     ~H"""
@@ -59,19 +50,17 @@ defmodule Web.MemberChoresLive do
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
       photo_waiting?={@photo_waiting?}
+      log_chore?={@log_chore?}
     >
-      <.heading_row>
-        <p id="member-chores-summary">{ChoreText.tab_summary(@stats, @today.year, @team_admin?)}</p>
-        <:action :if={@log?}>
-          <.button
-            id="member-chore-log"
-            variant={:success}
-            navigate={~p"/teams/#{@current_team}/chores/new?#{[member: @member.id]}"}
-          >
-            Log a chore
-          </.button>
-        </:action>
-      </.heading_row>
+      <p id="member-chores-summary" class="paragraph">
+        {ChoreText.tab_summary(@stats, @today.year, @team_admin?)}
+      </p>
+      <p :if={@log_chore?} class="action">
+        <.a
+          id="member-chore-log"
+          navigate={~p"/teams/#{@current_team}/chores/new?#{[member: @member.id]}"}
+        >Log a chore</.a>
+      </p>
 
       <.empty_state :if={@chores == []} id="no-member-chores" title="No chores yet">
         {if @team_admin?,

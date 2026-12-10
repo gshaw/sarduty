@@ -165,6 +165,7 @@ defmodule Web.MemberStandingLive do
       periods: periods,
       check_ins: MemberCheckIn.for_member(member),
       standing: Standing.of(member, periods, retiring?, today, now),
+      log_chore?: MemberSidebar.log_chore?(socket.assigns, member),
       looks_like_bot?:
         not member.not_a_person and
           Member.looks_like_not_a_person?(member, socket.assigns.attended?),
@@ -190,6 +191,7 @@ defmodule Web.MemberStandingLive do
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
       photo_waiting?={@photo_waiting?}
+      log_chore?={@log_chore?}
     >
       <section id="standing">
         <h2 class="heading">Standing</h2>
@@ -271,7 +273,7 @@ defmodule Web.MemberStandingLive do
       <%!-- A bot's tab is the Standing section, and any rows it already has (#1053). --%>
       <section :if={not bot?(@standing) or @periods != []} id="away-periods" class="mt-8">
         <h2 class="heading">Away periods</h2>
-        <p :if={can_add?(@standing)} class="hint">
+        <p :if={Standing.adds_time?(@standing)} class="hint">
           Time away the team knows about, such as parental leave. The member is Away until
           the last day, and sees the day they are back on Your membership, never the reason.
         </p>
@@ -318,19 +320,17 @@ defmodule Web.MemberStandingLive do
           No away periods.
         </p>
 
-        <.form_actions :if={can_add?(@standing)}>
-          <.button
+        <p :if={Standing.adds_time?(@standing)} class="action">
+          <.a
             id="add-away"
             navigate={~p"/teams/#{@current_team}/members/#{@member.id}/standing/away/new"}
-          >
-            Add away period
-          </.button>
-        </.form_actions>
+          >Add away period</.a>
+        </p>
       </section>
 
       <section :if={not bot?(@standing) or @check_ins != []} id="check-ins" class="mt-8">
         <h2 class="heading">Check-ins</h2>
-        <p :if={can_add?(@standing)} class="hint">
+        <p :if={Standing.adds_time?(@standing)} class="hint">
           Record when you reach a member who has not been coming. It restarts their attendance
           clock. The next team admin sees who called and what they heard.
         </p>
@@ -363,15 +363,12 @@ defmodule Web.MemberStandingLive do
         </.table>
         <p :if={@check_ins == []} id="no-check-ins" class="text-text-muted">No check-ins yet.</p>
 
-        <%!-- A retired member or a bot has no attendance clock to restart. --%>
-        <.form_actions :if={can_add?(@standing)}>
-          <.button
+        <p :if={Standing.adds_time?(@standing)} class="action">
+          <.a
             id="record-check-in"
             navigate={~p"/teams/#{@current_team}/members/#{@member.id}/standing/check-ins/new"}
-          >
-            Record check-in
-          </.button>
-        </.form_actions>
+          >Record check-in</.a>
+        </p>
       </section>
 
       <%!-- Team admins only: Your membership never shows a tally (#650). --%>
@@ -469,10 +466,6 @@ defmodule Web.MemberStandingLive do
       "It logs in and gets email like any member, as a team admin if it has that access. SAR Duty never counts it or offers it when you pick people."
 
   defp bot?(standing), do: standing == :not_a_person
-
-  # Whether the member can get an away period or a check-in: AddAwayPeriod and
-  # RecordCheckIn refuse the rest.
-  defp can_add?(standing), do: standing not in [:not_a_person, :retired]
 
   # "away period from Sep 8, 2026 (Parental leave)", for a confirmation that names it.
   defp period_name(period),

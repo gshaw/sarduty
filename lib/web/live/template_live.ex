@@ -93,6 +93,24 @@ defmodule Web.TemplateLive do
               </li>
               <li>
                 <.a
+                  id="template-actions-items"
+                  navigate={~p"/teams/#{@current_team}/templates/#{@template.id}/items/edit"}
+                >{items_label(@items)}</.a>
+              </li>
+              <li>
+                <.a
+                  id="template-actions-groups"
+                  navigate={~p"/teams/#{@current_team}/templates/#{@template.id}/groups/edit"}
+                >{groups_label(@template)}</.a>
+              </li>
+              <li :if={@fields?}>
+                <.a
+                  id="template-actions-fields"
+                  navigate={~p"/teams/#{@current_team}/templates/#{@template.id}/fields/edit"}
+                >{fields_label(@field_rows)}</.a>
+              </li>
+              <li>
+                <.a
                   id="template-edit-tags"
                   navigate={~p"/teams/#{@current_team}/templates/#{@template.id}/tags/edit"}
                 >Change tags</.a>
@@ -143,7 +161,7 @@ defmodule Web.TemplateLive do
             <.a
               id="template-edit-items"
               navigate={~p"/teams/#{@current_team}/templates/#{@template.id}/items/edit"}
-            >{if @items == [], do: "Add items", else: "Change items"}</.a>
+            >{items_label(@items)}</.a>
           </p>
         </section>
 
@@ -166,7 +184,7 @@ defmodule Web.TemplateLive do
             <.a
               id="template-edit-groups"
               navigate={~p"/teams/#{@current_team}/templates/#{@template.id}/groups/edit"}
-            >{if @template.template_groups == [], do: "Add groups", else: "Change groups"}</.a>
+            >{groups_label(@template)}</.a>
           </p>
         </section>
 
@@ -179,7 +197,7 @@ defmodule Web.TemplateLive do
                 <.a
                   id="template-edit-fields"
                   navigate={~p"/teams/#{@current_team}/templates/#{@template.id}/fields/edit"}
-                >{if @field_rows == [], do: "Add fields", else: "Change fields"}</.a>
+                >{fields_label(@field_rows)}</.a>
               </p>
             <% @template.activity_kind -> %>
               <p id="template-no-fields" class="hint">
@@ -257,4 +275,13 @@ defmodule Web.TemplateLive do
 
     {:noreply, socket}
   end
+
+  defp items_label([]), do: "Add items"
+  defp items_label(_items), do: "Change items"
+
+  defp groups_label(%{template_groups: []}), do: "Add groups"
+  defp groups_label(_template), do: "Change groups"
+
+  defp fields_label([]), do: "Add fields"
+  defp fields_label(_rows), do: "Change fields"
 end

@@ -41,6 +41,7 @@ defmodule Web.MemberHistoryLive do
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
       photo_waiting?={@photo_waiting?}
+      log_chore?={@log_chore?}
     >
       <.change_history id="member-history" entries={@entries} timezone={@current_team.timezone} />
     </.member_page>

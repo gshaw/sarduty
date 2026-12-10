@@ -78,6 +78,8 @@ defmodule Web.MemberCardLiveTest do
                "Add a photo"
              )
 
+      assert has_element?(lv, "#member-actions #member-change-photo", "Add a photo")
+
       refute has_element?(lv, "#issue")
 
       # A card out with the placeholder keeps its facts, and gets the button too.

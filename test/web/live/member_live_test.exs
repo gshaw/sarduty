@@ -368,5 +368,10 @@ defmodule Web.MemberLiveTest do
     assert has_element?(lv, "nav.tabs", "History")
     refute has_element?(lv, "nav.tabs a[href$='/fields']")
     refute has_element?(lv, "#member-actions-change-fields")
+
+    {:ok, lv, _html} =
+      conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{member.id}/fields")
+
+    refute has_element?(lv, "#member-fields-change")
   end
 end

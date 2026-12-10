@@ -89,7 +89,12 @@ defmodule Web.MemberChoresLiveTest do
 
     assert has_element?(
              lv,
-             ~s{#member-chore-log[href="/teams/#{team.subdomain}/chores/new?member=#{cameron.id}"]}
+             ~s{.action #member-chore-log[href="/teams/#{team.subdomain}/chores/new?member=#{cameron.id}"]}
+           )
+
+    assert has_element?(
+             lv,
+             ~s{#member-actions #member-actions-log-chore[href="/teams/#{team.subdomain}/chores/new?member=#{cameron.id}"]}
            )
   end
 

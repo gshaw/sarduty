@@ -253,6 +253,12 @@ defmodule Web.ActivityLiveTest do
              )
 
       assert has_element?(lv, "#members-empty", "Nobody has signed up yet.")
+
+      assert has_element?(
+               lv,
+               ~s{#activity-actions #activity-actions-add-members[href="/teams/#{team.subdomain}/activities/#{activity.id}/members/add"]},
+               "Add members"
+             )
     end
 
     test "after the start too, until it's published (#766)", %{conn: conn, team: team} do
@@ -264,6 +270,7 @@ defmodule Web.ActivityLiveTest do
       activity |> Ecto.Changeset.change(is_published: true) |> App.Repo.update!()
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities/#{activity.id}/members")
       refute has_element?(lv, "#members-add")
+      refute has_element?(lv, "#activity-actions-add-members")
       refute has_element?(lv, "#members-published")
     end
 
@@ -413,6 +420,8 @@ defmodule Web.ActivityLiveTest do
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities/#{activity.id}/equipment")
       assert has_element?(lv, "#activity-equipment")
       refute has_element?(lv, "#activity-equipment-add")
+      refute has_element?(lv, "#activity-actions-add-equipment")
+      refute has_element?(lv, "#activity-actions-add-members")
     end
 
     test "Take attendance shows from 2 hours before the start", %{conn: conn, team: team} do
