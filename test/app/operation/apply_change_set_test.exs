@@ -107,7 +107,8 @@ defmodule App.Operation.ApplyChangeSetTest do
              delete_group create_equipment_usage update_equipment_usage delete_equipment_usage
              set_activity_tags
              create_equipment_item
-             update_equipment_item delete_equipment_item delete_attendance publish_activity
+             update_equipment_item delete_equipment_item retire_equipment_item
+             return_equipment_item delete_attendance publish_activity
              upload_document create_whiteboard_note update_whiteboard_note
              delete_whiteboard_note create_location_bookmark update_location_bookmark
              delete_location_bookmark create_custom_field update_custom_field

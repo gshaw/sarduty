@@ -39,6 +39,8 @@ defmodule App.Operation.ApplyChangeSet do
     :create_equipment_item,
     :update_equipment_item,
     :delete_equipment_item,
+    :retire_equipment_item,
+    :return_equipment_item,
     :create_location_bookmark,
     :update_location_bookmark,
     :delete_location_bookmark,
@@ -608,6 +610,18 @@ defmodule App.Operation.ApplyChangeSet do
 
   defp write(d4h, %ChangeSetRow{action: :delete_equipment_item} = row),
     do: d4h |> D4H.delete_equipment_item(row.d4h_record_id) |> record_result(& &1)
+
+  defp write(d4h, %ChangeSetRow{action: :retire_equipment_item} = row),
+    do:
+      d4h
+      |> D4H.retire_equipment_item(row.d4h_record_id, row.new_value)
+      |> record_result(fn _item -> row.d4h_record_id end)
+
+  defp write(d4h, %ChangeSetRow{action: :return_equipment_item} = row),
+    do:
+      d4h
+      |> D4H.return_equipment_item(row.d4h_record_id)
+      |> record_result(fn _item -> row.d4h_record_id end)
 
   defp write(d4h, %ChangeSetRow{action: :create_whiteboard_note, new_value: new_value}),
     do:

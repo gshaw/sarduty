@@ -7,6 +7,8 @@ defmodule Web.EquipmentItemLiveTest do
   alias App.Model.ChangeSet
   alias App.Model.ChangeSetRow
   alias App.Model.D4HChange
+  alias App.Model.EquipmentRetiredReason
+  alias App.Repo
 
   test "shows the item's custom fields (#681)", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
@@ -55,6 +57,28 @@ defmodule Web.EquipmentItemLiveTest do
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{plain.id}")
     refute has_element?(lv, "#item-notes")
+  end
+
+  test "an item back in service shows no Retired on or Reason D4H left behind (#1149)",
+       %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+
+    item =
+      equipment_item_fixture(team, %{
+        status: "operational",
+        retired_at: ~U[2026-12-03 07:00:00Z],
+        d4h_retired_reason_id: 17
+      })
+
+    Repo.insert!(%EquipmentRetiredReason{
+      team_id: team.id,
+      d4h_retired_reason_id: 17,
+      title: "Expired"
+    })
+
+    {:ok, lv, _html} = live(log_in_user(conn, user), ~p"/teams/#{team}/equipment/#{item.id}")
+    refute has_element?(lv, "#item-retired-on")
+    refute has_element?(lv, "#item-retired-reason")
   end
 
   test "Brand and Model follow Category, each only when the item has one (#1142)", %{
@@ -146,5 +170,34 @@ defmodule Web.EquipmentItemLiveTest do
       conn |> log_in_user(user) |> live(~p"/teams/#{team}/equipment/#{item.id}/history")
 
     assert has_element?(lv, "#item-history-empty", "November 2026")
+  end
+
+  defp actions(lv) do
+    lv
+    |> render()
+    |> Floki.parse_document!()
+    |> Floki.find("#item-actions li")
+    |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
+  end
+
+  test "Actions follow R21's order on both kinds of team (#1149)", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    custom_field_fixture(team, %{d4h_custom_field_id: 605, target: "equipment", title: "Size"})
+    gps = equipment_item_fixture(team, %{status: "retired"})
+
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/equipment/#{gps.id}")
+
+    assert actions(lv) ==
+             ["Change item", "Change fields", "Return to service", "Open in D4H", "Delete item"]
+
+    %{user: user, team: team} = records_team_with_user_fixture()
+    truck = equipment_item_fixture(team)
+
+    {:ok, lv, _html} =
+      conn |> log_in_user(user) |> live(~p"/teams/#{team}/equipment/#{truck.id}")
+
+    assert actions(lv) == ["Change item", "Retire item", "Delete item"]
+    refute has_element?(lv, "#item-retired-on")
+    refute has_element?(lv, "#item-retired-reason")
   end
 end

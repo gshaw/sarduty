@@ -41,7 +41,9 @@ defmodule App.Operation.RecordD4HChanges do
     activity: ~w(create_activity update_activity delete_activity)a,
     award: ~w(award_qualification remove_award)a,
     group_membership: ~w(add_group_member remove_group_member)a,
-    equipment_item: ~w(create_equipment_item update_equipment_item delete_equipment_item)a
+    equipment_item:
+      ~w(create_equipment_item update_equipment_item delete_equipment_item retire_equipment_item
+         return_equipment_item)a
   }
 
   # An item's place: inside another item, with a member, or at a D4H location.

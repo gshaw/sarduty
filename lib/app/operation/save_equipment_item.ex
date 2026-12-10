@@ -2,7 +2,8 @@ defmodule App.Operation.SaveEquipmentItem do
   @moduledoc """
   A team admin adds, changes, or deletes an equipment item (#271, docs/records.md). A
   Records team changes every field; a D4H team adds an item with a category, and changes
-  only its status, barcode, and notes (#1149). plan/5 turns the form into a change set
+  only its status, barcode, and notes (#1149). No save retires an item or returns it to
+  service: RetireEquipmentItem does. plan/5 turns the form into a change set
   row, applied through App.Operation.ApplyEdit; the sync then copies the item back.
   """
 
@@ -17,8 +18,9 @@ defmodule App.Operation.SaveEquipmentItem do
   alias App.ViewModel.EquipmentItemFormViewModel
 
   @doc """
-  `{:ok, item}`, `{:error, changeset}` for the form, or `{:error, text}` when Records
-  refused the change.
+  `{:ok, item}`, `{:error, changeset}` for the form, or `{:error, text}` when the service
+  refused the change or couldn't be read. `item` is the item as the form showed it, so
+  only what the person changed is sent.
   """
   def call(%Team{} = team, item, params, %User{} = user, now) do
     item = item && Repo.preload(item, :member)
@@ -27,8 +29,33 @@ defmodule App.Operation.SaveEquipmentItem do
     service = D4H.service(team)
 
     with {:ok, values} <- EquipmentItemFormViewModel.validate(form, params, service),
-         {:ok, kind} <- kind(team, form, params, values) do
-      item |> plan(values, team.timezone, service, kind) |> save(team, item, user, now)
+         {:ok, kind} <- kind(team, form, params, values),
+         {:ok, row} <-
+           item |> plan(values, team.timezone, service, kind) |> unless_retired(team) do
+      save(row, team, item, user, now)
+    end
+  end
+
+  # A status leaves a retired item's date and reason behind (#1149), so a status goes
+  # only once the service says the item isn't retired, though the copy may not know yet.
+  defp unless_retired(
+         %ChangeSetRow{action: :update_equipment_item, new_value: %{"status" => _}} = row,
+         team
+       ) do
+    case team |> D4H.build_context_from_team() |> D4H.fetch_equipment_item(row.d4h_record_id) do
+      {:ok, %{status: "retired"}} -> {:ok, without_status(row)}
+      {:ok, _item} -> {:ok, row}
+      {:error, error} -> {:error, D4H.error_text(team, error)}
+    end
+  end
+
+  defp unless_retired(row, _team), do: {:ok, row}
+
+  @doc "The row with no status, or `:unchanged` when that was its only change."
+  def without_status(%ChangeSetRow{} = row) do
+    case Map.delete(row.new_value, "status") do
+      new when new == %{} -> :unchanged
+      new -> %{row | new_value: new, old_value: Map.delete(row.old_value, "status")}
     end
   end
 
@@ -75,7 +102,8 @@ defmodule App.Operation.SaveEquipmentItem do
   The change set row for the form's values, or `:unchanged`, on a team whose records
   are in `service` (`:d4h` or `:records`). `kind` is the category chosen, a D4H add's.
   An update names only the fields that differ, with their old values beside them. On
-  D4H only the status, barcode, and notes change. A brand or model that differs only in
+  D4H only the status, barcode, and notes change. A retired item's status never changes
+  here, on either kind of team: Return to service does that (RetireEquipmentItem). A brand or model that differs only in
   case is no change, and a change to either sends both, so Records finds the model under
   its brand.
 
@@ -127,6 +155,7 @@ defmodule App.Operation.SaveEquipmentItem do
     new =
       all
       |> then(&if service == :d4h, do: Map.take(&1, @d4h_changes), else: &1)
+      |> keep_status(item)
       |> Map.reject(fn {key, value} -> same?(key, old[key], value) end)
       |> pair_brand_and_model(all)
 
@@ -140,6 +169,12 @@ defmodule App.Operation.SaveEquipmentItem do
         new_value: new
       }
     end
+  end
+
+  defp keep_status(new, item) do
+    if EquipmentItemFormViewModel.status_changes?(item),
+      do: new,
+      else: Map.delete(new, "status")
   end
 
   defp same?(key, old, new) when key in ["brand", "model"],

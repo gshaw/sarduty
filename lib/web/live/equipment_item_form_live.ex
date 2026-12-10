@@ -63,6 +63,7 @@ defmodule Web.EquipmentItemFormLive do
             Activities take hours for equipment only.
           </.input>
           <.input
+            :if={EquipmentItemFormViewModel.status_changes?(@item)}
             field={@form[:status]}
             type="select"
             label="Status"
@@ -111,11 +112,11 @@ defmodule Web.EquipmentItemFormLive do
           Name, type, place, brand, model, serial number, and expiry change in {@service_name}.
         </p>
         <.input
-          :if={EquipmentItemFormViewModel.status_changes?(@item, @service)}
+          :if={EquipmentItemFormViewModel.status_changes?(@item)}
           field={@form[:status]}
           type="select"
           label="Status"
-          options={EquipmentItemFormViewModel.statuses(@service)}
+          options={EquipmentItemFormViewModel.statuses()}
         />
         <.input field={@form[:barcode]} label="Barcode (optional)" />
         <.input field={@form[:notes]} type="textarea" label="Notes (optional)" />

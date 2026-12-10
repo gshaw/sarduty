@@ -5,12 +5,13 @@ defmodule App.Operation.ApplyEdit do
   (docs/records.md). A D4H team changes its groups and who is in them (#546), adds and
   changes activities (#585), changes members' details and custom fields (#705), sets and
   removes members' photos (#1028) and the team's logo (#1075), retires and rejoins members
-  (#1053), changes equipment items' status, barcode, and custom fields, adds and changes
-  its own fields and their bundles, and fills in the team's own field values (#1056);
-  every other record it changes in D4H.
+  (#1053), adds, deletes, retires, and returns equipment items and changes their status,
+  barcode, notes, and custom fields (#1149), adds and changes its own fields and their
+  bundles, and fills in the team's own field values (#1056); every other record it
+  changes in D4H.
 
-  After a group row, a retire, or a rejoin the caller writes the local copy, as group
-  rules do, and the next sync confirms it. After any other row the sync copies what
+  After a group row, or a member's retire or rejoin, the caller writes the local copy, as
+  group rules do, and the next sync confirms it. After any other row the sync copies what
   changed, so the page that follows shows it.
 
   `{:ok, d4h_record_id}`, or `{:error, text}` to show the person.
@@ -87,7 +88,8 @@ defmodule App.Operation.ApplyEdit do
 
   @doc """
   Whether a D4H team may send `row`: a member or item row with only the fields D4H's
-  PATCH takes, an item added with a category, or an item deleted.
+  PATCH takes, an item added with a category, or an item deleted, retired, or returned
+  to service.
   """
   def d4h_takes?(%ChangeSetRow{action: :update_member, new_value: new_value}),
     do: only?(new_value, @d4h_member_keys)
@@ -98,7 +100,9 @@ defmodule App.Operation.ApplyEdit do
   def d4h_takes?(%ChangeSetRow{action: :create_equipment_item, new_value: new_value}),
     do: only?(new_value, @d4h_new_item_keys) and is_integer(new_value["d4h_kind_id"])
 
-  def d4h_takes?(%ChangeSetRow{action: :delete_equipment_item}), do: true
+  def d4h_takes?(%ChangeSetRow{action: action})
+      when action in [:delete_equipment_item, :retire_equipment_item, :return_equipment_item],
+      do: true
 
   # A member's photo or the team's logo, as a document D4H makes the profile image
   # (#1028, #1075), and retiring or rejoining a member (#1053).

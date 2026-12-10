@@ -99,6 +99,31 @@ defmodule App.Model.EquipmentItem do
   def max_depth, do: @max_depth
 
   @doc """
+  The items inside `item` at any depth, from `items`, the team's: what a retire moves out
+  to the team (#1149).
+  """
+  def inside(items, %EquipmentItem{} = item) do
+    children = Enum.group_by(items, & &1.d4h_container_id)
+    inside(children, [item], MapSet.new([item.d4h_equipment_id]), [])
+  end
+
+  defp inside(_children, [], _seen, found), do: found
+
+  defp inside(children, level, seen, found) do
+    next =
+      level
+      |> Enum.flat_map(&Map.get(children, &1.d4h_equipment_id, []))
+      |> Enum.reject(&MapSet.member?(seen, &1.d4h_equipment_id))
+
+    inside(
+      children,
+      next,
+      MapSet.union(seen, MapSet.new(next, & &1.d4h_equipment_id)),
+      found ++ next
+    )
+  end
+
+  @doc """
   The items a member holds, by title (#490): those D4H locates with the member, and
   whatever sits inside them, down to 10 levels. Retired items too: D4H still has them
   with the member, and the team may want them back. One recursive query,

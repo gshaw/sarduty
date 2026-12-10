@@ -4,6 +4,8 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
   import App.DataFixtures
 
   alias App.Adapter.D4H
+  alias App.Model.ChangeSet
+  alias App.Model.ChangeSetRow
   alias App.Model.D4HChange
   alias App.Model.EquipmentBrand
   alias App.Model.EquipmentItem
@@ -17,6 +19,9 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
   alias App.Operation.RefreshD4HData.Progress
   alias App.Operation.RefreshD4HData.UpsertEquipmentItems
   alias App.Operation.RefreshD4HData.UpsertEquipmentUsages
+  alias App.Operation.RetireEquipmentItem
+  alias App.ViewData.ChangeHistory
+  alias App.ViewModel.EquipmentRetireFormViewModel
 
   defp page(results), do: %{"results" => results, "totalSize" => length(results)}
 
@@ -309,6 +314,82 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
       assert Repo.get!(EquipmentItem, before.id).notes == "Spare battery\nin the lid"
       changes = from c in D4HChange, where: c.equipment_item_id == ^before.id
       assert Repo.all(changes) == []
+    end
+
+    defp applied!(team, row, at) do
+      user = App.AccountsFixtures.user_fixture()
+
+      %ChangeSet{rows: [row]} =
+        ChangeSet.propose!(
+          %ChangeSet{team_id: team.id, source: :edit, proposed_by_user_id: user.id},
+          [row]
+        )
+
+      ChangeSetRow.record!(row, {:applied, row.d4h_record_id}, at)
+    end
+
+    defp item_changes(item),
+      do: D4HChange |> where([c], c.equipment_item_id == ^item.id) |> Repo.all()
+
+    defp history(team, item),
+      do: team |> ChangeHistory.for_equipment_item(item) |> Enum.map(& &1.text)
+
+    test "a retire and the sync after it make one History line, and so does a return" do
+      synced = ~U[2026-12-07 08:00:00Z]
+      team = team_fixture(%{d4h_refreshed_at: synced, d4h_synced_at: synced})
+
+      item =
+        equipment_item_fixture(team, %{
+          d4h_equipment_id: 300,
+          title: "RADIO 1",
+          status: "operational",
+          notes: "Spare battery\nin the lid",
+          d4h_location_id: 875,
+          location_title: "Hall"
+        })
+
+      values = %EquipmentRetireFormViewModel{retired_on: ~D[2026-12-03], note: "Cracked case"}
+      reason = %EquipmentRetiredReason{d4h_retired_reason_id: 17, title: "Expired"}
+      row = RetireEquipmentItem.plan(item, values, reason, team.timezone)
+      applied!(team, row, ~U[2026-12-07 08:30:00.000000Z])
+
+      at_team = %{"resourceType" => "Team", "id" => 422}
+      retired = lists()["equipment"] |> hd() |> Map.put("location", at_team)
+      stub(lists(%{"equipment" => [retired]}))
+      RecordD4HChanges.recording(team, ~U[2026-12-07 09:00:00Z], fn -> run(team) end)
+
+      retired = Repo.get!(EquipmentItem, item.id)
+      assert {retired.status, retired.d4h_location_id} == {"retired", nil}
+      assert item_changes(item) == []
+
+      assert history(team, retired) == [
+               "Retired on Dec 3, 2026. Reason: Expired. Note: Cracked case"
+             ]
+
+      applied!(team, RetireEquipmentItem.return_plan(retired), ~U[2026-12-07 09:30:00.000000Z])
+      team = %{team | d4h_synced_at: ~U[2026-12-07 09:00:00Z]}
+
+      returned =
+        lists()["equipment"]
+        |> hd()
+        |> Map.merge(%{
+          "status" => "OPERATIONAL",
+          "dateRetired" => nil,
+          "retiredReason" => nil,
+          "location" => at_team
+        })
+
+      stub(lists(%{"equipment" => [returned]}))
+      RecordD4HChanges.recording(team, ~U[2026-12-07 10:00:00Z], fn -> run(team) end)
+
+      back = Repo.get!(EquipmentItem, item.id)
+
+      assert {back.status, back.retired_at, back.d4h_retired_reason_id} ==
+               {"operational", nil, nil}
+
+      assert item_changes(item) == []
+      assert hd(history(team, back)) == "Returned to service"
+      assert length(history(team, back)) == 2
     end
   end
 end

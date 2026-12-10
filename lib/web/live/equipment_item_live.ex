@@ -8,11 +8,15 @@ defmodule Web.EquipmentItemLive do
   alias App.Adapter.D4H
   alias App.Model.CustomField
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentRetiredReason
   alias App.Model.EquipmentUsage
+  alias App.Operation.RetireEquipmentItem
   alias App.Operation.SaveEquipmentItem
   alias App.Repo
   alias App.ViewData.ChangeHistory
   alias App.ViewData.EquipmentList
+
+  @no_location EquipmentList.no_location()
 
   def mount(%{"id" => id}, _session, socket) do
     team = socket.assigns.current_team
@@ -30,6 +34,7 @@ defmodule Web.EquipmentItemLive do
         item: item,
         entries: if(tab == :history, do: ChangeHistory.for_equipment_item(team, item), else: []),
         row: row,
+        reason: EquipmentRetiredReason.get_by_d4h_id(team, item.d4h_retired_reason_id),
         contents: Enum.filter(items, &(&1.d4h_container_id == item.d4h_equipment_id)),
         usages: EquipmentUsage.for_item(item),
         templates: templates_with(item),
@@ -53,6 +58,21 @@ defmodule Web.EquipmentItemLive do
          socket
          |> put_flash(:info, "Deleted #{item.title}.")
          |> push_navigate(to: ~p"/teams/#{team}/equipment")}
+
+      {:error, text} ->
+        {:noreply, put_flash(socket, :error, text)}
+    end
+  end
+
+  def handle_event("return", _params, socket) do
+    %{current_team: team, current_user: user, item: item} = socket.assigns
+
+    case RetireEquipmentItem.return(team, item, user, DateTime.utc_now()) do
+      {:ok, _item} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Returned #{item.title} to service.")
+         |> push_navigate(to: ~p"/teams/#{team}/equipment/#{item.id}")}
 
       {:error, text} ->
         {:noreply, put_flash(socket, :error, text)}
@@ -83,7 +103,17 @@ defmodule Web.EquipmentItemLive do
             {EquipmentItem.status_label(@item.status)}
           </dd>
           <dt>Where</dt>
-          <dd>{where(@row)}</dd>
+          <dd id="item-where">{where(@row)}</dd>
+          <div :if={@item.status == "retired" && @item.retired_at}>
+            <dt>Retired on</dt>
+            <dd id="item-retired-on">
+              {Service.Format.date_long(@item.retired_at, @current_team.timezone)}
+            </dd>
+          </div>
+          <div :if={@item.status == "retired" && @reason}>
+            <dt>Reason</dt>
+            <dd id="item-retired-reason">{@reason.title}</dd>
+          </div>
           <div :if={@item.kind}>
             <dt>Category</dt>
             <dd>{@item.kind}</dd>
@@ -135,6 +165,22 @@ defmodule Web.EquipmentItemLive do
                   id="item-actions-change-fields"
                   navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/fields/edit"}
                 >Change fields</.a>
+              </li>
+              <li :if={@item.status != "retired"}>
+                <.a
+                  id="item-retire"
+                  navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/retire"}
+                >Retire item</.a>
+              </li>
+              <li :if={@item.status == "retired"}>
+                <.a
+                  id="item-return"
+                  href="#"
+                  phx-click="return"
+                  phx-disable-with="Returning…"
+                  data-confirm={"Return #{@item.title} to service? It comes back In service, with the team."}
+                  data-confirm-button="Return to service"
+                >Return to service</.a>
               </li>
               <li :if={!D4H.records?(@current_team)}>
                 <.a external={true} href={D4H.equipment_url(@current_team, @item)}>Open in {@service}</.a>
@@ -224,6 +270,9 @@ defmodule Web.EquipmentItemLive do
     </div>
     """
   end
+
+  defp where(%{holder: nil, inside: inside, place: place}) when place == @no_location,
+    do: if(inside == "", do: "The team", else: "The team › #{inside}")
 
   defp where(%{holder: nil, inside: "", place: place}), do: place
   defp where(%{holder: nil, inside: inside, place: place}), do: "#{place} › #{inside}"

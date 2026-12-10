@@ -1197,7 +1197,7 @@ defmodule Web.EquipmentLiveTest do
     assert has_element?(lv, "#equipment-add-last[disabled]", "Add 0 items")
   end
 
-  test "a D4H team adds and deletes items here, and opens them in D4H (#1149)", ctx do
+  test "a D4H team adds, retires, and deletes items here, and opens them in D4H (#1149)", ctx do
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment")
     assert has_element?(lv, "#equipment-add", "Add item")
 
@@ -1210,7 +1210,7 @@ defmodule Web.EquipmentLiveTest do
       |> Floki.find("#item-actions li")
       |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
 
-    assert actions == ["Change item", "Open in D4H", "Delete item"]
+    assert actions == ["Change item", "Retire item", "Open in D4H", "Delete item"]
 
     assert has_element?(
              lv,
