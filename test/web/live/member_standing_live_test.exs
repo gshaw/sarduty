@@ -4,6 +4,7 @@ defmodule Web.MemberStandingLiveTest do
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
+  alias App.Adapter.D4H
   alias App.Model.ChangeSetRow
   alias App.Model.GroupMember
   alias App.Model.Member
@@ -16,12 +17,28 @@ defmodule Web.MemberStandingLiveTest do
   alias App.Operation.DeleteCheckIn
   alias App.Operation.EndAwayPeriod
   alias App.Operation.RecordCheckIn
+  alias App.Operation.RefreshD4HData.Progress
+  alias App.Operation.RefreshD4HData.UpsertMembers
   alias App.Operation.SetGroupMembers
   alias App.RecordsStub
   alias App.Repo
 
   defp today(team), do: Service.Period.today(DateTime.utc_now(), team.timezone)
   defp day(team, days_from_today), do: team |> today() |> Date.add(days_from_today)
+
+  # Retired on a day `days_from_today`, its start on the team's clock as the sync keeps it.
+  defp retired_fixture(team, days_from_today, attrs \\ %{}) do
+    left_at = team |> day(days_from_today) |> Service.Convert.day_start(team.timezone)
+    member_fixture(team, Map.merge(%{d4h_status: "RETIRED", left_at: left_at}, attrs))
+  end
+
+  defp sync_member(member, d4h_fields \\ %{}) do
+    fields = Map.merge(%{"name" => member.name, "permission" => nil}, d4h_fields)
+    json = RecordsStub.member_json(member.d4h_member_id, fields)
+    RecordsStub.stub(fn _method, _path, _body -> {200, %{}} end, %{"/members" => [json]})
+    team = Repo.preload(member, :team).team
+    team |> D4H.build_context_from_team() |> UpsertMembers.call(team, Progress.quiet(team.id))
+  end
 
   test "a member with no away period is active, and the header shows no badge", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
@@ -666,6 +683,91 @@ defmodule Web.MemberStandingLiveTest do
       path = "/members/#{member.d4h_member_id}/retire"
       assert_received {:records, "PATCH", ^path, %{"direction" => "UNRETIRE"}}
       assert has_element?(lv, "#standing-now", "Active")
+    end
+
+    # #1189: so Milestones leave the time retired out of their years on the team.
+    test "Mark as rejoined after more than 30 days adds the time retired as an away period, once",
+         %{conn: conn, user: user, team: team} do
+      member = retired_fixture(team, -120, %{name: "Robin Tse"})
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/standing")
+
+      html = lv |> element("#mark-rejoined") |> render_click()
+      {first, last} = {day(team, -120), day(team, -1)}
+      assert html =~ "Marked Robin Tse as rejoined."
+      assert html =~ "Added #{Service.Format.date_span(first, last)} as an away period."
+
+      assert [period] = Repo.all(MemberAwayPeriod)
+      assert {period.reason, period.starts_on, period.ends_on} == {"Retired", first, last}
+
+      assert has_element?(lv, "#away-period-#{period.id}", "Retired")
+      user_id = user.id
+
+      assert [%MemberStandingChange{action: :away_added, user_id: ^user_id}] =
+               Repo.all(MemberStandingChange)
+
+      sync_member(member)
+
+      assert [_one] = Repo.all(MemberAwayPeriod)
+    end
+
+    test "a sync that read the member before Mark as rejoined adds no period again, even after Delete",
+         %{conn: conn, team: team} do
+      member = retired_fixture(team, -120, %{name: "Robin Tse"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/standing")
+      lv |> element("#mark-rejoined") |> render_click()
+      [period] = Repo.all(MemberAwayPeriod)
+      lv |> element("#delete-away-#{period.id}") |> render_click()
+
+      sync_member(member, %{"endsAt" => "#{day(team, -120)}T00:00:00Z", "status" => "RETIRED"})
+      assert Repo.get!(Member, member.id).left_at == member.left_at
+      sync_member(member)
+      assert Repo.get!(Member, member.id).left_at == nil
+
+      assert Repo.all(MemberAwayPeriod) == []
+    end
+
+    test "a shorter leave from the day they retired still gets the time retired",
+         %{conn: conn, team: team} do
+      member = retired_fixture(team, -120)
+      away_period_fixture(member, day(team, -120), day(team, -90))
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/standing")
+
+      assert lv |> element("#mark-rejoined") |> render_click() =~ "as an away period."
+
+      assert [{"Leave", -90}, {"Retired", -1}] =
+               MemberAwayPeriod
+               |> Repo.all()
+               |> Enum.map(&{&1.reason, Date.diff(&1.ends_on, today(team))})
+               |> Enum.sort()
+    end
+
+    test "a tab opened before the member rejoined adds no second away period",
+         %{conn: conn, team: team} do
+      member = retired_fixture(team, -120)
+      path = ~p"/teams/#{team}/members/#{member.id}/standing"
+      {:ok, stale, _html} = live(conn, path)
+      {:ok, lv, _html} = live(conn, path)
+
+      assert lv |> element("#mark-rejoined") |> render_click() =~ "as an away period."
+      refute stale |> element("#mark-rejoined") |> render_click() =~ "as an away period."
+
+      assert [_one] = Repo.all(MemberAwayPeriod)
+    end
+
+    test "Mark as rejoined adds no away period after 30 days or less, or for a bot",
+         %{conn: conn, team: team} do
+      short = retired_fixture(team, -30)
+      bot = retired_fixture(team, -120, %{not_a_person: true})
+
+      for member <- [short, bot] do
+        {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/standing")
+        html = lv |> element("#mark-rejoined") |> render_click()
+        assert html =~ "Marked #{member.name} as rejoined."
+        refute html =~ "as an away period"
+      end
+
+      assert Repo.all(MemberAwayPeriod) == []
     end
 
     test "a SAR Duty Records team retires the same way", %{conn: conn} do

@@ -6,6 +6,8 @@ defmodule App.Operation.RefreshD4HData.UpsertMembersTest do
   alias App.Adapter.D4H
   alias App.Model.D4HChange
   alias App.Model.Member
+  alias App.Model.MemberAwayPeriod
+  alias App.Model.MemberStandingChange
   alias App.Operation.RecordD4HChanges
   alias App.Operation.RefreshD4HData.Progress
   alias App.Operation.RefreshD4HData.UpsertCustomFields
@@ -117,6 +119,40 @@ defmodule App.Operation.RefreshD4HData.UpsertMembersTest do
     changes = Repo.all(D4HChange)
     refute Enum.any?(changes, &Map.has_key?(&1.new_value, "custom_values"))
   end
+
+  # #1189: from a rejoin in D4H, or a member D4H lists again after SAR Duty marked them
+  # retired. No user, so History says SAR Duty added it.
+  test "a leave date gone after more than 30 days adds the time retired as an away period, once" do
+    team = team_fixture(%{d4h_access_key: "key", d4h_refreshed_at: @now, d4h_synced_at: @now})
+    today = Service.Period.today(DateTime.utc_now(), team.timezone)
+    left_on = Date.add(today, -120)
+    retired = member_fixture(team, %{d4h_status: "RETIRED", left_at: day_start(team, left_on)})
+    short = member_fixture(team, %{left_at: day_start(team, Date.add(today, -30))})
+    bot = member_fixture(team, %{left_at: day_start(team, left_on), not_a_person: true})
+    listed = [{retired, %{}}, {short, %{}}, {bot, %{}}]
+
+    read_members(team, listed)
+    read_members(team, listed)
+
+    assert Repo.get!(Member, retired.id).left_at == nil
+    member_id = retired.id
+    yesterday = Date.add(today, -1)
+
+    assert [
+             %MemberAwayPeriod{
+               member_id: ^member_id,
+               reason: "Retired",
+               starts_on: ^left_on,
+               ends_on: ^yesterday,
+               created_by_user_id: nil
+             }
+           ] = Repo.all(MemberAwayPeriod)
+
+    assert [%MemberStandingChange{member_id: ^member_id, action: :away_added, user_id: nil}] =
+             Repo.all(MemberStandingChange)
+  end
+
+  defp day_start(team, date), do: Service.Convert.day_start(date, team.timezone)
 
   test "a member's field changes are named in history, never their values" do
     team = team_fixture(%{d4h_access_key: "key", d4h_refreshed_at: @now, d4h_synced_at: @now})

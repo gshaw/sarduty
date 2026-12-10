@@ -15,7 +15,8 @@ defmodule App.ViewData.ChangeHistory do
   # A member's, an activity's, or an equipment item's history (#174, step 3, and #1014):
   # what SAR Duty changed in D4H, from applied change set rows, and what the sync saw
   # change in D4H, from `d4h_changes`. A member's history adds the standing changes team
-  # admins made (#366), `by: :team_admin`; a member's and an activity's add the PDFs
+  # admins made (#366), `by: :team_admin`, and the sync's, `by: :sar_duty` with no
+  # `source` (#1189); a member's and an activity's add the PDFs
   # published and withdrawn for them, such as a member's tax credit letters and an
   # activity's forms (#970). Each entry is a map: `at`, `by`
   # (`:sar_duty` or `:d4h`), `seen_after` for a D4H change (the last refresh before it),
@@ -235,8 +236,9 @@ defmodule App.ViewData.ChangeHistory do
       id: "standing-#{change.id}",
       at: change.inserted_at,
       seen_after: nil,
-      by: :team_admin,
+      by: if(change.user_id, do: :team_admin, else: :sar_duty),
       kind: :standing,
+      source: nil,
       applied_by: change.user && change.user.email,
       text: describe_standing(change)
     }

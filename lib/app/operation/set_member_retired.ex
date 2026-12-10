@@ -8,6 +8,10 @@ defmodule App.Operation.SetMemberRetired do
   D4H refuses to retire a member who holds any of the team's items, whatever the item's
   status, and its refusal doesn't say why (tested 2026-11-12). So this refuses first, on
   D4H and Records teams alike, and says so.
+
+  A member back after more than 30 days retired gets that time as an away period in the
+  same step (#1189). The copy has no leave date after it, so the next sync sees no change
+  and adds none.
   """
 
   alias App.Accounts.User
@@ -16,11 +20,12 @@ defmodule App.Operation.SetMemberRetired do
   alias App.Model.EquipmentItem
   alias App.Model.Member
   alias App.Model.Team
+  alias App.Operation.AddAwayPeriod
   alias App.Operation.ApplyEdit
   alias App.Operation.SaveMember
   alias App.Repo
 
-  @doc "`{:ok, member}` or `{:error, text}`."
+  @doc "`{:ok, member, away_period}`, with the away period a rejoin added or nil, or `{:error, text}`."
   def call(%Team{} = team, %Member{team_id: team_id} = member, retired?, %User{} = user, now)
       when team_id == team.id do
     left_at =
@@ -29,16 +34,42 @@ defmodule App.Operation.SetMemberRetired do
     with :ok <- check(team, member, retired?, now),
          {:ok, _d4h_member_id} <-
            ApplyEdit.call(team, user, plan(member, retired?, left_at), now) do
-      {:ok, save_copy(member, retired?, left_at)}
+      save_copy(team, member, retired?, left_at, user, now)
     end
   end
 
   # What D4H now has, so the tab shows it at once; the next sync confirms it.
-  defp save_copy(member, true = _retired?, left_at),
-    do: member |> Ecto.Changeset.change(d4h_status: "RETIRED", left_at: left_at) |> Repo.update!()
+  defp save_copy(_team, member, true = _retired?, left_at, _user, _now) do
+    saved =
+      member |> Ecto.Changeset.change(d4h_status: "RETIRED", left_at: left_at) |> Repo.update!()
 
-  defp save_copy(member, false = _retired?, _left_at),
-    do: member |> Ecto.Changeset.change(d4h_status: "OPERATIONAL", left_at: nil) |> Repo.update!()
+    {:ok, saved, nil}
+  end
+
+  # The leave date as saved now, not the page's: another tab or the sync may have rejoined
+  # them and added the time away already (#1189).
+  defp save_copy(team, member, false = _retired?, _left_at, user, now) do
+    {:ok, {saved, period}} =
+      Repo.transact(fn ->
+        current = Repo.reload!(member)
+
+        saved =
+          current
+          |> Ecto.Changeset.change(d4h_status: "OPERATIONAL", left_at: nil)
+          |> Repo.update!()
+
+        {:ok, {saved, time_away(team, saved, current.left_at, user, now)}}
+      end)
+
+    {:ok, saved, period}
+  end
+
+  defp time_away(team, saved, left_at, user, now) do
+    case AddAwayPeriod.rejoined(team, saved, left_at, user, now) do
+      {:ok, period} -> period
+      _none_or_refused -> nil
+    end
+  end
 
   defp check(team, member, true = _retired?, now) do
     held = team |> EquipmentItem.held_by(member) |> length()

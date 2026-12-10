@@ -121,13 +121,13 @@ defmodule Web.MemberStandingLive do
     retired? = event == "mark-retired"
 
     case SetMemberRetired.call(team, member, retired?, user, DateTime.utc_now()) do
-      {:ok, saved} ->
+      {:ok, saved, away_period} ->
         text = if retired?, do: "retired", else: "rejoined"
 
         {:noreply,
          socket
          |> assign(:member, %{saved | team: member.team})
-         |> put_flash(:info, "Marked #{member.name} as #{text}.")
+         |> put_flash(:info, "Marked #{member.name} as #{text}.#{added_text(away_period)}")
          |> load_standing()}
 
       {:error, text} ->
@@ -457,6 +457,11 @@ defmodule Web.MemberStandingLive do
   defp held_text(member, equipment, service),
     do:
       "#{member.name} holds #{length(equipment)} items. Get them back and move them in #{service} before you retire them."
+
+  defp added_text(nil), do: ""
+
+  defp added_text(period),
+    do: " Added #{Service.Format.date_span(period.starts_on, period.ends_on)} as an away period."
 
   # What Not a person means, under both its buttons.
   defp not_a_person_rule,

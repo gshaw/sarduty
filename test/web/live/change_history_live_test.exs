@@ -5,6 +5,9 @@ defmodule Web.ChangeHistoryLiveTest do
   import Phoenix.LiveViewTest
 
   alias App.Model.D4HChange
+  alias App.Model.MemberStandingChange
+  alias App.Operation.AddAwayPeriod
+  alias App.Repo
 
   setup %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
@@ -33,6 +36,19 @@ defmodule Web.ChangeHistoryLiveTest do
     assert has_element?(lv, "#member-history", "Rope rescue attendance changed: attended")
     assert has_element?(lv, "#member-history", "Oct 9, 10:00 to 10:10")
     assert has_element?(lv, "#member-history", "Someone outside SAR Duty")
+  end
+
+  test "an away period the sync added says SAR Duty added it", ctx do
+    now = DateTime.utc_now()
+    left_at = DateTime.add(now, -120, :day)
+    {:ok, _period} = AddAwayPeriod.rejoined(ctx.team, ctx.member, left_at, nil, now)
+    %MemberStandingChange{id: id} = Repo.one!(MemberStandingChange)
+
+    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/members/#{ctx.member.id}/history")
+
+    row = "#member-history-standing-#{id}"
+    assert has_element?(lv, row, "Away period added: Retired")
+    assert lv |> element("#{row} td:last-child") |> render() =~ ~r{>\s*SAR Duty\s*<}
   end
 
   test "an activity's history names the member", ctx do

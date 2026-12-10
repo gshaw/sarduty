@@ -250,6 +250,16 @@ admin through them.
    for good. They become Retired, and the tab says the day. **Mark as rejoined** is
    D4H's unretire.
 
+**A rejoin adds the time away** (#1189). A member back after more than 30 days retired
+gets an away period, "Retired", from the day they retired to yesterday, so Milestones
+leave it out. Mark as rejoined adds it in the same step and its toast says so. The sync
+adds it when a leave date goes from a day to empty, from a rejoin in D4H or a member D4H
+lists again, and History says SAR Duty added it. It's added once per leave date, which
+History keeps, so a sync that read D4H before Mark as rejoined adds nothing more, and
+Delete takes it out for good. A shorter gap is more likely a retire made by mistake, and
+a bot gets none. Rejoins before Dec 2026 got none.
+`years_on_team` still counts the gap ([reports.md](reports.md)).
+
 **Holding any item blocks a retire** (tested on D4H 2026-11-12). D4H refuses with a 409
 that says nothing about items, for an item In service, Lost, Inactive, or Unserviceable
 alike. `SetMemberRetired` counts what `EquipmentItem.held_by/2` counts, retired items
@@ -393,8 +403,8 @@ Sep 30, 2026". Neither page shows the member ID: teams number members in very di
   dated by the day it was reached: [Milestones](../lib/app/view_data/milestones.ex),
   pure. They're worked out when the page loads, from `Attendance.attended/2`,
   `joined_at`, and away periods, so past ones show on day one and nothing is stored.
-  Years leave out the days away: teams reopen a rejoining member's D4H record, and a team
-  admin adds the gap as an away period. Hours count every attended activity, not only
+  Years leave out the days away: teams reopen a rejoining member's D4H record, so SAR
+  Duty adds the gap as an away period (see [Retiring](#retiring)). Hours count every attended activity, not only
   tagged ones. A plain dated list: no badges, graphics, or levels (decided 2026-10-20).
 - **Team admins see what members hold** (#490). A member who holds something gets an
   Equipment tab, with no count in the sidebar (2026-10-24): see

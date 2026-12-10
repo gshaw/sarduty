@@ -3,6 +3,7 @@ defmodule App.Operation.RefreshD4HData.UpsertMembers do
 
   alias App.Adapter.D4H
   alias App.Model.Member
+  alias App.Operation.AddAwayPeriod
   alias App.Operation.RecordD4HChanges
   alias App.Operation.RefreshD4HData.Progress
   alias App.Operation.RefreshD4HData.StaleRows
@@ -17,18 +18,19 @@ defmodule App.Operation.RefreshD4HData.UpsertMembers do
     total_count = Enum.count(d4h_members)
 
     progress = Progress.update_stage(progress, "Members", total_count)
+    now = DateTime.utc_now(:second)
 
     chunks = Enum.chunk_every(d4h_members, @chunk_size)
 
     progress =
       Enum.reduce(chunks, progress, fn chunk, progress_acc ->
-        Enum.each(chunk, &upsert_member(team, &1))
+        Enum.each(chunk, &upsert_member(team, &1, now))
         Progress.add_page(progress_acc, Enum.count(chunk))
       end)
 
     if d4h_members != [] do
       synced_d4h_ids = MapSet.new(d4h_members, & &1.d4h_member_id)
-      mark_retired(team, synced_d4h_ids, DateTime.utc_now(:second))
+      mark_retired(team, synced_d4h_ids, now)
     end
 
     {total_count, progress}
@@ -60,7 +62,7 @@ defmodule App.Operation.RefreshD4HData.UpsertMembers do
   end
 
   # Every member field's values are kept (#1056), RESTRICTED ones too.
-  defp upsert_member(team, d4h_member) do
+  defp upsert_member(team, d4h_member, now) do
     params = %{
       team_id: team.id,
       d4h_member_id: d4h_member.d4h_member_id,
@@ -79,10 +81,16 @@ defmodule App.Operation.RefreshD4HData.UpsertMembers do
       custom_values: d4h_member.custom_values
     }
 
-    member = Member.get_by(team_id: team.id, d4h_member_id: d4h_member.d4h_member_id)
-
-    saved = if member, do: Member.update!(member, params), else: Member.insert!(params)
-    RecordD4HChanges.record(:member, member, saved)
+    # One write lock from the read to the time away, so a Mark as rejoined can't land
+    # between them and add it twice (#1189).
+    {:ok, _saved} =
+      Repo.transact(fn ->
+        member = Member.get_by(team_id: team.id, d4h_member_id: d4h_member.d4h_member_id)
+        saved = if member, do: Member.update!(member, params), else: Member.insert!(params)
+        RecordD4HChanges.record(:member, member, saved)
+        add_time_away(team, member, saved, now)
+        {:ok, saved}
+      end)
 
     # This is how to do an actual upsert but it doesn't set updated_at correctly.
     #
@@ -92,4 +100,11 @@ defmodule App.Operation.RefreshD4HData.UpsertMembers do
     #   conflict_target: [:team_id, :d4h_id]
     # )
   end
+
+  # A leave date gone means they rejoined in D4H, or D4H lists them again after SAR Duty
+  # marked them retired (#1189). After Mark as rejoined the copy has none already.
+  defp add_time_away(team, %Member{} = member, %Member{left_at: nil} = saved, now),
+    do: AddAwayPeriod.rejoined(team, saved, member.left_at, nil, now)
+
+  defp add_time_away(_team, _member, _saved, _now), do: :none
 end
