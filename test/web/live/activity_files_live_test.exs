@@ -607,5 +607,24 @@ defmodule Web.ActivityFilesLiveTest do
       {:ok, lv, _html} = live(ctx.as_noor, overview(ctx.team, ctx.activity))
       refute has_element?(lv, "#activity-add-files")
     end
+
+    test "the tab has it too: in No files yet, then over the files, for whoever may add",
+         ctx do
+      add = ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}/files/new"
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
+      assert has_element?(lv, ~s|#files-none #files-none-add[href="#{add}"]|, "Add files")
+      refute has_element?(lv, "#files-add")
+
+      photo(ctx, 1)
+
+      for conn <- [ctx.admin, ctx.as_cam] do
+        {:ok, lv, _html} = live(conn, tab(ctx.team, ctx.activity))
+        assert has_element?(lv, ~s|#activity-files-tab #files-add[href="#{add}"]|, "Add files")
+      end
+
+      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
+      refute has_element?(lv, "#files-add")
+    end
   end
 end

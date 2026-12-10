@@ -249,6 +249,7 @@ defmodule Web.Components.Files do
   attr :team, Team, required: true
   attr :activity, :map, required: true
   attr :team_admin?, :boolean, required: true
+  attr :may_add?, :boolean, required: true, doc: "AddFiles.may_add?/4"
   attr :files, :list, required: true, doc: "every file the viewer sees"
   attr :shown, :list, required: true, doc: "what the tab's choices leave, in order"
   attr :counts, :map, required: true
@@ -328,8 +329,16 @@ defmodule Web.Components.Files do
           current={@options.view}
         />
       </div>
+      <p :if={@may_add? and @files != []} class="action">
+        <.a id="files-add" navigate={add_path(@team, @activity.id)}>Add files</.a>
+      </p>
       <.empty_state :if={@files == []} id="files-none" title="No files yet">
         Photos and documents added to this activity show here.
+        <:action :if={@may_add?}>
+          <p class="action">
+            <.a id="files-none-add" navigate={add_path(@team, @activity.id)}>Add files</.a>
+          </p>
+        </:action>
       </.empty_state>
       <.empty_state :if={@files != [] and @shown == []} id="files-no-match" title="No files match">
         {if @counts.all == 0,

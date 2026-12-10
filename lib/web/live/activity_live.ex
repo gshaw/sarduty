@@ -549,6 +549,7 @@ defmodule Web.ActivityLive do
           team={@current_team}
           activity={@activity}
           team_admin?={@team_admin?}
+          may_add?={@may_add_files?}
           files={@files}
           shown={@files_shown}
           counts={@files_counts}
