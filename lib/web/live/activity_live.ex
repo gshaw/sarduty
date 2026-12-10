@@ -817,6 +817,9 @@ defmodule Web.ActivityLive do
               navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/fields/edit"}
             >Change fields</.a>
           </li>
+          <li :if={@may_add_files?}>
+            <.a id="activity-add-files" navigate={add_path(@activity.team, @activity.id)}>Add files</.a>
+          </li>
           <%!-- D4H refuses tags on a published activity (#358). --%>
           <li :if={@admin_actions? and Activity.locked?(@activity)}>
             <div id="activity-tags-locked" class="hint">
@@ -841,9 +844,6 @@ defmodule Web.ActivityLive do
               id="activity-send-attendance"
               navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/attendance"}
             >Send attendance</.a>
-          </li>
-          <li :if={@may_add_files?}>
-            <.a id="activity-add-files" navigate={add_path(@activity.team, @activity.id)}>Add files</.a>
           </li>
           <li :if={@write_safety_report?}>
             <.a

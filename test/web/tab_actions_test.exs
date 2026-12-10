@@ -11,7 +11,9 @@ defmodule Web.TabActionsTest do
     "review-changes" =>
       "a group's next step once its rules would change members, shown only then, beside the preview",
     "add-photo" =>
-      "the ID card tab's next step with no photo, among the card's buttons, and in Actions too"
+      "the ID card tab's next step with no photo, among the card's buttons, and in Actions too",
+    "file-open" =>
+      "a PDF's page on a phone, which shows no frame: Open, under its first page, opens the PDF itself"
   }
 
   test "a record page opens a page from a tab with a link, not a button" do
