@@ -264,7 +264,7 @@ defmodule Web.ChoreFormLiveTest do
     assert date == Date.add(today, -200)
   end
 
-  test "Log and add another keeps Who did it, the date, and the category", ctx do
+  test "Log and start another keeps Who did it, the date, and the category", ctx do
     %{admin: conn, team: team, cameron: cameron, category: category} = ctx
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/chores/new")
     pick(lv, cameron)
@@ -274,6 +274,9 @@ defmodule Web.ChoreFormLiveTest do
 
     assert html =~ "Logged 2 chores."
     assert html =~ "Add the next one."
+    assert_push_event(lv, "focus-field", %{id: "chore_description"})
+    assert has_element?(lv, "#chore-save-another", "Log and start another")
+    assert has_element?(lv, "#chore_description")
     assert has_element?(lv, "#person-#{cameron.id}")
     assert has_element?(lv, "#person-#{ctx.alex.id}")
     assert has_element?(lv, "#chore-save", "Log 2 chores")
@@ -287,7 +290,7 @@ defmodule Web.ChoreFormLiveTest do
     assert length(Repo.all(Chore)) == 2
   end
 
-  test "Log and add another keeps the picker open once Add others was pressed", ctx do
+  test "Log and start another keeps the picker open once Add others was pressed", ctx do
     {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/chores/new")
     lv |> element("#add-others") |> render_click()
     lv |> form("#chore-form", chore: chore_params(ctx)) |> render_submit(%{another: "true"})

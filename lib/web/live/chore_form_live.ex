@@ -201,7 +201,7 @@ defmodule Web.ChoreFormLive do
             disabled={@viewing_as != nil}
             phx-disable-with="Saving…"
           >
-            Log and add another
+            Log and start another
           </.button>
           <.button id="chore-log-cancel" navigate={cancel_path(assigns)}>Cancel</.button>
           <:trailing :if={@chore}>
@@ -520,10 +520,11 @@ defmodule Web.ChoreFormLive do
     |> put_flash(:info, "#{logged(chores)}. Add the next one.")
     |> assign(params: %{}, people_error: nil)
     |> assign_form(changeset)
+    |> push_event("focus-field", %{id: "chore_description"})
   end
 
   # Starts from what the form opened with, so Today or Yesterday before any typing keeps
-  # the category Log and add another carried over.
+  # the category Log and start another carried over.
   defp validate(socket, params) do
     %{form: form, categories: categories, today: today, team_admin?: team_admin?} =
       socket.assigns
