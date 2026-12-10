@@ -400,8 +400,8 @@ Sep 30, 2026". Neither page shows the member ID: teams number members in very di
 - Each part says why it is empty for a new member.
 - **Milestones**: hours (100, 250, 500, 1,000, then every 1,000), years on the team (1, 5,
   10, then every 5), and incidents (the first, 10, 25, 50, 100, then every 100), each
-  dated by the day it was reached: [Milestones](../lib/app/view_data/milestones.ex),
-  pure. They're worked out when the page loads, from `Attendance.attended/2`,
+  dated by the day it was reached: [Milestone](../lib/app/model/milestone.ex), one SQL
+  query (#1187). It's worked out each time it runs, from `Attendance.attended/2`,
   `joined_at`, and away periods, so past ones show on day one and nothing is stored.
   Years leave out the days away: teams reopen a rejoining member's D4H record, so SAR
   Duty adds the gap as an away period (see [Retiring](#retiring)). Hours count every attended activity, not only
@@ -414,11 +414,11 @@ Sep 30, 2026". Neither page shows the member ID: teams number members in very di
   `/teams/:subdomain/milestones`, filtered to the member over all time. That page lists
   every current member's, newest first, filtered by member, kind, and period, and opens
   on the last 90 days, for thanking people at a meeting or in a newsletter. Members open
-  it too (#440): it comes from attendance they see already.
-  [MemberMilestones](../lib/app/view_data/member_milestones.ex) loads them. Still not
-  stored: South Fraser takes about 0.3 s on Fly (15,000 attended rows, 2026-10-23), once
-  the page connects, and a stored copy would go stale whenever attendance, `joined_at`,
-  or an away period changed.
+  it too (#440): it comes from attendance they see already. The page is drawn by its
+  report (#1187), so a team admin saves it as a report or downloads every milestone as
+  CSV. Still not stored: on a laptop, on a copy of the busiest team's 40,000 attended
+  rows, the query takes 103 ms and the page's whole run 0.33 s (2026-12-09). A stored
+  copy would go stale whenever attendance, `joined_at`, or an away period changed.
 - The `/me/card/…` Wallet downloads, `/me/tax-credit-letters/:id/pdf`, and `/wallet/…`
   stay: passes and files hold them.
 
