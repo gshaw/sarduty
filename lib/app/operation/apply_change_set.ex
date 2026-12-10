@@ -69,6 +69,24 @@ defmodule App.Operation.ApplyChangeSet do
     :unapprove_safety_report
   ]
 
+  # Nothing is read first: the caller planned these from the copy, and writes it after
+  # each applied row.
+  @equipment_list_writes %{
+    rename_equipment_brand: {:rename, :brand},
+    merge_equipment_brand: {:merge, :brand},
+    delete_equipment_brand: {:delete, :brand},
+    rename_equipment_model: {:rename, :model},
+    merge_equipment_model: {:merge, :model},
+    delete_equipment_model: {:delete, :model},
+    rename_equipment_place: {:rename, :place},
+    delete_equipment_place: {:delete, :place},
+    create_equipment_kind: {:create, :kind},
+    rename_equipment_kind: {:rename, :kind},
+    delete_equipment_kind: {:delete, :kind}
+  }
+
+  @equipment_list_actions Map.keys(@equipment_list_writes)
+
   # A whiteboard note (#515) is changed as it was on the page; nothing is read first.
   @whiteboard [:create_whiteboard_note, :update_whiteboard_note, :delete_whiteboard_note]
 
@@ -85,7 +103,8 @@ defmodule App.Operation.ApplyChangeSet do
   sends (#1075). `document:` is the certificate an
   `:attach_award_document` row sends, `%{bytes:, filename:, content_type:}` (#493).
   `documents:` are a safety report's photos and PDFs (#841), the same maps keyed by the
-  `file_id` each `:attach_safety_report_document` row names.
+  `file_id` each `:attach_safety_report_document` row names. `recorded:` gets each row as
+  it's recorded, before the next is sent.
   """
   def call(team, change_set, user, now, opts \\ [])
 
@@ -118,6 +137,7 @@ defmodule App.Operation.ApplyChangeSet do
               d4h |> apply_row(row, change_set.source, current, opts) |> failure_text(row, team)
 
         recorded = ChangeSetRow.record!(row, result, now)
+        if on_recorded = opts[:recorded], do: on_recorded.(recorded)
         {recorded, created |> created(recorded) |> stopped(change_set.source, recorded)}
       end)
 
@@ -132,6 +152,11 @@ defmodule App.Operation.ApplyChangeSet do
   # is refused. So the first that doesn't go stops the rest.
   defp stopped(created, :safety_reports, %ChangeSetRow{status: status})
        when status in [:failed, :skipped],
+       do: Map.put(created, :stopped, true)
+
+  # A brand's merge or delete is several writes, each needing the one before (#1149).
+  defp stopped(created, :edit, %ChangeSetRow{action: action, status: status})
+       when action in @equipment_list_actions and status in [:failed, :skipped],
        do: Map.put(created, :stopped, true)
 
   defp stopped(created, _source, _row), do: created
@@ -235,6 +260,21 @@ defmodule App.Operation.ApplyChangeSet do
       skip -> skip
     end
   end
+
+  defp write_list(d4h, {:rename, list}, row) do
+    d4h
+    |> D4H.rename_equipment_record(list, row.d4h_record_id, row.new_value["title"])
+    |> record_result(& &1)
+  end
+
+  defp write_list(d4h, {:merge, list}, row) do
+    d4h
+    |> D4H.merge_equipment_records(list, row.d4h_record_id, row.new_value["d4h_destination_id"])
+    |> record_result(fn _id -> row.d4h_record_id end)
+  end
+
+  defp write_list(d4h, {:delete, list}, row),
+    do: d4h |> D4H.delete_equipment_record(list, row.d4h_record_id) |> record_result(& &1)
 
   defp write(d4h, %ChangeSetRow{action: :set_member_photo} = row, opts) do
     case opts[:photo] do
@@ -388,6 +428,8 @@ defmodule App.Operation.ApplyChangeSet do
   end
 
   def check(%ChangeSetRow{action: action}, nil) when action in @whiteboard, do: :ok
+
+  def check(%ChangeSetRow{action: action}, nil) when action in @equipment_list_actions, do: :ok
 
   # A photo or the approval goes on the report its set writes first, or not at all (#841).
   def check(%ChangeSetRow{action: action, new_value: new_value} = row, :safety_report)
@@ -622,6 +664,15 @@ defmodule App.Operation.ApplyChangeSet do
       d4h
       |> D4H.return_equipment_item(row.d4h_record_id)
       |> record_result(fn _item -> row.d4h_record_id end)
+
+  defp write(d4h, %ChangeSetRow{action: :create_equipment_kind, new_value: new_value}) do
+    d4h
+    |> D4H.create_equipment_kind(new_value["title"], new_value["item_type"])
+    |> answer_result(& &1.d4h_kind_id)
+  end
+
+  defp write(d4h, %ChangeSetRow{action: action} = row) when action in @equipment_list_actions,
+    do: write_list(d4h, Map.fetch!(@equipment_list_writes, action), row)
 
   defp write(d4h, %ChangeSetRow{action: :create_whiteboard_note, new_value: new_value}),
     do:

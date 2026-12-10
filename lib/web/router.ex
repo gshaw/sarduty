@@ -364,6 +364,17 @@ defmodule Web.Router do
       live "/teams/:subdomain/templates/:id/fields/edit", TemplateFormLive, :fields
       live "/teams/:subdomain/equipment", EquipmentCollectionLive
       live "/teams/:subdomain/equipment/new", EquipmentItemFormLive, :new
+      live "/teams/:subdomain/equipment/settings", EquipmentSettingsLive, :brands
+      live "/teams/:subdomain/equipment/settings/places", EquipmentSettingsLive, :places
+      live "/teams/:subdomain/equipment/settings/categories", EquipmentSettingsLive, :categories
+      live "/teams/:subdomain/equipment/brands/:id", EquipmentBrandLive
+      live "/teams/:subdomain/equipment/brands/:id/edit", EquipmentBrandFormLive, :brand
+      live "/teams/:subdomain/equipment/models/:id/edit", EquipmentBrandFormLive, :model
+      live "/teams/:subdomain/equipment/places/:id", EquipmentPlaceLive, :place
+      live "/teams/:subdomain/equipment/places/:id/edit", EquipmentNameFormLive, :place
+      live "/teams/:subdomain/equipment/categories/new", EquipmentNameFormLive, :new_category
+      live "/teams/:subdomain/equipment/categories/:id", EquipmentPlaceLive, :category
+      live "/teams/:subdomain/equipment/categories/:id/edit", EquipmentNameFormLive, :category
       live "/teams/:subdomain/equipment/:id", EquipmentItemLive, :activities
       live "/teams/:subdomain/equipment/:id/fields", EquipmentItemLive, :fields
       live "/teams/:subdomain/equipment/:id/fields/edit", CustomFieldsFormLive, :equipment

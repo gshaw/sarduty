@@ -28,6 +28,9 @@ defmodule App.Model.EquipmentKind do
     |> Enum.sort_by(&{String.downcase(&1.title || ""), &1.id})
   end
 
+  @doc "One of the team's, by its local id, as a page's route names it."
+  def find!(%Team{} = team, id), do: Repo.get_by!(EquipmentKind, id: id, team_id: team.id)
+
   def get_by_d4h_id(%Team{} = team, d4h_kind_id),
     do: Repo.get_by(EquipmentKind, team_id: team.id, d4h_kind_id: d4h_kind_id)
 end

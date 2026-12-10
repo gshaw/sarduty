@@ -13,8 +13,19 @@ defmodule Web.EquipmentItemFormLiveTest do
 
   setup %{conn: conn} do
     %{user: user, team: team} = records_team_with_user_fixture(%{d4h_access_key: "sdr_key"})
+
+    Repo.insert!(%EquipmentKind{
+      team_id: team.id,
+      d4h_kind_id: 7,
+      title: "Radio",
+      item_type: "equipment"
+    })
+
     %{conn: log_in_user(conn, user), team: team}
   end
+
+  defp records_item(team, attrs),
+    do: equipment_item_fixture(team, Map.put_new(attrs, :d4h_kind_id, 7))
 
   defp stub, do: RecordsStub.stub(&reply/3)
 
@@ -45,7 +56,8 @@ defmodule Web.EquipmentItemFormLiveTest do
         place: "new",
         new_place: "Hall",
         barcode: "R1",
-        expires_on: "2027-01-01"
+        expires_on: "2027-01-01",
+        d4h_kind_id: "7"
       }
     )
     |> render_submit()
@@ -63,6 +75,7 @@ defmodule Web.EquipmentItemFormLiveTest do
              "brandId" => nil,
              "modelId" => nil,
              "notes" => nil,
+             "kindId" => 7,
              "location" => %{"resourceType" => "EquipmentLocation", "id" => 5},
              "dateExpires" => "2027-01-01T07:00:00Z"
            }
@@ -71,7 +84,7 @@ defmodule Web.EquipmentItemFormLiveTest do
   test "Notes come last, keep their line breaks, and an emptied box clears them (#1149)",
        %{conn: conn, team: team} do
     stub()
-    item = equipment_item_fixture(team, %{d4h_equipment_id: 13, notes: "Spare battery"})
+    item = records_item(team, %{d4h_equipment_id: 13, notes: "Spare battery"})
 
     {:ok, lv, html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
     assert html |> labels() |> List.last() == "Notes (optional)"
@@ -111,10 +124,10 @@ defmodule Web.EquipmentItemFormLiveTest do
   test "a change sends only what changed, and an item cannot go inside itself",
        %{conn: conn, team: team} do
     stub()
-    truck = equipment_item_fixture(team, %{title: "RESCUE 1", d4h_equipment_id: 10})
+    truck = records_item(team, %{title: "RESCUE 1", d4h_equipment_id: 10})
 
     drawer =
-      equipment_item_fixture(team, %{title: "Drawer", d4h_equipment_id: 11, d4h_container_id: 10})
+      records_item(team, %{title: "Drawer", d4h_equipment_id: 11, d4h_container_id: 10})
 
     {:ok, page, _html} = live(conn, ~p"/teams/#{team}/equipment/#{drawer.id}")
     assert has_element?(page, "#item-actions #item-edit", "Change item")
@@ -149,7 +162,7 @@ defmodule Web.EquipmentItemFormLiveTest do
        %{conn: conn, team: team} do
     {:ok, lv, html} = live(conn, ~p"/teams/#{team}/equipment/new")
 
-    assert ["Type", "Status", "Brand (optional)", "Model (optional)" | _rest] =
+    assert ["Type", "Status", "Category", "Brand (optional)", "Model (optional)" | _rest] =
              html |> labels() |> Enum.drop_while(&(&1 != "Type"))
 
     html =
@@ -175,7 +188,7 @@ defmodule Web.EquipmentItemFormLiveTest do
   test "a brand typed in another case is History's in Records' spelling (#1142)",
        %{conn: conn, team: team} do
     item =
-      equipment_item_fixture(team, %{d4h_equipment_id: 40, brand: "Kenwood", model: "NX-5300"})
+      records_item(team, %{d4h_equipment_id: 40, brand: "Kenwood", model: "NX-5300"})
 
     RecordsStub.stub(&brand_reply/3, %{
       "/equipment-brands" => [%{"id" => 7, "title" => "Motorola"}]
@@ -198,7 +211,7 @@ defmodule Web.EquipmentItemFormLiveTest do
 
   test "an item is deleted", %{conn: conn, team: team} do
     stub()
-    item = equipment_item_fixture(team, %{d4h_equipment_id: 12})
+    item = records_item(team, %{d4h_equipment_id: 12})
 
     {:ok, page, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
     link = page |> element("#item-delete") |> render()
@@ -219,7 +232,7 @@ defmodule Web.EquipmentItemFormLiveTest do
   test "Status never offers Retired, and a save that sends it is refused (#1149)",
        %{conn: conn, team: team} do
     stub()
-    item = equipment_item_fixture(team, %{d4h_equipment_id: 14})
+    item = records_item(team, %{d4h_equipment_id: 14})
 
     for path <- [~p"/teams/#{team}/equipment/new", ~p"/teams/#{team}/equipment/#{item.id}/edit"] do
       {:ok, lv, _html} = live(conn, path)
@@ -249,7 +262,9 @@ defmodule Web.EquipmentItemFormLiveTest do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
 
     lv
-    |> form("#equipment-item-form", form: %{title: "GPS", item_type: "equipment"})
+    |> form("#equipment-item-form",
+      form: %{title: "GPS", item_type: "equipment", d4h_kind_id: "7"}
+    )
     |> render_submit()
 
     assert [%ChangeSetRow{action: :create_equipment_item, status: :applied}] =
@@ -263,7 +278,7 @@ defmodule Web.EquipmentItemFormLiveTest do
     RecordsStub.stub(&reply/3, %{"/equipment/16" => %{"id" => 16, "status" => "RETIRED"}})
 
     item =
-      equipment_item_fixture(team, %{
+      records_item(team, %{
         d4h_equipment_id: 16,
         d4h_location_id: 3,
         location_title: "Yard"
@@ -286,7 +301,7 @@ defmodule Web.EquipmentItemFormLiveTest do
   test "a Records team's retired item has no Status, and saving it never changes it (#1149)",
        %{conn: conn, team: team} do
     stub()
-    item = equipment_item_fixture(team, %{d4h_equipment_id: 15, status: "retired"})
+    item = records_item(team, %{d4h_equipment_id: 15, status: "retired"})
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
     refute has_element?(lv, "#form_status")
 

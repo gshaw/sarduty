@@ -23,9 +23,6 @@ defmodule App.ViewData.EquipmentList do
 
   @max_depth EquipmentItem.max_depth()
 
-  @doc "The place of an item in no location, inside no item, and with no member."
-  def no_location, do: @no_location
-
   # The page's stat switch. Who holds an item is the Where filter's "With members".
   def shows,
     do: [
@@ -38,7 +35,10 @@ defmodule App.ViewData.EquipmentList do
 
   def show_values, do: Enum.map(shows(), &elem(&1, 1))
 
-  @doc "A row per item: `%{item, place, inside, holder, holder_id, path}`."
+  @doc """
+  A row per item: `%{item, place, location_id, inside, holder, holder_id, path}`.
+  `location_id` is the D4H location `place` names, or nil.
+  """
   def rows(items) do
     by_d4h_id = Map.new(items, &{&1.d4h_equipment_id, &1})
     Enum.map(items, &row(&1, by_d4h_id))
@@ -51,6 +51,7 @@ defmodule App.ViewData.EquipmentList do
     %{
       item: item,
       place: place(outermost),
+      location_id: if(is_nil(outermost.member_id), do: outermost.d4h_location_id),
       inside: Enum.map_join(chain, " › ", & &1.title),
       holder: outermost.member && outermost.member.name,
       holder_id: outermost.member_id,
@@ -73,6 +74,18 @@ defmodule App.ViewData.EquipmentList do
   defp place(%EquipmentItem{member_id: id}) when is_integer(id), do: @with_members
   defp place(%EquipmentItem{location_title: title}) when is_binary(title), do: title
   defp place(%EquipmentItem{}), do: @no_location
+
+  @doc """
+  Where a row's item is, as its page and Equipment settings' tables say it: the place,
+  then the items it's inside. "The team" for an item in no place.
+  """
+  def where(%{holder: nil, inside: inside, place: @no_location}),
+    do: if(inside == "", do: "The team", else: "The team › #{inside}")
+
+  def where(%{holder: nil, inside: "", place: place}), do: place
+  def where(%{holder: nil, inside: inside, place: place}), do: "#{place} › #{inside}"
+  def where(%{holder: holder, inside: ""}), do: "With #{holder}"
+  def where(%{holder: holder, inside: inside}), do: "With #{holder} › #{inside}"
 
   @doc "The rows `show` and the search text `q` keep. `now` decides what expires soon."
   def filter(rows, show, q, now) do

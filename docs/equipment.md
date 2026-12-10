@@ -227,6 +227,49 @@ and the form says so.
 - **Delete item** is in Actions on both kinds of team (#1149): D4H's API deletes items.
   Its confirm says to retire the item instead to keep its history.
 
+## Equipment settings
+
+Equipment's Equipment settings button opens it (#1149), team admins only, with three
+tabs: Brands and models (`/equipment/settings`), Item places
+(`/equipment/settings/places`), and Categories (`/equipment/settings/categories`). Each
+row names a record and its items, and opens its page: the items, then Rename and Delete
+in Actions. A brand, model, or category counts every item with it, retired ones too,
+since the service refuses deleting one any item has; a place counts its items in
+service, as Equipment's Where does. The organization's brands, models, and categories show
+with no actions, since only the organization changes them. Every write is an `:edit`
+change set row through
+[ApplyEquipmentListRows](../lib/app/operation/apply_equipment_list_rows.ex), which writes
+the copy after each row that applied: the service answers with the one record it wrote,
+and the sync doesn't watch these lists. A row that fails stops the rest, so a second try
+plans from what changed.
+
+- **Brands and models** lists each brand with its models, "APX 900 (2), APX 6000
+  (unused)", in natural order, so APX 900 comes before APX 6000. A brand's page
+  (`/equipment/brands/:id`) has its models, each with Rename and, while unused, Delete,
+  and its items. The item page's Brand and Model link there.
+- **Rename** fixes a typo on every item at once. Renaming onto another brand's name,
+  ignoring case, merges into it: the form says what saving moves and deletes, and the
+  button says Merge brands. The merge goes only into the brand the warning named, so a
+  form opened before someone else's change warns again instead of merging elsewhere
+  (`warned_id`). A model renamed onto another model of its brand merges the same way.
+- **The merge** differs by service. D4H's brand merge moves the models over as they are,
+  leaving two of one name, so on D4H each shared model merges into the other brand's
+  first, then the brand (AS3, tried on South Fraser 2026-12-07). Records' brand merge
+  joins them itself, and refuses a model merge across brands, so it gets the brand merge
+  alone ([ChangeEquipmentBrand](../lib/app/operation/change_equipment_brand.ex)).
+- **Delete brand** goes only while no item has it, and takes its unused models first,
+  since both services refuse a brand with models.
+- **Item places** are D4H's equipment locations: Rename and Delete only. Neither service
+  merges places, so a name another place has is refused. A place goes only with no item
+  of any status in it.
+- **Categories** are D4H's kinds, with their type. Both kinds of team rename and delete
+  their own, and a name another category has, the organization's included, is refused.
+  A category goes only with no item at all, retired ones too, since D4H refuses deleting
+  a kind an item has. Add category is on Records teams only: D4H files each kind under a
+  category group SAR Duty doesn't copy, so a D4H team adds them in D4H, and the tab says
+  so, as Brands and models says to set an item's brand and model there. On South Fraser, the organization's 235 kinds stay read-only, and its 52 are its
+  own (AS13, 2026-12-07).
+
 ## Retire and return
 
 Retire item and Return to service are in an item's Actions on both kinds of team
@@ -263,9 +306,10 @@ else to keep its items, so its Change item has every field
 [SaveEquipmentItem](../lib/app/operation/save_equipment_item.ex)). Each change is an
 `:edit` change set row, as for members ([records.md](records.md)).
 
-- The form has a name, type (equipment, vehicle, or supply), status (not Retired), brand, model, where
-  it is, barcode, serial, expiry, and notes. Kinds are left out for now; an item's type
-  is set directly, which only Records takes.
+- The form has a name, type (equipment, vehicle, or supply), status (not Retired), brand,
+  model, category, where it is, barcode, serial, expiry, and notes. An item's type is set
+  directly, which only Records takes. Category is required (#1149), from the team's
+  categories; a team with none adds one in Equipment settings first.
 - **Where it is**: the team, one of the places items already sit in, inside another
   item, with a member, or a new place by name. The adapter finds a location with that
   title, ignoring case, or adds it, so a retry never makes a second. An item cannot go

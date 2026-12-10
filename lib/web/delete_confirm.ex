@@ -41,6 +41,13 @@ defmodule Web.DeleteConfirm do
     )
   end
 
+  @doc "A brand no item has takes its unused models with it (#1149)."
+  def brand(brand), do: simple("Delete #{brand.title}? Its unused models go too.", "Delete brand")
+
+  def model(model), do: simple("Delete #{model.title}?", "Delete model")
+  def place(place), do: simple("Delete #{place.title}?", "Delete place")
+  def category(kind), do: simple("Delete #{kind.title}?", "Delete category")
+
   @doc "A qualification takes its awards with it."
   def qualification(team, qualification) do
     case MemberQualificationAward.holder_count(qualification) do

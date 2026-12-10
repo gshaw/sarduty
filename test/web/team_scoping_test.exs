@@ -5,6 +5,10 @@ defmodule Web.TeamScopingTest do
 
   import App.DataFixtures
 
+  alias App.Model.EquipmentBrand
+  alias App.Model.EquipmentKind
+  alias App.Model.EquipmentModel
+  alias App.Model.EquipmentPlace
   alias App.Model.OutboxMessage
   alias App.Repo
 
@@ -44,6 +48,13 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/equipment/:id/edit",
     "/teams/:subdomain/equipment/:id/history",
     "/teams/:subdomain/equipment/:id/retire",
+    "/teams/:subdomain/equipment/brands/:id",
+    "/teams/:subdomain/equipment/brands/:id/edit",
+    "/teams/:subdomain/equipment/models/:id/edit",
+    "/teams/:subdomain/equipment/places/:id",
+    "/teams/:subdomain/equipment/places/:id/edit",
+    "/teams/:subdomain/equipment/categories/:id",
+    "/teams/:subdomain/equipment/categories/:id/edit",
     "/teams/:subdomain/templates/:id",
     "/teams/:subdomain/templates/:id/edit",
     "/teams/:subdomain/templates/:id/items/edit",
@@ -153,6 +164,13 @@ defmodule Web.TeamScopingTest do
       rule: group_rule_fixture(group, endorsement),
       qualification: qualification_fixture(other_team),
       item: equipment_item_fixture(other_team),
+      brand:
+        Repo.insert!(%EquipmentBrand{team_id: other_team.id, d4h_brand_id: 1, title: "Theirs"}),
+      model:
+        Repo.insert!(%EquipmentModel{team_id: other_team.id, d4h_model_id: 1, title: "Theirs"}),
+      item_place:
+        Repo.insert!(%EquipmentPlace{team_id: other_team.id, d4h_location_id: 1, title: "Theirs"}),
+      kind: Repo.insert!(%EquipmentKind{team_id: other_team.id, d4h_kind_id: 1, title: "Theirs"}),
       template: template_fixture(other_team),
       chore_category: chore_category_fixture(other_team),
       field: custom_field_fixture(other_team),
@@ -341,6 +359,18 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/equipment/:id/retire", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}/retire"
+
+  defp path_for("/teams/:subdomain/equipment/brands/:id" <> rest, s, o),
+    do: "/teams/#{s}/equipment/brands/#{o.brand.id}#{rest}"
+
+  defp path_for("/teams/:subdomain/equipment/models/:id" <> rest, s, o),
+    do: "/teams/#{s}/equipment/models/#{o.model.id}#{rest}"
+
+  defp path_for("/teams/:subdomain/equipment/places/:id" <> rest, s, o),
+    do: "/teams/#{s}/equipment/places/#{o.item_place.id}#{rest}"
+
+  defp path_for("/teams/:subdomain/equipment/categories/:id" <> rest, s, o),
+    do: "/teams/#{s}/equipment/categories/#{o.kind.id}#{rest}"
 
   defp path_for("/teams/:subdomain/endorsements/:id", s, o),
     do: ~p"/teams/#{s}/endorsements/#{o.endorsement.id}"

@@ -7,6 +7,7 @@ defmodule Web.EquipmentItemLive do
 
   alias App.Adapter.D4H
   alias App.Model.CustomField
+  alias App.Model.EquipmentBrand
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentRetiredReason
   alias App.Model.EquipmentUsage
@@ -15,8 +16,6 @@ defmodule Web.EquipmentItemLive do
   alias App.Repo
   alias App.ViewData.ChangeHistory
   alias App.ViewData.EquipmentList
-
-  @no_location EquipmentList.no_location()
 
   def mount(%{"id" => id}, _session, socket) do
     team = socket.assigns.current_team
@@ -35,6 +34,7 @@ defmodule Web.EquipmentItemLive do
         entries: if(tab == :history, do: ChangeHistory.for_equipment_item(team, item), else: []),
         row: row,
         reason: EquipmentRetiredReason.get_by_d4h_id(team, item.d4h_retired_reason_id),
+        brand: item.d4h_brand_id && EquipmentBrand.get_by_d4h_id(team, item.d4h_brand_id),
         contents: Enum.filter(items, &(&1.d4h_container_id == item.d4h_equipment_id)),
         usages: EquipmentUsage.for_item(item),
         templates: templates_with(item),
@@ -103,7 +103,7 @@ defmodule Web.EquipmentItemLive do
             {EquipmentItem.status_label(@item.status)}
           </dd>
           <dt>Where</dt>
-          <dd id="item-where">{where(@row)}</dd>
+          <dd id="item-where">{EquipmentList.where(@row)}</dd>
           <div :if={@item.status == "retired" && @item.retired_at}>
             <dt>Retired on</dt>
             <dd id="item-retired-on">
@@ -120,11 +120,17 @@ defmodule Web.EquipmentItemLive do
           </div>
           <div :if={@item.brand}>
             <dt>Brand</dt>
-            <dd>{@item.brand}</dd>
+            <dd id="item-brand">
+              <.a :if={@brand} navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}>{@item.brand}</.a>
+              <span :if={!@brand}>{@item.brand}</span>
+            </dd>
           </div>
           <div :if={@item.model}>
             <dt>Model</dt>
-            <dd>{@item.model}</dd>
+            <dd id="item-model">
+              <.a :if={@brand} navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}>{@item.model}</.a>
+              <span :if={!@brand}>{@item.model}</span>
+            </dd>
           </div>
           <div :if={@item.barcode}>
             <dt>Barcode</dt>
@@ -270,12 +276,4 @@ defmodule Web.EquipmentItemLive do
     </div>
     """
   end
-
-  defp where(%{holder: nil, inside: inside, place: place}) when place == @no_location,
-    do: if(inside == "", do: "The team", else: "The team › #{inside}")
-
-  defp where(%{holder: nil, inside: "", place: place}), do: place
-  defp where(%{holder: nil, inside: inside, place: place}), do: "#{place} › #{inside}"
-  defp where(%{holder: holder, inside: ""}), do: "With #{holder}"
-  defp where(%{holder: holder, inside: inside}), do: "With #{holder} › #{inside}"
 end

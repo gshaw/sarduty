@@ -6,12 +6,14 @@ defmodule App.Operation.ApplyEdit do
   changes activities (#585), changes members' details and custom fields (#705), sets and
   removes members' photos (#1028) and the team's logo (#1075), retires and rejoins members
   (#1053), adds, deletes, retires, and returns equipment items and changes their status,
-  barcode, notes, and custom fields (#1149), adds and changes its own fields and their
+  barcode, notes, and custom fields, renames, merges, and deletes its brands and models,
+  and renames and deletes its item places and categories (#1149), adds and changes its
+  own fields and their
   bundles, and fills in the team's own field values (#1056); every other record it
   changes in D4H.
 
-  After a group row, or a member's retire or rejoin, the caller writes the local copy, as
-  group rules do, and the next sync confirms it. After any other row the sync copies what
+  After a group row, a member's retire or rejoin, or an Equipment settings row, the
+  caller writes the local copy, as group rules do, and the next sync confirms it. After any other row the sync copies what
   changed, so the page that follows shows it.
 
   `{:ok, d4h_record_id}`, or `{:error, text}` to show the person.
@@ -48,12 +50,30 @@ defmodule App.Operation.ApplyEdit do
     :create_resource_bundle
   ]
 
+  # Equipment settings' lists (#1149). The 10-minute sync doesn't watch them, and a
+  # rename may not change an item's updatedAt, so the caller writes the copy from the
+  # plan after each applied row.
+  @equipment_list_actions [
+    :rename_equipment_brand,
+    :merge_equipment_brand,
+    :delete_equipment_brand,
+    :rename_equipment_model,
+    :merge_equipment_model,
+    :delete_equipment_model,
+    :rename_equipment_place,
+    :delete_equipment_place,
+    :create_equipment_kind,
+    :rename_equipment_kind,
+    :delete_equipment_kind
+  ]
+
   # The caller writes these rows' local copy, and the next sync confirms it: a sync after
   # a retire took about 10 seconds on South Fraser (#1053). The sync never reads the
   # team's own field values, so one after :update_team would copy nothing (#1056).
   # A team logo's copy is saved by SetTeamLogo, and the sync never reads logos (#1075).
   @local_copy_actions @group_actions ++
                         @field_actions ++
+                        @equipment_list_actions ++
                         [
                           :retire_member,
                           :rejoin_member,
@@ -118,6 +138,13 @@ defmodule App.Operation.ApplyEdit do
 
   def d4h_takes?(%ChangeSetRow{action: action}) when action in @field_actions, do: true
 
+  # D4H files a kind under a category of its own that SAR Duty doesn't copy, so a D4H team
+  # adds kinds in D4H (#1149).
+  def d4h_takes?(%ChangeSetRow{action: :create_equipment_kind}), do: false
+
+  def d4h_takes?(%ChangeSetRow{action: action}) when action in @equipment_list_actions,
+    do: true
+
   # The team's own field values (#1056 step 5), and nothing else about the team.
   def d4h_takes?(%ChangeSetRow{action: :update_team, new_value: new_value}),
     do: only?(new_value, ["custom_values"])
@@ -131,14 +158,15 @@ defmodule App.Operation.ApplyEdit do
   One change made of several rows, sent in order as one set: a field and the bundle it
   goes in, or a team's fields in a new order (#1056). Only rows whose caller writes the
   local copy, so no sync follows. `{:ok, rows}` with each row as recorded, D4H's answer
-  in `answer` on an applied one; or `{:error, text}` when nothing was sent.
+  in `answer` on an applied one; or `{:error, text}` when nothing was sent. `recorded:` in
+  `opts` gets each row as it's recorded, so the copy can follow before the next is sent.
   """
-  def call_rows(%Team{} = team, %User{} = user, [_ | _] = rows, now) do
+  def call_rows(%Team{} = team, %User{} = user, [_ | _] = rows, now, opts \\ []) do
     unless Enum.all?(rows, &(&1.action in @local_copy_actions)),
       do: raise(ArgumentError, "call_rows/4 takes only rows whose caller writes the copy")
 
     if D4H.records?(team) or Enum.all?(rows, &d4h_takes?/1),
-      do: team |> send_set(user, rows, now, []) |> described(team),
+      do: team |> send_set(user, rows, now, opts) |> described(team),
       else: {:error, "Change this in #{D4H.service_name(team)}."}
   end
 
@@ -177,7 +205,7 @@ defmodule App.Operation.ApplyEdit do
       change_set,
       user,
       now,
-      Keyword.take(opts, [:photo, :logo, :document])
+      Keyword.take(opts, [:photo, :logo, :document, :recorded])
     )
   end
 
