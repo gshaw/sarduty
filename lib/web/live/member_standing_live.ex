@@ -277,6 +277,7 @@ defmodule Web.MemberStandingLive do
           Time away the team knows about, such as parental leave. The member is Away until
           the last day, and sees the day they are back on Your membership, never the reason.
         </p>
+        <.row_count count={length(@periods)} noun="away periods" id="away-periods-count" />
         <.table
           :if={@periods != []}
           id="away-period-list"
@@ -334,6 +335,7 @@ defmodule Web.MemberStandingLive do
           Record when you reach a member who has not been coming. It restarts their attendance
           clock. The next team admin sees who called and what they heard.
         </p>
+        <.row_count count={length(@check_ins)} noun="check-ins" id="check-ins-count" />
         <.table
           :if={@check_ins != []}
           id="check-in-list"

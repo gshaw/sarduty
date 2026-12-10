@@ -169,6 +169,7 @@ defmodule Web.Admin.TeamLive do
             admins, are not listed.
           </p>
           <p :if={@team_admins == []} id="no-team-admins" class="text-danger-text">None</p>
+          <.row_count count={length(@team_admins)} noun="team admins" id="team-admins-count" />
           <.table
             :if={@team_admins != []}
             id="team-admins"

@@ -333,7 +333,6 @@ defmodule Web.ActivityFormLive do
       </div>
       <div :if={@items != []} class="mb-4">
         <h3 class="subheading">Items</h3>
-        <.row_count count={length(@items)} noun="items" id="activity-template-items-count" />
         <.items_table id="activity-template-items" items={@items} team={@team} link={false} />
       </div>
       <div :if={@tags != []} id="activity-template-tags" class="mb-4">
@@ -346,7 +345,6 @@ defmodule Web.ActivityFormLive do
       <div :if={@groups != [] and !@passed} class="mb-4">
         <h3 class="subheading">Groups</h3>
         <p class="hint mb-2">Each member is added as No reply. Nobody is emailed.</p>
-        <.row_count count={length(@groups)} noun="groups" id="activity-template-groups-count" />
         <.groups_table
           id="activity-template-groups"
           groups={@groups}

@@ -32,6 +32,7 @@ defmodule Web.Admin.OrganizationCollectionLive do
     <.empty_state :if={@organizations == []} id="no-organizations" title="No organizations yet">
       Add one with New organization.
     </.empty_state>
+    <.row_count count={length(@organizations)} noun="organizations" id="organizations-count" />
     <.table
       :if={@organizations != []}
       id="organizations"

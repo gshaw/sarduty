@@ -124,6 +124,11 @@ defmodule Web.GroupRuleLive do
         {meaning(@rule, @group)}
       </p>
 
+      <.row_count
+        count={length(@rows)}
+        noun={if @rule.kind == :standing, do: "standings", else: "groups and endorsements"}
+        id="references-count"
+      />
       <.table id="references" rows={@rows} row_id={&"reference-#{&1.id}"}>
         <:col
           :let={row}

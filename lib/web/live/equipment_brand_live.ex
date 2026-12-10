@@ -113,7 +113,6 @@ defmodule Web.EquipmentBrandLive do
 
         <section id="brand-items">
           <h2 class="heading">Items</h2>
-          <.row_count count={length(@item_rows)} noun="items" id="items-count" />
           <.items_table :if={@item_rows != []} id="items" rows={@item_rows} team={@current_team} />
           <p :if={@item_rows == []} class="hint">No items have this brand.</p>
         </section>

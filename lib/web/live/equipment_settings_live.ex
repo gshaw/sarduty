@@ -60,6 +60,7 @@ defmodule Web.EquipmentSettingsLive do
       <p :if={!@records?} id="brands-elsewhere" class="measure mb-6">
         Set an item's brand and model in {@service}.
       </p>
+      <.row_count count={length(@brand_rows)} noun="brands" id="brands-count" />
       <.table
         :if={@brand_rows != []}
         id="brands"
@@ -87,6 +88,7 @@ defmodule Web.EquipmentSettingsLive do
       <p class="lead measure">
         Where your team keeps items. Rename one to change it for every item in it.
       </p>
+      <.row_count count={length(@place_rows)} noun="places" id="places-count" />
       <.table
         :if={@place_rows != []}
         id="places"
@@ -124,6 +126,7 @@ defmodule Web.EquipmentSettingsLive do
       <p :if={!@records?} id="categories-elsewhere" class="measure mb-6">
         Add a category in {@service}.
       </p>
+      <.row_count count={length(@category_rows)} noun="categories" id="categories-count" />
       <.table
         :if={@category_rows != []}
         id="categories"

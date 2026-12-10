@@ -22,7 +22,7 @@ defmodule Web.Components.TravelTab do
   import Web.Components.ActionBar, only: [action_bar: 1]
   import Web.Components.Columns, only: [member_cell: 1]
   import Web.Components.CopyButton, only: [copy_code_block: 1]
-  import Web.Components.Table, only: [table: 1]
+  import Web.Components.Table, only: [row_count: 1, table: 1]
   import Web.Components.TravelChoices, only: [travel_choices: 1]
 
   alias App.Adapter.D4H
@@ -174,6 +174,7 @@ defmodule Web.Components.TravelTab do
           phx-target={@myself}
         >
           <div :if={travel.set != []} class="mb-6">
+            <.row_count count={length(travel.set)} noun="trips" id="travel-set-count" />
             <.table
               id="travel-set"
               rows={travel.set}

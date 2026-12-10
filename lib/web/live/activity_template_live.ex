@@ -52,6 +52,7 @@ defmodule Web.ActivityTemplateLive do
       <aside class="content-1/3">
         <section id="templates">
           <h2 class="heading">Templates</h2>
+          <.row_count count={length(@templates)} noun="templates" id="templates-count" />
           <.table
             :if={@templates != []}
             id="templates-table"
@@ -208,6 +209,7 @@ defmodule Web.ActivityTemplateLive do
   @doc "Tags about to be added, each with a remove button. Shared with the template form and ActivityTagsLive."
   def tags_to_add(assigns) do
     ~H"""
+    <.row_count count={length(@tags)} noun="tags" id={"#{@id}-count"} />
     <.table id={@id} rows={@tags} row_id={&"tag-#{&1.id}"} class="table-striped">
       <:col :let={tag} label="Tag">
         <.badge kind={:outline}>{tag.title}</.badge>
@@ -233,6 +235,7 @@ defmodule Web.ActivityTemplateLive do
   @doc "Groups whose members are about to be added, each with a remove button. Shared with the template form."
   def groups_to_add(assigns) do
     ~H"""
+    <.row_count count={length(@groups)} noun="groups" id={"#{@id}-count"} />
     <.table id={@id} rows={@groups} row_id={&"group-#{&1.id}"} class="table-striped">
       <%!-- No link: leaving the page drops the picks. --%>
       <:col :let={group} label="Group">

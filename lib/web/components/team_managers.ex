@@ -22,6 +22,7 @@ defmodule Web.Components.TeamManagers do
       <p :if={@rows == []} class="hint">
         None known. The team has not refreshed since SAR Duty added access levels, or its access key does not work.
       </p>
+      <.row_count count={length(@rows)} noun="team admins" id={"#{@id}-count"} />
       <.table :if={@rows != []} id={@id} rows={@rows} row_id={& &1.id} class="table-striped">
         <:col :let={row} label="Team admin">
           <div :if={row.name}>{row.name}</div>

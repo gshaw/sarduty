@@ -25,6 +25,7 @@ defmodule Web.TemplateCollectionLive do
       A template starts an activity, or adds items, tags, members, and field values to one in one step.
     </p>
 
+    <.row_count count={length(@templates)} noun="templates" id="templates-count" />
     <.table
       :if={@templates != []}
       id="template_collection"

@@ -234,7 +234,6 @@ defmodule Web.TemplateFormLive do
     <p class="hint mb-4">
       The hours are what each item adds to an activity. You can change them when you apply the template.
     </p>
-    <.row_count count={length(@lines)} noun="items" id="template-lines-count" />
     <.lines_table :if={@lines != []} id="template-lines" lines={@lines} />
     <p :if={@lines == []} id="template-no-items" class="hint mb-4">
       Find items to add.
@@ -250,7 +249,6 @@ defmodule Web.TemplateFormLive do
         ~p"/teams/#{@current_team}/templates/#{@template.id}/edit"
       }>Change template</.a>.
     </p>
-    <.row_count count={length(@tags)} noun="tags" id="template-tags-count" />
     <.tags_to_add :if={@tags != []} id="template-tags" tags={@tags} />
     <p :if={@tags == []} id="template-no-tags" class="hint mb-4">
       Find tags to add.
@@ -264,7 +262,6 @@ defmodule Web.TemplateFormLive do
     <p class="hint mb-4">
       Applying the template adds each member of these groups to the activity, as No reply.
     </p>
-    <.row_count count={length(@groups)} noun="groups" id="template-groups-count" />
     <.groups_to_add :if={@groups != []} id="template-groups" groups={@groups} />
     <p :if={@groups == []} id="template-no-groups" class="hint mb-4">
       Add groups whose members the template adds.

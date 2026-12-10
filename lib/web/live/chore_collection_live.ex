@@ -509,6 +509,11 @@ defmodule Web.ChoreCollectionLive do
         <h2 class="subheading">{Format.month_year_long(month.month)}</h2>
         <:note>{ChoreText.summary(month)}</:note>
       </.heading_row>
+      <.row_count
+        count={length(month.chores)}
+        noun="chores"
+        id={"chores-count-#{Date.to_iso8601(month.month)}"}
+      />
       <.table
         id={"chores-table-#{Date.to_iso8601(month.month)}"}
         rows={month.chores}

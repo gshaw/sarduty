@@ -146,6 +146,7 @@ defmodule Web.ActivityAddMembersLive do
             phx-change="tick"
             phx-submit="add"
           >
+            <.row_count count={length(@to_add)} noun="members" id="members-to-add-count" />
             <.table
               id="members-to-add-table"
               rows={@to_add}

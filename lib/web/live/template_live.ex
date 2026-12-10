@@ -149,7 +149,6 @@ defmodule Web.TemplateLive do
 
         <section id="template-items">
           <h2 class="heading">Items</h2>
-          <.row_count count={length(@items)} noun="items" id="template-items-count" />
           <.items_table
             :if={@items != []}
             id="template-items-table"
@@ -167,11 +166,6 @@ defmodule Web.TemplateLive do
 
         <section id="template-groups" class="mt-8">
           <h2 class="heading">Groups</h2>
-          <.row_count
-            count={length(@template.template_groups)}
-            noun="groups"
-            id="template-groups-count"
-          />
           <.groups_table
             :if={@template.template_groups != []}
             id="template-groups-table"
@@ -224,6 +218,7 @@ defmodule Web.TemplateLive do
   @doc "A template's items and their hours. Shared with Add activity (#747)."
   def items_table(assigns) do
     ~H"""
+    <.row_count count={length(@items)} noun="items" id={"#{@id}-count"} />
     <.table id={@id} rows={@items} row_id={&"item-#{&1.id}"} class="table-striped">
       <:col :let={line} label="Item">
         <.item_cell item={line.equipment_item} team={@team} link={@link} />
@@ -247,6 +242,7 @@ defmodule Web.TemplateLive do
   @doc "A template's groups and how many members each has. Shared with Add activity (#747)."
   def groups_table(assigns) do
     ~H"""
+    <.row_count count={length(@groups)} noun="groups" id={"#{@id}-count"} />
     <.table id={@id} rows={@groups} row_id={&"group-#{&1.id}"} class="table-striped">
       <:col :let={group} label="Group">
         <.group_cell group={group} team={@team} link={@link} />

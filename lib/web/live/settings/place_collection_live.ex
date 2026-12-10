@@ -50,6 +50,7 @@ defmodule Web.Settings.PlaceCollectionLive do
       >Open location bookmarks in {@service}</.a>
     </p>
 
+    <.row_count count={length(@places)} noun="places" id="places-count" />
     <.table
       :if={@places != []}
       id="places"

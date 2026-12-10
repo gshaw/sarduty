@@ -94,7 +94,6 @@ defmodule Web.Settings.ChoreCategoryFormLive do
           </.input>
 
           <h2 class="heading mt-8">Other tags</h2>
-          <.row_count count={length(@tags)} noun="tags" id="chore-category-tags-count" />
           <.tags_to_add :if={@tags != []} id="chore-category-tags" tags={@tags} />
           <p :if={@tags == []} id="chore-category-no-tags" class="hint mb-4">
             No other tags. Find tags to add.

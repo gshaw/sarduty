@@ -75,6 +75,11 @@ defmodule Web.Settings.AdminsLive do
         off. They see your team's totals, never its members.
       </p>
       <p :if={@organization_admins == []} class="hint">None yet.</p>
+      <.row_count
+        count={length(@organization_admins)}
+        noun="organization admins"
+        id="organization-admins-count"
+      />
       <ul :if={@organization_admins != []} id="organization-admin-emails">
         <li :for={{email, i} <- Enum.with_index(@organization_admins)}>
           <.email id={"organization-admin-#{i}-email"} email={email} />
@@ -93,6 +98,7 @@ defmodule Web.Settings.AdminsLive do
       <p>
         They run SAR Duty and can open every team. Reach them at <.a href="mailto:support@sarduty.com">support@sarduty.com</.a>.
       </p>
+      <.row_count count={length(@sar_duty_admins)} noun="site admins" id="sar-duty-admins-count" />
       <ul id="sar-duty-admin-emails">
         <li :for={{email, i} <- Enum.with_index(@sar_duty_admins)}>
           <.email id={"sar-duty-admin-#{i}-email"} email={email} />
