@@ -92,7 +92,8 @@ defmodule App.Report.Catalog do
           label: "Hours",
           type: :hours,
           column: :hours,
-          about: "From the row's start to its finish, or D4H's duration when it lacks either."
+          about:
+            "From the row's start to its finish, or the duration the team's records give when it lacks either."
         },
         %Field{
           name: "km",
