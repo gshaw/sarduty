@@ -815,6 +815,23 @@ defmodule Web.StyleGuideHTML.SampleData do
     ]
   end
 
+  # A grid of photos (#1177): two members with one, and one without, so the empty face shows.
+  def photo_grid do
+    names = %{1 => "Avery Chen", 2 => "Casey Dhillon", 3 => "Riley Okafor"}
+    photos = %{1 => 0, 2 => 0, 3 => nil}
+
+    %{
+      result: %App.Report.Result{
+        columns: [%{type: :photo}, %{type: {:record, :member}}, %{type: :text}],
+        rows:
+          for id <- 1..3 do
+            [%App.Report.Photo{member_id: id, version: photos[id]}, id, "Ground searcher"]
+          end
+      },
+      records: %{member: Map.new(names, fn {id, name} -> {id, %{id: id, name: name}} end)}
+    }
+  end
+
   def chart_members do
     [
       %{label: "Avery Chen", value: 212, text: "212h"},

@@ -545,10 +545,19 @@ defmodule App.Report.Catalog do
 
   defp photo_fields do
     [
+      %Field{
+        name: "photo",
+        label: "Photo",
+        type: :photo,
+        column: :photo,
+        about:
+          "Their ID card photo, a link to their ID card tab, or an empty face with none. A photo waiting for a team admin is none.",
+        shown: &photos?/1
+      },
       %{
         bool(
           :has_photo,
-          "Photo",
+          "Has photo",
           "Whether the team's records had a photo of them at the last check. An ID card needs one."
         )
         | shown: &photos?/1
@@ -969,10 +978,26 @@ defmodule App.Report.Catalog do
           dynamic([card: c], fragment("? || '/' || ?", ^Web.VerifyHost.url(), c.code)),
         id_card_issued: dynamic([card: c], c.issued_at),
         has_photo: dynamic([m], m.has_photo),
+        photo: photo_dynamic(),
         custom_values: dynamic([m], m.custom_values)
       }
     }
   end
+
+  # "id:version" for a member with a photo, version 0 when SAR Duty never changed it, and
+  # "id:" for one without: Runner reads it back as App.Report.Photo, which the cell and
+  # the CSV turn into the photo's path (#1177).
+  defp photo_dynamic,
+    do:
+      dynamic(
+        [m],
+        fragment(
+          "? || ':' || CASE WHEN ? THEN coalesce(strftime('%s', ?), '0') ELSE '' END",
+          m.id,
+          m.has_photo,
+          m.photo_changed_at
+        )
+      )
 
   defp member_joins(%Context{team: team, now: now, today: today}) do
     groups =

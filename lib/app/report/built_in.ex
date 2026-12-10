@@ -3,8 +3,8 @@ defmodule App.Report.BuiltIn do
   The reports that come with SAR Duty (#768). They live in code and change with the app:
   a team admin runs one, and copies it to change it.
 
-  Each is `%{slug, name, about, query}`, and `needs:` for one only a team with ID cards
-  or Member photos runs (runs?/2). A test runs every one, so a field that goes fails the build
+  Each is `%{slug, name, about, query}`, and `needs:` for one only a team with ID cards,
+  Member photos, or either (`:photos`) runs (runs?/2). A test runs every one, so a field that goes fails the build
   rather than a team admin's report.
   """
 
@@ -370,6 +370,22 @@ defmodule App.Report.BuiltIn do
       sort name 'Member' name
       """
     },
+    # Every photo on one page (#1177), to spot the gaps before printing cards.
+    %{
+      slug: "member-photos",
+      name: "Member photos",
+      about:
+        "Every current member's ID card photo, A to Z, with an empty face for those with none.",
+      needs: :photos,
+      query: """
+      select photo, name, position
+      from members
+      where current = true and counted = true
+      order by name
+      search name, position
+      show as photos
+      """
+    },
     %{
       slug: "members-with-a-photo-waiting",
       name: "Members with a photo waiting",
@@ -549,6 +565,10 @@ defmodule App.Report.BuiltIn do
   """
   def runs?(%{needs: :id_cards}, %Team{} = team), do: team.id_cards_enabled
   def runs?(%{needs: :member_photos}, %Team{} = team), do: Team.member_photos?(team)
+
+  def runs?(%{needs: :photos}, %Team{} = team),
+    do: team.id_cards_enabled or Team.member_photos?(team)
+
   def runs?(_report, %Team{}), do: true
 
   @doc """

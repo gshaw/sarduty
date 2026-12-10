@@ -16,6 +16,7 @@ defmodule Web.Components.ReportPage do
   import Web.Components.PageActions
   import Web.Components.Pagination
   import Web.Components.ReportChart
+  import Web.Components.ReportPhotos
   import Web.Components.ReportTable
   import Web.Components.StatSwitch
 
@@ -146,7 +147,7 @@ defmodule Web.Components.ReportPage do
     </div>
 
     <.report_chart
-      :if={@view.chart}
+      :if={@view.chart && !photos?(@view)}
       id={"#{@id}-chart"}
       chart={@view.chart}
       records={@records}
@@ -160,8 +161,16 @@ defmodule Web.Components.ReportPage do
 
     {render_slot(@table)}
 
+    <.report_photos
+      :if={@table == [] and @view.result.rows != [] and photos?(@view)}
+      id={"#{@id}-photos"}
+      result={@view.result}
+      records={@records}
+      team={@team}
+    />
+
     <.report_table
-      :if={@table == [] and @view.result.rows != []}
+      :if={@table == [] and @view.result.rows != [] and !photos?(@view)}
       id={"#{@id}-rows"}
       result={@view.result}
       records={@records}
@@ -229,6 +238,9 @@ defmodule Web.Components.ReportPage do
       [%{type: {:record, kind}} | _] ->
         Format.count(total, one: "%d #{kind_name(kind)}", many: "%d #{kind_names(kind)}")
 
+      [%{type: :photo} | _] ->
+        Format.count(total, one: "%d member", many: "%d members")
+
       _other ->
         Format.count(total, one: "%d row", many: "%d rows")
     end
@@ -245,6 +257,8 @@ defmodule Web.Components.ReportPage do
       dates -> "#{count}, #{dates}"
     end
   end
+
+  defp photos?(%View{chart: chart}), do: match?(%{kind: :photos}, chart)
 
   defp kind_name(kind), do: Atom.to_string(kind)
 

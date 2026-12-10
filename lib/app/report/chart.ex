@@ -16,6 +16,8 @@ defmodule App.Report.Chart do
     number from the lowest to the highest (#1186).
   - **A stat's number is the query's own total**, run once more without its axis, since
     adding up months would count an activity twice when it has rows in two.
+  - **`show as photos`** (#1177) is a look, not a chart: the page draws its rows as a grid
+    of the photo column's pictures, one page at a time, in place of the table.
   - **`compare year`** runs the query again with its own dates a year back (ranges, NOW,
     `months_since`, and each year it picks), while fields' rules stay as of now.
   """
@@ -83,6 +85,12 @@ defmodule App.Report.Chart do
        else: {:error, "A map takes an activity, such as title, and its place."}
   end
 
+  defp check_columns(:photos, columns) do
+    if Enum.any?(columns, &(&1.type == :photo)),
+      do: :ok,
+      else: {:error, "show as photos takes a photo, such as select photo, name from members."}
+  end
+
   defp check_columns(:week, _columns),
     do: {:error, "A week takes day_of_week(started_at), then hour(started_at), then a count."}
 
@@ -98,6 +106,9 @@ defmodule App.Report.Chart do
   kind's component takes, and `before` the same a year back, or nil. Past a limit it draws
   the first of each in axis order, and `data.cut` names each limit it reached (`limits/0`).
   """
+  def build(%Query{chart: %{kind: :photos}}, _result, _context, _given),
+    do: {:ok, %{kind: :photos, data: nil, before: nil, hours?: false, label: nil}}
+
   def build(%Query{chart: chart} = plain, result, %Context{} = context, given) do
     with {:ok, data} <- data(chart, plain, result, context, given),
          {:ok, before} <- before(chart, plain, result, context, given) do

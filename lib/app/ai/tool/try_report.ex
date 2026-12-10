@@ -67,7 +67,7 @@ defmodule App.AI.Tool.TryReport do
          {:ok, result} <- sample(query, values, now) do
       sample = App.SampleRepo.team()
       records = ReportRecords.names(result, sample, App.SampleRepo)
-      [columns | rows] = ReportCSV.table(result, records, sample.timezone)
+      [columns | rows] = ReportCSV.table(result, records, sample)
       {:ok, build(columns, rows, names(sample)), min(length(rows), @max_rows)}
     end
   end

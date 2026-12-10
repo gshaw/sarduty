@@ -158,6 +158,37 @@ defmodule Web.ReportLiveTest do
     assert has_element?(lv, ~s|#report-rows-0 a[href="#{card}"]|, "Avery Chen")
   end
 
+  test "Member photos draws a grid, each photo opening the member's ID card tab (#1177)", %{
+    conn: conn
+  } do
+    %{user: user, team: team} = user_with_team_fixture()
+    avery = member_fixture(team, %{name: "Avery Chen"})
+    riley = member_fixture(team, %{name: "Riley Okafor", has_photo: false})
+
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/member-photos")
+
+    refute has_element?(lv, "#report-rows")
+    card = ~p"/teams/#{team}/members/#{avery.id}/card"
+    image = ~p"/teams/#{team}/members/#{avery.id}/image"
+    assert has_element?(lv, ~s|#report-photos a[href="#{card}"]|, "Avery Chen")
+    assert has_element?(lv, ~s|#report-photos a[href="#{card}"] img[src="#{image}"]|)
+
+    riley_card = ~p"/teams/#{team}/members/#{riley.id}/card"
+    assert has_element?(lv, ~s|#report-photos a[href="#{riley_card}"]|, "Riley Okafor")
+
+    assert has_element?(
+             lv,
+             ~s|#report-photos a[href="#{riley_card}"] .photo-grid-empty|,
+             "No photo"
+           )
+
+    # A search patches the grid in place: the first tile shows the new member's photo.
+    zoe = member_fixture(team, %{name: "Zoe Park"})
+    lv |> form("#report-filters", values: %{q: "Zoe"}) |> render_change()
+    zoe_image = ~p"/teams/#{team}/members/#{zoe.id}/image"
+    assert has_element?(lv, ~s|#report-photos-0 img[src="#{zoe_image}"]|)
+  end
+
   test "a report for fixing rows says where the fix happens", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
 

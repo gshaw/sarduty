@@ -182,6 +182,21 @@ defmodule Web.Components.ReportTable do
     """
   end
 
+  defp report_cell(%{column: %{type: :photo}} = assigns) do
+    assigns =
+      assign(assigns,
+        src: Web.MemberPhoto.report_path(assigns.team, assigns.value),
+        path: ~p"/teams/#{assigns.team}/members/#{assigns.value.member_id}/card"
+      )
+
+    ~H"""
+    <.link id={@id} navigate={@path} class="photo-thumb">
+      <img :if={@src} src={@src} alt="Photo" loading="lazy" />
+      <span :if={!@src}>No photo</span>
+    </.link>
+    """
+  end
+
   # A place opens in the viewer's maps app, as on the activity's page.
   defp report_cell(%{column: %{type: :place}} = assigns) do
     assigns = assign(assigns, url: OpenInMaps.url(assigns.maps_app, assigns.value, nil, nil))
@@ -363,8 +378,17 @@ defmodule Web.Components.ReportTable do
 
   defp boxes_dates(_picked, _box), do: nil
 
+  @doc "A cell as plain text: a record's name, or `value_text/3`."
+  def cell_text(nil, _column, _records, _team), do: ""
+
+  def cell_text(id, %{type: {:record, kind}}, records, _team),
+    do: records |> Map.get(kind, %{}) |> Map.get(id) |> record_text()
+
+  def cell_text(value, column, _records, team), do: value_text(value, column, team)
+
   @doc "A value as text, as a cell shows it."
   def value_text(nil, _column, _team), do: ""
+  def value_text(_photo, %{type: :photo}, _team), do: ""
   def value_text(value, %{type: :hours, format: "hours"}, _team), do: Format.tenths(value / 60)
   def value_text(value, %{type: :hours}, _team), do: Format.duration(value)
   def value_text(value, %{type: :km}, _team), do: Format.km(value)

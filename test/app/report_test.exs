@@ -47,7 +47,8 @@ defmodule App.ReportTest do
                    :bool,
                    :list,
                    :choice,
-                   :place
+                   :place,
+                   :photo
                  ] or
                    match?(
                      {:record, kind}
@@ -1675,6 +1676,53 @@ defmodule App.ReportTest do
 
       assert {:error, _error} =
                Report.check("select name from members where on_team('12mo')", team, %{}, @dec)
+    end
+  end
+
+  describe "photos (#1177)" do
+    test "photo is each member's accepted photo and when it changed, with none for a waiting one" do
+      team = team_fixture(%{member_photos_enabled: true})
+      changed = member_fixture(team, %{name: "A Changed"})
+      at = ~U[2026-06-01 12:00:00Z]
+      Member |> where(id: ^changed.id) |> Repo.update_all(set: [photo_changed_at: at])
+      member_fixture(team, %{name: "B Kept"})
+      waiting = member_fixture(team, %{name: "C Waiting", has_photo: false})
+      member_photo_fixture(waiting)
+
+      result = run!("select photo from members order by name", team)
+      unix = DateTime.to_unix(at)
+
+      assert [
+               [%App.Report.Photo{version: ^unix}],
+               [%App.Report.Photo{version: 0}],
+               [%App.Report.Photo{version: nil, member_id: waiting_id}]
+             ] = result.rows
+
+      assert waiting_id == waiting.id
+    end
+
+    test "photo is a team admin's, on a team with ID cards or Member photos" do
+      assert error("select photo from members", team_fixture(%{id_cards_enabled: false})) =~
+               "members has no field photo"
+
+      on = team_fixture(%{id_cards_enabled: false, member_photos_enabled: true})
+      assert {:ok, _plan} = Report.check("select photo from members", on)
+    end
+
+    test "show as photos takes a photo, comes last, and photo doesn't compare" do
+      team = team_fixture()
+      assert {:ok, _plan} = Report.check("select photo, name from members show as photos", team)
+
+      assert error("select name from members show as photos", team) ==
+               "Line 1: show as photos takes a photo, such as select photo, name from members."
+
+      assert error("select photo from members show photos", team) ==
+               "Line 1: Write show as photos."
+
+      assert error("select photo from members\nshow as photos\nchart bars", team) ==
+               "Line 3: Write one chart or show as photos."
+
+      assert error("select name from members where photo = 'x'", team) =~ "Use has_photo"
     end
   end
 end

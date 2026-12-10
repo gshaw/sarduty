@@ -29,6 +29,25 @@ defmodule Web.MemberPhoto do
     do: ~p"/teams/#{team}/members/#{member.id}/image?#{[v: DateTime.to_unix(changed_at)]}"
 
   @doc """
+  A report's photo cell (#1177), App.Report.Photo: the same path as `path/2`, or nil for
+  a member with no photo. `report_url/2` is the whole link, for Download CSV.
+  """
+  def report_path(%Team{}, %App.Report.Photo{version: nil}), do: nil
+
+  def report_path(%Team{} = team, %App.Report.Photo{member_id: id, version: 0}),
+    do: ~p"/teams/#{team}/members/#{id}/image"
+
+  def report_path(%Team{} = team, %App.Report.Photo{member_id: id, version: version}),
+    do: ~p"/teams/#{team}/members/#{id}/image?#{[v: version]}"
+
+  def report_url(%Team{} = team, %App.Report.Photo{} = photo) do
+    case report_path(team, photo) do
+      nil -> nil
+      path -> Web.Endpoint.url() <> path
+    end
+  end
+
+  @doc """
   A waiting photo's file, while SAR Duty keeps it: `:taken`, the photo as the member took
   it, `:cleaned`, the cleaned-up photo (#1031), or `:placed`, the square they placed.
   The path changes when the photo does.

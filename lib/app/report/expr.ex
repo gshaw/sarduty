@@ -613,6 +613,9 @@ defmodule App.Report.Expr do
     if l.type == :place,
       do: fail(line, "Compare #{l.name} only with is null or is not null.")
 
+    if l.type == :photo,
+      do: fail(line, "Use has_photo to compare: #{l.name} only shows the photo.")
+
     compare_right(op, l, right, line, st)
   end
 

@@ -266,6 +266,10 @@ defmodule App.Report do
   # The chart draws every row the picks keep, not one page of them (#826).
   defp chart(%Query{chart: nil}, _picks, _page, _result, _context), do: {:ok, nil}
 
+  # The grid draws the page's own rows, so it reads no more (#1177).
+  defp chart(%Query{chart: %{kind: :photos}} = query, _picks, _page, result, context),
+    do: Chart.build(query, result, context, %{})
+
   defp chart(query, picks, page, result, context) do
     plain = Picks.plain(query, picks)
 

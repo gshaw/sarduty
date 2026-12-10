@@ -58,6 +58,21 @@
     <.bar_list id="sample-bars" rows={chart_members()} />
   </div>
 
+  <h2>Photo grid</h2>
+  <p>
+    A report that ends in <code>show as photos</code> draws its rows this way, in place of the
+    table: each member's ID card photo, a link to their ID card tab, with the row's other
+    columns under it. A member with no photo shows an empty face.
+  </p>
+  <div class="demo" style="max-width: 560px">
+    <.report_photos
+      id="sample-photos"
+      result={photo_grid().result}
+      records={photo_grid().records}
+      team={sample_team()}
+    />
+  </div>
+
   <h2>Heat shades</h2>
   <div class="chart-scale" style="font-size: var(--fs-sm)">
     <span>Fewer</span>
