@@ -4,6 +4,10 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
 ## Dec 7–13
 
+- ⭐ Files: turn it on under Features, and an activity gets a Files tab for its photos
+  and PDFs. Members who attended add theirs from a phone or a computer, and team admins
+  add to any activity. A team admin can keep a file to team admins only, and Overview
+  shows the newest photos.
 - ⭐ Member photos: turn it on under Features, and a team admin adds or changes any
   member's photo in SAR Duty. Drop a photo in, or take one with a phone, then zoom,
   rotate, and place the face in the oval, with the ID card's square beside it. On a D4H

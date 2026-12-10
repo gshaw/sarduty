@@ -107,18 +107,7 @@ defmodule App.Operation.AddFiles do
   defp add(row, %{path: path, name: name}) do
     with {:ok, bytes} <- File.read(path),
          {:ok, prepared} <- Service.RecordFile.prepare(bytes, name) do
-      file = %{
-        row
-        | name: prepared.name,
-          kind: prepared.kind,
-          content_type: prepared.content_type,
-          size: prepared.size,
-          pages: prepared.pages,
-          width: prepared.width,
-          height: prepared.height,
-          preview: Map.has_key?(prepared.files, :tile) and prepared.kind == :document,
-          file_token: FileStore.new_token()
-      }
+      file = RecordFile.prepared(row, prepared)
 
       keep(file, prepared.files)
     else

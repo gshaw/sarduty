@@ -44,6 +44,25 @@ defmodule App.Model.RecordFile do
   """
   def on?(%Team{} = team), do: Team.files?(team) and FileStore.available?()
 
+  @doc """
+  The row with what Service.RecordFile.prepare/2 made of a file, and a new token for its
+  keys. A PDF has a preview when its first page was drawn.
+  """
+  def prepared(%RecordFile{} = file, prepared) do
+    %{
+      file
+      | name: prepared.name,
+        kind: prepared.kind,
+        content_type: prepared.content_type,
+        size: prepared.size,
+        pages: prepared.pages,
+        width: prepared.width,
+        height: prepared.height,
+        preview: prepared.kind == :document and Map.has_key?(prepared.files, :tile),
+        file_token: FileStore.new_token()
+    }
+  end
+
   @doc "The variants a file keeps: a photo's three, or a PDF and, when drawn, its first page."
   def variants(%RecordFile{kind: :photo}), do: [:original, :show, :tile]
   def variants(%RecordFile{preview: true}), do: [:original, :tile]

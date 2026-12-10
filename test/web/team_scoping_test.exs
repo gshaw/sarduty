@@ -30,6 +30,11 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/activities/:id/members/ask",
     "/teams/:subdomain/activities/:id/members/update",
     "/teams/:subdomain/activities/:id/tags",
+    # Files (#1184): this team has them on, so the 404 is the scoping's.
+    "/teams/:subdomain/activities/:id/files",
+    "/teams/:subdomain/activities/:id/files/new",
+    "/teams/:subdomain/activities/:id/files/:file_id",
+    "/teams/:subdomain/activities/:id/files/:file_id/file",
     # An organization's form on an activity (#950): the activity is found through the
     # team first. Web.ActivityOrgFormLiveTest covers a form that's off.
     "/teams/:subdomain/activities/:id/forms",
@@ -144,7 +149,8 @@ defmodule Web.TeamScopingTest do
         forms_enabled: true,
         chores_enabled: true,
         member_photos_enabled: true,
-        safety_reports_enabled: true
+        safety_reports_enabled: true,
+        files_enabled: true
       )
       |> Repo.update!()
 
@@ -154,9 +160,11 @@ defmodule Web.TeamScopingTest do
     endorsement = endorsement_fixture(other_team)
 
     organization = organization_fixture([other_team])
+    activity = activity_fixture(other_team, %{activity_kind: "incident"})
 
     other = %{
-      activity: activity_fixture(other_team, %{activity_kind: "incident"}),
+      activity: activity,
+      record_file: record_file_fixture(activity),
       form: form_fixture(organization, %{state: :on}),
       team_form: form_fixture(other_team, %{name: "Debrief", state: :on}),
       member: member,
@@ -293,6 +301,18 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/activities/:id/forms/:form_id/pdf", s, o),
     do: ~p"/teams/#{s}/activities/#{o.activity.id}/forms/#{o.form.id}/pdf"
+
+  defp path_for("/teams/:subdomain/activities/:id/files", s, o),
+    do: ~p"/teams/#{s}/activities/#{o.activity.id}/files"
+
+  defp path_for("/teams/:subdomain/activities/:id/files/new", s, o),
+    do: ~p"/teams/#{s}/activities/#{o.activity.id}/files/new"
+
+  defp path_for("/teams/:subdomain/activities/:id/files/:file_id", s, o),
+    do: ~p"/teams/#{s}/activities/#{o.activity.id}/files/#{o.record_file.id}"
+
+  defp path_for("/teams/:subdomain/activities/:id/files/:file_id/file", s, o),
+    do: ~p"/teams/#{s}/activities/#{o.activity.id}/files/#{o.record_file.id}/file"
 
   defp path_for("/teams/:subdomain/activities/:id/edit", s, o),
     do: ~p"/teams/#{s}/activities/#{o.activity.id}/edit"

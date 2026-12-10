@@ -14,13 +14,17 @@ defmodule Web.Components.Files do
     statics: Web.static_paths()
 
   import Web.Components.A
-  import Web.Components.Columns, only: [date_fit: 1]
+  import Web.Components.Columns, only: [date_cell: 1, date_fit: 1]
   import Web.Components.Core, only: [icon: 1, badge: 1]
+  import Web.Components.GridOrList
+  import Web.Components.Messages, only: [empty_state: 1]
+  import Web.Components.StatSwitch
   import Web.Components.Table
 
   alias App.Model.Member
   alias App.Model.RecordFile
   alias App.Model.Team
+  alias App.ViewData.FilesTab
   alias Service.Format
 
   @doc "The activity's Files tab, with `query`'s choices."
@@ -204,7 +208,7 @@ defmodule Web.Components.Files do
         sorts={[{"↓", "added-"}, {"↑", "added"}]}
         fit={date_fit(@team.timezone)}
       >
-        {Format.date_short(file.inserted_at, @team.timezone)}
+        <.date_cell value={file.inserted_at} timezone={@team.timezone} />
       </:col>
     </.table>
     """
@@ -220,8 +224,13 @@ defmodule Web.Components.Files do
   a link to every file on the tab. Nothing when the viewer sees no file.
   """
   def overview_files(assigns) do
+    %{files: files} = assigns
+
     assigns =
-      assign(assigns, photos: assigns.files |> Enum.filter(&(&1.kind == :photo)) |> Enum.take(8))
+      assign(assigns,
+        photos: files |> Enum.filter(&(&1.kind == :photo)) |> Enum.take(8),
+        all: files |> length() |> Format.count(one: "%d file", many: "All %d files")
+      )
 
     ~H"""
     <div :if={@files != []} id={@id} class="mb-4">
@@ -232,10 +241,115 @@ defmodule Web.Components.Files do
           </.link>
         </li>
       </ul>
-      <.a id={"#{@id}-all"} navigate={tab_path(@team, @activity_id)}>
-        {Format.count(length(@files), one: "%d file", many: "All %d files")}
-      </.a>
+      <.a id={"#{@id}-all"} navigate={tab_path(@team, @activity_id)}>{@all}</.a>
     </div>
+    """
+  end
+
+  attr :team, Team, required: true
+  attr :activity, :map, required: true
+  attr :team_admin?, :boolean, required: true
+  attr :files, :list, required: true, doc: "every file the viewer sees"
+  attr :shown, :list, required: true, doc: "what the tab's choices leave, in order"
+  attr :counts, :map, required: true
+  attr :options, :map, required: true, doc: "FilesTab.options/2's"
+  attr :added_by, :map, required: true
+
+  @doc """
+  An activity's Files tab: counts that filter by kind, then Sort by (Grid only), Access
+  (team admins), and Grid or List, then the files. Every choice rides in the address,
+  and the menus send `files-choices` to the page.
+  """
+  def files_tab(assigns) do
+    %{team: team, activity: activity, options: options} = assigns
+    path = fn changes -> tab_path(team, activity.id, FilesTab.query(options, changes)) end
+    choices = %{"sort" => FilesTab.shown_sort(options), "access" => options.access || ""}
+    assigns = assign(assigns, path: path, form: to_form(choices, as: :files))
+
+    ~H"""
+    <section id="activity-files-tab">
+      <.stat_switch id="files-kinds" label="Kind">
+        <:view
+          id="files-kind-all"
+          patch={@path.(kind: nil)}
+          current={@options.kind == nil}
+          count={@counts.all}
+        >
+          All
+        </:view>
+        <:view
+          id="files-kind-photos"
+          patch={@path.(kind: "photos")}
+          current={@options.kind == "photos"}
+          count={@counts.photos}
+        >
+          Photos
+        </:view>
+        <:view
+          id="files-kind-documents"
+          patch={@path.(kind: "documents")}
+          current={@options.kind == "documents"}
+          count={@counts.documents}
+        >
+          Documents
+        </:view>
+      </.stat_switch>
+      <div class="files-bar">
+        <.form
+          for={@form}
+          id="files-choices"
+          class="files-bar-menus"
+          phx-change="files-choices"
+          phx-submit="files-choices"
+        >
+          <div
+            :if={@options.view == :grid}
+            class={["filter-menu", @form[:sort].value != "added-" && "is-on"]}
+          >
+            <label for="files-sort" class="filter-menu-label">Sort by</label>
+            <select id="files-sort" name="files[sort]">
+              {Phoenix.HTML.Form.options_for_select(FilesTab.grid_sorts(), @form[:sort].value)}
+            </select>
+          </div>
+          <div :if={@team_admin?} class={["filter-menu", @options.access && "is-on"]}>
+            <label for="files-access" class="filter-menu-label">Access</label>
+            <select id="files-access" name="files[access]">
+              {Phoenix.HTML.Form.options_for_select(
+                [{"All", ""}, {"Every member", "members"}, {"Team admins only", "admins"}],
+                @form[:access].value
+              )}
+            </select>
+          </div>
+        </.form>
+        <.grid_or_list
+          id="files-view"
+          grid={@path.(view: :grid)}
+          list={@path.(view: :list)}
+          current={@options.view}
+        />
+      </div>
+      <.empty_state :if={@files == []} id="files-none" title="No files yet">
+        Photos and documents added to this activity show here.
+      </.empty_state>
+      <.empty_state :if={@files != [] and @shown == []} id="files-no-match" title="No files match">
+        Pick All to see every file.
+      </.empty_state>
+      <.file_grid
+        :if={@shown != [] and @options.view == :grid}
+        id="files-grid"
+        files={@shown}
+        team={@team}
+      />
+      <.file_list
+        :if={@shown != [] and @options.view == :list}
+        id="files-list"
+        files={@shown}
+        team={@team}
+        added_by={@added_by}
+        sort={@options.sort}
+        path_fn={fn changes -> @path.(Keyword.take(changes, [:sort])) end}
+      />
+    </section>
     """
   end
 end

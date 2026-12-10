@@ -97,7 +97,9 @@ defmodule Web.ActivityFileLive do
     assigns =
       assign(assigns,
         previous: assigns.index > 0 && Enum.at(assigns.files, assigns.index - 1),
-        next: Enum.at(assigns.files, assigns.index + 1)
+        next: Enum.at(assigns.files, assigns.index + 1),
+        on: "#{assigns.activity.ref_id}: #{assigns.activity.title}",
+        activity_path: ~p"/teams/#{assigns.current_team}/activities/#{assigns.activity.id}"
       )
 
     ~H"""
@@ -136,9 +138,7 @@ defmodule Web.ActivityFileLive do
         <dl id="file-facts">
           <dt>On</dt>
           <dd>
-            <.a id="file-on" navigate={~p"/teams/#{@current_team}/activities/#{@activity.id}"}>
-              {@activity.ref_id}: {@activity.title}
-            </.a>
+            <.a id="file-on" navigate={@activity_path}>{@on}</.a>
           </dd>
           <div :if={@added_by}>
             <dt>Added by</dt>

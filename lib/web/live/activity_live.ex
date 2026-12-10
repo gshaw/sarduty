@@ -7,9 +7,7 @@ defmodule Web.ActivityLive do
   import Web.Components.CustomFields
   import Web.Components.ActivityPanel
   import Web.Components.Files
-  import Web.Components.GridOrList
   import Web.Components.OpenInMaps
-  import Web.Components.StatSwitch
 
   alias App.Adapter.D4H
   alias App.Model.Activity
@@ -885,104 +883,6 @@ defmodule Web.ActivityLive do
         <.markdown content={@activity.description} />
       </div>
     </div>
-    """
-  end
-
-  attr :team, Team, required: true
-  attr :activity, :map, required: true
-  attr :team_admin?, :boolean, required: true
-  attr :files, :list, required: true, doc: "every file the viewer sees"
-  attr :shown, :list, required: true, doc: "what the tab's choices leave, in order"
-  attr :counts, :map, required: true
-  attr :options, :map, required: true, doc: "FilesTab.options/2's"
-  attr :added_by, :map, required: true
-
-  # The Files tab (#1184): counts that filter by kind, then Sort by (Grid only), Access
-  # (team admins), and Grid or List, then the files. Every choice rides in the address.
-  defp files_tab(assigns) do
-    %{team: team, activity: activity, options: options} = assigns
-    path = fn changes -> tab_path(team, activity.id, FilesTab.query(options, changes)) end
-    choices = %{"sort" => FilesTab.shown_sort(options), "access" => options.access || ""}
-    assigns = assign(assigns, path: path, form: to_form(choices, as: :files))
-
-    ~H"""
-    <section id="activity-files-tab">
-      <.stat_switch id="files-kinds" label="Kind">
-        <:view
-          id="files-kind-all"
-          patch={@path.(kind: nil)}
-          current={@options.kind == nil}
-          count={@counts.all}
-        >
-          All
-        </:view>
-        <:view
-          id="files-kind-photos"
-          patch={@path.(kind: "photos")}
-          current={@options.kind == "photos"}
-          count={@counts.photos}
-        >
-          Photos
-        </:view>
-        <:view
-          id="files-kind-documents"
-          patch={@path.(kind: "documents")}
-          current={@options.kind == "documents"}
-          count={@counts.documents}
-        >
-          Documents
-        </:view>
-      </.stat_switch>
-      <div class="files-bar">
-        <.form for={@form} id="files-choices" class="files-bar-menus" phx-change="files-choices">
-          <div
-            :if={@options.view == :grid}
-            class={["filter-menu", @form[:sort].value != "added-" && "is-on"]}
-          >
-            <label for="files-sort" class="filter-menu-label">Sort by</label>
-            <select id="files-sort" name="files[sort]">
-              {Phoenix.HTML.Form.options_for_select(FilesTab.grid_sorts(), @form[:sort].value)}
-            </select>
-          </div>
-          <div :if={@team_admin?} class={["filter-menu", @options.access && "is-on"]}>
-            <label for="files-access" class="filter-menu-label">Access</label>
-            <select id="files-access" name="files[access]">
-              {Phoenix.HTML.Form.options_for_select(
-                [{"All", ""}, {"Every member", "members"}, {"Team admins only", "admins"}],
-                @form[:access].value
-              )}
-            </select>
-          </div>
-        </.form>
-        <.grid_or_list
-          id="files-view"
-          grid={@path.(view: :grid)}
-          list={@path.(view: :list)}
-          current={@options.view}
-        />
-      </div>
-      <.empty_state :if={@files == []} id="files-none" title="No files yet">
-        Photos and documents added to this activity show here.
-      </.empty_state>
-      <.empty_state :if={@files != [] and @shown == []} id="files-no-match" title="No files match">
-        Pick All to see every file.
-      </.empty_state>
-      <.file_grid
-        :if={@shown != [] and @options.view == :grid}
-        id="files-grid"
-        files={@shown}
-        team={@team}
-      />
-      <.file_list
-        :if={@shown != [] and @options.view == :list}
-        id="files-list"
-        files={@shown}
-        team={@team}
-        added_by={@added_by}
-        sort={@options.sort}
-        path_fn={fn changes -> @path.(Keyword.take(changes, [:sort])) end}
-      />
-    </section>
     """
   end
 

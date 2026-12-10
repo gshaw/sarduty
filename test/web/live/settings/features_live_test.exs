@@ -84,6 +84,21 @@ defmodule Web.Settings.FeaturesLiveTest do
     refute Repo.reload!(team).travel_enabled
   end
 
+  test "Files is off on a new team, and turns on and off (#1184)", %{conn: conn, team: team} do
+    refute %Team{}.files_enabled
+
+    {:ok, lv, _html} = open(conn, team)
+    refute has_element?(lv, "#feature-files[checked]")
+    flip(lv, "files")
+    assert Repo.reload!(team).files_enabled
+    assert render(lv) =~ "Files turned on."
+    assert %{data: %{"feature" => "files"}} = Event.get_last(:feature_turned_on)
+
+    flip(lv, "files")
+    refute Repo.reload!(team).files_enabled
+    assert render(lv) =~ "Files turned off."
+  end
+
   describe "the whiteboard (#515)" do
     setup %{team: team} do
       team = team |> Ecto.Changeset.change(whiteboard_enabled: false) |> Repo.update!()

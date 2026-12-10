@@ -27,6 +27,7 @@ defmodule App.DataFixtures do
   alias App.Model.Organization
   alias App.Model.PublishedPDF
   alias App.Model.Qualification
+  alias App.Model.RecordFile
   alias App.Model.Tag
   alias App.Model.TaxCreditLetter
   alias App.Model.Team
@@ -51,6 +52,7 @@ defmodule App.DataFixtures do
     {every_member_card, attrs} = Map.pop(attrs, :every_member_card, false)
     # Off, as on a new team: the Photos tests turn it on (#1028).
     {member_photos_enabled, attrs} = Map.pop(attrs, :member_photos_enabled, false)
+    {files_enabled, attrs} = Map.pop(attrs, :files_enabled, false)
 
     name = Map.get(attrs, :name, "Team #{unique}")
 
@@ -78,7 +80,8 @@ defmodule App.DataFixtures do
       whiteboard_enabled: whiteboard_enabled,
       travel_enabled: travel_enabled,
       every_member_card: every_member_card,
-      member_photos_enabled: member_photos_enabled
+      member_photos_enabled: member_photos_enabled,
+      files_enabled: files_enabled
     )
     |> Repo.update!()
   end
@@ -878,4 +881,80 @@ defmodule App.DataFixtures do
 
     photo
   end
+
+  @doc """
+  A file on `activity` (#1184), with its variants in the file store. A 60 × 40 photo
+  unless `bytes:` says otherwise, such as pdf_fixture/1's, from nobody unless
+  `member_id:` or `added_by_user_id:` says who added it. `name:` is what it was picked
+  as, and `inserted_at:` when it was added.
+  """
+  def record_file_fixture(%Activity{} = activity, attrs \\ %{}) do
+    {bytes, attrs} = Map.pop_lazy(attrs, :bytes, fn -> png_fixture(60, 40) end)
+    {name, attrs} = Map.pop(attrs, :name, "Photo.png")
+    {:ok, prepared} = Service.RecordFile.prepare(bytes, name)
+
+    file =
+      %RecordFile{team_id: activity.team_id, activity_id: activity.id}
+      |> RecordFile.prepared(prepared)
+      |> Map.merge(attrs)
+      |> Repo.insert!()
+
+    for {variant, key} <- RecordFile.keys(file),
+        do: :ok = FileStore.put(key, Map.fetch!(prepared.files, variant))
+
+    file
+  end
+
+  @doc "What the file store has for each of the file's variants: `{:ok, bytes}` or `{:error, :not_found}`."
+  def record_file_bytes(%RecordFile{} = file),
+    do: for({_variant, key} <- RecordFile.keys(file), do: FileStore.get(key))
+
+  @doc "A PDF of `pages` plain pages, made by Typst."
+  def pdf_fixture(pages \\ 1) do
+    source = Enum.map_join(1..pages, "\n#pagebreak()\n", &"Page #{&1}")
+    {:ok, pdf} = Service.Typst.compile("#set page(width: 4in, height: 3in)\n" <> source)
+    pdf
+  end
+
+  @doc """
+  JPEG bytes of a plain image that says where it was taken and with what, as a phone's
+  photo does: an Exif block with the camera's make, "Canon", and a latitude and
+  longitude near Squamish.
+  """
+  def located_jpeg_fixture(width, height) do
+    <<0xFF, 0xD8, rest::binary>> =
+      width |> Image.new!(height, color: :steelblue) |> Image.write!(:memory, suffix: ".jpg")
+
+    exif = "Exif\0\0" <> tiff_with_location()
+    <<0xFF, 0xD8, 0xFF, 0xE1, byte_size(exif) + 2::16, exif::binary, rest::binary>>
+  end
+
+  # A little-endian TIFF: the first directory names the make and points at the GPS one.
+  defp tiff_with_location do
+    # 8 for the header, 30 for the first directory, and 54 for the GPS one.
+    make_at = 8 + 30 + 54
+    latitude_at = make_at + 6
+    longitude_at = latitude_at + 24
+
+    header = <<"II", 42::little-16, 8::little-32>>
+
+    first =
+      <<2::little-16>> <>
+        exif_entry(0x010F, 2, 6, <<make_at::little-32>>) <>
+        exif_entry(0x8825, 4, 1, <<8 + 30::little-32>>) <> <<0::little-32>>
+
+    gps =
+      <<4::little-16>> <>
+        exif_entry(1, 2, 2, "N\0\0\0") <>
+        exif_entry(2, 5, 3, <<latitude_at::little-32>>) <>
+        exif_entry(3, 2, 2, "W\0\0\0") <>
+        exif_entry(4, 5, 3, <<longitude_at::little-32>>) <> <<0::little-32>>
+
+    header <> first <> gps <> "Canon\0" <> rationals([49, 42, 6]) <> rationals([123, 9, 21])
+  end
+
+  defp exif_entry(tag, type, count, value),
+    do: <<tag::little-16, type::little-16, count::little-32, value::binary>>
+
+  defp rationals(numbers), do: for(n <- numbers, into: <<>>, do: <<n::little-32, 1::little-32>>)
 end
