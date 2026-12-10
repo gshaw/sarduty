@@ -352,15 +352,16 @@ defmodule App.Report.Expr do
     lower = String.downcase(text)
     titled? = fn {title, _id} -> String.downcase(title) == lower end
 
-    case :group |> arg_choices(st.context) |> Enum.find(titled?) do
+    case :group |> arg_choices(st.context, nil) |> Enum.find(titled?) do
       {_title, id} -> {id, nil}
       nil -> fail(line, "Write #{example(field)}: there is no group '#{text}'.")
     end
   end
 
   defp arg(kind, {:value, name, _}, _field, _line, st) when kind in [:period, :tag, :group] do
-    choices = arg_choices(kind, st.context)
-    picked = Value.pick(:choice, Map.get(st.given, name), choices, st.context.today)
+    given = Map.get(st.given, name)
+    choices = arg_choices(kind, st.context, given)
+    picked = Value.pick(:choice, given, choices, st.context.today)
 
     {picked,
      %Value{name: name, label: Value.label(name), kind: :choice, choices: choices, value: picked}}
@@ -369,14 +370,17 @@ defmodule App.Report.Expr do
   defp arg(_kind, _arg, field, line, _st),
     do: fail(line, "Write #{example(field)}: #{takes(field)}.")
 
-  # A picked period or tag's menu: All first.
-  defp arg_choices(:period, context),
-    do: [{"All", "all"} | Service.Period.rolling_kinds()] ++ year_choices(context)
+  # A picked period or tag's menu: All first. A period keeps a year its link names
+  # with no activity in it, as a milestone's year can be (#1187).
+  defp arg_choices(:period, context, given) do
+    years = if Service.Period.kind(given) == :year, do: [String.to_integer(given)], else: []
+    [{"All", "all"} | Service.Period.rolling_kinds()] ++ year_choices(context, years)
+  end
 
-  defp arg_choices(:tag, context),
+  defp arg_choices(:tag, context, _given),
     do: [{"All", "all"} | Catalog.tag_titles(context)]
 
-  defp arg_choices(:group, %Context{groups: groups}),
+  defp arg_choices(:group, %Context{groups: groups}, _given),
     do: [{"All", "all"} | for({title, id} <- groups, do: {title, "#{id}"})]
 
   defp no_field(subject, name, others, context) do
@@ -907,8 +911,8 @@ defmodule App.Report.Expr do
   defp value_param(%Value{value: value}, _l), do: value
 
   # The years with activities, newest first, and this year.
-  defp year_choices(%Context{today: today, years: years}) do
-    [today.year | years]
+  defp year_choices(%Context{today: today, years: years}, extra \\ []) do
+    [today.year | years ++ extra]
     |> Enum.uniq()
     |> Enum.sort(:desc)
     |> Enum.map(&{Integer.to_string(&1), Integer.to_string(&1)})

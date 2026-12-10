@@ -78,8 +78,9 @@ data?
   show and in what order (`team_attention_test.exs`), and the year's stats and charts
   (`team_dashboard_charts_test.exs`), all pure.
 - A member's own pages (#389, #406): qualification groups and activities by month
-  (`member_records_test.exs`), For you to do (`member_to_do_test.exs`), and milestones
-  (`milestones_test.exs`), all pure, and the Add to calendar file
+  (`member_records_test.exs`) and For you to do (`member_to_do_test.exs`), both pure,
+  milestones (`test/app/model/milestone_test.exs`), on rows in the database, and the Add
+  to calendar file
   (`test/service/calendar_test.exs`).
 - Who reaches a team page (#406): `test/web/router_test.exs` lists every route a member
   reaches, and `test/web/team_scoping_test.exs` checks every other team route 404s for a

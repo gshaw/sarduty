@@ -295,6 +295,61 @@ defmodule App.ReportTest do
   def forward(event, _measurements, _metadata, test),
     do: if(self() == test, do: send(test, {:query, event}))
 
+  test "milestones by month pivot by kind on Coast Range SAR (#1187)" do
+    {:ok, result} =
+      Report.run_sample("""
+      select month(reached), count(id) from milestones
+      where reached_in('all')
+      group by month(reached) pivot kind order by month(reached)
+      chart columns
+      """)
+
+    assert Enum.map(result.columns, & &1.label) == ["Month", "Hours", "Years", "Incidents"]
+
+    for i <- 1..3,
+        do: assert(Enum.any?(result.rows, &(is_integer(Enum.at(&1, i)) and Enum.at(&1, i) > 0)))
+  end
+
+  test "this year's milestones chart by month, a series per kind (#1187)" do
+    team = team_fixture()
+    ann = member_fixture(team, %{joined_at: ~U[2025-03-10 19:00:00Z]})
+    member_fixture(team, %{joined_at: ~U[2024-02-01 19:00:00Z]})
+
+    incident =
+      activity_fixture(team, %{activity_kind: "incident", started_at: ~U[2026-04-05 18:00:00Z]})
+
+    attendance_fixture(incident, ann, %{
+      duration_in_minutes: 6000,
+      finished_at: DateTime.add(incident.started_at, 6000 * 60)
+    })
+
+    {:ok, view} =
+      Report.page(
+        """
+        select month(reached), count(id) from milestones
+        where reached_in('2026')
+        group by month(reached) pivot kind order by month(reached)
+        chart columns
+        """,
+        team,
+        %{},
+        @now
+      )
+
+    %{series: series, columns: columns} = view.chart.data
+    assert Enum.map(series, &elem(&1, 1)) == ["Hours", "Years", "Incidents"]
+
+    counts =
+      for column <- columns do
+        {column.label, Map.new(series, fn {key, label} -> {label, column.values[key]} end)}
+      end
+
+    assert counts == [
+             {"Mar", %{"Hours" => 0, "Years" => 1, "Incidents" => 0}},
+             {"Apr", %{"Hours" => 1, "Years" => 0, "Incidents" => 1}}
+           ]
+  end
+
   test "hours by member pivots by kind, with a total row and column" do
     team = team_fixture()
     avery = member_fixture(team, %{name: "Avery Chen"})
@@ -309,11 +364,31 @@ defmodule App.ReportTest do
     coming =
       activity_fixture(team, %{activity_kind: "incident", started_at: ~U[2026-07-01 18:00:00Z]})
 
-    attendance_fixture(exercise, avery, %{duration_in_minutes: 120})
-    attendance_fixture(incident, avery, %{duration_in_minutes: 90})
-    attendance_fixture(exercise, blake, %{duration_in_minutes: 60})
-    attendance_fixture(incident, blake, %{duration_in_minutes: 30, status: "absent"})
-    attendance_fixture(coming, blake, %{duration_in_minutes: 600})
+    attendance_fixture(exercise, avery, %{
+      duration_in_minutes: 120,
+      finished_at: DateTime.add(exercise.started_at, 120 * 60)
+    })
+
+    attendance_fixture(incident, avery, %{
+      duration_in_minutes: 90,
+      finished_at: DateTime.add(incident.started_at, 90 * 60)
+    })
+
+    attendance_fixture(exercise, blake, %{
+      duration_in_minutes: 60,
+      finished_at: DateTime.add(exercise.started_at, 60 * 60)
+    })
+
+    attendance_fixture(incident, blake, %{
+      duration_in_minutes: 30,
+      finished_at: DateTime.add(incident.started_at, 30 * 60),
+      status: "absent"
+    })
+
+    attendance_fixture(coming, blake, %{
+      duration_in_minutes: 600,
+      finished_at: DateTime.add(coming.started_at, 600 * 60)
+    })
 
     result =
       run!(
@@ -751,6 +826,26 @@ defmodule App.ReportTest do
   end
 
   # The letter list's counts, so a report and a letter never disagree (#918).
+  test "reports count a row's own times, then its duration, as tax credit hours do (#1187)" do
+    team = team_fixture()
+    avery = member_fixture(team, %{name: "Avery Chen"})
+
+    search =
+      activity_fixture(team, %{
+        started_at: ~U[2026-03-01 18:00:00Z],
+        finished_at: ~U[2026-03-01 20:30:00Z]
+      })
+
+    attendance_fixture(search, avery, %{duration_in_minutes: 60})
+
+    assert run!("select name, attended_minutes('all', 'all') from members", team).rows ==
+             [[avery.id, 150]]
+
+    assert run!("select sum(hours) from attendance", team).rows == [[150]]
+    assert run!("select attended_hours from activities", team).rows == [[150]]
+    assert run!("select total from tax_credit_hours", team).rows == [[150]]
+  end
+
   test "tax_credit_hours is CountTaxCreditHours, each year as its letter counts it" do
     team = team_fixture()
     avery = member_fixture(team, %{name: "Avery Chen"})

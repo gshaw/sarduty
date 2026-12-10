@@ -3,8 +3,8 @@ defmodule Web.StyleGuideHTML.SampleData do
 
   alias App.Model.CustomField
   alias App.Model.CustomFieldBundle
+  alias App.Model.Milestone
   alias App.Model.Team
-  alias App.ViewData.Milestones
   alias Service.Format
   alias Web.Components.ActivityMap
   alias Web.Components.ReportTable
@@ -539,7 +539,7 @@ defmodule Web.StyleGuideHTML.SampleData do
     }
   end
 
-  # One member's milestones, newest first, as Milestones.build/5 makes them.
+  # One member's milestones, newest first, as Milestone.for_member/2 gives them.
   def milestones do
     [
       %{
@@ -562,7 +562,7 @@ defmodule Web.StyleGuideHTML.SampleData do
 
   # Every milestone of a kind, newest first, up to a little past what a long-serving
   # member reaches: hours to 5,000, years to 30, incidents to 500. The lines come from
-  # Milestones.lines/2, so this page shows what the app does.
+  # Milestone.lines/2, so this page shows what the app does.
   def every_milestone(kind) do
     activity =
       case kind do
@@ -572,7 +572,7 @@ defmodule Web.StyleGuideHTML.SampleData do
       end
 
     kind
-    |> Milestones.lines(@every_milestone_up_to[kind])
+    |> Milestone.lines(@every_milestone_up_to[kind])
     |> Enum.reverse()
     |> Enum.with_index()
     |> Enum.map(fn {count, i} ->

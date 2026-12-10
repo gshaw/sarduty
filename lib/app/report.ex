@@ -114,7 +114,7 @@ defmodule App.Report do
   end
 
   defp view(query, context, given) do
-    with {:ok, menus} <- menus(query, context),
+    with {:ok, menus} <- menus(query, given, context),
          {:ok, starts} <- starts(query, given, menus, context) do
       picks = Picks.resolve(query, given, context.today, menus)
       build_view(query, picks, menus, starts, context)
@@ -580,9 +580,9 @@ defmodule App.Report do
 
   # Each filter's `each` values, read once per page, and the menus of the values that
   # filters without choices of their own name.
-  defp menus(query, context) do
+  defp menus(query, given, context) do
     filters = Enum.filter(query.filters, & &1.each)
-    each_menus(query, filters, value_menus(query, context), context)
+    each_menus(query, filters, value_menus(query, given, context), context)
   end
 
   # A required menu with nothing picked, or a pick it no longer has, starts on its first
@@ -591,7 +591,7 @@ defmodule App.Report do
   # A period's pick is checked as the page checks it (#1137).
   defp resolve(query, given, context) do
     filters = Enum.filter(query.filters, &(&1.required and &1.each != nil and &1.options == []))
-    periods = query |> value_menus(context) |> Map.filter(&(elem(&1, 1) == :period))
+    periods = query |> value_menus(given, context) |> Map.filter(&(elem(&1, 1) == :period))
 
     with {:ok, menus} <- each_menus(query, filters, periods, context),
          do: {:ok, Picks.resolve(query, given, context.today, menus)}
@@ -607,15 +607,16 @@ defmodule App.Report do
   end
 
   # A value's own choices but its All, which the menu adds unless the filter is required.
-  # A period's is `:period`: its menu depends on its pick (#1137).
-  defp value_menus(query, context) do
+  # A period's is `:period`: its menu depends on its pick (#1137), as a period argument's
+  # years do.
+  defp value_menus(query, given, context) do
     case Enum.filter(query.filters, &no_choices?/1) do
       [] ->
         %{}
 
       filters ->
-        {:ok, plan} = query |> Picks.clear() |> Compiler.compile(context, %{})
         names = Enum.map(filters, & &1.name)
+        {:ok, plan} = query |> Picks.clear() |> Compiler.compile(context, Map.take(given, names))
 
         for %Value{name: name} = value <- plan.values, name in names, into: %{} do
           {name, value_menu(value)}
@@ -661,6 +662,12 @@ defmodule App.Report do
       |> Enum.map(fn {id, text, started} ->
         {"#{text} · #{Service.Format.date_short(started, context.timezone)}", to_string(id)}
       end)
+
+  defp record_choices(records, :member, _context),
+    do:
+      records
+      |> Enum.sort_by(fn {_id, name, _} -> String.downcase(name) end)
+      |> Enum.map(fn {id, name, _} -> {name, to_string(id)} end)
 
   defp each_choices(values, :year, context),
     do:

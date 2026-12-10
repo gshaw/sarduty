@@ -1,6 +1,6 @@
 defmodule Web.Components.MilestoneList do
   @moduledoc """
-  A member's milestones (#389), from `App.ViewData.Milestones.build/5`: what they
+  A member's milestones (#389), from `App.Model.Milestone.for_member/2`: what they
   reached and the day, with the activity that reached it. Each kind has a grey icon. One
   reached in the last 30 days gets a green New tag: the word says why it stands out, and
   amber already means expiring on the same page (decided 2026-10-23).

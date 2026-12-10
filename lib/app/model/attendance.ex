@@ -204,6 +204,25 @@ defmodule App.Model.Attendance do
     do: query |> attending() |> where([r], r.started_at <= ^now)
 
   @doc """
+  A row's minutes, `App.ViewData.MemberRecords.minutes/1` in SQL: its own times when it
+  has both, never below 0, else D4H's duration, else 0. Milestones and reports' hours
+  count this way (#1187); a test keeps the two in agreement.
+  """
+  def minutes_dynamic do
+    dynamic(
+      [r],
+      fragment(
+        "CASE WHEN ? IS NOT NULL AND ? IS NOT NULL THEN max(0, (CAST(strftime('%s', ?) AS INTEGER) - CAST(strftime('%s', ?) AS INTEGER)) / 60) ELSE COALESCE(?, 0) END",
+        r.started_at,
+        r.finished_at,
+        r.finished_at,
+        r.started_at,
+        r.duration_in_minutes
+      )
+    )
+  end
+
+  @doc """
   A row's status in the glossary's words (docs/writing.md), which change when the
   activity starts: `:attended` or `:signed_up` as attended/2 and signed_up/2 count them,
   by the row's start; `:absent`, or `:cant_make_it` before the activity starts; and
@@ -272,19 +291,22 @@ defmodule App.Model.Attendance do
   @doc """
   Each member's attended activities and minutes at the team's activities in `period` (a
   filter's period, or `"all"`), only those tagged `tag` unless it's `"all"` or blank:
-  `%{member_id, activity_count, total_minutes}`. The Members list's Activities and Hours
-  columns, and a report's `activity_count` and `attended_minutes`.
+  `%{member_id, activity_count, total_minutes}`, each row's minutes by
+  `minutes_dynamic/0`. The Members list's Activities and Hours columns, and a report's
+  `activity_count` and `attended_minutes`.
   """
   def member_totals_query(%Team{} = team, period, tag, now) do
     now
     |> attended()
     |> where([activity: ac], ac.team_id == ^team.id)
     |> group_by([at], at.member_id)
-    |> select([at], %{
-      member_id: at.member_id,
-      activity_count: count(at.id),
-      total_minutes: sum(at.duration_in_minutes)
-    })
+    |> select(
+      ^%{
+        member_id: dynamic([at], at.member_id),
+        activity_count: dynamic([at], count(at.id)),
+        total_minutes: dynamic([at], sum(^minutes_dynamic()))
+      }
+    )
     |> then(&if(period in [nil, "all"], do: &1, else: started_in(&1, period, team.timezone, now)))
     |> at_tagged(team, if(tag == "all", do: nil, else: tag))
   end

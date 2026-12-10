@@ -83,7 +83,13 @@ defmodule App.Report.ChartTest do
     last = activity_fixture(team, %{started_at: ~U[2025-02-01 18:00:00Z]})
     # After this day last year, so not part of "this time last year".
     activity_fixture(team, %{started_at: ~U[2025-09-01 18:00:00Z]})
-    for a <- [this, later, last], do: attendance_fixture(a, member, %{duration_in_minutes: 120})
+
+    for a <- [this, later, last],
+        do:
+          attendance_fixture(a, member, %{
+            duration_in_minutes: 120,
+            finished_at: DateTime.add(a.started_at, 120 * 60)
+          })
 
     chart = chart(team, BuiltIn.get("activities-this-year").query)
     assert chart.data.value == 2

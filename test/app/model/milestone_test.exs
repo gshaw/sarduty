@@ -1,30 +1,64 @@
-defmodule App.ViewData.MilestonesTest do
-  use ExUnit.Case, async: true
+defmodule App.Model.MilestoneTest do
+  use App.DataCase, async: true
 
-  alias App.ViewData.Milestones
+  import App.DataFixtures
+
+  alias App.Model.Milestone
+  alias App.Repo
+  alias Web.Components.MilestoneList
 
   @tz "America/Vancouver"
   @now ~U[2026-10-20 19:00:00Z]
 
-  defp row(started_at, kind, minutes, title \\ "Activity") do
-    %{
-      started_at: started_at,
-      finished_at: DateTime.add(started_at, minutes * 60),
-      duration_in_minutes: nil,
-      activity: %{activity_kind: kind, title: title}
-    }
-  end
+  defp row(started_at, kind, minutes, title \\ "Activity"),
+    do: %{started_at: started_at, kind: kind, minutes: minutes, title: title}
 
   defp day(month, day), do: 2026 |> Date.new!(month, day) |> DateTime.new!(~T[18:00:00])
+
+  defp away(starts_on, ends_on), do: {starts_on, ends_on}
+
+  defp build(rows, joined_at, away_periods, now \\ @now) do
+    team = team_fixture(%{timezone: @tz})
+    member = member_fixture(team, %{joined_at: joined_at})
+
+    for r <- rows do
+      activity =
+        activity_fixture(team, %{
+          title: r.title,
+          activity_kind: r.kind,
+          started_at: r.started_at,
+          finished_at: DateTime.add(r.started_at, r.minutes * 60)
+        })
+
+      attendance_fixture(activity, member, %{duration_in_minutes: 0})
+    end
+
+    for {starts_on, ends_on} <- away_periods, do: away_period_fixture(member, starts_on, ends_on)
+
+    member |> Repo.preload(:team) |> Milestone.for_member(now)
+  end
 
   defp summary(milestones), do: Enum.map(milestones, &{&1.kind, &1.count, &1.on})
 
   test "the lines: fixed ones, then steps" do
-    assert Milestones.lines(:hours, 3500) == [100, 250, 500, 1000, 2000, 3000]
-    assert Milestones.lines(:years, 21) == [1, 5, 10, 15, 20]
-    assert Milestones.lines(:incidents, 99) == [1, 10, 25, 50]
-    assert Milestones.lines(:incidents, 300) == [1, 10, 25, 50, 100, 200, 300]
-    assert Milestones.lines(:hours, 99) == []
+    assert Milestone.lines(:hours, 3500) == [100, 250, 500, 1000, 2000, 3000]
+    assert Milestone.lines(:years, 21) == [1, 5, 10, 15, 20]
+    assert Milestone.lines(:incidents, 99) == [1, 10, 25, 50]
+    assert Milestone.lines(:incidents, 300) == [1, 10, 25, 50, 100, 200, 300]
+    assert Milestone.lines(:hours, 99) == []
+  end
+
+  test "the SQL writes each milestone's text as the page does" do
+    for {kind, max} <- [hours: 5000, years: 30, incidents: 500],
+        count <- Milestone.lines(kind, max) do
+      %{rows: [[text]]} =
+        Repo.query!(
+          ["SELECT ", Milestone.text_sql(), " FROM (SELECT ? AS kind, ? AS count)"],
+          [Atom.to_string(kind), count]
+        )
+
+      assert text == MilestoneList.title(%{kind: kind, count: count})
+    end
   end
 
   test "hours are dated by the activity that crossed the line, even one that crosses two" do
@@ -37,7 +71,7 @@ defmodule App.ViewData.MilestonesTest do
     assert [
              %{kind: :hours, count: 250, on: ~D[2026-02-10], activity: %{title: "Long search"}},
              %{kind: :hours, count: 100, on: ~D[2026-02-10]}
-           ] = Milestones.build(rows, nil, [], @now, @tz)
+           ] = build(rows, nil, [])
   end
 
   test "every attended activity counts toward hours, in start order whatever order they come in" do
@@ -46,25 +80,16 @@ defmodule App.ViewData.MilestonesTest do
       row(~U[2026-02-01 18:00:00Z], "event", 50 * 60, "First")
     ]
 
-    assert [%{kind: :hours, count: 100, activity: %{title: "Second"}}] =
-             Milestones.build(rows, nil, [], @now, @tz)
+    assert [%{kind: :hours, count: 100, activity: %{title: "Second"}}] = build(rows, nil, [])
   end
 
   test "incidents: the first, then 10, dated in the team's time zone" do
     # 23:30 on Mar 31 in Vancouver.
     first = row(~U[2026-04-01 06:30:00Z], "incident", 60)
+    exercises = for d <- 1..5, do: row(day(5, d), "exercise", 60)
+    more = for d <- 1..9, do: row(day(6, d), "incident", 60)
 
-    exercises =
-      for d <- 1..5, do: row(day(5, d), "exercise", 60)
-
-    more =
-      for d <- 1..9, do: row(day(6, d), "incident", 60)
-
-    assert first
-           |> List.wrap()
-           |> Enum.concat(exercises ++ more)
-           |> Milestones.build(nil, [], @now, @tz)
-           |> summary() == [
+    assert summary(build([first | exercises ++ more], nil, [])) == [
              {:incidents, 10, ~D[2026-06-09]},
              {:incidents, 1, ~D[2026-03-31]}
            ]
@@ -74,24 +99,21 @@ defmodule App.ViewData.MilestonesTest do
     joined = ~U[2016-10-21 05:00:00Z]
 
     # Joined Oct 20, 2016 in Vancouver: 10 years today, not 11 months.
-    assert summary(Milestones.build([], joined, [], @now, @tz)) == [
+    assert summary(build([], joined, [])) == [
              {:years, 10, ~D[2026-10-20]},
              {:years, 5, ~D[2021-10-20]},
              {:years, 1, ~D[2017-10-20]}
            ]
 
-    assert Milestones.build([], ~U[2026-03-01 19:00:00Z], [], @now, @tz) == []
-    assert Milestones.build([], nil, [], @now, @tz) == []
+    assert build([], ~U[2026-03-01 19:00:00Z], []) == []
+    assert build([], nil, []) == []
   end
 
   describe "years without away periods" do
     # Joined Oct 20, 2016 in Vancouver.
     @joined ~U[2016-10-21 05:00:00Z]
 
-    defp away(starts_on, ends_on), do: %{starts_on: starts_on, ends_on: ends_on}
-
-    defp years(away_periods),
-      do: summary(Milestones.build([], @joined, away_periods, @now, @tz))
+    defp years(away_periods), do: summary(build([], @joined, away_periods))
 
     test "a gap before an anniversary moves it by the gap's days; one after doesn't" do
       # Left for 2018 and 2019, 730 days, then rejoined.
@@ -127,15 +149,13 @@ defmodule App.ViewData.MilestonesTest do
   end
 
   test "a leap day anniversary falls on Feb 28" do
-    assert [%{on: ~D[2025-02-28]}] = Milestones.build([], ~U[2024-02-29 20:00:00Z], [], @now, @tz)
+    assert [%{on: ~D[2025-02-28]}] = build([], ~U[2024-02-29 20:00:00Z], [])
   end
 
   test "newest first, and years before hours on the same day" do
     rows = [row(~U[2017-10-20 18:00:00Z], "incident", 100 * 60)]
 
-    assert summary(
-             Milestones.build(rows, ~U[2016-10-20 19:00:00Z], [], ~U[2018-01-01 19:00:00Z], @tz)
-           ) == [
+    assert summary(build(rows, ~U[2016-10-20 19:00:00Z], [], ~U[2018-01-01 19:00:00Z])) == [
              {:years, 1, ~D[2017-10-20]},
              {:hours, 100, ~D[2017-10-20]},
              {:incidents, 1, ~D[2017-10-20]}

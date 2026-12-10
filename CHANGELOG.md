@@ -28,6 +28,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 - ⭐ Equipment settings: fix a brand's or model's typo on every item at once, merge two
   brands that are one, and rename or delete item places and categories. SAR Duty
   Records teams add categories there and pick one on every item.
+- Milestones runs on reports: Save as report makes your own, such as milestones each
+  month for year-end slides, and Download CSV gives every milestone, not one page.
+  Reports count hours the way Milestones does, from a row's own times.
 - A member who rejoins after more than 30 days retired gets that time as an away period,
   so their years on the team in Milestones leave it out. Delete it if the retire was a
   mistake.

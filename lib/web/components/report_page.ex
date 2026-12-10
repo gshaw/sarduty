@@ -38,6 +38,7 @@ defmodule Web.Components.ReportPage do
   attr :form, :any, default: nil, doc: "the controls' form, from `controls_form/1`"
   attr :count, :string, default: nil, doc: "the line over the rows, when not the count"
   attr :marker, :any, default: nil, doc: "a tile's value to its marker, or nil for none"
+  attr :icon, :any, default: nil, doc: "a tile's value to its icon's name, or nil for none"
 
   attr :combobox, :list,
     default: [],
@@ -73,6 +74,7 @@ defmodule Web.Components.ReportPage do
         current={@view.switch.picked == tile.value}
         count={tile.count}
         marker={@marker && @marker.(tile.value)}
+        icon={@icon && @icon.(tile.value)}
       >
         {tile.label}
       </:view>

@@ -75,6 +75,15 @@ a report charts retention without arithmetic, which reports leave to forms. Away
 counts, unlike Milestones' years, and a rejoined member counts from the first
 `joined_at`, which D4H keeps when it reopens their record.
 
+`milestones` (#1187) is `Milestone.query/3`, the SQL the Milestones page, the member
+sidebar, and Your membership read: one row for each milestone a current member reached,
+with its `kind`, `count`, text, `reached` day, and the `activity` that reached it. Its
+source is that SQL as it is (`{:sql, {sql, params}}`), since its CTEs and local days are
+no Ecto query. `reached_in(period)` takes the same periods as `on_team`. A row's hours,
+in milestones and in reports' `hours`, `attended_hours`, and `attended_minutes`, are its
+own start to finish, else D4H's duration: `Attendance.minutes_dynamic/0`, the twin of
+`MemberRecords.minutes/1`.
+
 A subject can be a rule's own answer instead. `tax_credit_hours` is
 `CountTaxCreditHours.by_year/3` (#918), the count the letters print: time on one timeline
 counts once and primary wins, which an SQL twin would copy line by line. Its source counts
@@ -187,7 +196,8 @@ page 50
   if any. `each` makes an option for each value of a field: each year, a choice's
   values, a list's titles, or an activity by its id, such as attendance's `activity`:
   its label adds its day, newest first, and `activity = :activity` compares ids, never
-  titles, which repeat. The parts of the query's `where` and the `each`'s that read no
+  titles, which repeat. A member is by their id too, by name (#1187), as Milestones'
+  Member filter lists them. The parts of the query's `where` and the `each`'s that read no
   picked value narrow a menu of activities or of a field's values, so
   `where activity.kind = 'Incident'` lists only incidents; a choice's values, Yes and No,
   and this year are always listed. A required filter with an `each` starts on its menu's
@@ -251,7 +261,7 @@ rows. It adds no field and reads nothing the table doesn't.
 
 ## Lists drawn by a report
 
-Activities and Members are drawn by their reports (#784): `App.Report.Lists` holds each
+Activities, Members, and Milestones (#1187) are drawn by their reports (#784): `App.Report.Lists` holds each
 list's text, and the page runs it with `App.Report.page/5`. The tiles, the search, the filters, the sorts,
 and the pages come from the clauses; the cells, Add activity, and Save as report stay in
 the page's code, which passes its own table to `<.report_page>`. A filter's name is the
@@ -262,7 +272,7 @@ attendance check counts Members with `App.Report.ids/4` on its link's params, so
 count and the list agree.
 
 Save as report opens New report on the list's text, with the picks as its values and in
-its name: `/reports/new?list=activities&activity=exercise`. Members has it too. A copy draws plain report
+its name: `/reports/new?list=activities&activity=exercise`. Members and Milestones have it too. A copy draws plain report
 cells, not the list's own. Lists are not on the Reports page.
 
 A field can say which teams, and which viewers, may read it (`shown` in

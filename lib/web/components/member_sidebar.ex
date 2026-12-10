@@ -15,9 +15,9 @@ defmodule Web.Components.MemberSidebar do
   alias App.Model.EquipmentItem
   alias App.Model.Member
   alias App.Model.MemberPhoto
+  alias App.Model.Milestone
   alias App.Model.Standing
   alias App.Model.Team
-  alias App.ViewData.MemberMilestones
   alias Service.Format
   alias Web.Components.MilestoneList
   alias Web.Components.OpenInMaps
@@ -37,7 +37,7 @@ defmodule Web.Components.MemberSidebar do
     Phoenix.Component.assign(socket,
       last_attended_at: Member.last_attended_at(member),
       standing: Standing.visible(standing, team_admin?),
-      milestones: MemberMilestones.for_member(member, DateTime.utc_now()),
+      milestones: Milestone.for_member(member, DateTime.utc_now()),
       equipment: EquipmentItem.held_by(member.team, member),
       field_rows: field_rows(member, team_admin?),
       fields?: fields?(member, team_admin?),
@@ -270,7 +270,11 @@ defmodule Web.Components.MemberSidebar do
     ~H"""
     <dd id="member-milestones">
       {MilestoneList.title(@latest)} · {Format.date_long(@latest.on)}
-      <ul :if={length(@milestones) > 1} class="action-list">
+      <%!-- The team's Milestones lists current members only, so a retired member's link would open everyone's. --%>
+      <ul
+        :if={length(@milestones) > 1 and Member.current?(@member, DateTime.utc_now())}
+        class="action-list"
+      >
         <li>
           <.a
             id="member-milestones-all"

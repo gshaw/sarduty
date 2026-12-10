@@ -9,7 +9,8 @@ defmodule App.Report.Catalog do
   `Attendance.status_word_dynamic/1`, `standing` is `Standing.dynamic/1`, `counted` is
   `Member.counted_dynamic/0`, and `not_seen(days)` is `Member.not_seen_query/4`. A field
   with a `query` is that rule's own query of ids (#784), such as `recent`, which is
-  `Activity.finished_recently/3`. `tax_credit_hours` is `CountTaxCreditHours.by_year/3`,
+  `Activity.finished_recently/3`. `milestones` is `Milestone.query/3`'s SQL (#1187).
+  `tax_credit_hours` is `CountTaxCreditHours.by_year/3`,
   the hours the letters print (#918). Each subject's `source` scopes its rows to the team
   before a query's `where` runs.
   """
@@ -26,6 +27,7 @@ defmodule App.Report.Catalog do
   alias App.Model.MemberCard
   alias App.Model.MemberPhoto
   alias App.Model.MemberQualificationAward
+  alias App.Model.Milestone
   alias App.Model.Organization
   alias App.Model.Qualification
   alias App.Model.Standing
@@ -38,11 +40,12 @@ defmodule App.Report.Catalog do
   alias App.Report.Field
   alias App.Report.LocalTime
   alias App.Report.Source
+  alias App.Report.SQL
   alias App.Report.Subject
   alias App.ViewModel.EquipmentItemFormViewModel
 
   @subjects ~w(activities attendance members awards qualifications equipment equipment_use groups
-               tax_credit_hours team organization)
+               milestones tax_credit_hours team organization)
 
   @doc "The subjects' names, in the order the editor lists them."
   def names, do: @subjects
@@ -84,7 +87,14 @@ defmodule App.Report.Catalog do
         },
         date(:started_at, "Started"),
         date(:finished_at, "Finished"),
-        %Field{name: "hours", label: "Hours", type: :hours, column: :hours},
+        %Field{
+          name: "hours",
+          label: "Hours",
+          type: :hours,
+          column: :hours,
+          about:
+            "From the row's start to its finish, or the duration the team's records give when it lacks either."
+        },
         %Field{
           name: "km",
           label: "Distance",
@@ -230,6 +240,44 @@ defmodule App.Report.Catalog do
         id(),
         record("title", "Group", :group, :title),
         number(:member_count, "Members", "How many current members are in it.")
+      ]
+    }
+  end
+
+  def subject("milestones") do
+    %Subject{
+      name: "milestones",
+      label: "Milestones",
+      one: "milestone",
+      many: "milestones",
+      source: &milestones/1,
+      parents: %{"member" => {"members", :member_id}, "activity" => {"activities", :activity_id}},
+      fields: [
+        id(),
+        parent("member", "Member", :member),
+        %Field{
+          name: "kind",
+          label: "Kind",
+          type: :choice,
+          column: :kind,
+          about: "Hours, Years, or Incidents.",
+          choices: fn _ -> milestone_kinds() end
+        },
+        number(:count, "Count", "The line reached: 2000 for 2,000 hours, 10 for 10 years."),
+        text(:milestone, "Milestone", "What was reached, as the Milestones page says it."),
+        date(:reached, "Reached"),
+        %{
+          parent("activity", "Activity", :activity)
+          | about: "The activity that reached it. Empty for years."
+        },
+        %Field{
+          name: "reached_in",
+          label: "Reached in",
+          type: :bool,
+          args: [:period],
+          sql: &reached_in_sql/3,
+          about: "reached_in('90d'): reached in the period, as Milestones' Period."
+        }
       ]
     }
   end
@@ -710,6 +758,9 @@ defmodule App.Report.Catalog do
   defp activity_kinds,
     do: [{"Incident", "incident"}, {"Exercise", "exercise"}, {"Event", "event"}]
 
+  defp milestone_kinds,
+    do: [{"Hours", "hours"}, {"Years", "years"}, {"Incidents", "incidents"}]
+
   defp statuses,
     do: [
       {"Attended", "attended"},
@@ -822,11 +873,13 @@ defmodule App.Report.Catalog do
       |> Attendance.attended()
       |> where([activity: a], a.team_id == ^team.id)
       |> group_by([r], r.activity_id)
-      |> select([r], %{
-        activity_id: r.activity_id,
-        count: count(r.member_id, :distinct),
-        minutes: sum(r.duration_in_minutes)
-      })
+      |> select(
+        ^%{
+          activity_id: dynamic([r], r.activity_id),
+          count: dynamic([r], count(r.member_id, :distinct)),
+          minutes: dynamic([r], sum(^Attendance.minutes_dynamic()))
+        }
+      )
 
     %{
       attended:
@@ -863,7 +916,7 @@ defmodule App.Report.Catalog do
         status: Attendance.status_word_dynamic(now),
         started_at: dynamic([r, activity: a], coalesce(r.started_at, a.started_at)),
         finished_at: dynamic([r, activity: a], coalesce(r.finished_at, a.finished_at)),
-        hours: dynamic([r], r.duration_in_minutes),
+        hours: Attendance.minutes_dynamic(),
         km: dynamic([trip: t], t.km),
         replied_at: dynamic([r], r.replied_at)
       }
@@ -1046,6 +1099,11 @@ defmodule App.Report.Catalog do
     )
   end
 
+  # Worked out in SQL from attendance, joined days, and away periods, as raw SQL: the
+  # query's CTEs and local days aren't an Ecto query.
+  defp milestones(%Context{team: team, now: now, repo: repo}),
+    do: {:sql, Milestone.query(team, now, repo: repo)}
+
   # Counted in Elixir, so the rows reach SQL as one JSON parameter.
   defp tax_credit_hours(%Context{team: team, now: now, repo: repo} = context) do
     rows =
@@ -1178,5 +1236,13 @@ defmodule App.Report.Catalog do
        table,
        ".\"id\"), 0)"
      ], params}
+  end
+
+  defp reached_in_sql(_table, ["all"], _context), do: {"1", []}
+
+  defp reached_in_sql(table, [period], %Context{timezone: timezone, now: now}) do
+    {start, finish} = Service.Period.bounds(period, timezone, now)
+    column = SQL.column(table, :reached)
+    {["(", column, " >= ? AND ", column, " < ?)"], [SQL.param(start), SQL.param(finish)]}
   end
 end

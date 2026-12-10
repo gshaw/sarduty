@@ -40,9 +40,21 @@ defmodule App.Report.BuiltInTest do
 
     avery = member_fixture(team, %{name: "Avery Rope", joined_at: ~U[2020-01-01 00:00:00Z]})
     blake = member_fixture(team, %{name: "Blake Ground", joined_at: ~U[2020-01-01 00:00:00Z]})
-    attendance_fixture(rope, avery, %{duration_in_minutes: 180})
-    attendance_fixture(other, avery, %{duration_in_minutes: 60})
-    attendance_fixture(other, blake, %{duration_in_minutes: 60})
+
+    attendance_fixture(rope, avery, %{
+      duration_in_minutes: 180,
+      finished_at: DateTime.add(rope.started_at, 180 * 60)
+    })
+
+    attendance_fixture(other, avery, %{
+      duration_in_minutes: 60,
+      finished_at: DateTime.add(other.started_at, 60 * 60)
+    })
+
+    attendance_fixture(other, blake, %{
+      duration_in_minutes: 60,
+      finished_at: DateTime.add(other.started_at, 60 * 60)
+    })
 
     # Another team's activity with the same tag counts for nothing here.
     other_team = team_fixture()

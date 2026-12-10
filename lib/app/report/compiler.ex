@@ -28,6 +28,7 @@ defmodule App.Report.Compiler do
 
   @max_rows 5_000
   @max_pivot 12
+  @by_id [:activity, :member]
 
   @doc "The most rows a report shows."
   def max_rows, do: @max_rows
@@ -134,8 +135,8 @@ defmodule App.Report.Compiler do
   value. It gives `{:ok, {:choices, [{label, value}]}}` for a field that holds a few, such
   as a choice or a list's titles, `{:ok, {:sql, {sql, params}, type}}` for the SQL that
   reads the rest, blanks and all: App.Report.Runner.values/3 leaves them out, or
-  `{:ok, {:records, {sql, params}, :activity}}` for an activity, such as attendance's:
-  each one's id, its title, and its start, in no order.
+  `{:ok, {:records, {sql, params}, kind}}` for an activity, such as attendance's, or a
+  member: each one's id, its title or name, and an activity's start, in no order.
   """
   def values(%Query{} = query, expr, where \\ nil, %Context{} = context) do
     with_subject(query, context, %{}, fn st ->
@@ -187,6 +188,19 @@ defmodule App.Report.Compiler do
     {:records, query, :activity}
   end
 
+  defp each_values(%{type: {:record, :member}} = e, w, _expr, st) do
+    query =
+      SQL.join([
+        {["SELECT "], []},
+        SQL.join([Expr.id_sql(e), Expr.sort_sql(e), {"NULL", []}], ", "),
+        from_sql(st.subject, Enum.reject([e, w], &is_nil/1), st.context),
+        where_sql(w),
+        {" GROUP BY 1", []}
+      ])
+
+    {:records, query, :member}
+  end
+
   defp each_values(_e, _w, expr, _st),
     do:
       fail(
@@ -217,14 +231,14 @@ defmodule App.Report.Compiler do
   defp conjuncts(ast), do: [ast]
 
   @doc """
-  The path that reads an activity's id when `expr` names one, such as attendance's
-  `activity`: `["activity", "id"]`, or `["id"]` for an activity's own title. Nil for
-  anything else, or a mistake, which the query's own check names.
+  The path that reads an activity's or a member's id when `expr` names one, such as
+  attendance's `activity`: `["activity", "id"]`, or `["id"]` for an activity's own title.
+  Nil for anything else, or a mistake, which the query's own check names.
   """
   def id_path(%Query{} = query, {:field, _path, [], _line} = expr, %Context{} = context) do
     case with_subject(query, context, %{}, fn st -> {:ok, Expr.compile(expr, st)} end) do
-      {:ok, %{type: {:record, :activity}, parents: []}} -> ["id"]
-      {:ok, %{type: {:record, :activity}, parents: [parent]}} -> [parent, "id"]
+      {:ok, %{type: {:record, kind}, parents: []}} when kind in @by_id -> ["id"]
+      {:ok, %{type: {:record, kind}, parents: [parent]}} when kind in @by_id -> [parent, "id"]
       _other -> nil
     end
   end
@@ -538,8 +552,16 @@ defmodule App.Report.Compiler do
 
   # The source's columns by name, wrapped so each keeps its name in SQL.
   defp source(%Subject{source: source}, context, columns) do
-    query = from(s in subquery(context |> source.() |> Source.query(columns)), select: s)
-    {sql, params} = context.repo.to_sql(:all, query)
+    {sql, params} =
+      case source.(context) do
+        {:sql, sql} ->
+          sql
+
+        source ->
+          query = from(s in subquery(Source.query(source, columns)), select: s)
+          context.repo.to_sql(:all, query)
+      end
+
     {sql, Enum.map(params, &SQL.param/1)}
   end
 
