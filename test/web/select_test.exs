@@ -44,10 +44,51 @@ defmodule Web.SelectTest do
     """
   end
 
-  test "no page picks between a select and a combobox itself" do
-    choosing = ~r/"combobox"[^\n]*else:\s*"select"|"select"[^\n]*else:\s*"combobox"/
+  @ternary ~r/"combobox"[^\n]*else:\s*"select"|"select"[^\n]*else:\s*"combobox"/
+  @count ~r/(?:length|\w*count\w*)\([^\n]{0,80}?\)\s*[<>]=?\s*(?:\d+|@\w+)/
 
-    found = for path <- files(), count(path, choosing) > 0, do: path
+  # A count of options within a few lines of "combobox", either side, as in a helper
+  # named for it that a branch further down calls.
+  defp picks_by_count?(source) do
+    source =~ @ternary or
+      @count
+      |> Regex.scan(source, return: :index)
+      |> Enum.any?(fn [{at, len}] ->
+        from = max(at - 300, 0)
+
+        binary_part(source, from, min(byte_size(source) - from, at - from + len + 300)) =~
+          "combobox"
+      end)
+  end
+
+  test "the count check catches the thresholds this rule replaced" do
+    assert picks_by_count?(~S"""
+           defp menu(%{period: true} = filter, _combobox) do
+             if period_combobox?(filter.options),
+               do: Map.put(filter, :type, "combobox"),
+               else: Map.merge(filter, %{type: "select", options: period_lines(filter.options)})
+           end
+
+           def period_combobox?(choices), do: length(choices) > 12
+           """)
+
+    assert picks_by_count?(~S"""
+           <.input type={if length(@options) > 10, do: "combobox", else: "select"} />
+           """)
+
+    refute picks_by_count?(~S"""
+           if filter.name in combobox,
+             do: Map.put(filter, :type, "combobox"),
+             else: Map.put(filter, :type, "select")
+           """)
+  end
+
+  test "no page picks between a select and a combobox itself" do
+    found =
+      for path <- files(),
+          path != "lib/web/components/core.ex",
+          picks_by_count?(File.read!(path)),
+          do: path
 
     assert found == [], """
     These pick a select or a combobox by their own count:
