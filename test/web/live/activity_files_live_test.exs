@@ -187,6 +187,21 @@ defmodule Web.ActivityFilesLiveTest do
       assert_patch(lv, tab(ctx.team, ctx.activity, "?sort=name&access=members"))
     end
 
+    test "on an open tab, a choice reads the files again but not the rest of the page", ctx do
+      kept = photo(ctx, 1)
+      restricted = photo(ctx, 2)
+      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
+      assert count(lv, "#files-grid > li") == 2
+
+      restricted |> Ecto.Changeset.change(admins_only: true) |> Repo.update!()
+      ctx.activity |> Ecto.Changeset.change(title: "Renamed") |> Repo.update!()
+      lv |> element("#files-view-list") |> render_click()
+
+      assert ids(lv, "#files-list tr[id]") == ["files-list-#{kept.id}"]
+      assert has_element?(lv, "#files-kind-all", "1")
+      assert page_title(lv) =~ "Swiftwater training"
+    end
+
     test "changing Access in Grid keeps a sort only List shows", ctx do
       photo(ctx, 1)
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?sort=by"))

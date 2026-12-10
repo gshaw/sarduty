@@ -64,6 +64,18 @@ defmodule Web.ActivityLive do
   # Actions, and the links to member and equipment pages. A member never gets an
   # activity D4H has deleted; a team admin sees it under a banner.
   def handle_params(params, _uri, socket) do
+    if files_choice?(socket, params),
+      do: {:noreply, load_files(socket, :files, params)},
+      else: {:noreply, load_page(socket, params)}
+  end
+
+  # Reloading the whole activity page on every Files sort or filter click was slow.
+  defp files_choice?(%{assigns: %{live_action: :files, tab: :files} = assigns}, params),
+    do: to_string(assigns.activity.id) == params["id"]
+
+  defp files_choice?(_socket, _params), do: false
+
+  defp load_page(socket, params) do
     %{current_team: team, team_admin?: team_admin?} = socket.assigns
     activity = fetch_activity(team, params["id"])
 
@@ -75,29 +87,26 @@ defmodule Web.ActivityLive do
 
     now = DateTime.utc_now()
 
-    socket =
-      socket
-      |> assign(
-        page_title: page_title(activity, tab),
-        activity: activity,
-        travel?: travel?,
-        files?: files?,
-        tab: tab,
-        entries: history(tab, team, activity),
-        now: now,
-        coming?: not Activity.started?(activity, now),
-        hours_tags: Activity.hours_tags(team),
-        usages: EquipmentUsage.for_activity(activity),
-        map: build_map(activity),
-        replier: Reply.replier(socket.assigns, now)
-      )
-      |> assign_files(params)
-      |> assign_fields()
-      |> assign_forms()
-      |> assign_safety_reports()
-      |> assign_people()
-
-    {:noreply, socket}
+    socket
+    |> assign(
+      page_title: page_title(activity, tab),
+      activity: activity,
+      travel?: travel?,
+      files?: files?,
+      tab: tab,
+      entries: history(tab, team, activity),
+      now: now,
+      coming?: not Activity.started?(activity, now),
+      hours_tags: Activity.hours_tags(team),
+      usages: EquipmentUsage.for_activity(activity),
+      map: build_map(activity),
+      replier: Reply.replier(socket.assigns, now)
+    )
+    |> assign_files(params)
+    |> assign_fields()
+    |> assign_forms()
+    |> assign_safety_reports()
+    |> assign_people()
   end
 
   # Files (#1184): Overview's photos, and the Files tab's choices, counts, and files.
@@ -124,19 +133,24 @@ defmodule Web.ActivityLive do
       socket.assigns
 
     files = RecordFile.for_activity(activity, %{team_admin?: team_admin?})
-    added_by = added_by(files, team, now)
-    options = FilesTab.options(params, team_admin?)
 
-    assign(socket,
-      files: files,
-      files_options: options,
-      files_shown: FilesTab.shown(files, options, &added_by[&1.id]),
-      files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts(),
-      files_added_by: added_by
-    )
+    socket
+    |> assign(files: files, files_added_by: added_by(files, team, now))
+    |> show_files(params)
   end
 
   defp load_files(socket, _tab, _params), do: assign(socket, files: [])
+
+  defp show_files(socket, params) do
+    %{files: files, files_added_by: added_by, team_admin?: team_admin?} = socket.assigns
+    options = FilesTab.options(params, team_admin?)
+
+    assign(socket,
+      files_options: options,
+      files_shown: FilesTab.shown(files, options, &added_by[&1.id]),
+      files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts()
+    )
+  end
 
   # The Forms tab (#1018): an organization's forms it shows on, for team admins only
   # (#950), each with its state (#970). The tab counts the out-of-date ones.
