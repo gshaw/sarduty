@@ -59,7 +59,7 @@
      On a touch screen it is Take a photo and Select a photo alone. */
   .photo-drop { position: relative; display: grid; place-items: end center; max-width: 26rem; aspect-ratio: 1; padding: var(--sp-6) var(--sp-4); border: var(--border-width) dashed var(--border); border-radius: var(--radius); background: var(--surface-alt); text-align: center; }
   .photo-drop > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .photo-drop > svg ellipse { fill: none; stroke: var(--border); stroke-width: 2; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+  .photo-drop > svg ellipse, .photo-grid-empty ellipse { fill: none; stroke: var(--border); stroke-width: 2; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
   .photo-drop-body { position: relative; display: grid; justify-items: center; gap: var(--sp-3); }
   .phx-drop-target-active .photo-drop { border-color: var(--primary); background: var(--shade-1); }
   .photo-pick:has(.photo-camera:not([hidden])) > :not(#photo-camera) { display: none; }
@@ -71,4 +71,20 @@
     .photo-drop > svg, .photo-drop-text { display: none; }
     .photo-drop-body { justify-items: start; }
   }
+
+  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--sp-6) var(--sp-4); margin: 0; padding: 0; list-style: none; }
+  .photo-grid > li { min-width: 0; }
+  .photo-grid-link { display: grid; gap: var(--sp-1); color: inherit; text-decoration: none; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+  a.photo-grid-link:hover .photo-grid-picture + .photo-grid-line { text-decoration: underline; }
+  .photo-grid-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius); }
+  .photo-grid-picture { position: relative; display: block; aspect-ratio: 1; margin-bottom: var(--sp-1); overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
+  .photo-grid-picture > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .photo-grid-empty { border: var(--border-width) dashed var(--border); }
+  .photo-grid-empty > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .photo-grid-line { overflow-wrap: anywhere; color: var(--text-muted); }
+  .photo-grid-picture + .photo-grid-line { color: var(--link); font-weight: 600; }
+  div.photo-grid-link .photo-grid-picture + .photo-grid-line { color: var(--text); }
+
+  .photo-thumb { display: inline-block; vertical-align: middle; }
+  .photo-thumb > img { display: block; width: 40px; height: 40px; object-fit: cover; border-radius: var(--radius); background: var(--surface-alt); }
 }

@@ -160,6 +160,14 @@ cents, and the source divides by 100 (#950). The format rides on the result's co
 and `<.report_table>` draws by it; Download CSV keeps the values as they are. A chart
 will be a format for a whole report.
 
+A `photo` (#1177) is a member's accepted ID card photo, through
+`/teams/:subdomain/members/:id/image`, the path `Web.MemberPhoto` gives with when SAR Duty
+last changed it, so a page of 85 members asks the team's records once an hour. A photo
+waiting for a team admin is none. Its cell is a thumbnail that opens the member's ID card
+tab, as `format name as card` does, and Download CSV writes the photo's link, or a blank
+for none. It shows with ID cards or Member photos on, as `has_photo` does, and compares
+with nothing: `has_photo` keeps the rows.
+
 ## The page's clauses
 
 Clauses after the query draw the page around its rows (#784): a search box, tiles with
@@ -259,6 +267,16 @@ rows. It adds no field and reads nothing the table doesn't.
   dots.
 - The chart reads every row the picks keep, not one page; Download CSV leaves it out.
 
+## Show as photos
+
+`show as photos` (#1177) is the last clause in place of a chart, read into the same
+`chart` slot with the kind `:photos`, so the chart's checks and its place on the page
+come with it. It needs a `photo` column. `<.report_photos>` draws the page's rows, not
+every row, as a grid in place of the table: each photo a link to the member's ID card
+tab, with the row's other columns as the words under it. A member with no photo shows
+the ID card's oval, dashed, so the gaps show before cards are printed. The built-in
+Member photos is every current, counted member, A to Z.
+
 ## Lists drawn by a report
 
 Activities, Members, and Milestones (#1187) are drawn by their reports (#784): `App.Report.Lists` holds each
@@ -347,8 +365,9 @@ report's page. `App.ViewData.Reports` treats both the same, by `id` in the URL: 
 own report by its row's id, a number, and a built-in one by its slug, never a number.
 Every team sees every built-in, since Records serves custom fields as D4H does (#1003),
 except one marked `needs:`, which only a team with that feature on lists or opens
-(`BuiltIn.runs?/2`): `:id_cards` for Members without a photo (#1012), and
-`:member_photos` for Members with a photo waiting (#1028).
+(`BuiltIn.runs?/2`): `:id_cards` for Members without a photo (#1012),
+`:member_photos` for Members with a photo waiting (#1028), and `:photos`, either one,
+for Member photos (#1177).
 
 ## Limits
 

@@ -5,7 +5,8 @@ defmodule App.Report.Parser do
 
   The clauses come in this order: select, from, where, group by, pivot, order by, limit,
   offset, label, format, totals. The page's clauses follow (#784): search, then each switch and
-  filter with its options, then sort, then page, then chart (#826). Keywords, functions,
+  filter with its options, then sort, then page, then chart (#826) or show as photos
+  (#1177). Keywords, functions,
   and date ranges ignore case.
   """
 
@@ -14,7 +15,7 @@ defmodule App.Report.Parser do
   alias App.Report.Query
 
   @clauses ~w(select from where group pivot order limit offset label format totals)
-  @page_clauses ~w(search switch filter sort page chart)
+  @page_clauses ~w(search switch filter sort page chart show)
   @chart_kinds ~w(stat columns lines bars calendar week map)
   # Each kind's atom, written out: to_existing_atom fails until some module loads `:bars`.
   @chart_atoms Map.new(@chart_kinds, &{&1, String.to_atom(&1)})
@@ -211,7 +212,7 @@ defmodule App.Report.Parser do
   defp page_clauses(_query, tokens, _last),
     do: fail(tokens, "Start a page clause here: #{page_clause_list()}.")
 
-  defp page_clause_list, do: "search, switch, filter, sort, page, or chart"
+  defp page_clause_list, do: "search, switch, filter, sort, page, chart, or show"
 
   defp misplaced(clause, _word, _tokens, line) when clause in ["option", "each"],
     do: fail_line(line, "Write #{clause} under a switch or filter.")
@@ -227,8 +228,11 @@ defmodule App.Report.Parser do
       page_order(clause) < page_order(last) ->
         fail_line(line, "Move #{clause} before #{last}.")
 
-      clause in ["search", "page", "chart"] and clause == last ->
+      clause in ["search", "page"] and clause == last ->
         fail_line(line, "Write #{clause} once.")
+
+      clause in ["chart", "show"] and last in ["chart", "show"] ->
+        fail_line(line, "Write one chart or show as photos.")
 
       true ->
         :ok
@@ -240,7 +244,7 @@ defmodule App.Report.Parser do
   defp page_order(kind) when kind in ["switch", "filter"], do: 1
   defp page_order("sort"), do: 2
   defp page_order("page"), do: 3
-  defp page_order("chart"), do: 4
+  defp page_order(kind) when kind in ["chart", "show"], do: 4
 
   defp page_clause("search", query, tokens, line) do
     {fields, rest} = list(tokens, &expr/1)
@@ -290,6 +294,17 @@ defmodule App.Report.Parser do
 
       _other ->
         fail_line(line, "Write one of #{Enum.join(@chart_kinds, ", ")} after chart.")
+    end
+  end
+
+  defp page_clause("show", query, tokens, line) do
+    case lower_words(tokens, 2) do
+      ["as", "photos"] ->
+        look = %{kind: :photos, compare_year: false, cumulative: false, fill: false, line: line}
+        {%{query | chart: look}, Enum.drop(tokens, 2)}
+
+      _other ->
+        fail_line(line, "Write show as photos.")
     end
   end
 

@@ -93,7 +93,10 @@ defmodule App.Report.Language do
     {"chart",
      "chart stat | columns | lines | bars | calendar | week | map [compare year] [cumulative] [fill]",
      "Draws the rows above the table, the last clause. The first column is the axis: year and month, date, day of the week, or hour fill in every bucket the where allows. compare year draws last year's beside this year's; cumulative adds up as it goes; fill gives columns over whole numbers, such as years_on_team, a 0 for each number missing between the lowest and the highest.",
-     "select year(started_at), month(started_at), count(id)\nfrom activities\nwhere months_since(started_at) < 12\ngroup by year(started_at), month(started_at)\npivot kind\norder by year(started_at), month(started_at)\nchart columns"}
+     "select year(started_at), month(started_at), count(id)\nfrom activities\nwhere months_since(started_at) < 12\ngroup by year(started_at), month(started_at)\npivot kind\norder by year(started_at), month(started_at)\nchart columns"},
+    {"show", "show as photos",
+     "Draws the rows as a grid of photos in place of the table, the last clause, instead of a chart. It takes a photo field; the other columns are the words under each.",
+     "select photo, name, position\nfrom members\nwhere current = true and counted = true\norder by name\nshow as photos"}
   ]
 
   @functions %{
@@ -497,6 +500,7 @@ defmodule App.Report.Language do
   defp type_text(:list), do: "list"
   defp type_text(:choice), do: "choice"
   defp type_text(:place), do: "place: latitude and longitude"
+  defp type_text(:photo), do: "photo, a link to their ID card"
   defp type_text({:record, kind}), do: "#{kind}, a link"
 
   defp holds(subject, field) do

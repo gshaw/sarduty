@@ -8,6 +8,7 @@ defmodule App.Report.Runner do
 
   alias App.Report.Compiler
   alias App.Report.Error
+  alias App.Report.Photo
   alias App.Report.Plan
   alias App.Report.Result
   alias App.Report.SQL
@@ -339,6 +340,7 @@ defmodule App.Report.Runner do
     do: value |> Jason.decode!() |> Enum.reject(&is_nil/1) |> Enum.sort_by(&String.downcase/1)
 
   defp decode(value, :html) when is_binary(value), do: Service.DescriptionHTML.text(value)
+  defp decode(value, :photo) when is_binary(value), do: Photo.parse(value)
   defp decode(value, _type), do: value
 
   defp datetime(text) do

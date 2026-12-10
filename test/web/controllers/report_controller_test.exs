@@ -119,7 +119,20 @@ defmodule Web.ReportControllerTest do
              ["Night search", "49.30000", "-123.10000"],
              ["No place", "", ""]
            ] =
-             ReportCSV.table(result, records, team.timezone)
+             ReportCSV.table(result, records, team)
+  end
+
+  test "a photo is a link to it, blank for a member with none (#1177)" do
+    team = team_fixture()
+    avery = member_fixture(team, %{name: "Avery Chen"})
+    member_fixture(team, %{name: "Riley Okafor", has_photo: false})
+
+    {:ok, result} = Report.run("select name, photo from members order by name", team)
+    records = ReportRecords.load(result, team, DateTime.utc_now())
+    link = Web.Endpoint.url() <> ~p"/teams/#{team}/members/#{avery.id}/image"
+
+    assert [["Member", "Photo"], ["Avery Chen", ^link], ["Riley Okafor", ""]] =
+             ReportCSV.table(result, records, team)
   end
 
   # A header can be a label or a pivot value someone typed, or blank for a plain value.
@@ -130,7 +143,7 @@ defmodule Web.ReportControllerTest do
     {:ok, result} =
       App.Report.run("select 'x', ref_id from activities label ref_id '=1+1'", team)
 
-    assert Web.ReportCSV.build(result, %{}, team.timezone) == ",'=1+1\r\nx,A1\r\n"
+    assert Web.ReportCSV.build(result, %{}, team) == ",'=1+1\r\nx,A1\r\n"
   end
 
   test "a member who logs in cannot download a report", %{conn: conn} do

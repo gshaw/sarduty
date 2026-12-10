@@ -20,7 +20,7 @@ defmodule Web.ReportController do
 
     case Report.run(report.query, team, given, now) do
       {:ok, result} ->
-        csv = Web.ReportCSV.build(result, ReportRecords.load(result, team, now), team.timezone)
+        csv = Web.ReportCSV.build(result, ReportRecords.load(result, team, now), team)
 
         conn
         |> put_resp_content_type("text/csv")

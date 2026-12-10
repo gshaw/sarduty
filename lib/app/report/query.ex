@@ -33,7 +33,8 @@ defmodule App.Report.Query do
   - `page`: how many rows a page shows, or nil
   - `chart`: the last clause (#826), nil or
     `%{kind, compare_year, cumulative, fill, line}`,
-    `kind` one of `:stat :columns :lines :bars :calendar :week :map`
+    `kind` one of `:stat :columns :lines :bars :calendar :week :map`, or `:photos` from
+    `show as photos` (#1177), which draws the rows as a grid of photos
   """
 
   defstruct select: [],

@@ -8,6 +8,7 @@ defmodule App.Report.BuiltInTest do
   alias App.Model.MemberCard
   alias App.Report
   alias App.Report.BuiltIn
+  alias App.Report.Photo
   alias App.ViewData.Reports
 
   @now ~U[2026-06-15 19:00:00Z]
@@ -191,6 +192,39 @@ defmodule App.Report.BuiltInTest do
     report = BuiltIn.get("members-with-a-photo-waiting")
     assert BuiltIn.runs?(report, team_fixture(%{member_photos_enabled: true}))
     off = team_fixture()
+    refute BuiltIn.runs?(report, off)
+    refute report in BuiltIn.for_team(off)
+  end
+
+  test "Member photos lists every current, counted member A to Z as a grid of photos (#1177)" do
+    team = team_fixture()
+    zoe = member_fixture(team, %{name: "Zoe Park"})
+    avery = member_fixture(team, %{name: "Avery Chen", has_photo: false})
+    member_photo_fixture(avery)
+    member_fixture(team, %{name: "Ben Old", left_at: ~U[2020-01-01 00:00:00Z]})
+    member_fixture(team, %{name: "Truck 1", not_a_person: true})
+
+    {:ok, view} = Report.page(BuiltIn.get("member-photos").query, team, %{}, @now)
+    assert view.chart.kind == :photos
+
+    assert [
+             [%Photo{member_id: avery_id, version: nil}, avery_id, _],
+             [%Photo{member_id: zoe_id, version: 0}, zoe_id, _]
+           ] = view.result.rows
+
+    assert {avery_id, zoe_id} == {avery.id, zoe.id}
+  end
+
+  test "Member photos runs on a team with ID cards or Member photos (#1177)" do
+    report = BuiltIn.get("member-photos")
+    assert BuiltIn.runs?(report, team_fixture())
+
+    assert BuiltIn.runs?(
+             report,
+             team_fixture(%{id_cards_enabled: false, member_photos_enabled: true})
+           )
+
+    off = team_fixture(%{id_cards_enabled: false})
     refute BuiltIn.runs?(report, off)
     refute report in BuiltIn.for_team(off)
   end

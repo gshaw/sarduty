@@ -16,6 +16,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   them all.
 - Ask for a photo from a member's ID card tab, or ask everyone with no photo at once
   under Features. Each gets an email with a link to add one, no login needed.
+- A new report, Member photos, shows every member's ID card photo on one page, with an
+  empty face for anyone still without one. Your own reports can show photos too: add
+  `photo` and end with `show as photos`.
 - A new report, How long people stayed, charts how many years retired members were on
   the team. Your own reports can read Years on the team and Months on the team too.
 - D4H teams can add and delete equipment items in SAR Duty, and every team can keep

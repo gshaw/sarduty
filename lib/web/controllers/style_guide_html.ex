@@ -33,6 +33,7 @@ defmodule Web.StyleGuideHTML do
   import Web.Components.Place, only: [place_field: 1]
   import Web.Components.Reply, only: [reply: 1]
   import Web.Components.ReportPage, only: [report_page: 1]
+  import Web.Components.ReportPhotos
   import Web.Components.RowLink
   import Web.Components.Search, only: [search_box: 1]
   import Web.Components.Scanner
@@ -92,7 +93,8 @@ defmodule Web.StyleGuideHTML do
          {:button, "Button", "Kinds, sizes, states, and rows of buttons."},
          {:callout, "Callout", "Advice set apart beside a form field."},
          {:card, "Card", "A box for one topic: on a dashboard, or under a result."},
-         {:chart, "Chart", "Columns, lines, a calendar, a week grid, and a bar list."},
+         {:chart, "Chart",
+          "Columns, lines, a calendar, a week grid, a bar list, and a photo grid."},
          {:combobox, "Combobox", "A select you type into, for a long list."},
          {:confirm_dialog, "Confirm dialog", "A question before a change that can't be undone."},
          {:copy_button, "Copy button", "Copies the value before it."},
@@ -435,6 +437,7 @@ defmodule Web.StyleGuideHTML do
   defdelegate chart_days(), to: SampleData
   defdelegate chart_week(), to: SampleData
   defdelegate chart_members(), to: SampleData
+  defdelegate photo_grid(), to: SampleData
   defdelegate chart_map(), to: SampleData
 
   defdelegate letters(), to: SampleData
