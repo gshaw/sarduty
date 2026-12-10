@@ -1,9 +1,10 @@
 defmodule Service.FaceDetector do
   @moduledoc """
   Finds the faces in a photo for Clean up (#1181), with YuNet: OpenCV's face detector,
-  `face_detection_yunet_2023mar.onnx` from opencv_zoo, in `priv/models/`, run by Ortex.
-  It reads a copy shrunk to 640 px on its longer side, keeps faces scored 0.8 or more,
-  and drops any under 35% of the largest one's width: a poster, or someone far behind.
+  `face_detection_yunet_2023mar.onnx` from opencv_zoo, in `priv/models/` beside its MIT
+  license, run by Ortex. It reads a copy shrunk to 640 px on its longer side, keeps
+  faces scored 0.8 or more, and drops any under 35% of the largest one's width: a
+  poster, or someone far behind.
 
   `faces/1` gives each face in the photo's own pixels, largest first: `x` and `y`, its
   box's top left, `width` and `height`, and `right_eye` and `left_eye`, the person's own,
