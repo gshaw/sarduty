@@ -17,40 +17,59 @@ defmodule Service.PDFPages do
     if roots == [], do: :error, else: {:ok, List.last(roots)}
   end
 
+  # A PDF's object streams may inflate to far more than the file: a few KB can claim
+  # gigabytes. Past this many bytes, inflated in all, the rest is left unread.
+  @max_inflated 64_000_000
+
   # The file, then each object stream's objects, in the order they're written.
   defp sources(pdf) do
-    streams =
+    {streams, _left} =
       ~r{/Type\s*/ObjStm\b}
       |> Regex.scan(pdf, return: :index)
-      |> Enum.flat_map(fn [{at, _length}] -> object_stream(pdf, at) end)
+      |> Enum.flat_map_reduce(@max_inflated, fn [{at, _length}], left ->
+        case object_stream(pdf, at, left) do
+          {:ok, data} -> {[data], left - byte_size(data)}
+          :error -> {[], left}
+        end
+      end)
 
     [pdf | streams]
   end
 
-  # The data of the stream whose dictionary holds `at`, inflated.
-  defp object_stream(pdf, at) do
+  # The data of the stream whose dictionary holds `at`, inflated, up to `left` bytes.
+  defp object_stream(pdf, at, left) do
     rest = binary_part(pdf, at, byte_size(pdf) - at)
 
-    with [_dict, data] <- Regex.run(~r/\A(?:(?!stream\b).)*?stream\r?\n(.*?)endstream/s, rest),
-         {:ok, inflated} <- inflate(data) do
-      [inflated]
-    else
-      _other -> []
+    case Regex.run(~r/\A(?:(?!stream\b).)*?stream\r?\n(.*?)endstream/s, rest) do
+      [_dict, data] -> inflate(data, left)
+      _other -> :error
     end
   end
 
-  defp inflate(data) do
+  defp inflate(data, left) do
     z = :zlib.open()
 
     try do
       :ok = :zlib.inflateInit(z)
-      {:ok, z |> :zlib.inflate(data) |> IO.iodata_to_binary()}
+      z |> :zlib.safeInflate(data) |> inflated(z, [], left)
     rescue
       ErlangError -> :error
     after
       :zlib.close(z)
     end
   end
+
+  defp inflated({kind, out}, z, acc, left) when kind in [:continue, :finished] do
+    left = left - IO.iodata_length(out)
+
+    cond do
+      left < 0 -> :error
+      kind == :finished -> {:ok, IO.iodata_to_binary([acc, out])}
+      true -> z |> :zlib.safeInflate([]) |> inflated(z, [acc, out], left)
+    end
+  end
+
+  defp inflated(_other, _z, _acc, _left), do: :error
 
   # Each `/Pages` dictionary with no `/Parent`: its `/Count`.
   defp roots(text) do

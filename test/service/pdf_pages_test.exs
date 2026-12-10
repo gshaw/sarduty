@@ -27,6 +27,24 @@ defmodule Service.PDFPagesTest do
     assert PDFPages.count(pdf) == {:ok, 4}
   end
 
+  # A member's upload (#1184): a stream of a few KB that inflates past 64 MB is left
+  # unread, so a counted PDF can't take the server's memory.
+  test "leaves a stream unread that inflates past its limit" do
+    tree = :zlib.compress("2 0 << /Type /Pages /Kids [3 0 R] /Count 4 >>")
+    bomb = :zlib.compress([:binary.copy(" ", 65_000_000), "<< /Type /Pages /Count 9 >>"])
+
+    stream = fn data ->
+      "<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length #{byte_size(data)} >>\n" <>
+        "stream\n#{data}\nendstream\n"
+    end
+
+    pdf =
+      "%PDF-1.5\n1 0 obj\n" <> stream.(tree) <> "endobj\n2 0 obj\n" <> stream.(bomb) <> "endobj\n"
+
+    assert byte_size(pdf) < 100_000
+    assert PDFPages.count(pdf) == {:ok, 4}
+  end
+
   # An update appended to a PDF writes its page tree again; a reader takes the last.
   test "takes the page tree an appended update wrote" do
     {:ok, pdf} = Service.Typst.compile("One\n#pagebreak()\nTwo\n#pagebreak()\nThree")

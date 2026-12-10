@@ -68,19 +68,16 @@ defmodule App.Model.RecordFile do
   def variants(%RecordFile{preview: true}), do: [:original, :tile]
   def variants(%RecordFile{}), do: [:original]
 
-  @doc "The file store's key for one of the file's variants, under its team's prefix."
   def key(%RecordFile{team_id: team_id, file_token: token} = file, variant)
       when is_binary(token),
       do: FileStore.key(:teams, team_id, :record_file, token, file_name(file, variant))
 
-  @doc "Each of the file's keys, as `{variant, key}`."
   def keys(%RecordFile{} = file), do: for(v <- variants(file), do: {v, key(file, v)})
 
   defp file_name(%RecordFile{kind: :photo}, variant), do: "#{variant}.jpg"
   defp file_name(%RecordFile{}, :tile), do: "tile.png"
   defp file_name(%RecordFile{}, :original), do: "original.pdf"
 
-  @doc "The content type of one of the file's variants."
   def content_type(%RecordFile{kind: :document}, :tile), do: "image/png"
   def content_type(%RecordFile{content_type: type}, _variant), do: type
 
@@ -171,7 +168,6 @@ defmodule App.Model.RecordFile do
     end
   end
 
-  @doc "Sets Team admins only on the file, for App.Operation.SetFileAccess."
   def access_changeset(%RecordFile{} = file, admins_only) when is_boolean(admins_only),
     do: change(file, admins_only: admins_only)
 end

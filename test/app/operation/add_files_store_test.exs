@@ -41,7 +41,7 @@ defmodule App.Operation.AddFilesStoreTest do
       end
     end)
 
-    assert {:ok, %{added: 0, unsaved: 1}} =
+    assert {:ok, %{added: 0, unsaved: ["a.png"]}} =
              AddFiles.call(
                team,
                activity,

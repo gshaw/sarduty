@@ -269,12 +269,14 @@ defmodule Web.ActivityLive do
     )
   end
 
-  # A menu on the Files tab changed (#1184): its address takes the new choice.
-  def handle_event("files-choices", %{"files" => choices}, socket) do
+  def handle_event("files-choices", %{"files" => choices} = params, socket) do
     %{current_team: team, activity: activity, files_options: options} = socket.assigns
 
+    # Only the menu changed: Grid's Sort by shows Newest for a sort only List has, and
+    # sending it back would lose that sort.
     changes =
       for {name, key} <- [sort: "sort", access: "access"],
+          params["_target"] in [nil, ["files", key]],
           Map.has_key?(choices, key),
           do: {name, if(choices[key] == "", do: nil, else: choices[key])}
 

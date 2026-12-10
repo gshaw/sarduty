@@ -23,8 +23,8 @@ defmodule Web.ActivityFileFormLive do
   #
   # A team admin's check box sets Team admins only on every file of the send; a member's
   # files are for every member. Add reads each file, which can take a while for 20, so it
-  # runs beside the page (start_async, docs/jobs.md) and says Adding… until it lands on
-  # the Files tab.
+  # runs beside the page and says Adding… until it lands on the Files tab. It runs under
+  # App.TaskSupervisor, not the page, so leaving the page never stops it halfway.
   def mount(%{"id" => id}, _session, socket) do
     %{current_team: team, team_admin?: team_admin?, current_user: user} = socket.assigns
     activity = ActivityLive.fetch_activity(team, id)
@@ -42,7 +42,9 @@ defmodule Web.ActivityFileFormLive do
         who: who,
         admins_only?: false,
         error: nil,
-        adding: nil
+        refused: [],
+        adding: nil,
+        adding_ref: nil
       )
       |> allow_upload(:files,
         # Any file, so one that isn't a photo or a PDF is named and refused by its
@@ -71,13 +73,15 @@ defmodule Web.ActivityFileFormLive do
         {:noreply,
          socket
          |> cancel_upload(:files, entry.ref)
-         |> put_flash(:error, "#{entry.client_name}: #{text}")}
+         |> refused("#{entry.client_name}: #{text}")}
     end
   end
 
   defp handle_progress(:files, _entry, socket), do: {:noreply, socket}
 
   def handle_event("validate", params, socket) do
+    socket = if params["_target"] == ["files"], do: assign(socket, refused: []), else: socket
+
     {:noreply,
      socket
      |> assign(error: nil, admins_only?: params["admins_only"] == "true")
@@ -104,7 +108,6 @@ defmodule Web.ActivityFileFormLive do
       entries == [] ->
         {:noreply, assign(socket, error: :none)}
 
-      # One still on its way, or one removed that has yet to leave the upload.
       Enum.any?(entries, &(!&1.done? or &1.cancelled?)) ->
         {:noreply,
          put_flash(socket, :error, "The files are still uploading. Add them once they finish.")}
@@ -129,45 +132,54 @@ defmodule Web.ActivityFileFormLive do
         {:ok, %{path: kept, name: entry.client_name}}
       end)
 
-    socket
-    |> assign(adding: length(files))
-    |> start_async(:add, fn ->
-      try do
-        AddFiles.call(team, activity, who, files, admins_only?, DateTime.utc_now())
-      after
-        File.rm_rf(dir)
-      end
-    end)
+    task =
+      Task.Supervisor.async_nolink(App.TaskSupervisor, fn ->
+        try do
+          AddFiles.call(team, activity, who, files, admins_only?, DateTime.utc_now())
+        after
+          File.rm_rf(dir)
+        end
+      end)
+
+    assign(socket, adding: length(files), adding_ref: task.ref)
   end
 
-  def handle_async(:add, {:ok, {:ok, %{added: added} = result}}, socket) when added > 0 do
-    %{team: team, activity: activity} = socket.assigns
-    {kind, text} = AddFiles.result_text(result)
+  # cspell:ignore demonitor -- Process.demonitor/2, Elixir's
+  def handle_info({ref, result}, %{assigns: %{adding_ref: ref}} = socket) do
+    Process.demonitor(ref, [:flush])
+    {:noreply, landed(result, socket)}
+  end
 
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{assigns: %{adding_ref: ref}} = socket) do
     {:noreply,
      socket
-     |> put_flash(kind, text)
-     |> push_navigate(to: tab_path(team, activity.id))}
-  end
-
-  def handle_async(:add, {:ok, {:ok, result}}, socket) do
-    {kind, text} = AddFiles.result_text(result)
-    {:noreply, socket |> assign(adding: nil) |> put_flash(kind, text)}
-  end
-
-  def handle_async(:add, {:ok, {:error, reason}}, socket) do
-    {:noreply, socket |> assign(adding: nil) |> put_flash(:error, AddFiles.error_text(reason))}
-  end
-
-  def handle_async(:add, {:exit, _reason}, socket) do
-    {:noreply,
-     socket
-     |> assign(adding: nil)
+     |> assign(adding: nil, adding_ref: nil)
      |> put_flash(:error, "The files did not save. Add them again.")}
   end
 
-  # A file the upload will not take, one over 25 MB, goes, and so does every file past
-  # the 20th, so what is listed is what Add sends.
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp landed({:ok, %{added: added} = result}, socket) when added > 0 do
+    %{team: team, activity: activity} = socket.assigns
+    {kind, text} = AddFiles.result_text(result)
+
+    socket
+    |> put_flash(kind, text)
+    |> push_navigate(to: tab_path(team, activity.id))
+  end
+
+  defp landed({:ok, result}, socket) do
+    {kind, text} = AddFiles.result_text(result)
+    socket |> assign(adding: nil, adding_ref: nil) |> put_flash(kind, text)
+  end
+
+  defp landed({:error, reason}, socket) do
+    socket
+    |> assign(adding: nil, adding_ref: nil)
+    |> put_flash(:error, AddFiles.error_text(reason))
+  end
+
+  # So what is listed is what Add sends.
   defp refuse_uploads(socket) do
     upload = socket.assigns.uploads.files
 
@@ -179,8 +191,17 @@ defmodule Web.ActivityFileFormLive do
     else
       over
       |> Enum.reduce(socket, &cancel_upload(&2, :files, &1.ref))
-      |> put_flash(:error, "#{AddFiles.error_text(:too_many)} The rest were left out.")
+      |> refused("#{AddFiles.error_text(:too_many)} The rest were left out.")
     end
+  end
+
+  # Every file refused since the last pick, so one refusal never hides another.
+  defp refused(socket, text) do
+    refused = [text | socket.assigns.refused]
+
+    socket
+    |> assign(refused: refused)
+    |> put_flash(:error, refused |> Enum.reverse() |> Enum.join(" "))
   end
 
   defp invalid(upload), do: Enum.reject(upload.entries, & &1.valid?)
@@ -203,7 +224,7 @@ defmodule Web.ActivityFileFormLive do
 
     socket
     |> cancel_upload(:files, entry.ref)
-    |> put_flash(:error, "#{entry.client_name}: #{text}")
+    |> refused("#{entry.client_name}: #{text}")
   end
 
   defp photo?(entry), do: String.starts_with?(entry.client_type || "", "image/")
@@ -270,7 +291,6 @@ defmodule Web.ActivityFileFormLive do
                 Service.RecordFile.max_bytes()
               )} each.
             </p>
-            <%!-- Both buttons open this one input: Take a photo with the camera asked for. --%>
             <.live_file_input upload={@uploads.files} class="hidden" aria-labelledby="files-label" />
 
             <ul :if={@entries != []} id="files-picked" class="file-picked">

@@ -133,6 +133,23 @@ defmodule Web.ActivityFileFormLiveTest do
       assert Enum.find(files, &(&1.kind == :document)).pages == 2
     end
 
+    test "leaving the page while it adds still adds every file and clears the upload", ctx do
+      {:ok, lv, _html} = live(ctx.as_cam, add_path(ctx))
+      pick(lv, [{"Throw bags.pdf", pdf_fixture(2), "application/pdf"}])
+      staging = Path.join(System.tmp_dir!(), "sarduty-add-files-*")
+      staged = Path.wildcard(staging)
+
+      Process.flag(:trap_exit, true)
+      lv |> form("#files-form") |> render_submit()
+      [task] = Task.Supervisor.children(App.TaskSupervisor)
+      ref = Process.monitor(task)
+      Process.exit(lv.pid, :kill)
+      assert_receive {:DOWN, ^ref, :process, ^task, :normal}, 5000
+
+      assert [%RecordFile{name: "Throw bags.pdf"}] = Repo.all(RecordFile)
+      assert Path.wildcard(staging) == staged
+    end
+
     test "a team admin's check box sets Team admins only on each", ctx do
       {:ok, lv, _html} = live(ctx.admin, add_path(ctx))
       pick(lv, [{"Subject.png", png_fixture(40, 30), "image/png"}])
@@ -180,6 +197,34 @@ defmodule Web.ActivityFileFormLiveTest do
       picked(lv)
       assert has_element?(lv, "#flash-error", "Huge.pdf: Select files under 25 MB each.")
       refute has_element?(lv, "#files-picked")
+    end
+
+    test "each file refused in one pick keeps its own text, and the rest still add", ctx do
+      {:ok, lv, _html} = live(ctx.as_cam, add_path(ctx))
+      big = :binary.copy("a", 25_000_001)
+
+      input =
+        file_input(lv, "#files-form", :files, [
+          %{name: "Huge.pdf", content: big, type: "application/pdf", size: byte_size(big)},
+          %{
+            name: "Roster.xlsx",
+            content: "PK\x03\x04 not a photo",
+            type: "application/vnd.ms-excel"
+          },
+          %{name: "Notes.pdf", content: "Just some words, not a PDF.", type: "application/pdf"},
+          %{name: "Map.png", content: png_fixture(40, 30), type: "image/png"}
+        ])
+
+      for name <- ["Roster.xlsx", "Notes.pdf", "Map.png"], do: render_upload(input, name)
+      picked(lv)
+
+      assert has_element?(lv, "#flash-error", "Huge.pdf: Select files under 25 MB each.")
+      assert has_element?(lv, "#flash-error", "Roster.xlsx: Select photos or PDFs.")
+      assert has_element?(lv, "#flash-error", "Notes.pdf: Select photos or PDFs.")
+
+      add(lv)
+      added(lv, ctx)
+      assert [%RecordFile{name: "Map.jpeg"}] = Repo.all(RecordFile)
     end
 
     test "past 20 at once, the rest are left out", ctx do

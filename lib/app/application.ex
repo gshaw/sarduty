@@ -32,6 +32,8 @@ defmodule App.Application do
       App.Vault,
       {App.RateLimit, clean_period: :timer.minutes(1)},
       {Oban, Application.fetch_env!(:sarduty, Oban)},
+      # Work a page starts that must finish if the person leaves it, such as Add files.
+      {Task.Supervisor, name: App.TaskSupervisor},
       {DNSCluster, query: Application.get_env(:sarduty, :dns_cluster_query) || :ignore},
       # Start to serve requests, typically the last entry
       Web.Endpoint

@@ -49,7 +49,7 @@ Only `FileStore.key/5` makes a key. A string that starts a key anywhere else fai
 | `member-photo`     | `teams`         | A waiting member photo, `taken.jpg` and `cleaned.jpg`                                               | Go when it's accepted, declined, or replaced |
 | `files`            | `teams`         | An activity's photos and PDFs: `original`, then `show` and `tile` for a photo, `tile.png` for a PDF | Go when the file or its team is deleted      |
 
-Coming, each in its own PR: files on equipment (#1184), certificates, letters, forms,
+Coming, each in its own PR: files on equipment, certificates, letters, forms,
 imports and exports (`expires=7d`). The layout a year out is in #1067. Certificates,
 letters, forms, and the Outbox's attachments still keep their bytes in SQLite until then,
 and nothing new joins them: a new `:binary` schema field fails

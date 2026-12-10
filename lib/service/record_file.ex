@@ -62,8 +62,20 @@ defmodule Service.RecordFile do
     end
   end
 
+  # A PDF can be made to count slowly; past this, it is added without its count.
+  @count_ms 5_000
+
+  defp count_pages(bytes) do
+    task = Task.async(fn -> Service.PDFPages.count(bytes) end)
+
+    case Task.yield(task, @count_ms) || Task.shutdown(task, :brutal_kill) do
+      {:ok, {:ok, pages}} -> pages
+      _other -> nil
+    end
+  end
+
   defp prepare(:pdf, bytes, name) do
-    pages = with {:ok, pages} <- Service.PDFPages.count(bytes), do: pages
+    pages = count_pages(bytes)
 
     files =
       case Service.PDFImages.first_page(bytes, @page_ppi, memory_mb: @draw_memory_mb) do

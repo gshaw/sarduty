@@ -1,7 +1,7 @@
 defmodule App.ViewData.FilesTab do
   @moduledoc """
   A record's Files tab (#1184): the choices in its address, the counts, and the files
-  it shows. Every function but `load/4` is pure.
+  it shows. Every function is pure.
 
   The address holds `kind` (`photos` or `documents`), `sort` (RecordFile.sorts/0),
   `access` (`members` or `admins`, a team admin's alone), and `view` (`list`), each left
@@ -72,19 +72,4 @@ defmodule App.ViewData.FilesTab do
 
   defp by_kind(files, %{kind: nil}), do: files
   defp by_kind(files, %{kind: kind}), do: Enum.filter(files, &(&1.kind == @kinds[kind]))
-
-  @doc """
-  Everything the tab shows of the activity's files `viewer` sees: `%{files:, shown:,
-  counts:}`, where `files` is every file they see, newest first, and `shown` what the
-  tab's choices leave.
-  """
-  def load(activity, viewer, options, added_by) do
-    files = RecordFile.for_activity(activity, viewer)
-
-    %{
-      files: files,
-      shown: shown(files, options, added_by),
-      counts: files |> by_access(options) |> counts()
-    }
-  end
 end

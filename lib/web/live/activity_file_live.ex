@@ -190,7 +190,6 @@ defmodule Web.ActivityFileLive do
   attr :file, RecordFile, required: true
   attr :team, :any, required: true
 
-  # A photo whole; a PDF in a frame on a computer, and on a phone its first page and Open.
   defp file_view(%{file: %{kind: :photo}} = assigns) do
     ~H"""
     <div id="file-view" class="file-view">

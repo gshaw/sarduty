@@ -332,7 +332,9 @@ defmodule Web.Components.Files do
         Photos and documents added to this activity show here.
       </.empty_state>
       <.empty_state :if={@files != [] and @shown == []} id="files-no-match" title="No files match">
-        Pick All to see every file.
+        {if @counts.all == 0,
+          do: "Select All under Access to see every file.",
+          else: "Select All to see every file."}
       </.empty_state>
       <.file_grid
         :if={@shown != [] and @options.view == :grid}

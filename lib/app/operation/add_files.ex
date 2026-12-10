@@ -64,8 +64,8 @@ defmodule App.Operation.AddFiles do
   activity. `who` is `%{user:, member:, team_admin?:}`. `admins_only?` sets Team admins
   only on every file, from a team admin only: a member's files are for every member.
 
-  `{:ok, %{added:, unread:, unsaved:}}`: counts of the files added, those SAR Duty could
-  not read, and those the file store did not take. `{:error, reason}` with nothing
+  `{:ok, %{added:, unread:, unsaved:}}`: the count of files added, and the names of
+  those SAR Duty could not read and those the file store did not take. `{:error, reason}` with nothing
   added: `check/2`'s reasons, `:off`, `:none` for no file, or `:too_many`.
   """
   def call(
@@ -77,6 +77,12 @@ defmodule App.Operation.AddFiles do
         now
       )
       when is_list(files) and is_boolean(admins_only?) do
+    # The page holds both as they were when it opened; either may have changed since.
+    team = Repo.get!(Team, team.id)
+
+    activity =
+      Activity |> Repo.get_by!(id: activity.id, team_id: team.id) |> Activity.put_logged_minutes()
+
     with :ok <- check_send(team, files),
          :ok <- check(activity, attendance(activity, who, now)) do
       row = row(activity, who, admins_only? and who.team_admin?)
@@ -103,19 +109,18 @@ defmodule App.Operation.AddFiles do
     end
   end
 
-  # One file: its variants first, then its row.
   defp add(row, %{path: path, name: name}) do
     with {:ok, bytes} <- File.read(path),
          {:ok, prepared} <- Service.RecordFile.prepare(bytes, name) do
       file = RecordFile.prepared(row, prepared)
 
-      keep(file, prepared.files)
+      keep(file, prepared.files, name)
     else
-      _unreadable -> :unread
+      _unreadable -> {:unread, name}
     end
   end
 
-  defp keep(file, bytes) do
+  defp keep(file, bytes, name) do
     with :ok <- put_files(file, bytes),
          {:ok, _file} <- Repo.insert(file) do
       :added
@@ -123,7 +128,7 @@ defmodule App.Operation.AddFiles do
       error ->
         Logger.error("A file did not save: #{inspect(error)}")
         file |> RecordFile.keys() |> Enum.map(&elem(&1, 1)) |> FileStore.delete_later()
-        :unsaved
+        {:unsaved, name}
     end
   end
 
@@ -139,36 +144,28 @@ defmodule App.Operation.AddFiles do
   end
 
   defp count(results) do
-    counts = Enum.frequencies(results)
-    %{added: counts[:added] || 0, unread: counts[:unread] || 0, unsaved: counts[:unsaved] || 0}
+    %{
+      added: Enum.count(results, &(&1 == :added)),
+      unread: for({:unread, name} <- results, do: name),
+      unsaved: for({:unsaved, name} <- results, do: name)
+    }
   end
 
   @doc """
   What the page says after `call/6`, as `{kind, text}`: "4 files added.", and what was
   left out when some were not.
   """
-  def result_text(%{added: added, unread: 0, unsaved: 0}), do: {:info, added_text(added)}
+  def result_text(%{added: added, unread: [], unsaved: []}), do: {:info, added_text(added)}
 
   def result_text(%{added: added, unread: unread, unsaved: unsaved}) do
-    read =
-      if unread > 0,
-        do: [
-          Format.count(unread,
-            one: "SAR Duty cannot read %d file.",
-            many: "SAR Duty cannot read %d files."
-          )
-        ],
-        else: []
+    read = if unread != [], do: ["SAR Duty cannot read #{Format.and_list(unread)}."], else: []
 
     saved =
-      if unsaved > 0,
-        do: [
-          Format.count(unsaved,
-            one: "%d file did not save. Add it again.",
-            many: "%d files did not save. Add them again."
-          )
-        ],
-        else: []
+      case unsaved do
+        [] -> []
+        [name] -> ["#{name} did not save. Add it again."]
+        names -> ["#{Format.and_list(names)} did not save. Add them again."]
+      end
 
     {:error, Enum.join([added_text(added)] ++ read ++ saved, " ")}
   end
@@ -176,7 +173,6 @@ defmodule App.Operation.AddFiles do
   defp added_text(0), do: "No files added."
   defp added_text(added), do: Format.count(added, one: "%d file added.", many: "%d files added.")
 
-  @doc "What the page says when `call/6` adds nothing."
   def error_text(:none), do: "Select a file to add"
   def error_text(:too_many), do: "Add up to #{Service.RecordFile.max_files()} files at a time."
   def error_text(:not_attended), do: "Only members who attended add files to an activity."

@@ -83,7 +83,7 @@ defmodule App.Operation.AddFilesTest do
     test "a HEIC-named photo keeps three JPEGs with no location data, named .jpeg", ctx do
       files = [upload(ctx.tmp_dir, "IMG_4127.HEIC", located_jpeg_fixture(800, 600))]
 
-      assert {:ok, %{added: 1, unread: 0, unsaved: 0} = result} =
+      assert {:ok, %{added: 1, unread: [], unsaved: []} = result} =
                AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now)
 
       assert AddFiles.result_text(result) == {:info, "1 file added."}
@@ -153,13 +153,13 @@ defmodule App.Operation.AddFilesTest do
         upload(ctx.tmp_dir, "notes.pdf", "a text file named .pdf")
       ]
 
-      assert {:ok, %{added: 1, unread: 2, unsaved: 0} = result} =
+      assert {:ok, %{added: 1, unread: ["Sign-in sheet.xlsx", "notes.pdf"], unsaved: []} = result} =
                AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now)
 
       assert [_file] = Repo.all(RecordFile)
 
       assert AddFiles.result_text(result) ==
-               {:error, "1 file added. SAR Duty cannot read 2 files."}
+               {:error, "1 file added. SAR Duty cannot read Sign-in sheet.xlsx and notes.pdf."}
     end
 
     @tag :tmp_dir
@@ -228,6 +228,27 @@ defmodule App.Operation.AddFilesTest do
 
       assert AddFiles.call(team, ctx.activity, ctx.who, files, false, ctx.now) == {:error, :off}
     end
+
+    # The page holds the team and the activity as they were when it opened.
+    @tag :tmp_dir
+    test "reads the team and the activity as they are now, not as the page opened", ctx do
+      files = [upload(ctx.tmp_dir, "a.png", png_fixture(60, 40))]
+      ctx.team |> Ecto.Changeset.change(files_enabled: false) |> Repo.update!()
+
+      assert AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now) ==
+               {:error, :off}
+
+      ctx.team |> Repo.reload!() |> Ecto.Changeset.change(files_enabled: true) |> Repo.update!()
+
+      ctx.activity
+      |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now) ==
+               {:error, :deleted}
+
+      assert Repo.all(RecordFile) == []
+    end
   end
 
   describe "may_add?/4" do
@@ -278,13 +299,17 @@ defmodule App.Operation.AddFilesTest do
 
   describe "result_text/1" do
     test "says what was added, and what was left out" do
-      assert AddFiles.result_text(%{added: 4, unread: 0, unsaved: 0}) == {:info, "4 files added."}
+      assert AddFiles.result_text(%{added: 4, unread: [], unsaved: []}) ==
+               {:info, "4 files added."}
 
-      assert AddFiles.result_text(%{added: 2, unread: 0, unsaved: 1}) ==
-               {:error, "2 files added. 1 file did not save. Add it again."}
+      assert AddFiles.result_text(%{added: 2, unread: [], unsaved: ["Map.png"]}) ==
+               {:error, "2 files added. Map.png did not save. Add it again."}
 
-      assert AddFiles.result_text(%{added: 0, unread: 1, unsaved: 0}) ==
-               {:error, "No files added. SAR Duty cannot read 1 file."}
+      assert AddFiles.result_text(%{added: 1, unread: [], unsaved: ["a.png", "b.pdf"]}) ==
+               {:error, "1 file added. a.png and b.pdf did not save. Add them again."}
+
+      assert AddFiles.result_text(%{added: 0, unread: ["Scan.heic"], unsaved: []}) ==
+               {:error, "No files added. SAR Duty cannot read Scan.heic."}
     end
   end
 end

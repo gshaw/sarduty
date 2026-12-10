@@ -164,7 +164,10 @@ defmodule Web.ActivityFilesLiveTest do
     test "a choice that leaves none says so", ctx do
       photo(ctx, 1)
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?kind=documents"))
-      assert has_element?(lv, "#files-no-match", "No files match")
+      assert has_element?(lv, "#files-no-match", "Select All to see every file.")
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?access=admins"))
+      assert has_element?(lv, "#files-no-match", "Select All under Access to see every file.")
     end
 
     test "every choice rides in the address, and changing one keeps the others", ctx do
@@ -182,6 +185,17 @@ defmodule Web.ActivityFilesLiveTest do
 
       lv |> element("#files-kind-all") |> render_click()
       assert_patch(lv, tab(ctx.team, ctx.activity, "?sort=name&access=members"))
+    end
+
+    test "changing Access in Grid keeps a sort only List shows", ctx do
+      photo(ctx, 1)
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?sort=by"))
+
+      lv
+      |> form("#files-choices")
+      |> render_change(%{"_target" => ["files", "access"], "files" => %{"access" => "members"}})
+
+      assert_patch(lv, tab(ctx.team, ctx.activity, "?sort=by&access=members"))
     end
 
     test "a value the tab doesn't know shows the start", ctx do
@@ -446,6 +460,15 @@ defmodule Web.ActivityFilesLiveTest do
 
       assert [~s(inline; filename="Near miss notes.pdf")] =
                get_resp_header(conn, "content-disposition")
+    end
+
+    test "Download keeps quotes and accents in the name", ctx do
+      file = pdf(ctx, 1, %{name: ~s(Café "final" notes.pdf)})
+      conn = get(ctx.as_noor, route(ctx.team, file, "?download=1"))
+
+      assert get_resp_header(conn, "content-disposition") == [
+               ~s(attachment; filename="Café final notes.pdf"; filename*=UTF-8''Caf%C3%A9%20%22final%22%20notes.pdf)
+             ]
     end
 
     test "a file every member sees is no-cache with an ETag, and 304 while they see it", ctx do
