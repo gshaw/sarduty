@@ -8,8 +8,8 @@ defmodule App.ViewData.Milestones do
   - **Hours**: 100, 250, 500, 1,000, then every 1,000. Every attended activity counts, not
     only those with an hours tag, and the activity that crossed the line dates it.
   - **Years on the team**: 1, 5, 10, then every 5, counted from `joined_at` without the
-    days in away periods. A member who left and rejoined has the gap as an away period,
-    since teams reopen their D4H record; leave is left out the same way.
+    days in away periods. Teams reopen a rejoining member's D4H record, so SAR Duty adds
+    a gap of more than 30 days as an away period (#1189); leave is left out the same way.
   - **Incidents**: the first, 10, 25, 50, 100, then every 100, dated by the incident.
 
   A typical team's middle member has about 90 hours a year and the top tenth about 400,

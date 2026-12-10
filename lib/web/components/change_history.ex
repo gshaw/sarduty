@@ -58,6 +58,7 @@ defmodule Web.Components.ChangeHistory do
   defp by_text(%{by: :d4h}), do: "Someone outside SAR Duty"
   defp by_text(%{by: :team_admin, applied_by: nil}), do: "A team admin in SAR Duty"
   defp by_text(%{by: :team_admin, applied_by: email}), do: "#{email} in SAR Duty"
+  defp by_text(%{by: :sar_duty, source: nil}), do: "SAR Duty"
 
   defp by_text(%{by: :sar_duty, source: source, applied_by: applied_by}) do
     from = "SAR Duty (#{ChangeHistory.source_label(source)})"
