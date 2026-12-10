@@ -405,7 +405,8 @@ defmodule Web.GroupLive do
   defp change_list(assigns) do
     ~H"""
     <div :if={@rows != []} class="mb-4">
-      <h3 class={["font-semibold mb-2", @title_class]}>{@title} ({length(@rows)})</h3>
+      <h3 class={["font-semibold mb-2", @title_class]}>{@title}</h3>
+      <.row_count count={length(@rows)} noun="members" id={"#{@id}-count"} />
       <.table id={@id} rows={@rows} row_id={&"#{@id}-#{&1.member.id}"} class="table-striped">
         <:col :let={row} label="Member" class="md:w-1/3">
           <.member_cell
@@ -428,7 +429,7 @@ defmodule Web.GroupLive do
 
   defp main_content(assigns) do
     ~H"""
-    <h2 class="subheading mt-4">Members ({length(@members)})</h2>
+    <h2 class="subheading mt-4">Members</h2>
     <p :if={retired_count(@facts) > 0} id="members-retired" class="hint">
       {Service.Format.count(length(@members) - retired_count(@facts),
         one: "%d not retired",
@@ -454,6 +455,7 @@ defmodule Web.GroupLive do
       />
       <.button id="add-member" phx-disable-with="Adding…">Add to group</.button>
     </form>
+    <.row_count count={length(@members)} noun="members" id="group-members-count" />
     <.table
       :if={@members != []}
       id="group_members"

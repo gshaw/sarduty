@@ -97,7 +97,7 @@ D4H can put an item's location at a member, and the copy keeps it as
   word the glossary gives saved places. It is a combobox, since a team has dozens of
   holders. The URL keeps `place=` so old links work, and takes the member's local id,
   `?place=member-12`, never the name, since two members can share one. The section
-  heading names the member ("Sam Rivera · 12") over the same table, here with the stat
+  heading names the member ("Sam Rivera") over the same table, here with the stat
   switch and the search. It opens on All, not In service, so its count is the tab's. The
   browse page's Where table keeps one With members row, not one per member. There is no
   Member filter: it would conflict with Where.

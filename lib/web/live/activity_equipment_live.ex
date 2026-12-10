@@ -137,7 +137,8 @@ defmodule Web.ActivityEquipmentLive do
         </section>
 
         <section id="equipment-on-activity">
-          <h2 class="heading">On the activity · {length(@usages)}</h2>
+          <h2 class="heading">On the activity</h2>
+          <.row_count count={length(@usages)} noun="items" id="equipment-usages-count" />
           <.table
             :if={@usages != []}
             id="equipment-usages"

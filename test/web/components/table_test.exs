@@ -3,6 +3,8 @@ defmodule Web.Components.TableTest do
 
   import Web.Components.Table, only: [sort_header: 2]
 
+  alias Web.Components.Table
+
   @both_ways [{"↓", "date-"}, {"↑", "date"}]
 
   describe "sort_header/2 for a column that sorts both ways" do
@@ -82,6 +84,23 @@ defmodule Web.Components.TableTest do
       assert doc |> LazyHTML.query("th.col-fit .col-fit-sizer[aria-hidden]") |> Enum.count() == 2
       assert doc |> LazyHTML.query("td.col-fit") |> LazyHTML.text() =~ "Signed up"
       assert doc |> LazyHTML.query("th:not(.col-fit)") |> LazyHTML.text() =~ "Member"
+    end
+  end
+
+  describe "row_count/1" do
+    import Phoenix.LiveViewTest
+
+    defp row_count(count),
+      do: render_component(&Table.row_count/1, count: count, noun: "items")
+
+    test "renders nothing under 6 rows" do
+      assert row_count(0) == ""
+      assert row_count(5) == ""
+    end
+
+    test "counts 6 rows or more in words" do
+      assert row_count(6) =~ "6 items"
+      assert row_count(1204) =~ "1,204 items"
     end
   end
 end

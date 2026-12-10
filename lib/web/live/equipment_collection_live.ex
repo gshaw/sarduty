@@ -294,7 +294,7 @@ defmodule Web.EquipmentCollectionLive do
       id={"place-#{slug(place)}"}
       class="mb-8"
     >
-      <h2 class="heading">{place} · {length(rows)}</h2>
+      <h2 class="heading">{place}</h2>
       <.held_table
         id={"equipment-#{slug(place)}"}
         rows={rows}

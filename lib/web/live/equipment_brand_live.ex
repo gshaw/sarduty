@@ -74,7 +74,8 @@ defmodule Web.EquipmentBrandLive do
       </aside>
       <main class="content-2/3">
         <section id="brand-models" class="mb-8">
-          <h2 class="heading">Models · {length(@row.models)}</h2>
+          <h2 class="heading">Models</h2>
+          <.row_count count={length(@row.models)} noun="models" id="models-count" />
           <.table
             :if={@row.models != []}
             id="models"
@@ -111,7 +112,8 @@ defmodule Web.EquipmentBrandLive do
         </section>
 
         <section id="brand-items">
-          <h2 class="heading">Items · {length(@item_rows)}</h2>
+          <h2 class="heading">Items</h2>
+          <.row_count count={length(@item_rows)} noun="items" id="items-count" />
           <.items_table :if={@item_rows != []} id="items" rows={@item_rows} team={@current_team} />
           <p :if={@item_rows == []} class="hint">No items have this brand.</p>
         </section>

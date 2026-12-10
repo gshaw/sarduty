@@ -206,7 +206,8 @@ defmodule Web.EquipmentItemLive do
       </aside>
       <main class="content-2/3">
         <section :if={@contents != []} id="item-contents" class="mb-8">
-          <h2 class="heading">Inside it · {length(@contents)}</h2>
+          <h2 class="heading">Inside it</h2>
+          <.row_count count={length(@contents)} noun="items" />
           <ul>
             <li :for={item <- @contents}>
               <.a navigate={~p"/teams/#{@current_team}/equipment/#{item.id}"}>{item.title}</.a>
@@ -250,7 +251,8 @@ defmodule Web.EquipmentItemLive do
         </p>
 
         <section :if={@tab == :activities} id="item-activities">
-          <h2 class="heading">Activities · {length(@usages)}</h2>
+          <h2 class="sr-only">Activities</h2>
+          <.row_count count={length(@usages)} noun="activities" id="item-usages-count" />
           <.table :if={@usages != []} id="item-usages" rows={@usages} class="table-striped">
             <:col :let={usage} label="Activity">
               <.activity_cell activity={usage.activity} team={@current_team} />

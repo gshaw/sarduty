@@ -312,6 +312,29 @@ defmodule Web.GroupLiveTest do
     assert has_element?(lv, "#would-remove-#{member.id}", "No First Aid on record")
   end
 
+  test "Members has no number, and gets the line from 6 (#1190)", ctx do
+    for _ <- 1..6, do: group_member_fixture(ctx.group, member_fixture(ctx.team))
+    {:ok, lv, _html} = live(ctx.conn, ctx.path)
+
+    assert has_element?(lv, "h2", ~r/^Members$/)
+    assert has_element?(lv, "#group-members-count", "6 members")
+  end
+
+  test "a change list of 2 has no number and no line (#1190)", ctx do
+    group_rule_fixture(ctx.group, ctx.endorsement)
+
+    for _ <- 1..2 do
+      member = member_fixture(ctx.team)
+      qualification_award_fixture(ctx.qualification, member)
+    end
+
+    {:ok, lv, _html} = live(ctx.conn, ctx.path)
+
+    assert has_element?(lv, "h3", ~r/^Would be added$/)
+    refute has_element?(lv, "#would-add-count")
+    refute has_element?(lv, "h3", "(2)")
+  end
+
   test "the members table shows standing, role, and last attended", ctx do
     avery = member_fixture(ctx.team, %{name: "Avery Chen", position: "Team Leader"})
     sam = member_fixture(ctx.team, %{name: "Sam Hale", d4h_status: "RETIRED"})

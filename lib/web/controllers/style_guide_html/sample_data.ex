@@ -662,6 +662,24 @@ defmodule Web.StyleGuideHTML.SampleData do
     ]
   end
 
+  def counted_items do
+    [
+      {1, "Radio 1", "Talkabout T800"},
+      {2, "Radio 2", "Talkabout T800"},
+      {3, "Radio 3", "Talkabout T800"},
+      {4, "Radio 4", "Talkabout T800"},
+      {5, "Rope bag A", "Static 11 mm"},
+      {6, "Rope bag B", "Static 11 mm"}
+    ]
+    |> Enum.map(fn {id, title, model} ->
+      %{id: id, title: title, status: "operational", model: model}
+    end)
+  end
+
+  def counted_models do
+    [%{id: 1, title: "Static 11 mm", items: 2}, %{id: 2, title: "Talkabout T800", items: 4}]
+  end
+
   def member_groups do
     now = DateTime.utc_now()
 

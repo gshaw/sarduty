@@ -130,7 +130,8 @@ defmodule Web.TemplateLive do
         />
 
         <section id="template-items">
-          <h2 class="heading">Items · {length(@items)}</h2>
+          <h2 class="heading">Items</h2>
+          <.row_count count={length(@items)} noun="items" id="template-items-count" />
           <.items_table
             :if={@items != []}
             id="template-items-table"
@@ -147,7 +148,12 @@ defmodule Web.TemplateLive do
         </section>
 
         <section id="template-groups" class="mt-8">
-          <h2 class="heading">Groups · {length(@template.template_groups)}</h2>
+          <h2 class="heading">Groups</h2>
+          <.row_count
+            count={length(@template.template_groups)}
+            noun="groups"
+            id="template-groups-count"
+          />
           <.groups_table
             :if={@template.template_groups != []}
             id="template-groups-table"
@@ -165,7 +171,7 @@ defmodule Web.TemplateLive do
         </section>
 
         <section class="mt-8">
-          <h2 class="heading">Fields · {length(@field_rows)}</h2>
+          <h2 class="heading">Fields</h2>
           <%= cond do %>
             <% @fields? -> %>
               <.custom_fields_table id="template-fields" rows={@field_rows} />
