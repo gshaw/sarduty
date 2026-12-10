@@ -220,7 +220,7 @@ would never go.
 
 ## Clean up
 
-Clean up removes a photo's background, levels the eyes, evens the light, and centres the
+Clean up removes a photo's background, levels the eyes, and centres the
 face (#1031, #1181). Cloudflare cuts the person out, through a Worker that doesn't exist
 yet, so it is **off in production**, and with it off no page mentions it: everything
 above is how Member photos works today.
@@ -279,24 +279,24 @@ photo.
    A face under 35% of the largest one's width doesn't count: a poster, or someone far
    behind. The count is what the warnings use.
 2. **Level the eyes.** The angle between the largest face's eyes turns the photo about
-   the point between them, only between 1° and 30°. The turn leaves empty corners, so
-   the left, right, and bottom lose `ceil(|sin a| × the longer side)`; above the head
-   they turn grey with the backdrop. The faces are found again in the turned photo.
+   the point between them, only between 1° and 30°. The turn leaves empty corners: the
+   bottom loses `ceil(|sin a| × the width)`, so none cuts into the shoulders, and the
+   rest turn grey with the backdrop. Cropping the sides too cut close photos into the
+   face. The faces are found again in the turned photo.
 3. **Cut the person out** with Cloudflare Images, through the Worker. Member photos pass
    through Cloudflare, and Cloudflare keeps nothing.
-4. **Even the light and colour, on the person only**: each colour moved toward the
-   person's mean grey by at most 8%, then their light stretched from its 1st to 99th
-   percentile to 3% to 97% of full, at most 1.2×.
-5. **Put them on grey,** `#E0E0E0`, for every team. White loses pale skin and light
+4. **Put them on grey,** as taken, `#E0E0E0`, for every team. White loses pale skin and light
    hair; a cool grey prints unevenly. The cut-out's edge is softened: under a quarter is
    background, over 90% the person.
-6. **Find the face's box** for `face_placement/2`: the sides and the chin from YuNet,
+5. **Find the face's box** for `face_placement/2`: the sides and the chin from YuNet,
    the box 10% wider, and the top at the top of the hair: the highest row above YuNet's
    box that the cut-out covers over a third of, at most a face height up. With none,
    0.35 of a face height above the box.
 
 What it still gets wrong is a team admin's to catch: a frame baked into the photo, or
 gear beside the person outdoors. A close head shot stays as big as the photo allows.
+There is no light or colour fix: one was tried, and on 109 real photos the plain
+cut-out looked better every time. A dark photo gets its warning instead.
 
 ## Sending it
 

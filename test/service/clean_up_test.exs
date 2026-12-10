@@ -32,15 +32,15 @@ defmodule Service.CleanUpTest do
   end
 
   describe "wedge/2" do
-    test "crops the sides and the bottom by the turn's reach along the longer side" do
-      # sin 5° × 1000 is 87.2, so 88 px go from the left, right, and bottom.
-      assert CleanUp.wedge({800, 1000}, 5) == {88, 0, 624, 912}
-      assert CleanUp.wedge({800, 1000}, -5) == {88, 0, 624, 912}
+    test "crops only the bottom, by the turn's reach across the width" do
+      # sin 5° × 800 is 69.7, so 70 px go from the bottom and the sides stay.
+      assert CleanUp.wedge({800, 1000}, 5) == {0, 0, 800, 930}
+      assert CleanUp.wedge({800, 1000}, -5) == {0, 0, 800, 930}
     end
 
     test "is nil when nothing would be left" do
-      # sin 30° × 1000 is 500: a 600 px wide photo has nothing left between the cuts.
-      assert CleanUp.wedge({600, 1000}, 30) == nil
+      # sin 30° × 1000 is 500: a 400 px tall photo has nothing left.
+      assert CleanUp.wedge({1000, 400}, 30) == nil
     end
   end
 
@@ -76,64 +76,6 @@ defmodule Service.CleanUpTest do
       cover = List.duplicate(0.0, 300)
       assert %{height: height} = CleanUp.face_box(@face, cover, {1000, 1000})
       assert_in_delta height, 1.35 * 240 / 1000, 1.0e-9
-    end
-  end
-
-  describe "gains/1" do
-    test "moves each colour toward the person's grey" do
-      assert [red, green, blue] = CleanUp.gains([100, 104, 96])
-      assert_in_delta red, 1.0, 1.0e-9
-      assert_in_delta green, 100 / 104, 1.0e-9
-      assert_in_delta blue, 100 / 96, 1.0e-9
-    end
-
-    test "at most 8% either way, so a red jacket stays red" do
-      assert CleanUp.gains([200, 100, 100]) == [0.92, 1.08, 1.08]
-    end
-  end
-
-  describe "light/3" do
-    defp histogram(counts) do
-      Enum.map(0..255, &Map.get(counts, &1, 0))
-    end
-
-    test "stretches the person's light from its 1st to 99th percentile to 3%–97% of full" do
-      # Light spread evenly from 10 to 249.
-      flat = histogram(Map.new(10..249, &{&1, 10}))
-
-      assert %{scale: [scale, scale, scale], offset: offset} =
-               CleanUp.light([100, 100, 100], flat, 2000)
-
-      low = CleanUp.percentile(flat, 1)
-      high = CleanUp.percentile(flat, 99)
-      assert_in_delta scale, 0.94 * 255 / (high - low), 1.0e-9
-      assert_in_delta low * scale + offset, 0.03 * 255, 1.0e-9
-      assert_in_delta high * scale + offset, 0.97 * 255, 1.0e-9
-    end
-
-    test "stretches at most 1.2×" do
-      narrow = histogram(%{120 => 1000, 130 => 1000})
-      assert %{scale: [1.2, 1.2, 1.2]} = CleanUp.light([100, 100, 100], narrow, 2000)
-    end
-
-    test "the colour gains ride on the stretch" do
-      narrow = histogram(%{120 => 1000, 130 => 1000})
-      assert %{scale: [red, _green, _blue]} = CleanUp.light([200, 100, 100], narrow, 2000)
-      assert_in_delta red, 0.92 * 1.2, 1.0e-9
-    end
-
-    test "leaves a person under 500 pixels alone" do
-      assert CleanUp.light([100, 100, 100], histogram(%{120 => 499}), 499) == nil
-    end
-  end
-
-  describe "percentile/2" do
-    test "interpolates between counted values, as numpy does" do
-      # Ten values: 0, 1, …, 9. The 50th percentile is halfway between 4 and 5.
-      counts = Enum.map(0..255, &if(&1 < 10, do: 1, else: 0))
-      assert CleanUp.percentile(counts, 50) == 4.5
-      assert CleanUp.percentile(counts, 0) == 0
-      assert CleanUp.percentile(counts, 100) == 9
     end
   end
 
@@ -179,9 +121,10 @@ defmodule Service.CleanUpTest do
       assert_in_delta green, 224, 2
       assert_in_delta blue, 224, 2
 
-      # Still blue, not grey: blue comes down at most 8% and red goes up at most 8%.
-      assert [red, _green, blue] = Image.get_pixel!(cleaned, 10, 50)
-      assert blue - red > 60
+      assert [red, green, blue] = Image.get_pixel!(cleaned, 10, 50)
+      assert_in_delta red, 40, 3
+      assert_in_delta green, 90, 3
+      assert_in_delta blue, 160, 3
     end
 
     test "the mask is the cut-out's alpha, and only a cut-out of the photo's size has one" do

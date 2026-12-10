@@ -1,6 +1,6 @@
 defmodule App.Adapter.CleanUp do
   @moduledoc """
-  Clean up (#1031, #1181): removes a photo's background, levels the eyes, evens the light,
+  Clean up (#1031, #1181): removes a photo's background, levels the eyes,
   and finds the face. `config :sarduty, App.Adapter.CleanUp, mode:` picks one of three
   modes:
 

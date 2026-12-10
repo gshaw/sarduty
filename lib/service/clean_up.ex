@@ -2,12 +2,12 @@ defmodule Service.CleanUp do
   @moduledoc """
   The steps of Clean up (#1181) that SAR Duty runs itself, around Cloudflare's cut-out
   (App.Adapter.CleanUp). Before it: `level/1` and `wedge/2` turn the photo so the eyes
-  are level and crop off the corners the turn leaves. After it: `finish/2` evens the
-  light and colour on the person only and puts them on `#E0E0E0`, and `face_box/3`
-  says where the face is, from the top of the hair to the chin.
+  are level and crop off the bottom corners the turn leaves. After it: `finish/2` puts
+  the person, as taken, on `#E0E0E0`, and `face_box/3` says where the face is, from the
+  top of the hair to the chin.
 
-  The numbers are the ones the tests on real photos settled (#1181): each colour moved
-  at most 8%, the light stretched at most 1.2×.
+  No light or colour fix: on 109 real photos (#1181) the plain cut-out looked better
+  every time. A dark photo still gets its warning (Service.MemberPhoto.dark?/1).
   """
 
   # libvips' own names: an affine turn's output area and scale, its 8-bit format.
@@ -19,13 +19,6 @@ defmodule Service.CleanUp do
   # A turn under 1° isn't worth the blur, and over 30° is more likely a wrong eye.
   @min_turn 1.0
   @max_turn 30.0
-  # The person is wherever the cut-out is over this, after softening.
-  @person 0.5
-  @min_person 500
-  @max_gain 0.08
-  @max_stretch 1.2
-  # The person's light runs from 3% to 97% of full, 1st to 99th percentile.
-  @light_edge 0.03
   # Where the hair is: a row a third covered by the cut-out, at most a face height above
   # YuNet's box, which stops at the brow. With none, this share of a face height.
   @hair_cover 0.33
@@ -45,14 +38,15 @@ defmodule Service.CleanUp do
   end
 
   @doc """
-  Pure. What to keep of a `{width, height}` photo turned by `degrees`: the corners at
-  the left, right, and bottom go, as `{left, top, width, height}`. Above the head they
-  turn grey with the backdrop, but at the sides and bottom they would cut a grey
-  triangle into the shoulders. Nil when nothing would be left.
+  Pure. What to keep of a `{width, height}` photo turned by `degrees`: the bottom loses
+  the height of the empty corners there, `ceil(|sin a| × width)`, as `{left, top,
+  width, height}`, since they would cut a grey triangle into the shoulders. The other
+  corners stay: they turn grey with the backdrop. Cropping the sides too cut close
+  photos into the face (#1181). Nil when nothing would be left.
   """
   def wedge({width, height}, degrees) do
-    cut = ceil(abs(:math.sin(degrees * :math.pi() / 180)) * max(width, height))
-    if width - 2 * cut > 0 and height - cut > 0, do: {cut, 0, width - 2 * cut, height - cut}
+    cut = ceil(abs(:math.sin(degrees * :math.pi() / 180)) * width)
+    if height - cut > 0, do: {0, 0, width, height - cut}
   end
 
   @doc """
@@ -96,10 +90,7 @@ defmodule Service.CleanUp do
     end
   end
 
-  @doc """
-  The person, `image` where `mask` is, with their light and colour evened, on the grey
-  backdrop: a JPEG.
-  """
+  @doc "The person, `image` where `mask` is, as taken, on the grey backdrop: a JPEG."
   def finish(image, mask) do
     # The cut-out's soft edge: under a quarter is background, over 90% person. A cast to
     # 8 bits clips to 0–255.
@@ -109,104 +100,12 @@ defmodule Service.CleanUp do
       |> Operation.cast!(:VIPS_FORMAT_UCHAR)
       |> Operation.linear!([1 / 255], [0.0])
 
-    person =
-      alpha
-      |> Operation.relational_const!(:VIPS_OPERATION_RELATIONAL_MORE, [@person])
-      |> Operation.linear!([1 / 255], [0.0])
-
     image
-    |> even(person)
-    |> Operation.cast!(:VIPS_FORMAT_UCHAR)
     |> Operation.linear!([1.0], [-@grey])
     |> Operation.multiply!(alpha)
     |> Operation.linear!([1.0], [@grey])
     |> Operation.cast!(:VIPS_FORMAT_UCHAR)
     |> Image.write(:memory, suffix: ".jpg", quality: 90, strip_metadata: true)
-  end
-
-  defp even(image, person) do
-    pixels = Image.width(image) * Image.height(image)
-    share = Operation.avg!(person)
-
-    means =
-      for band <- 0..2 do
-        image |> Operation.extract_band!(band) |> Operation.multiply!(person) |> Operation.avg!()
-      end
-      |> Enum.map(&if(share > 0, do: &1 / share, else: 0.0))
-
-    case light(means, histogram(image, person, gains(means)), share * pixels) do
-      nil -> image
-      %{scale: scale, offset: offset} -> Operation.linear!(image, scale, [offset])
-    end
-  end
-
-  defp histogram(image, person, gains) do
-    [red, green, blue] = gains
-
-    light =
-      image
-      |> Operation.linear!([3 * 0.299 * red, 3 * 0.587 * green, 3 * 0.114 * blue], [0.0])
-      |> Operation.bandmean!()
-      |> Operation.linear!([1.0], [0.5])
-      |> Operation.cast!(:VIPS_FORMAT_UCHAR)
-
-    person
-    |> Operation.hist_find_indexed!(light)
-    |> Image.to_nx!()
-    |> Nx.to_flat_list()
-  end
-
-  @doc """
-  Pure. The person's light and colour fix, from their mean red, green, and blue, the
-  histogram of their light after `gains/1` (256 counts), and how many pixels they
-  cover: `%{scale: [red, green, blue], offset:}`, each band as `band × scale + offset`.
-  Nil with too little person to measure.
-  """
-  def light(means, histogram, count) do
-    if count >= @min_person do
-      low = percentile(histogram, 1)
-      high = percentile(histogram, 99)
-      range = max(high - low, 1)
-      stretch = ((1 - 2 * @light_edge) * 255 / range) |> min(@max_stretch)
-
-      %{
-        scale: means |> gains() |> Enum.map(&(&1 * stretch)),
-        offset: @light_edge * 255 - low * stretch
-      }
-    end
-  end
-
-  @doc """
-  Pure. How much to move each of red, green, and blue toward the person's mean grey,
-  at most 8% either way, so a red jacket stays red.
-  """
-  def gains(means) do
-    grey = Enum.sum(means) / length(means)
-    Enum.map(means, &((grey / max(&1, 1)) |> max(1 - @max_gain) |> min(1 + @max_gain)))
-  end
-
-  @doc "Pure. The value `p` percent of the way through a histogram's counts, interpolated."
-  def percentile(histogram, p) do
-    total = Enum.sum(histogram)
-    rank = p / 100 * (total - 1)
-    below = value_at(histogram, floor(rank))
-    above = value_at(histogram, ceil(rank))
-    below + (above - below) * (rank - floor(rank))
-  end
-
-  # The value at `rank`, counting from 0 through the histogram's counts in order.
-  defp value_at(histogram, rank) do
-    found =
-      histogram
-      |> Enum.with_index()
-      |> Enum.reduce_while(0, fn {count, value}, seen ->
-        if seen + count > rank, do: {:halt, {:value, value}}, else: {:cont, seen + count}
-      end)
-
-    case found do
-      {:value, value} -> value
-      _past_the_end -> length(histogram) - 1
-    end
   end
 
   @doc """
