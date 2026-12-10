@@ -605,7 +605,7 @@ defmodule Web.ActivityFilesLiveTest do
   end
 
   describe "Add files in Actions" do
-    test "after Send attendance, for a team admin and a member who attended, and nobody else",
+    test "for a team admin and a member who attended, and nobody else",
          ctx do
       add = ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}/files/new"
 
