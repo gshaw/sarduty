@@ -25,6 +25,7 @@ words:
   - mutool # MuPDF's command line program (Service.PDFGeometry, #1083)
   - unapprove # D4H takes a safety report's approval back before a change (#1152)
   - unapproves
+  - whereis # Elixir's Process.whereis/1, which finds a named process
   - moveto # MuPDF's trace output: a path's points (Service.PDFGeometry and its test)
   - lineto # MuPDF's trace output: a path's points (Service.PDFGeometry and its test)
   - Arimo # the letters' font, Helvetica's widths (#918)
