@@ -62,6 +62,7 @@ defmodule Web.AccountLive do
         <p class="hint">
           Log in with Face ID, Touch ID, or your phone instead of a code. Codes still work.
         </p>
+        <.row_count count={length(@passkeys)} noun="passkeys" id="passkeys-count" />
         <.table
           :if={@passkeys != []}
           id="passkey-list"

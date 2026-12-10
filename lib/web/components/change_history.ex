@@ -18,6 +18,7 @@ defmodule Web.Components.ChangeHistory do
 
   def change_history(assigns) do
     ~H"""
+    <.row_count count={length(@entries)} noun="changes" id={"#{@id}-count"} />
     <.table
       :if={@entries != []}
       id={@id}

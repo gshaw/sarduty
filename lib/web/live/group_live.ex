@@ -379,6 +379,7 @@ defmodule Web.GroupLive do
     ~H"""
     <div :if={@changes != []} class="mt-4">
       <h2 class="subheading">Recent changes</h2>
+      <.row_count count={length(@changes)} noun="changes" id="recent-changes-count" />
       <.table id="recent-changes" rows={@changes} class="table-striped">
         <:col :let={change} label="When" class="w-px whitespace-nowrap">
           {Service.Format.datetime_short(change.inserted_at, @team.timezone)}

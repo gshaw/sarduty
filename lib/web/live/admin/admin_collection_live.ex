@@ -25,6 +25,7 @@ defmodule Web.Admin.AdminCollectionLive do
       admin with <code>bin/prod fix make-admin EMAIL</code>
       once they have logged in. See <code>docs/production.md</code>.
     </p>
+    <.row_count count={length(@admins)} noun="admins" id="admins-count" />
     <.table id="admins" rows={@admins} row_id={&"admin-#{&1.id}"} class="table-striped">
       <:col :let={admin} label="Email">
         <.email id={"admin-#{admin.id}-email"} email={admin.email} />

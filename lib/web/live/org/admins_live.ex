@@ -50,6 +50,7 @@ defmodule Web.Org.AdminsLive do
         do: "Add one with Add organization admin.",
         else: "A SAR Duty site admin adds them."}
     </.empty_state>
+    <.row_count count={length(@admins)} noun="organization admins" id="organization-admins-count" />
     <.table
       :if={@admins != []}
       id="organization-admins"

@@ -167,6 +167,7 @@ defmodule Web.Admin.AILive do
         </p>
 
         <h3 class="heading">By team or organization</h3>
+        <.row_count count={length(@teams)} noun="teams and organizations" id="ai-teams-count" />
         <.table id="ai-teams" rows={@teams} row_id={&"ai-#{&1.id}"}>
           <:col :let={row} label="For">{row.name}</:col>
           <:col :let={row} label="Asks" class="text-right">{Format.number(row.asks)}</:col>
@@ -180,6 +181,7 @@ defmodule Web.Admin.AILive do
         <.hint :if={@teams == []}>No asks this month.</.hint>
 
         <h3 class="heading mt-8">By person</h3>
+        <.row_count count={length(@people)} noun="people" id="ai-people-count" />
         <.table id="ai-people" rows={@people} row_id={&"ai-person-#{&1.id}-#{&1.team}"}>
           <:col :let={row} label="Account">{row.email || "Deleted account"}</:col>
           <:col :let={row} label="For">{row.team}</:col>
@@ -189,6 +191,7 @@ defmodule Web.Admin.AILive do
         <.hint :if={@people == []}>No asks this month.</.hint>
 
         <h2 class="heading mt-8">Newest asks</h2>
+        <.row_count count={length(@asks)} noun="asks" id="ai-asks-count" />
         <.table id="ai-asks" rows={@asks} row_id={&"ai-ask-#{&1.id}"} class="table-striped">
           <:col :let={ask} label="When" class="whitespace-nowrap">
             {Format.month_day_time(ask.asked_at, AIAsk.timezone())}

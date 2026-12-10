@@ -89,7 +89,6 @@ defmodule Web.EquipmentPlaceLive do
       <main class="content-2/3">
         <section id="record-items">
           <h2 class="heading">Items</h2>
-          <.row_count count={length(@item_rows)} noun="items" id="items-count" />
           <.items_table :if={@item_rows != []} id="items" rows={@item_rows} team={@current_team} />
           <p :if={@item_rows == []} class="hint">
             No items {if @live_action == :place, do: "are in this place", else: "have this category"}.

@@ -243,6 +243,7 @@ defmodule Web.MeLive do
           do: "Activities you attend show here after SAR Duty refreshes.",
           else: "Pick another year to see its activities."}
       </.empty_state>
+      <.row_count count={length(@activities)} noun="activities" id="activities-count" />
       <.table
         :if={@activities != []}
         id="activities-list"
@@ -330,6 +331,7 @@ defmodule Web.MeLive do
       <.empty_state :if={@rows == []} id="no-qualifications" title="No qualifications yet">
         Qualifications your team records show here.
       </.empty_state>
+      <.row_count count={length(@rows)} noun="qualifications" id="qualifications-count" />
       <.table
         :if={@rows != []}
         id="qualifications-list"
@@ -570,6 +572,7 @@ defmodule Web.MeLive do
         No milestones yet. The first comes with your first incident, 100 hours, or 1 year on
         the team.
       </p>
+      <.row_count count={length(@milestones)} noun="milestones" id="milestones-count" />
       <.milestone_list
         :if={@milestones != []}
         id="milestones-list"

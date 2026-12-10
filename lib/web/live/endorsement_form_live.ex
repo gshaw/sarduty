@@ -244,6 +244,7 @@ defmodule Web.EndorsementFormLive do
           A member with any one of these has the endorsement. A change here changes every group
           rule that requires it.
         </p>
+        <.row_count count={length(@rows)} noun="qualifications" id="qualifications-count" />
         <.table :if={@rows != []} id="qualifications" rows={@rows} row_id={&"qualification-#{&1.id}"}>
           <:col :let={row} label="Qualification">
             <span :if={row.title}>{row.title}</span>
@@ -286,6 +287,7 @@ defmodule Web.EndorsementFormLive do
           A member with any of these endorsements has this one too. Add the next level up, such
           as 70 hour first aid. Then each course is listed once.
         </p>
+        <.row_count count={length(@include_rows)} noun="endorsements" id="includes-count" />
         <.table
           :if={@include_rows != []}
           id="includes"
@@ -336,6 +338,7 @@ defmodule Web.EndorsementFormLive do
         <p :if={@groups == []} class="hint">
           No group rule names it. Add it from a group's page.
         </p>
+        <.row_count count={length(@groups)} noun="groups" id="endorsement-groups-count" />
         <ul :if={@groups != []}>
           <li :for={group <- @groups}>
             <.a navigate={~p"/teams/#{@current_team}/groups/#{group.id}"}>{group.title}</.a>

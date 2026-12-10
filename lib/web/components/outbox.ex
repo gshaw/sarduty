@@ -21,6 +21,7 @@ defmodule Web.Components.Outbox do
   def outbox_list(assigns) do
     ~H"""
     <p :if={@messages == []} id={"#{@id}-empty"}>Nothing yet.</p>
+    <.row_count count={length(@messages)} noun="messages" id={"#{@id}-count"} />
     <.table
       :if={@messages != []}
       id={@id}

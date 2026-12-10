@@ -13,7 +13,7 @@ defmodule Web.Components.GroupRule do
 
   import Web.Components.A, only: [a: 1]
   import Web.Components.Core, only: [button: 1, combobox: 1]
-  import Web.Components.Table, only: [table: 1]
+  import Web.Components.Table, only: [row_count: 1, table: 1]
 
   attr :rows, :list, required: true
   attr :options, :list, required: true, doc: "the second menu's, for `kind` only"
@@ -28,6 +28,7 @@ defmodule Web.Components.GroupRule do
       Members must meet every rule here to be in this group.
     </p>
 
+    <.row_count count={length(@rows)} noun="rules" id="rules-count" />
     <.table :if={@rows != []} id="rules" rows={@rows} row_id={&"rule-#{&1.id}"}>
       <:col :let={row} label="Rule" class="w-px whitespace-nowrap">{kind_label(row.kind)}</:col>
       <:col :let={row} label="Any of">

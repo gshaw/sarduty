@@ -280,6 +280,7 @@ defmodule Web.ActivityEquipmentLive do
   """
   def lines_table(assigns) do
     ~H"""
+    <.row_count count={length(@lines)} noun="items" id={"#{@id}-count"} />
     <.table id={@id} rows={@lines} row_id={&"line-#{&1.item.id}"} class="table-striped">
       <:col :let={line} label="Item">
         <.item_cell item={line.item} link={false} />

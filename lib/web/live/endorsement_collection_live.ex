@@ -70,6 +70,7 @@ defmodule Web.EndorsementCollectionLive do
 
     <form :if={@rows != []} id="endorsements-form" phx-submit="save">
       <input type="hidden" name="ids[]" value="" />
+      <.row_count count={length(@rows)} noun="endorsements" id="endorsements-count" />
       <.table id="endorsements" rows={@rows} row_id={&"endorsement-#{&1.id}"}>
         <:col :let={row} :if={@current_team.id_cards_enabled} label="On card" class="w-px">
           <label class="choice">

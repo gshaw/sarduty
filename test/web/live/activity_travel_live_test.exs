@@ -207,6 +207,15 @@ defmodule Web.ActivityTravelLiveTest do
                Repo.get_by!(Trip, d4h_attendance_id: ctx.ann_row.d4h_attendance_id)
     end
 
+    test "the count over the set rows counts trips, so a member who came twice counts twice",
+         ctx do
+      rows = [ctx.ann_row | for(_ <- 1..5, do: attendance_fixture(ctx.activity, ctx.ann))]
+      lv = open(ctx)
+      set(lv, rows, "icp")
+
+      assert lv |> element("#travel-set-count") |> render() =~ "6 trips"
+    end
+
     test "rows not set show no km, under a warning that they count 0 km", ctx do
       ann_row_2 = attendance_fixture(ctx.activity, ctx.ann)
       lv = open(ctx)

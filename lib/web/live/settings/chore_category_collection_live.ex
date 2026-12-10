@@ -48,6 +48,7 @@ defmodule Web.Settings.ChoreCategoryCollectionLive do
       </:action>
     </.heading_row>
 
+    <.row_count count={length(@categories)} noun="categories" id="chore-categories-count" />
     <.table
       :if={@categories != []}
       id="chore-categories"

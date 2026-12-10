@@ -751,6 +751,11 @@ defmodule Web.ActivityOrgFormLive do
     <section id={"org-form-rows-#{@table.report}"} class="mb-8">
       <h2 class="heading">{String.capitalize(@table.report)}</h2>
       <p :for={hint <- blank_hints(@table.asks, @doc.asks)} class="hint mb-4">{hint}</p>
+      <.row_count
+        count={length(@table.rows)}
+        noun={if @table.kind == :item, do: "items", else: "members"}
+        id={"org-form-rows-#{@table.report}-count"}
+      />
       <.table
         id={"org-form-rows-#{@table.report}-table"}
         rows={@table.rows}

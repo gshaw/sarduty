@@ -131,6 +131,7 @@ defmodule Web.MemberGroupsLive do
 
   defp groups_content(assigns) do
     ~H"""
+    <.row_count count={length(@member.group_members)} noun="groups" id="member-groups-count" />
     <.table
       :if={@member.group_members != []}
       id="member_groups"

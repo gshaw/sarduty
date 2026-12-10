@@ -68,6 +68,7 @@ defmodule Web.MemberChoresLive do
           else: "Chores a team admin accepts show here."}
       </.empty_state>
 
+      <.row_count count={length(@chores)} noun="chores" id="member-chores-count" />
       <.table
         :if={@chores != []}
         id="member-chores"

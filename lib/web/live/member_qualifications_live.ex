@@ -159,6 +159,7 @@ defmodule Web.MemberQualificationsLive do
     assigns = assign(assigns, :now, DateTime.utc_now())
 
     ~H"""
+    <.row_count count={length(@awards)} noun="qualifications" id="member-qualifications-count" />
     <.table
       :if={@awards != []}
       id="member-qualifications"

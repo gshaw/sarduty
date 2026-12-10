@@ -111,6 +111,7 @@ defmodule Web.Admin.EventCollectionLive do
       <section :if={@top_ips != []} id="top-ips-list">
         <h3 class="subheading mb-0">Top IPs</h3>
         <.hint>Wrong codes, limits, blocks, and failed sign-ups. An IPv6 /64 counts as one.</.hint>
+        <.row_count count={length(@top_ips)} noun="IPs" id="top-ips-count" />
         <.table
           id="top-ips"
           rows={Enum.with_index(@top_ips, 1)}
@@ -126,6 +127,7 @@ defmodule Web.Admin.EventCollectionLive do
       <section :if={@top_accounts != []} id="top-accounts-list">
         <h3 class="subheading mb-0">Top accounts</h3>
         <.hint>Wrong codes and blocks, for each email or number.</.hint>
+        <.row_count count={length(@top_accounts)} noun="accounts" id="top-accounts-count" />
         <.table
           id="top-accounts"
           rows={Enum.with_index(@top_accounts, 1)}

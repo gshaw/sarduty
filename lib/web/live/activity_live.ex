@@ -794,6 +794,7 @@ defmodule Web.ActivityLive do
           navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/equipment/add"}
         >Add equipment</.a>
       </p>
+      <.row_count count={length(@usages)} noun="items" id="activity-equipment-count" />
       <.table
         :if={@usages != []}
         id="activity-equipment-table"
@@ -861,6 +862,7 @@ defmodule Web.ActivityLive do
 
   defp forms_table(assigns) do
     ~H"""
+    <.row_count count={length(@rows)} noun="forms" id="activity-forms-count" />
     <.table id="activity-forms" rows={@rows} row_id={&"activity-forms-#{&1.form.id}"}>
       <:col :let={row} label="Form">
         <.a

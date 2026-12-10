@@ -254,12 +254,14 @@ defmodule Web.EquipmentCollectionLive do
       <.count_table
         id="equipment-places"
         label="Where"
+        noun="places"
         counts={@places}
         path={&filter_path(@current_team, place: &1)}
       />
       <.count_table
         id="equipment-categories"
         label="Category"
+        noun="categories"
         counts={@categories}
         path={&filter_path(@current_team, category: &1)}
       />
@@ -300,6 +302,7 @@ defmodule Web.EquipmentCollectionLive do
         rows={rows}
         team={@current_team}
         status={@item_status?}
+        count={false}
       />
     </section>
 
@@ -343,11 +346,13 @@ defmodule Web.EquipmentCollectionLive do
 
   attr :id, :string, required: true
   attr :label, :string, required: true
+  attr :noun, :string, required: true
   attr :counts, :list, required: true, doc: "{name, count}"
   attr :path, :any, required: true, doc: "the link for a name"
 
   defp count_table(assigns) do
     ~H"""
+    <.row_count count={length(@counts)} noun={@noun} id={"#{@id}-count"} />
     <.table id={@id} rows={@counts} row_id={&"#{@id}-#{slug(elem(&1, 0))}"} class="table-striped">
       <:col :let={{name, _count}} label={@label}>
         <.a patch={@path.(name)}>{name}</.a>
