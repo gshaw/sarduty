@@ -12,8 +12,15 @@ defmodule Web.HoneybadgerNoticeTest do
     :erlang.trace(client, true, [:receive])
     on_exit(fn -> :erlang.trace(client, false, [:receive]) end)
 
+    event = [:thousand_island, :connection, :stop]
+    :telemetry.attach(__MODULE__, event, &__MODULE__.connection_stopped/4, self())
+    on_exit(fn -> :telemetry.detach(__MODULE__) end)
+
     %{port: port, client: client}
   end
+
+  def connection_stopped(_event, _measurements, _metadata, test),
+    do: send(test, :connection_stopped)
 
   test "a crashed request sends one notice, the router's, with the request", %{
     port: port,
@@ -26,11 +33,17 @@ defmodule Web.HoneybadgerNoticeTest do
 
     assert {:ok, {{_, 500, _}, _, _}} = :httpc.request(:get, {url, headers}, [], [])
 
-    assert_receive {:trace, ^client, :receive, {:"$gen_cast", {:notice, notice}}}, 2_000
+    # Bandit logs the crash after the 500 goes out, and Honeybadger's logger
+    # backend hears it in Logger's own process, so wait for both to finish.
+    assert_receive :connection_stopped, 2_000
+    Logger.flush()
+    ref = :erlang.trace_delivered(client)
+    assert_receive {:trace_delivered, ^client, ^ref}
+
+    assert_received {:trace, ^client, :receive, {:"$gen_cast", {:notice, notice}}}
+    refute_received {:trace, ^client, :receive, {:"$gen_cast", {:notice, _}}}
     assert notice.error.class == "DBConnection.OwnershipError"
     assert notice.request.url =~ "/v1/cards/"
     assert notice.request.component == "Web.CardApiController"
-
-    refute_receive {:trace, ^client, :receive, {:"$gen_cast", {:notice, _}}}, 1_000
   end
 end
