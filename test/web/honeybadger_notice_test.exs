@@ -29,10 +29,10 @@ defmodule Web.HoneybadgerNoticeTest do
   } do
     # The request has no sandbox checkout, so its first query raises
     # DBConnection.OwnershipError: a crash that no fix to the app can take away.
-    url = ~c"http://127.0.0.1:#{port}/api/v1/cards/K7Q4M-2XA9H"
-    headers = [{~c"host", ~c"verify.sarduty.test"}]
+    url = "http://127.0.0.1:#{port}/api/v1/cards/K7Q4M-2XA9H"
+    response = Req.get!(url, headers: [host: "verify.sarduty.test"], retry: false)
 
-    assert {:ok, {{_, 500, _}, _, _}} = :httpc.request(:get, {url, headers}, [], [])
+    assert response.status == 500
 
     # Bandit logs the crash after the 500 goes out, and Honeybadger's logger
     # backend hears it in Logger's own process, so wait for both to finish.
