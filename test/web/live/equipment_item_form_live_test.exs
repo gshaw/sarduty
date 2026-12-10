@@ -140,12 +140,12 @@ defmodule Web.EquipmentItemFormLiveTest do
              ~s|#equipment-item-cancel[href="#{~p"/teams/#{team}/equipment/#{truck.id}"}"]|
            )
 
-    refute has_element?(lv, ~s(#form_place option[value="Equipment:11"]))
-    refute has_element?(lv, ~s(#form_place option[value="Equipment:10"]))
+    refute has_element?(lv, ~s(#form_place-select option[value="Equipment:11"]))
+    refute has_element?(lv, ~s(#form_place-select option[value="Equipment:10"]))
     refute has_element?(lv, "#equipment-item-save-another")
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{drawer.id}/edit")
-    assert has_element?(lv, ~s(#form_place option[value="Equipment:10"][selected]))
+    assert has_element?(lv, ~s(#form_place-select option[value="Equipment:10"][selected]))
 
     lv
     |> form("#equipment-item-form", form: %{status: "lost", place: "Team"})
