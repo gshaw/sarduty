@@ -184,6 +184,21 @@ defmodule Service.CleanUpTest do
       assert blue - red > 60
     end
 
+    test "the mask is the cut-out's alpha, and only a cut-out of the photo's size has one" do
+      cut =
+        20
+        |> Image.new!(10, color: [0, 0, 230])
+        |> Image.add_alpha!(128)
+        |> Image.write!(:memory, suffix: ".png")
+
+      assert {:ok, mask} = CleanUp.mask(cut, {20, 10})
+      assert Image.get_pixel!(mask, 5, 5) == [128]
+
+      opaque = 20 |> Image.new!(10, color: [0, 0, 230]) |> Image.write!(:memory, suffix: ".png")
+      assert CleanUp.mask(opaque, {20, 10}) == {:error, :no_cut_out}
+      assert CleanUp.mask(cut, {40, 20}) == {:error, :no_cut_out}
+    end
+
     test "cover is the share of the face's columns the cut-out covers, row by row" do
       mask =
         100

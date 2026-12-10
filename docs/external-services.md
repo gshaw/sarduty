@@ -216,8 +216,8 @@ Its variables, read by config/runtime.exs in dev and production:
   `CLEAN_UP_URL` is unset. Production and tests never read it.
 
 The Worker takes the photo as a JPEG in the request's body and answers 200 with the
-PNG, the same size, or 401 without the key. Any other answer is an error, and the page
-says Clean up did not answer. Without the Worker, nothing else breaks: the person places
+PNG, the same size, or 401 without the key. Any other answer is an error, and so is a
+PNG with no alpha or of another size; the page says Clean up did not answer. Without the Worker, nothing else breaks: the person places
 the photo by hand.
 
 Finding the faces needs no service: YuNet runs in the app through Ortex

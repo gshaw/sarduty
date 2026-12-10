@@ -86,18 +86,16 @@ defmodule Service.CleanUp do
   end
 
   @doc """
-  The cut-out's alpha, from Cloudflare's PNG, as a one-band image the size of
-  `{width, height}`.
+  The cut-out's alpha, from Cloudflare's PNG, as a one-band image. `{:error,
+  :no_cut_out}` unless the PNG has alpha and is `{width, height}`, the photo's size.
   """
   def mask(png, {width, height}) do
     with {:ok, cut} <- Image.from_binary(png),
-         {:ok, alpha} <- Operation.extract_band(cut, Image.bands(cut) - 1) do
-      if Image.width(alpha) == width and Image.height(alpha) == height,
-        do: {:ok, alpha},
-        else:
-          Operation.resize(alpha, width / Image.width(alpha),
-            vscale: height / Image.height(alpha)
-          )
+         true <-
+           Image.has_alpha?(cut) and Image.width(cut) == width and Image.height(cut) == height do
+      Operation.extract_band(cut, Image.bands(cut) - 1)
+    else
+      _no_cut_out -> {:error, :no_cut_out}
     end
   end
 
