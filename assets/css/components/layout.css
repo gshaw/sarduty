@@ -17,4 +17,9 @@
   .heading-row > :is(h1, h2, h3) { margin-bottom: 0; }
   .heading-row-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
   .heading-row-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  /* On a phone a page title's action always goes under it. Left to wrap, a short label
+     stayed beside the title and a long one dropped, so no two list pages matched. */
+  @media (width < 40rem) {
+    .heading-row:has(> .title) { flex-direction: column; align-items: flex-start; gap: var(--sp-3); }
+  }
 }

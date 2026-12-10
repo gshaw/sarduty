@@ -38,7 +38,11 @@ defmodule Web.EndorsementCollectionLive do
     <.heading_row>
       <h1 class="title">{@page_title}</h1>
       <:action>
-        <.button id="endorsement-add" navigate={~p"/teams/#{@current_team}/endorsements/new"}>
+        <.button
+          id="endorsement-add"
+          variant={:success}
+          navigate={~p"/teams/#{@current_team}/endorsements/new"}
+        >
           Add endorsement
         </.button>
       </:action>

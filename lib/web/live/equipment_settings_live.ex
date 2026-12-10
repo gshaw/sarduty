@@ -54,9 +54,14 @@ defmodule Web.EquipmentSettingsLive do
       </:tab>
     </.tabs>
     <section :if={@live_action == :brands} id="brands-tab">
-      <p class="lead measure">
-        The names on your team's items. Rename one to fix every item that has it.
-      </p>
+      <.heading_row>
+        <p class="lead measure">
+          The names on your team's items. Rename one to fix every item that has it.
+        </p>
+        <:action :if={!@records?}>
+          <.a id="brands-open-service" external={true} href={D4H.build_url(@current_team)}>Open {@service}</.a>
+        </:action>
+      </.heading_row>
       <p :if={!@records?} id="brands-elsewhere" class="measure mb-6">
         Set an item's brand and model in {@service}.
       </p>
@@ -121,6 +126,9 @@ defmodule Web.EquipmentSettingsLive do
           >
             Add category
           </.button>
+        </:action>
+        <:action :if={!@records?}>
+          <.a id="categories-open-service" external={true} href={D4H.build_url(@current_team)}>Open {@service}</.a>
         </:action>
       </.heading_row>
       <p :if={!@records?} id="categories-elsewhere" class="measure mb-6">

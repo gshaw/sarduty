@@ -16,7 +16,11 @@ defmodule Web.TemplateCollectionLive do
     <.heading_row>
       <h1 class="title">{@page_title}</h1>
       <:action>
-        <.button id="template-add" navigate={~p"/teams/#{@current_team}/templates/new"}>
+        <.button
+          id="template-add"
+          variant={:success}
+          navigate={~p"/teams/#{@current_team}/templates/new"}
+        >
           Add template
         </.button>
       </:action>

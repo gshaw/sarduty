@@ -187,9 +187,6 @@ defmodule Web.EquipmentCollectionLive do
     <.heading_row>
       <h1 class="title">{@page_title}</h1>
       <:action>
-        <.button id="equipment-settings" navigate={~p"/teams/#{@current_team}/equipment/settings"}>
-          Equipment settings
-        </.button>
         <.button
           id="equipment-add"
           variant={:success}
@@ -199,6 +196,11 @@ defmodule Web.EquipmentCollectionLive do
         </.button>
       </:action>
     </.heading_row>
+    <.page_actions id="equipment-links">
+      <:action>
+        <.a id="equipment-settings" navigate={~p"/teams/#{@current_team}/equipment/settings"}>Equipment settings</.a>
+      </:action>
+    </.page_actions>
 
     <.stat_switch :if={@rows != []} id="equipment-switch" label="Show">
       <:view
