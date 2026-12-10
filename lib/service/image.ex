@@ -45,6 +45,29 @@ defmodule Service.Image do
     end
   end
 
+  @doc """
+  A photo as a JPEG at its full size, for the copy a file keeps as its original (#1184):
+  turned the way the camera held it, flattened onto white, and saved without metadata,
+  like `jpeg/2`. `{:ok, jpeg}`, `{:error, :too_many_pixels}`, or `{:error, reason}`.
+  """
+  def full_jpeg(bytes) do
+    with {:ok, image} <- Image.from_binary(bytes),
+         :ok <- check_pixels(image),
+         {:ok, {turned, _flags}} <- Image.autorotate(image),
+         {:ok, flat} <- flatten(turned, :white),
+         {:ok, sdr} <- remove_gainmap(flat) do
+      Image.write(sdr, :memory, suffix: ".jpg", quality: 92, strip_metadata: true)
+    end
+  end
+
+  @doc """
+  Whether a photo's bytes open as one `jpeg/2` would take, from the header alone, with
+  nothing decoded: `:ok`, `{:error, :too_many_pixels}`, or `{:error, reason}`.
+  """
+  def check(bytes) do
+    with {:ok, image} <- Image.from_binary(bytes), do: check_pixels(image)
+  end
+
   # An iPhone HDR photo carries an ISO 21496-1 gain map. libvips fails to write it into a
   # resized JPEG when its colour space isn't the photo's, as Apple's isn't, so the JPEG
   # keeps only the SDR photo. Removing it copies the image to memory, so it runs last.

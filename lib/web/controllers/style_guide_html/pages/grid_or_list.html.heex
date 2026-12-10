@@ -1,0 +1,62 @@
+<.shell current={:grid_or_list} theme={@theme}>
+  <h1>Grid or list</h1>
+  <p class="lead">Files as pictures or as a table.</p>
+
+  <div class="demo">
+    <.grid_or_list id="grid-or-list-demo" grid="#" list="#" current={:grid} />
+  </div>
+
+  <h3>Grid</h3>
+  <div class="demo">
+    <.file_grid
+      id="grid-or-list-grid"
+      files={sample_files()}
+      team={sample_team()}
+      src={sample_file_src()}
+    />
+  </div>
+
+  <h3>List</h3>
+  <div class="demo">
+    <.file_list
+      id="grid-or-list-list"
+      files={sample_files()}
+      team={sample_team()}
+      added_by={sample_file_names()}
+      sort="added-"
+      path_fn={fn _changes -> "#" end}
+      src={sample_file_src()}
+    />
+  </div>
+
+  <h2>When to use</h2>
+  <p>
+    A record's files, where the pictures help people find one: photos from an activity,
+    a manual's first page. Grid comes first. List is for comparing names, sizes, and who
+    added each.
+  </p>
+
+  <h2>When not to use</h2>
+  <ul>
+    <li>Rows with no picture. Use a <a href={page_path(:table)}>table</a>.</li>
+    <li>
+      Choosing between kinds of rows. Use a <a href={page_path(:stat_switch)}>stat switch</a>.
+    </li>
+  </ul>
+
+  <h2>How it works</h2>
+  <ul>
+    <li>
+      Grid and List are links, so the choice rides in the address and the back button undoes it.
+    </li>
+    <li>
+      In the grid a photo keeps its own shape and has no name. A document shows its first page with its name under it, or a plain tile with its type when there is no page to draw.
+    </li>
+    <li>In the list every header sorts, and the File column takes the rest of the width.</li>
+    <li>
+      A file only team admins see is blurred, with a lock on it, wherever a small picture of
+      it shows, so it can't be read off a shared screen. Its own page shows it sharp. A list
+      row says Team admins only.
+    </li>
+  </ul>
+</.shell>

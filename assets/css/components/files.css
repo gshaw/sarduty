@@ -1,0 +1,87 @@
+/* Files (#1184): a record's Files tab, a file's page, Overview's photos, and Add files.
+   Nothing crops a photo: each shows at its own shape. A file only team admins see is
+   blurred, with a lock on it, wherever a small picture of it shows. See
+   /styles/grid-or-list. */
+@layer components {
+  .grid-or-list { display: inline-flex; border: var(--border-width) solid var(--border); border-radius: var(--radius); }
+  .grid-or-list a { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 34px; padding: 0 var(--sp-3); color: var(--text); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 600; text-decoration: none; }
+  .grid-or-list a + a { border-left: var(--border-width) solid var(--border); }
+  .grid-or-list a:hover { background: var(--surface-alt); }
+  .grid-or-list a[aria-current="page"] { background: var(--shade-1); box-shadow: inset 0 -3px var(--current); }
+
+  .files-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+  .files-bar-menus { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-right: auto; }
+
+  /* A file's small picture. A photo keeps its shape; a PDF's first page sits on white;
+     one with no picture is a plain tile with its type. */
+  .file-picture { position: relative; display: block; height: 100%; overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
+  .file-picture img { display: block; width: auto; height: 100%; }
+  .file-picture.is-plain { display: grid; place-items: center; aspect-ratio: 4 / 3; }
+  .file-picture-type { display: grid; justify-items: center; gap: var(--sp-1); color: var(--text-muted); font-weight: 600; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+  .file-picture.is-locked img { filter: blur(10px); transform: scale(1.1); }
+  .file-picture-lock { position: absolute; top: var(--sp-2); right: var(--sp-2); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--text); color: var(--bg); }
+  .file-picture.is-small .file-picture-lock { top: 2px; right: 2px; width: 18px; height: 18px; }
+  .file-picture.is-small .file-picture-lock .icon { width: 12px; height: 12px; }
+
+  .file-grid { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-3); margin: 0; padding: 0; list-style: none; }
+  .file-grid-item > a { display: block; color: inherit; text-decoration: none; }
+  .file-grid-item .file-picture { height: 9rem; }
+  .file-grid-item:not(.is-photo) { width: 12rem; }
+  .file-grid-item:not(.is-photo) .file-picture { display: flex; justify-content: center; border: var(--border-width) solid var(--border); }
+  .file-grid-item:not(.is-photo) .file-picture img { width: 100%; height: auto; object-fit: cover; object-position: top; }
+  .file-grid-item:not(.is-photo) .file-picture.is-plain { display: grid; aspect-ratio: auto; }
+  .file-grid-name { display: block; margin-top: var(--sp-1); color: var(--link); text-decoration: underline; overflow-wrap: anywhere; }
+  @media (width < 40rem) {
+    .file-grid-item .file-picture { height: 6rem; }
+    .file-grid-item:not(.is-photo) { width: 8rem; }
+  }
+
+  .file-list-file { display: flex; align-items: center; gap: var(--sp-3); }
+  .file-list-file .file-picture { width: 3rem; height: 3rem; }
+  .file-list-file .file-picture img { width: 100%; object-fit: cover; }
+  .file-list-file .file-picture.is-plain { aspect-ratio: 1; }
+  .file-list-file .file-picture-type .icon { display: none; }
+  .file-list-file .badge { margin-left: var(--sp-2); }
+
+  .file-strip { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0 0 var(--sp-2); padding: 0; list-style: none; }
+  .file-strip a { display: block; height: 4.5rem; }
+  @media (width >= 40rem) {
+    .file-strip a { height: 6rem; }
+  }
+
+  .file-page { display: grid; gap: var(--sp-8); }
+  @media (width >= 48rem) {
+    .file-page { grid-template-columns: minmax(0, 1fr) min(calc((100% - var(--sp-4)) / 3), var(--sidebar-max)); column-gap: var(--sp-4); }
+  }
+  .file-steps { display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: baseline; margin-bottom: var(--sp-3); }
+  .file-view { display: grid; place-items: center; background: var(--surface-alt); border-radius: var(--radius); }
+  .file-view > img { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; }
+  .file-view.is-document { padding: 0; background: var(--nav); }
+  .file-view-frame { display: block; width: 100%; height: 75vh; border: 0; background: var(--paper); }
+  .file-view-phone { display: none; }
+  @media (width < 48rem) {
+    .file-view.is-document { background: none; place-items: start; }
+    .file-view-frame { display: none; }
+    .file-view-phone { display: grid; justify-items: start; gap: var(--sp-3); width: 100%; }
+    .file-view-phone .file-picture { width: 100%; height: auto; border: var(--border-width) solid var(--border); }
+    .file-view-phone .file-picture img { width: 100%; height: auto; }
+  }
+
+  /* Add files: a wide, short box that takes many files, the rules, and each file picked
+     as a thumb over its name, its size, and Remove. A computer has no camera to open. */
+  @media (pointer: fine) {
+    .photo-drop.is-many { max-width: none; aspect-ratio: auto; place-items: center; padding: var(--sp-12) var(--sp-4); }
+    .file-take { display: none; }
+  }
+  .file-rules { margin: 0 0 var(--sp-6); padding-left: var(--sp-4); list-style: disc; }
+  .file-rules li + li { margin-top: var(--sp-1); }
+  .file-picked { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin: var(--sp-6) 0 0; padding: 0; list-style: none; }
+  .file-picked > li { max-width: 12rem; font-size: var(--fs-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; }
+  .file-picked-thumb { display: block; width: fit-content; min-width: 3rem; height: 4.5rem; margin-bottom: var(--sp-2); overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
+  .file-picked-thumb img { display: block; width: auto; height: 100%; }
+  .file-picked-thumb.is-plain { display: grid; place-items: center; width: 4.5rem; color: var(--text-muted); }
+  @media (width >= 40rem) {
+    .file-picked-thumb { height: 7.5rem; }
+    .file-picked-thumb.is-plain { width: 7.5rem; }
+  }
+}

@@ -15,6 +15,8 @@ defmodule App.Operation.SetTeamFeature do
     already copied, before settings can save over them.
   - `:member_photos` (#1028), which needs no member logins. Once it's on, the page calls
     check_photos/2, so Members knows who has one without waiting for the night's check.
+  - `:files` (#1184), which needs no member logins: with them off, only team admins add
+    files. Off hides every file and deletes none.
   """
 
   alias App.Accounts.User
@@ -36,7 +38,8 @@ defmodule App.Operation.SetTeamFeature do
     whiteboard: :whiteboard_enabled,
     safety_reports: :safety_reports_enabled,
     travel: :travel_enabled,
-    member_photos: :member_photos_enabled
+    member_photos: :member_photos_enabled,
+    files: :files_enabled
   }
 
   def features, do: Map.keys(@fields)

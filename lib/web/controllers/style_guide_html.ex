@@ -15,7 +15,9 @@ defmodule Web.StyleGuideHTML do
   import Web.Components.FieldDefinitions
   import Web.Components.EmailPreview
   import Web.Components.FileDrop
+  import Web.Components.Files, only: [file_grid: 1, file_list: 1]
   import Web.Components.FilterBar
+  import Web.Components.GridOrList
   import Web.Components.GroupRule
   import Web.Components.HeadingRow
   import Web.Components.Columns
@@ -111,6 +113,7 @@ defmodule Web.StyleGuideHTML do
          {:filter_bar, "Filter bar", "Search and filters above a long list."},
          {:forms, "Forms",
           "Fields that wait for Save: text, select, date, checkboxes, and radios."},
+         {:grid_or_list, "Grid or list", "Files as pictures or as a table."},
          {:heading_row, "Heading row", "A heading with its action, and a note."},
          {:map, "Map", "A dot per activity on a Mapbox map."},
          {:member_letter, "Member letter", "A member's tax credit letter for a year."},
@@ -266,7 +269,8 @@ defmodule Web.StyleGuideHTML do
       {"search", "Search, in the top bar and a filter bar"},
       {"funnel", "Filters, on a filter bar"},
       {"upload", "Drop a file, in a file drop"},
-      {"file", "A file in a file drop that is not a photo, and an email's attachment"},
+      {"file",
+       "A file in a file drop that is not a photo, an email's attachment, and a file with no picture"},
       {"calendar-plus", "Add to calendar, in the arrow's place"},
       {"map-pin", "Open in Google Maps or Apple Maps, in the arrow's place"},
       {"monitor", "Theme: System"},
@@ -287,7 +291,9 @@ defmodule Web.StyleGuideHTML do
       {"bold", "Bold, in rich text"},
       {"italic", "Italic, in rich text"},
       {"link", "Link, in rich text"},
-      {"list", "Bulleted list, in rich text"},
+      {"list", "Bulleted list, in rich text, and List on Grid or list"},
+      {"layout-grid", "Grid, on Grid or list"},
+      {"lock", "A file only team admins see, on its blurred picture"},
       {"list-ordered", "Numbered list, in rich text"},
       {"grip-vertical", "The handle that drags a row, in a drag list"},
       {"chart-column", "A built-in report that draws columns, on New report"},
@@ -501,6 +507,9 @@ defmodule Web.StyleGuideHTML do
 
   defdelegate activities(), to: SampleData
   defdelegate sample_team(), to: SampleData
+  defdelegate sample_files(), to: SampleData
+  defdelegate sample_file_names(), to: SampleData
+  def sample_file_src, do: &SampleData.sample_file_src/1
   defdelegate sample_user(), to: SampleData
   defdelegate sample_managed_teams(), to: SampleData
   defdelegate sample_member_logins(), to: SampleData

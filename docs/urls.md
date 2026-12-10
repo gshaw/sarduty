@@ -20,7 +20,7 @@ enforces the top-level list and the held URLs.
   so its link says Rename, but the path is still `/edit`. Delete has no page: its
   Actions link opens the confirm dialog on the record's page (`Web.DeleteConfirm`,
   decided 2026-10-29), so a delete is one step. An activity's tabs are `/activities/:id` (Overview), `/members`, `/travel`,
-  `/equipment`, `/fields`, `/forms` (#1018), and `/history` (Members moved off `/activities/:id` on 2026-11-03,
+  `/equipment`, `/fields`, `/forms` (#1018), `/files` (#1184), and `/history` (Members moved off `/activities/:id` on 2026-11-03,
   with no redirect), a member's and an equipment item's custom fields are `/fields` too,
   and an item's history `/history`;
   adding goes under the tab it adds to, `/equipment/add` and `/members/add`, and
@@ -31,6 +31,11 @@ enforces the top-level list and the held URLs.
   it too, such as `/members/ask` (#766, #895, #920). The tab and its steps keep its filters
   in the query, `?group=`, `?status=` (the reply tile, such as `no-reply`), and `?q=`
   (the name search), so Cancel opens the tab as it was (#920).
+- **An activity's files are under its Files tab** (#1184): the tab is
+  `/activities/:id/files`, with its choices in the query (`?kind=`, `?sort=`, `?access=`,
+  `?view=list`), Add files is `/files/new`, a file's page is `/files/:file_id`, and its
+  bytes `/files/:file_id/file`, with `?size=show` or `tile` for a smaller one and
+  `&download=1` to save it.
 - **A member's photo is under the member** (#1028): a team admin's Change photo is
   `/members/:id/photo`, with `?from=card` when it goes back to the ID card tab, and
   `&waiting=1` to open the photo the member added (#1029), whose file is

@@ -1,0 +1,43 @@
+defmodule App.Operation.DeleteFile do
+  @moduledoc """
+  Deletes one file for good (#1184): its row, and its stored variants queued to go in
+  the same transaction (FileStore.delete_later/1). A team admin deletes any file, which
+  is how one comes down when someone in it asks, and anyone else only a file they added,
+  while they can see it. `may?/2` is that rule.
+  """
+
+  alias App.Adapter.FileStore
+  alias App.Model.RecordFile
+  alias App.Model.Team
+  alias App.Repo
+
+  @doc """
+  Pure. Whether `who` may delete the file: a team admin, or whoever added it while it's
+  one every member sees. `who` is `%{team_admin?:, member:, user:}`.
+  """
+  def may?(%RecordFile{}, %{team_admin?: true}), do: true
+  def may?(%RecordFile{admins_only: true}, _who), do: false
+  def may?(%RecordFile{} = file, who), do: RecordFile.own?(file, who)
+
+  @doc """
+  Deletes the file, looked up again through `team`, so another team's is never touched.
+  `:ok`, also for one already gone, or `{:error, :not_yours}` for someone `may?/2`
+  refuses.
+  """
+  def call(%Team{id: team_id}, %RecordFile{id: id}, who) do
+    case Repo.get_by(RecordFile, id: id, team_id: team_id) do
+      nil -> :ok
+      file -> if may?(file, who), do: delete(file), else: {:error, :not_yours}
+    end
+  end
+
+  defp delete(file) do
+    {:ok, :ok} =
+      Repo.transaction(fn ->
+        Repo.delete!(file)
+        file |> RecordFile.keys() |> Enum.map(&elem(&1, 1)) |> FileStore.delete_later()
+      end)
+
+    :ok
+  end
+end

@@ -50,6 +50,7 @@ words:
   - Siobhán
   - Moreau
   - nohup
+  - nolink # Task.Supervisor.async_nolink, which Add files runs under (#1184)
   - SAMP # the prefix of Coast Range SAR's sample ID card codes (#854)
   - SAMPX # the first half of a sample ID card code, SAMPX-ACTVX (#969)
   - ACTVX # sample card code SAMPX-ACTVX, the active member (#854)

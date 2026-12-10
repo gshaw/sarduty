@@ -20,7 +20,8 @@ defmodule Web.MemberPagesTest do
         id_cards_enabled: true,
         certificates_enabled: true,
         member_photos_enabled: true,
-        safety_reports_enabled: true
+        safety_reports_enabled: true,
+        files_enabled: true
       )
       |> Repo.update!()
 
@@ -51,6 +52,8 @@ defmodule Web.MemberPagesTest do
     end
 
     attendance_fixture(coming, sam, %{status: "requested"})
+    # A file of their own on an activity they attended (#1184), so its page offers Delete.
+    file = record_file_fixture(past, %{member_id: sam.id})
     whiteboard_note_fixture(team)
     chore = chore_fixture(sam, chore_category_fixture(team))
     tax_credit_letter_fixture(sam)
@@ -94,6 +97,9 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/activities/#{past.id}/members",
       "/teams/#{s}/activities/#{past.id}/equipment",
       "/teams/#{s}/activities/#{past.id}/fields",
+      "/teams/#{s}/activities/#{past.id}/files",
+      "/teams/#{s}/activities/#{past.id}/files/new",
+      "/teams/#{s}/activities/#{past.id}/files/#{file.id}",
       "/teams/#{s}/activities/#{past.id}/forms/#{form.id}/sign",
       "/teams/#{s}/activities/#{coming.id}",
       "/teams/#{s}/activities/#{coming.id}/members",

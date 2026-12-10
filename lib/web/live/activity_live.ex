@@ -1,11 +1,12 @@
 defmodule Web.ActivityLive do
-  use Web, {:live_view_app_layout, access: :team}
+  use Web, {:live_view_app_layout, access: :team, view_events: ["files-choices"]}
 
   import Web.Components.ActivityMap
   import Web.Components.ChangeHistory
   import Web.Components.CopyButton
   import Web.Components.CustomFields
   import Web.Components.ActivityPanel
+  import Web.Components.Files
   import Web.Components.OpenInMaps
 
   alias App.Adapter.D4H
@@ -16,11 +17,13 @@ defmodule Web.ActivityLive do
   alias App.Model.CustomField
   alias App.Model.EquipmentUsage
   alias App.Model.Member
+  alias App.Model.RecordFile
   alias App.Model.Reminder
   alias App.Model.SafetyReport
   alias App.Model.Standing
   alias App.Model.Team
   alias App.Model.Trip
+  alias App.Operation.AddFiles
   alias App.Operation.DeleteActivity
   alias App.Operation.SaveSafetyReport
   alias App.Operation.SendReminders
@@ -30,6 +33,7 @@ defmodule Web.ActivityLive do
   alias App.ViewData.ActivityReminders
   alias App.ViewData.ActivityTravel
   alias App.ViewData.ChangeHistory
+  alias App.ViewData.FilesTab
   alias Web.Components.ActivityMap
   alias Web.Components.Reply
   alias Web.Components.ReplyControl
@@ -53,44 +57,99 @@ defmodule Web.ActivityLive do
   # (#230), for team admins from the start, next to Members since it's the next job;
   # Equipment what was used; Fields its D4H custom fields, when it has any or a team
   # admin can fill one in, with Change fields (#705); Forms, an organization's forms on
-  # it (#1018); and History. Forms and History are for team admins. The
-  # facts and Actions sit beside every tab, but a phone shows them on Overview only, so
-  # the other tabs start with their own content. Team admins also get Take attendance,
+  # it (#1018); Files, its photos and documents (#1184), while the team has Files; and
+  # History. Forms and History are for team admins. The facts and Actions sit beside
+  # every tab, but a phone shows them on Overview only, and Actions on Files too, so the
+  # other tabs start with their own content. Team admins also get Take attendance,
   # Actions, and the links to member and equipment pages. A member never gets an
   # activity D4H has deleted; a team admin sees it under a banner.
   def handle_params(params, _uri, socket) do
+    if files_choice?(socket, params),
+      do: {:noreply, load_files(socket, :files, params)},
+      else: {:noreply, load_page(socket, params)}
+  end
+
+  # Reloading the whole activity page on every Files sort or filter click was slow.
+  defp files_choice?(%{assigns: %{live_action: :files, tab: :files} = assigns}, params),
+    do: to_string(assigns.activity.id) == params["id"]
+
+  defp files_choice?(_socket, _params), do: false
+
+  defp load_page(socket, params) do
     %{current_team: team, team_admin?: team_admin?} = socket.assigns
     activity = fetch_activity(team, params["id"])
 
-    travel? = Activity.travel?(team, activity)
-    opens!(activity, travel?, team_admin?, socket.assigns.live_action)
+    %{travel?: travel?, files?: files?} = features = features(team, activity)
+    opens!(activity, features, team_admin?, socket.assigns.live_action)
     # The Forms and History tabs are Web.ActivityFormsLive's and Web.ActivityHistoryLive's
     # routes, for team admins only.
     tab = tab(socket.assigns.live_action)
 
     now = DateTime.utc_now()
 
-    socket =
-      socket
-      |> assign(
-        page_title: page_title(activity, tab),
-        activity: activity,
-        travel?: travel?,
-        tab: tab,
-        entries: history(tab, team, activity),
-        now: now,
-        coming?: not Activity.started?(activity, now),
-        hours_tags: Activity.hours_tags(team),
-        usages: EquipmentUsage.for_activity(activity),
-        map: build_map(activity),
-        replier: Reply.replier(socket.assigns, now)
-      )
-      |> assign_fields()
-      |> assign_forms()
-      |> assign_safety_reports()
-      |> assign_people()
+    socket
+    |> assign(
+      page_title: page_title(activity, tab),
+      activity: activity,
+      travel?: travel?,
+      files?: files?,
+      tab: tab,
+      entries: history(tab, team, activity),
+      now: now,
+      coming?: not Activity.started?(activity, now),
+      hours_tags: Activity.hours_tags(team),
+      usages: EquipmentUsage.for_activity(activity),
+      map: build_map(activity),
+      replier: Reply.replier(socket.assigns, now)
+    )
+    |> assign_files(params)
+    |> assign_fields()
+    |> assign_forms()
+    |> assign_safety_reports()
+    |> assign_people()
+  end
 
-    {:noreply, socket}
+  # Files (#1184): Overview's photos, and the Files tab's choices, counts, and files.
+  # Each viewer gets only the files they see (RecordFile.visible/2).
+  defp assign_files(%{assigns: %{files?: false}} = socket, _params),
+    do: assign(socket, files: [], may_add_files?: false)
+
+  defp assign_files(socket, params) do
+    %{current_team: team, activity: activity, team_admin?: team_admin?, now: now} = socket.assigns
+    who = %{team_admin?: team_admin?, member: socket.assigns.replier}
+
+    socket
+    |> assign(may_add_files?: AddFiles.may_add?(team, activity, who, now))
+    |> load_files(socket.assigns.tab, params)
+  end
+
+  defp load_files(socket, :overview, _params) do
+    %{activity: activity, team_admin?: team_admin?} = socket.assigns
+    assign(socket, files: RecordFile.for_activity(activity, %{team_admin?: team_admin?}))
+  end
+
+  defp load_files(socket, :files, params) do
+    %{activity: activity, team_admin?: team_admin?, current_team: team, now: now} =
+      socket.assigns
+
+    files = RecordFile.for_activity(activity, %{team_admin?: team_admin?})
+
+    socket
+    |> assign(files: files, files_added_by: added_by(files, team, now))
+    |> show_files(params)
+  end
+
+  defp load_files(socket, _tab, _params), do: assign(socket, files: [])
+
+  defp show_files(socket, params) do
+    %{files: files, files_added_by: added_by, team_admin?: team_admin?} = socket.assigns
+    options = FilesTab.options(params, team_admin?)
+
+    assign(socket,
+      files_options: options,
+      files_shown: FilesTab.shown(files, options, &added_by[&1.id]),
+      files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts()
+    )
   end
 
   # The Forms tab (#1018): an organization's forms it shows on, for team admins only
@@ -126,14 +185,22 @@ defmodule Web.ActivityLive do
     )
   end
 
-  # A member never gets a deleted activity. Travel is a feature, on incidents only.
-  defp opens!(activity, travel?, team_admin?, action) do
+  defp features(team, activity),
+    do: %{
+      travel?: Activity.travel?(team, activity),
+      files?: RecordFile.on?(team) and Activity.takes_files?(activity)
+    }
+
+  # A member never gets a deleted activity. Travel is a feature, on incidents only, and
+  # Files a feature, on an activity that takes files.
+  defp opens!(activity, features, team_admin?, action) do
     if activity.deleted_at && !team_admin?, do: raise(Web.Status.NotFound)
-    if action == :travel && !travel?, do: raise(Web.Status.NotFound)
+    if action == :travel && !features.travel?, do: raise(Web.Status.NotFound)
+    if action == :files && !features.files?, do: raise(Web.Status.NotFound)
     :ok
   end
 
-  @tabs [:overview, :members, :travel, :equipment, :fields, :forms, :history]
+  @tabs [:overview, :members, :travel, :equipment, :fields, :forms, :files, :history]
 
   defp history(:history, team, activity), do: ChangeHistory.for_activity(team, activity)
   defp history(_tab, _team, _activity), do: []
@@ -148,6 +215,7 @@ defmodule Web.ActivityLive do
   defp page_title(activity, :equipment), do: "#{activity.title} · Equipment"
   defp page_title(activity, :fields), do: "#{activity.title} · Fields"
   defp page_title(activity, :forms), do: "#{activity.title} · Forms"
+  defp page_title(activity, :files), do: "#{activity.title} · Files"
   defp page_title(activity, :history), do: "#{activity.title} · History"
 
   @doc """
@@ -213,6 +281,21 @@ defmodule Web.ActivityLive do
       delete_confirm: delete? && Web.DeleteConfirm.activity(team, activity, now),
       send_attendance?: team_admin? and AttendanceScan.any?(activity)
     )
+  end
+
+  def handle_event("files-choices", %{"files" => choices} = params, socket) do
+    %{current_team: team, activity: activity, files_options: options} = socket.assigns
+
+    # Only the menu changed: Grid's Sort by shows Newest for a sort only List has, and
+    # sending it back would lose that sort.
+    changes =
+      for {name, key} <- [sort: "sort", access: "access"],
+          params["_target"] in [nil, ["files", key]],
+          Map.has_key?(choices, key),
+          do: {name, if(choices[key] == "", do: nil, else: choices[key])}
+
+    {:noreply,
+     push_patch(socket, to: tab_path(team, activity.id, FilesTab.query(options, changes)))}
   end
 
   def handle_event("delete", _params, %{assigns: %{delete_confirm: false}} = socket),
@@ -441,6 +524,13 @@ defmodule Web.ActivityLive do
         Forms<.badge :if={@forms_out_of_date > 0} kind={:warning}>{@forms_out_of_date}</.badge>
       </:tab>
       <:tab
+        :if={@files?}
+        navigate={tab_path(@activity.team, @activity.id)}
+        current={@tab == :files}
+      >
+        Files
+      </:tab>
+      <:tab
         :if={@team_admin?}
         navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/history"}
         current={@tab == :history}
@@ -448,7 +538,11 @@ defmodule Web.ActivityLive do
         History
       </:tab>
     </.tabs>
-    <div class={["activity-columns", @tab == :overview && "is-overview"]}>
+    <div class={[
+      "activity-columns",
+      @tab == :overview && "is-overview",
+      @tab == :files && "is-files"
+    ]}>
       <aside id="activity-facts" class="activity-columns-facts">
         <.facts
           activity={@activity}
@@ -462,6 +556,19 @@ defmodule Web.ActivityLive do
           activity={@activity}
           hours_tags={@hours_tags}
           map={@map}
+          files={@files}
+        />
+        <.files_tab
+          :if={@tab == :files}
+          team={@current_team}
+          activity={@activity}
+          team_admin?={@team_admin?}
+          may_add?={@may_add_files?}
+          files={@files}
+          shown={@files_shown}
+          counts={@files_counts}
+          options={@files_options}
+          added_by={@files_added_by}
         />
         <.live_component
           :if={@tab == :travel and !@coming? and !@activity.deleted_at}
@@ -538,6 +645,7 @@ defmodule Web.ActivityLive do
           safety_reports={@safety_reports}
           safety_titles={@safety_titles}
           write_safety_report?={@write_safety_report?}
+          may_add_files?={@may_add_files?}
         />
       </aside>
     </div>
@@ -649,9 +757,11 @@ defmodule Web.ActivityLive do
   attr :safety_reports, :list, default: [], doc: "its safety reports, for team admins"
   attr :safety_titles, :map, default: nil, doc: "SafetyReport.titles/1, with reports"
   attr :write_safety_report?, :boolean, default: false
+  attr :may_add_files?, :boolean, default: false, doc: "AddFiles.may_add?/4"
 
   # Every record's sidebar ends the same way: Actions. Custom fields (#705) and an
-  # organization's forms (#1018) are tabs.
+  # organization's forms (#1018) are tabs. Add files (#1184) is the one action a member
+  # who attended gets.
   def sidebar_end(assigns) do
     # A team admin's actions read or write the activity in D4H, which no longer has a
     # deleted one. A Records team has no D4H to open.
@@ -680,8 +790,8 @@ defmodule Web.ActivityLive do
           </ul>
         </dd>
       </div>
-      <dt :if={@admin_actions? or @d4h? or @write_safety_report?}>Actions</dt>
-      <dd :if={@admin_actions? or @d4h? or @write_safety_report?}>
+      <dt :if={@admin_actions? or @d4h? or @write_safety_report? or @may_add_files?}>Actions</dt>
+      <dd :if={@admin_actions? or @d4h? or @write_safety_report? or @may_add_files?}>
         <ul id="activity-actions" class="action-list">
           <li :if={@admin_actions?}>
             <.a
@@ -706,6 +816,9 @@ defmodule Web.ActivityLive do
               id="activity-actions-change-fields"
               navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/fields/edit"}
             >Change fields</.a>
+          </li>
+          <li :if={@may_add_files?}>
+            <.a id="activity-add-files" navigate={add_path(@activity.team, @activity.id)}>Add files</.a>
           </li>
           <%!-- D4H refuses tags on a published activity (#358). --%>
           <li :if={@admin_actions? and Activity.locked?(@activity)}>
@@ -763,8 +876,10 @@ defmodule Web.ActivityLive do
   attr :activity, :map, required: true
   attr :hours_tags, :map, required: true
   attr :map, :map, default: nil
+  attr :files, :list, default: [], doc: "the files the viewer sees, newest first (#1184)"
 
-  # Overview: the tags, the map, and the description.
+  # Overview: the tags, the map, the activity's photos under it (#1184), and the
+  # description.
   def main_content(assigns) do
     ~H"""
     <div>
@@ -773,6 +888,13 @@ defmodule Web.ActivityLive do
       <div :if={@map} class="mb-4">
         <.activity_map id="activity-map" map={@map} label="Map of activity" />
       </div>
+
+      <.overview_files
+        id="activity-files"
+        files={@files}
+        team={@activity.team}
+        activity_id={@activity.id}
+      />
 
       <div class="mb-4">
         <.markdown content={@activity.description} />

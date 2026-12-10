@@ -95,6 +95,9 @@ defmodule App.Model.Team do
     # team admin asks a member for one. It needs no member logins. Set by
     # App.Operation.SetTeamFeature.
     field :member_photos_enabled, :boolean, default: false
+    # Files (#1184): photos and documents on an activity. Set by
+    # App.Operation.SetTeamFeature.
+    field :files_enabled, :boolean, default: false
     # The hours tags the team's organization leaves blank (#323); see
     # App.Model.Activity.hours_tags/1. Set on the team's hours tags settings page.
     field :primary_hours_tag, TrimmedString
@@ -379,6 +382,9 @@ defmodule App.Model.Team do
 
   @doc "Whether members add their own photo (#1028): the setting alone, with or without member logins."
   def member_photos?(%Team{member_photos_enabled: enabled}), do: enabled
+
+  @doc "Whether the team turned Files on (#1184): the setting alone. App.Model.RecordFile.on?/1 asks for a file store too."
+  def files?(%Team{files_enabled: enabled}), do: enabled
 
   @doc "Whether the team shows its safety reports (#841): turned on, and D4H answers for them."
   def safety_reports?(%Team{safety_reports_enabled: enabled, d4h_safety_reports: d4h}),

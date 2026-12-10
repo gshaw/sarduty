@@ -15,7 +15,9 @@ Keep it inline when the person needs the answer to go on: a key check, a confirm
 a download. Also keep it inline when it writes to D4H. A retried POST can add a row
 twice, so change sets stay inline: each row records D4H's answer, and the person sends
 again ([change-sets.md](change-sets.md)). A slow result for this page only goes in
-`start_async` or `assign_async`, as the mileage report does, not in a job.
+`start_async` or `assign_async`, as the mileage report does, not in a job. One that
+must finish when the person leaves the page, because it writes files and rows, runs
+under `App.TaskSupervisor` with `Task.Supervisor.async_nolink/2`, as Add files does.
 
 ## How a job is shaped
 

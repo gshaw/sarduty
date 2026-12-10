@@ -12,6 +12,7 @@ defmodule Web.RowCountTest do
     {"lib/web/components/activity_table.ex", "@id"} => "drawn only under tiles or a filter bar",
     {"lib/web/components/attendance_filter_table.ex", ~s("attendance_collection")} =>
       @page_counts,
+    {"lib/web/components/files.ex", "@id"} => @page_counts,
     {"lib/web/components/report_table.ex", "@id"} => "drawn only under tiles or a filter bar",
     {"lib/web/live/activity_members_live.ex", ~s("members-table")} => @page_counts,
     {"lib/web/live/admin/event_collection_live.ex", ~s("events")} => @page_counts,

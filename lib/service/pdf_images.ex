@@ -13,10 +13,11 @@ defmodule Service.PDFImages do
 
   @doc """
   `{:ok, png}` of page 1 only, or `{:error, reason}`: the preview on a published PDF's
-  page, drawn when the page asks, so nothing more is saved.
+  page, drawn when the page asks, so nothing more is saved, and a file's tile (#1184).
+  `memory_mb:` caps the draw's memory, for a PDF someone sent.
   """
-  def first_page(pdf, ppi \\ @ppi) when is_binary(pdf),
-    do: 1 |> source() |> Typst.compile(%{"doc.pdf" => pdf}, png: ppi)
+  def first_page(pdf, ppi \\ @ppi, opts \\ []) when is_binary(pdf),
+    do: 1 |> source() |> Typst.compile(%{"doc.pdf" => pdf}, Keyword.put(opts, :png, ppi))
 
   @doc "`{:ok, [png]}`, one for each page in order, or `{:error, reason}`."
   def pages(pdf, ppi \\ @ppi) when is_binary(pdf) do

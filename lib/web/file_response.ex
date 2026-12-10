@@ -14,16 +14,23 @@ defmodule Web.FileResponse do
 
     conn
     |> put_resp_content_type(file.content_type, nil)
-    |> put_resp_header(
-      "content-disposition",
-      ~s(#{disposition}; filename="#{safe(file.filename)}")
-    )
+    |> put_resp_header("content-disposition", "#{disposition}; #{filename(file.filename)}")
     |> put_resp_header("cache-control", cache_control)
     |> put_resp_header("x-content-type-options", "nosniff")
     |> put_resp_header("content-security-policy", "sandbox")
     |> send_resp(200, file.body)
   end
 
-  # A member's file name goes in a header, so quotes and line breaks go.
-  defp safe(name), do: String.replace(name, ~r/["\\\r\n]/, "")
+  # A member's file name goes in a header, so quotes and line breaks go from `filename`.
+  # One that loses them or isn't ASCII also goes whole, encoded, as `filename*` (RFC 6266),
+  # which every browser prefers.
+  defp filename(name) do
+    safe = String.replace(name, ~r/["\\\r\n]/, "")
+
+    if safe == name and name =~ ~r/\A[[:ascii:]]*\z/ do
+      ~s(filename="#{name}")
+    else
+      ~s(filename="#{safe}"; filename*=UTF-8''#{URI.encode(name, &URI.char_unreserved?/1)})
+    end
+  end
 end
