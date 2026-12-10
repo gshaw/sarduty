@@ -207,6 +207,25 @@ defmodule Web.ActivityFormLiveTest do
     assert has_element?(lv, "#activity-template-adds")
   end
 
+  test "a template's tags: no number in the heading, a line from 6 (#1190)",
+       %{conn: conn, team: team} do
+    six =
+      template_fixture(team, "Six tags", [], for(n <- 1..6, do: tag_fixture(team, "Tag #{n}")))
+
+    two =
+      template_fixture(team, "Two tags", [], for(n <- 7..8, do: tag_fixture(team, "Tag #{n}")))
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities/new")
+
+    pick_template(lv, six)
+    assert has_element?(lv, "#activity-template-tags h3", ~r/^Tags$/)
+    assert has_element?(lv, "#activity-template-tags-count", "6 tags")
+
+    pick_template(lv, two)
+    assert has_element?(lv, "#activity-template-tags h3", ~r/^Tags$/)
+    refute has_element?(lv, "#activity-template-tags-count")
+  end
+
   test "saving with a template adds the activity, then its tags and members (#747)",
        %{conn: conn, team: team} do
     %{template: template, rope: rope} = template_with_details(team, %{start_time: ~T[09:00:00]})

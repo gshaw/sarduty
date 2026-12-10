@@ -238,6 +238,33 @@ defmodule Web.EquipmentSettingsLiveTest do
     assert_redirect(lv, ~p"/teams/#{team}/equipment/settings")
   end
 
+  test "a brand's headings have no number, and only 6 items or more get the line (#1190)",
+       %{conn: conn, team: team} do
+    brand = brand(team, 1, "Motorola")
+    model(team, 10, 1, "APX 900")
+    model(team, 11, 1, "APX 6000")
+
+    for _ <- 1..6,
+        do:
+          equipment_item_fixture(team, %{
+            d4h_brand_id: 1,
+            brand: "Motorola",
+            d4h_model_id: 10,
+            model: "APX 900"
+          })
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/brands/#{brand.id}")
+    assert has_element?(lv, "#brand-models h2", ~r/^Models$/)
+    assert has_element?(lv, "#brand-items h2", ~r/^Items$/)
+    assert has_element?(lv, "#brand-items #items-count", "6 items")
+    refute has_element?(lv, "#models-count")
+
+    garmin = brand(team, 3, "Garmin")
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/brands/#{garmin.id}")
+    assert has_element?(lv, "#brand-items p", "No items have this brand.")
+    refute has_element?(lv, "#items-count")
+  end
+
   test "a model renamed onto another of its brand merges", %{conn: conn, team: team} do
     shot_d(team)
     apx_6000 = EquipmentModel.get_by_d4h_id(team, 11)

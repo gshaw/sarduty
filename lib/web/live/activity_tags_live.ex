@@ -191,7 +191,8 @@ defmodule Web.ActivityTagsLive do
             Which hours the activity counts for on tax credit letters.
           </.input>
 
-          <h2 class="heading mt-8">Other tags · {length(@tags)}</h2>
+          <h2 class="heading mt-8">Other tags</h2>
+          <.row_count count={length(@tags)} noun="tags" id="activity-tags-count" />
           <.tags_to_add :if={@tags != []} id="activity-tags" tags={@tags} />
           <p :if={@tags == []} id="activity-no-tags" class="hint mb-4">
             No other tags. Find tags to add.

@@ -328,22 +328,25 @@ defmodule Web.ActivityFormLive do
       <h2 class="heading">{@template.title} adds</h2>
       <p class="hint mb-4">Change them on the activity once it is added.</p>
       <div :if={@field_rows != []} class="mb-4">
-        <h3 class="subheading">Fields · {length(@field_rows)}</h3>
+        <h3 class="subheading">Fields</h3>
         <.custom_fields_table id="activity-template-fields" rows={@field_rows} />
       </div>
       <div :if={@items != []} class="mb-4">
-        <h3 class="subheading">Items · {length(@items)}</h3>
+        <h3 class="subheading">Items</h3>
+        <.row_count count={length(@items)} noun="items" id="activity-template-items-count" />
         <.items_table id="activity-template-items" items={@items} team={@team} link={false} />
       </div>
       <div :if={@tags != []} id="activity-template-tags" class="mb-4">
-        <h3 class="subheading">Tags · {length(@tags)}</h3>
+        <h3 class="subheading">Tags</h3>
+        <.row_count count={length(@tags)} noun="tags" id="activity-template-tags-count" />
         <span class="badges">
           <.badge :for={tag <- @tags} kind={:outline}>{tag.title}</.badge>
         </span>
       </div>
       <div :if={@groups != [] and !@passed} class="mb-4">
-        <h3 class="subheading">Groups · {length(@groups)}</h3>
+        <h3 class="subheading">Groups</h3>
         <p class="hint mb-2">Each member is added as No reply. Nobody is emailed.</p>
+        <.row_count count={length(@groups)} noun="groups" id="activity-template-groups-count" />
         <.groups_table
           id="activity-template-groups"
           groups={@groups}

@@ -186,7 +186,8 @@ defmodule Web.GroupReviewLive do
   defp review_list(assigns) do
     ~H"""
     <div :if={@rows != []} class="mb-4">
-      <h2 class={["font-semibold mb-2", @title_class]}>{@title} ({length(@rows)})</h2>
+      <h2 class={["font-semibold mb-2", @title_class]}>{@title}</h2>
+      <.row_count count={length(@rows)} noun="members" id={"#{@id}-count"} />
       <.table id={@id} rows={@rows} row_id={&"#{@id}-#{&1.member.id}"} class="table-striped">
         <:col :let={row} label="" class="w-px" select_all>
           <input
