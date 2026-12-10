@@ -85,7 +85,10 @@ defmodule Web.ReportLiveTest do
     exercise =
       activity_fixture(team, %{activity_kind: "exercise", started_at: ~U[2025-03-01 18:00:00Z]})
 
-    attendance_fixture(exercise, avery, %{duration_in_minutes: 150})
+    attendance_fixture(exercise, avery, %{
+      duration_in_minutes: 150,
+      finished_at: DateTime.add(exercise.started_at, 150 * 60)
+    })
 
     {:ok, lv, _html} =
       conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/hours-by-member?year=2025")

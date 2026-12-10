@@ -364,11 +364,31 @@ defmodule App.ReportTest do
     coming =
       activity_fixture(team, %{activity_kind: "incident", started_at: ~U[2026-07-01 18:00:00Z]})
 
-    attendance_fixture(exercise, avery, %{duration_in_minutes: 120})
-    attendance_fixture(incident, avery, %{duration_in_minutes: 90})
-    attendance_fixture(exercise, blake, %{duration_in_minutes: 60})
-    attendance_fixture(incident, blake, %{duration_in_minutes: 30, status: "absent"})
-    attendance_fixture(coming, blake, %{duration_in_minutes: 600})
+    attendance_fixture(exercise, avery, %{
+      duration_in_minutes: 120,
+      finished_at: DateTime.add(exercise.started_at, 120 * 60)
+    })
+
+    attendance_fixture(incident, avery, %{
+      duration_in_minutes: 90,
+      finished_at: DateTime.add(incident.started_at, 90 * 60)
+    })
+
+    attendance_fixture(exercise, blake, %{
+      duration_in_minutes: 60,
+      finished_at: DateTime.add(exercise.started_at, 60 * 60)
+    })
+
+    attendance_fixture(incident, blake, %{
+      duration_in_minutes: 30,
+      finished_at: DateTime.add(incident.started_at, 30 * 60),
+      status: "absent"
+    })
+
+    attendance_fixture(coming, blake, %{
+      duration_in_minutes: 600,
+      finished_at: DateTime.add(coming.started_at, 600 * 60)
+    })
 
     result =
       run!(
@@ -806,6 +826,26 @@ defmodule App.ReportTest do
   end
 
   # The letter list's counts, so a report and a letter never disagree (#918).
+  test "reports count a row's own times, then its duration, as tax credit hours do (#1187)" do
+    team = team_fixture()
+    avery = member_fixture(team, %{name: "Avery Chen"})
+
+    search =
+      activity_fixture(team, %{
+        started_at: ~U[2026-03-01 18:00:00Z],
+        finished_at: ~U[2026-03-01 20:30:00Z]
+      })
+
+    attendance_fixture(search, avery, %{duration_in_minutes: 60})
+
+    assert run!("select name, attended_minutes('all', 'all') from members", team).rows ==
+             [[avery.id, 150]]
+
+    assert run!("select sum(hours) from attendance", team).rows == [[150]]
+    assert run!("select attended_hours from activities", team).rows == [[150]]
+    assert run!("select total from tax_credit_hours", team).rows == [[150]]
+  end
+
   test "tax_credit_hours is CountTaxCreditHours, each year as its letter counts it" do
     team = team_fixture()
     avery = member_fixture(team, %{name: "Avery Chen"})

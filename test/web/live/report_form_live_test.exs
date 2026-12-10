@@ -123,7 +123,12 @@ defmodule Web.ReportFormLiveTest do
     %{user: user, team: team} = user_with_team_fixture(%{team: %{timezone: "America/Vancouver"}})
     member = member_fixture(team, %{name: "Avery Chen"})
     activity = activity_fixture(team, %{started_at: ~U[2026-03-04 02:30:00Z]})
-    attendance_fixture(activity, member, %{duration_in_minutes: 150})
+
+    attendance_fixture(activity, member, %{
+      duration_in_minutes: 150,
+      finished_at: DateTime.add(activity.started_at, 150 * 60)
+    })
+
     {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/new")
 
     query = """

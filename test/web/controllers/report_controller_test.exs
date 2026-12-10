@@ -18,8 +18,15 @@ defmodule Web.ReportControllerTest do
     incident =
       activity_fixture(team, %{activity_kind: "incident", started_at: ~U[2025-04-01 18:00:00Z]})
 
-    attendance_fixture(exercise, member, %{duration_in_minutes: 150})
-    attendance_fixture(incident, member, %{duration_in_minutes: 60})
+    attendance_fixture(exercise, member, %{
+      duration_in_minutes: 150,
+      finished_at: DateTime.add(exercise.started_at, 150 * 60)
+    })
+
+    attendance_fixture(incident, member, %{
+      duration_in_minutes: 60,
+      finished_at: DateTime.add(incident.started_at, 60 * 60)
+    })
 
     conn =
       conn |> log_in_user(user) |> get(~p"/teams/#{team}/reports/hours-by-member/csv?year=2025")

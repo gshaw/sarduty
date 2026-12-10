@@ -87,7 +87,13 @@ defmodule App.Report.Catalog do
         },
         date(:started_at, "Started"),
         date(:finished_at, "Finished"),
-        %Field{name: "hours", label: "Hours", type: :hours, column: :hours},
+        %Field{
+          name: "hours",
+          label: "Hours",
+          type: :hours,
+          column: :hours,
+          about: "From the row's start to its finish, or D4H's duration when it has neither."
+        },
         %Field{
           name: "km",
           label: "Distance",
@@ -866,11 +872,13 @@ defmodule App.Report.Catalog do
       |> Attendance.attended()
       |> where([activity: a], a.team_id == ^team.id)
       |> group_by([r], r.activity_id)
-      |> select([r], %{
-        activity_id: r.activity_id,
-        count: count(r.member_id, :distinct),
-        minutes: sum(r.duration_in_minutes)
-      })
+      |> select(
+        ^%{
+          activity_id: dynamic([r], r.activity_id),
+          count: dynamic([r], count(r.member_id, :distinct)),
+          minutes: dynamic([r], sum(^Attendance.minutes_dynamic()))
+        }
+      )
 
     %{
       attended:
@@ -907,7 +915,7 @@ defmodule App.Report.Catalog do
         status: Attendance.status_word_dynamic(now),
         started_at: dynamic([r, activity: a], coalesce(r.started_at, a.started_at)),
         finished_at: dynamic([r, activity: a], coalesce(r.finished_at, a.finished_at)),
-        hours: dynamic([r], r.duration_in_minutes),
+        hours: Attendance.minutes_dynamic(),
         km: dynamic([trip: t], t.km),
         replied_at: dynamic([r], r.replied_at)
       }
