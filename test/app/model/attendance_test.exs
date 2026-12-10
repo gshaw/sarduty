@@ -4,6 +4,7 @@ defmodule App.Model.AttendanceTest do
   import App.DataFixtures
 
   alias App.Model.Attendance
+  alias App.ViewData.MemberRecords
 
   @now ~U[2026-06-15 12:00:00Z]
 
@@ -59,6 +60,63 @@ defmodule App.Model.AttendanceTest do
 
     assert from_sql |> Map.values() |> Enum.uniq() |> Enum.sort() ==
              ~w(absent attended cant_make_it no_reply signed_up unknown)
+  end
+
+  test "minutes_dynamic/0 and MemberRecords.minutes/1 agree (#1187)" do
+    team = team_fixture()
+    member = member_fixture(team)
+    activity = activity_fixture(team, %{started_at: ~U[2026-06-01 18:00:00Z]})
+    start = ~U[2026-06-01 18:00:00Z]
+
+    rows =
+      for {started_at, finished_at, duration} <- [
+            {start, DateTime.add(start, 150 * 60 + 59), 60},
+            {nil, nil, 45},
+            {start, nil, 30},
+            {start, DateTime.add(start, -600), 20},
+            # The column can't be null: neither times nor a duration is 0.
+            {nil, nil, 0}
+          ] do
+        activity
+        |> attendance_fixture(member)
+        |> Ecto.Changeset.change(
+          started_at: started_at,
+          finished_at: finished_at,
+          duration_in_minutes: duration
+        )
+        |> Repo.update!()
+      end
+
+    ids = Enum.map(rows, & &1.id)
+
+    sql =
+      Attendance
+      |> where([r], r.id in ^ids)
+      |> select(^%{id: dynamic([r], r.id), minutes: Attendance.minutes_dynamic()})
+      |> Repo.all()
+      |> Map.new(&{&1.id, &1.minutes})
+
+    assert Enum.map(rows, &sql[&1.id]) == Enum.map(rows, &MemberRecords.minutes/1)
+    assert Enum.map(rows, &sql[&1.id]) == [150, 45, 30, 0, 0]
+  end
+
+  test "minutes_dynamic/0 and MemberRecords.minutes/1 read a null duration as 0 (#1187)" do
+    blank =
+      from(
+        r in fragment(
+          "SELECT NULL AS started_at, NULL AS finished_at, NULL AS duration_in_minutes"
+        )
+      )
+
+    [from_sql] =
+      blank
+      |> select(^%{minutes: Attendance.minutes_dynamic()})
+      |> Repo.all()
+
+    assert from_sql.minutes == 0
+
+    assert MemberRecords.minutes(%{started_at: nil, finished_at: nil, duration_in_minutes: nil}) ==
+             0
   end
 
   describe "one row per member per activity (#519)" do

@@ -204,6 +204,25 @@ defmodule App.Model.Attendance do
     do: query |> attending() |> where([r], r.started_at <= ^now)
 
   @doc """
+  A row's minutes, `App.ViewData.MemberRecords.minutes/1` in SQL: its own times when it
+  has both, never below 0, else D4H's duration, else 0. Milestones and reports' hours
+  count this way (#1187); a test keeps the two in agreement.
+  """
+  def minutes_dynamic do
+    dynamic(
+      [r],
+      fragment(
+        "CASE WHEN ? IS NOT NULL AND ? IS NOT NULL THEN max(0, (CAST(strftime('%s', ?) AS INTEGER) - CAST(strftime('%s', ?) AS INTEGER)) / 60) ELSE COALESCE(?, 0) END",
+        r.started_at,
+        r.finished_at,
+        r.finished_at,
+        r.started_at,
+        r.duration_in_minutes
+      )
+    )
+  end
+
+  @doc """
   A row's status in the glossary's words (docs/writing.md), which change when the
   activity starts: `:attended` or `:signed_up` as attended/2 and signed_up/2 count them,
   by the row's start; `:absent`, or `:cant_make_it` before the activity starts; and
