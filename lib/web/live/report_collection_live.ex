@@ -100,7 +100,9 @@ defmodule Web.ReportCollectionLive do
     <.heading_row>
       <h1 class="title">{@page_title}</h1>
       <:action>
-        <.button id="report-new" navigate={~p"/teams/#{@current_team}/reports/new"}>New report</.button>
+        <.button id="report-new" variant={:success} navigate={~p"/teams/#{@current_team}/reports/new"}>
+          New report
+        </.button>
       </:action>
     </.heading_row>
     <p class="lead">

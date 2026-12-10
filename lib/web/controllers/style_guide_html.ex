@@ -151,7 +151,8 @@ defmodule Web.StyleGuideHTML do
        [
          {:build_a_group_rule, "Build a group rule", "An editor inside a page."},
          {:filter_a_list, "Filter a list", "Filters, a summary line, a table, and pages."},
-         {:fix_form_errors, "Fix form errors", "A settings form after a failed save."}
+         {:fix_form_errors, "Fix form errors", "A settings form after a failed save."},
+         {:list_page, "List page", "A title, one button, a count, and the table."}
        ]}
     ]
   end

@@ -64,6 +64,7 @@ defmodule Web.ActivityCollectionLive do
         <.button
           :if={@team_admin?}
           id="activity-add"
+          variant={:success}
           navigate={~p"/teams/#{@current_team}/activities/new"}
         >
           Add activity

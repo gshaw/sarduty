@@ -54,4 +54,49 @@ defmodule Web.Components.HeadingRowTest do
            "Put one record's actions under its title with <.page_actions>, or in its " <>
              "sidebar's Actions (/styles/heading-row): #{inspect(Enum.uniq(found))}"
   end
+
+  # A list page's title row holds one button, the list's Add, in green; under tabs the
+  # tab's lead is the title row (/styles/list-page). Half the lists had a grey Add, and
+  # Equipment a second button that only went to a page. A title row's other button is
+  # listed here by id with why.
+  @not_an_add %{
+    "refresh-all" => "Adminland's Teams runs every team's refresh, and adds nothing",
+    "open-team" => "Adminland's team page leaves for the team's own space, beside its title"
+  }
+
+  test "a title row holds one button, the list's Add, in green" do
+    found =
+      for path <- Path.wildcard("lib/**/*.{ex,heex}"),
+          [row] <- Regex.scan(~r/<\.heading_row.*?<\/\.heading_row>/s, File.read!(path)),
+          row =~ ~r/<h1 class="title|<p class="lead/,
+          problem = title_row_problem(row),
+          do: "#{path}: #{problem}"
+
+    assert found == [], """
+    A title row takes one green button, the list's Add. Make anything else that opens a
+    page a link in <.page_actions> under it (/styles/list-page):
+
+    #{Enum.join(found, "\n")}
+    """
+  end
+
+  defp title_row_problem(row) do
+    buttons =
+      for [tag] <- Regex.scan(~r/<\.button\b[^>]*>/s, row),
+          not Map.has_key?(@not_an_add, button_id(tag)),
+          do: tag
+
+    case buttons do
+      [] -> nil
+      [tag] -> if tag =~ "variant={:success}", do: nil, else: "#{button_id(tag)} is not green"
+      tags -> "#{length(tags)} buttons: #{Enum.map_join(tags, ", ", &button_id/1)}"
+    end
+  end
+
+  defp button_id(tag) do
+    case Regex.run(~r/\bid="([^"]+)"/, tag) do
+      [_, id] -> id
+      nil -> String.replace(tag, ~r/\s+/, " ")
+    end
+  end
 end

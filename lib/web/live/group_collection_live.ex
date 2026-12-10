@@ -97,6 +97,7 @@ defmodule Web.GroupCollectionLive do
       <:action>
         <.button
           id="group-add"
+          variant={:success}
           navigate={~p"/teams/#{@current_team}/groups/new"}
         >
           Add group

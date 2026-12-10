@@ -140,6 +140,7 @@ defmodule Web.QualificationCollectionLive do
         <.button
           :if={D4H.records?(@current_team)}
           id="qualification-add"
+          variant={:success}
           navigate={~p"/teams/#{@current_team}/qualifications/new"}
         >
           Add qualification

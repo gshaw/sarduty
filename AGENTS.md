@@ -307,6 +307,11 @@ fi
   or pick a combobox because a list might grow. `type="combobox"` is for a box that
   starts empty to find something to add, free text, or hints. A menu with its label
   inside is `<.filter_menu>`. `Web.SelectTest` fails on a `<select>` written by hand.
+- **A list page runs in one order** (/styles/list-page): the title row with one green
+  button, the list's Add; a lead; links to related pages in `<.page_actions>`, never a
+  second button; tiles and filters; the count line; the table. Under tabs, the tab's
+  lead is the title row. `Web.Components.HeadingRowTest` fails on a grey Add or a second
+  button.
 - **Reach for a component or a class before utilities.** Banners, warning text, empty
   states, the error summary, and the result band are components; `.hint`,
   `.lead`, `.action`, `.card`, `.media`, `.heading-row`, `.code-block`, and `.small-print` are

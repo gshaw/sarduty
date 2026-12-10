@@ -51,7 +51,16 @@
       The note is one short line in hint text, made with <code>Service.Format</code>
       for its values.
     </li>
-    <li>On a phone the note and action wrap under the heading.</li>
+    <li>
+      On a phone the note and action wrap under the heading. Under a page's title they always
+      go under it, so every list page looks alike.
+    </li>
+    <li>
+      A page's title takes one button, the list's Add, in green. Anything else that opens a
+      page is a link under it. See <a href={page_path(:list_page)}>List page</a>
+      for the whole page, top to bottom. A test fails on a title row with a grey Add or a
+      second button.
+    </li>
   </ul>
 
   <h2>In the app</h2>

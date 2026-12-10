@@ -77,7 +77,11 @@ defmodule Web.WhiteboardLive do
     <.heading_row>
       <h1 class="title">Whiteboard</h1>
       <:action :if={@team_admin?}>
-        <.button id="whiteboard-post" navigate={~p"/teams/#{@current_team}/whiteboard/new"}>
+        <.button
+          id="whiteboard-post"
+          variant={:success}
+          navigate={~p"/teams/#{@current_team}/whiteboard/new"}
+        >
           Post a note
         </.button>
       </:action>

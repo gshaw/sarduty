@@ -134,6 +134,7 @@ defmodule Web.MemberCollectionLive do
         <.button
           :if={@team_admin? and D4H.records?(@current_team)}
           id="member-add"
+          variant={:success}
           navigate={~p"/teams/#{@current_team}/members/new"}
         >
           Add member
