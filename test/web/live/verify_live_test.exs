@@ -151,6 +151,12 @@ defmodule Web.VerifyLiveTest do
     assert has_element?(lv, "#result-not-found")
   end
 
+  test "a code that isn't valid UTF-8 shows the empty check page", %{conn: conn} do
+    {:ok, lv, _html} = live(conn, "/%C0%AE")
+    assert has_element?(lv, "#check-form")
+    refute has_element?(lv, "#result-not-found")
+  end
+
   test "lists the qualifications the team shows on cards", %{
     conn: conn,
     team: team,
