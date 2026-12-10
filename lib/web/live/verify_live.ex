@@ -60,6 +60,7 @@ defmodule Web.VerifyLive do
 
   def handle_params(params, _uri, socket) do
     input = params["code"] || ""
+    input = if String.valid?(input), do: input, else: ""
     result = check(input, socket.assigns.client_ip)
     organization = result_organization(result)
 
