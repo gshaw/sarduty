@@ -17,8 +17,8 @@ defmodule Web.Settings.FeaturesLive do
   # (App.Operation.SetTeamIdCards, App.Operation.SetTeamForms), so they show only as on
   # or off; a team asks for ID cards. Team forms shows only once on, so no other team
   # learns of it while it's tried. Every member gets a card (#893) sits under ID cards,
-  # for a team admin. Member photos (#1028) needs no member logins. Safety reports (#841)
-  # aren't offered on SAR Duty Records, which has none.
+  # for a team admin. Member photos (#1028) and Files (#1184) need no member logins.
+  # Safety reports (#841) aren't offered on SAR Duty Records, which has none.
   def mount(_params, _session, socket) do
     socket
     |> assign(
@@ -186,6 +186,7 @@ defmodule Web.Settings.FeaturesLive do
   defp on?(team, :whiteboard), do: team.whiteboard_enabled
   defp on?(team, :travel), do: team.travel_enabled
   defp on?(team, :member_photos), do: team.member_photos_enabled
+  defp on?(team, :files), do: team.files_enabled
   defp on?(team, :safety_reports), do: team.safety_reports_enabled
 
   defp message(%{member_logins: true}, :member_logins),
@@ -202,6 +203,8 @@ defmodule Web.Settings.FeaturesLive do
   defp message(_team, :travel), do: "Travel turned off."
   defp message(%{member_photos_enabled: true}, :member_photos), do: "Member photos turned on."
   defp message(_team, :member_photos), do: "Member photos turned off."
+  defp message(%{files_enabled: true}, :files), do: "Files turned on."
+  defp message(_team, :files), do: "Files turned off."
 
   defp message(%{safety_reports_enabled: true}, :safety_reports),
     do: "Safety reports turned on."
@@ -226,6 +229,17 @@ defmodule Web.Settings.FeaturesLive do
       <p class="lead">Turn on what your team uses.</p>
 
       <div id="features" class="flex flex-col gap-6">
+        <.switch
+          id="feature-files"
+          label="Files"
+          checked={@current_team.files_enabled}
+          phx-click="set"
+          phx-value-feature="files"
+        >
+          Photos and documents on an activity. Members who attended add theirs, and team admins
+          add to any activity.
+        </.switch>
+
         <.set_by_sar_duty id="feature-id-cards" label="ID cards" on?={@current_team.id_cards_enabled}>
           Members add their ID card to Apple Wallet or Google Wallet. SAR Duty turns ID cards
           on. Email support@sarduty.com to ask.

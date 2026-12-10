@@ -354,6 +354,12 @@ defmodule Web.Router do
       # The task leader signs it there when a team admin asked (#993); members reach it.
       live "/teams/:subdomain/activities/:id/forms/:form_id/sign", SignFormLive
 
+      # An activity's files (#1184): the tab, Add files, and each file's own page, which
+      # members open too. /files/new goes first, so "new" is never a file's id.
+      live "/teams/:subdomain/activities/:id/files", ActivityLive, :files
+      live "/teams/:subdomain/activities/:id/files/new", ActivityFileFormLive
+      live "/teams/:subdomain/activities/:id/files/:file_id", ActivityFileLive
+
       live "/teams/:subdomain/templates", TemplateCollectionLive
       live "/teams/:subdomain/templates/new", TemplateFormLive, :new
       live "/teams/:subdomain/templates/:id", TemplateLive
@@ -510,6 +516,8 @@ defmodule Web.Router do
       get "/members/:id/photo/waiting", MemberPhotoController, :waiting
       get "/safety-reports/:id/files/:file_id", SafetyReportController, :file
       get "/safety-reports/:id/documents/:document_id", SafetyReportController, :document
+      # A file on an activity (#1184), for whoever sees it (RecordFile.find_visible!/4).
+      get "/activities/:id/files/:file_id/file", RecordFileController, :file
     end
 
     scope "/teams/:subdomain" do

@@ -1,12 +1,13 @@
 /* The activity page (activity_live.ex): its tabs above both columns, then its sidebar in
    two parts. Wider, both parts stack on the right as one sidebar, beside every tab. A
    phone shows them on Overview only (.is-overview): the facts, then the main column, then
-   Actions. Its other tabs start with their own content. */
+   Actions. Its other tabs start with their own content, and Files (.is-files) shows
+   Actions under its files, where Add files is (#1184). */
 @layer components {
   .activity-columns { display: grid; grid-template-columns: minmax(0, 1fr); }
   @media (width < 48rem) {
     .activity-columns:not(.is-overview) > .activity-columns-facts,
-    .activity-columns:not(.is-overview) > .activity-columns-end { display: none; }
+    .activity-columns:not(.is-overview, .is-files) > .activity-columns-end { display: none; }
   }
   /* On a phone Actions follow the main column, so they need a section's space. */
   .activity-columns-end { margin-top: var(--sp-8); }

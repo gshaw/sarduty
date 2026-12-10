@@ -30,7 +30,8 @@ defmodule Service.Typst do
   Makes a PDF from `source`, Typst markup. `files` maps a name to its bytes, for
   images the markup reads by that name. Returns `{:ok, pdf}` or `{:error, reason}`.
   With `png: ppi`, a PNG of its one page at that many pixels an inch instead, as for
-  an ID card's sides (#973).
+  an ID card's sides (#973). `memory_mb:` caps the memory it may take
+  (Service.Program.run/6), for a PDF someone sent.
   """
   def compile(source, files \\ %{}, opts \\ []) when is_binary(source) and is_map(files) do
     dir = Service.Temp.path()
@@ -40,7 +41,7 @@ defmodule Service.Typst do
       write_files(dir, Map.put(files, "main.typ", source))
       {output, format_args} = output(dir, Keyword.get(opts, :png))
 
-      case dir |> args(format_args, output) |> run(dir) do
+      case dir |> args(format_args, output) |> run(dir, Keyword.take(opts, [:memory_mb])) do
         {:ok, ""} -> {:ok, File.read!(output)}
         {:ok, warnings} -> {:error, warnings}
         {:error, reason} -> {:error, reason}
@@ -67,5 +68,6 @@ defmodule Service.Typst do
 
   # Typst's output on stdout and stderr together, trimmed, if it exits 0. It reads no
   # environment but PATH, so it never sees the server's secrets.
-  defp run(args, dir), do: Service.Program.run(executable(), args, dir, "Typst", @timeout_ms)
+  defp run(args, dir, opts \\ []),
+    do: Service.Program.run(executable(), args, dir, "Typst", @timeout_ms, opts)
 end

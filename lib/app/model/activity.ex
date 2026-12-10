@@ -32,6 +32,13 @@ defmodule App.Model.Activity do
     do: enabled == true and kind == "incident"
 
   @doc """
+  Whether the activity takes files (#1184): an exercise, an event, or an incident, and
+  never an activity with logged time, such as a chore, which nobody attended as one
+  occasion. Needs put_logged_minutes/1.
+  """
+  def takes_files?(activity), do: not logged?(activity)
+
+  @doc """
   The D4H tags that say which hours an activity counts for, as `%{primary: tag,
   secondary: tag, other: tag}`. Other is for activities that count for no hours, and is
   nil when nobody names one. A team's organization names each tag (#289); a team names

@@ -6,14 +6,23 @@ defmodule Service.Program do
   secrets.
   """
 
+  # cspell:ignore prlimit -- util-linux's program that runs another under resource limits
+
   @doc """
   The program's output on stdout and stderr together, trimmed, as `{:ok, output}` when it
   exits 0, or `{:error, reason}`. `name` is how a reason names it.
+
+  `memory_mb:` caps the memory the program may take, where the server has `prlimit`
+  (Linux): past it the program stops, and the run is an error. A Mac runs it uncapped.
   """
-  def run(nil, _args, _dir, name, _timeout_ms),
+  def run(path, args, dir, name, timeout_ms, opts \\ [])
+
+  def run(nil, _args, _dir, name, _timeout_ms, _opts),
     do: {:error, "#{name} isn't installed on this server"}
 
-  def run(path, args, dir, name, timeout_ms) do
+  def run(path, args, dir, name, timeout_ms, opts) do
+    {path, args} = capped(path, args, opts[:memory_mb], System.find_executable("prlimit"))
+
     port =
       Port.open({:spawn_executable, path}, [
         :binary,
@@ -52,6 +61,12 @@ defmodule Service.Program do
         {:error, "#{name} took longer than #{div(timeout_ms, 1000)} seconds and was stopped"}
     end
   end
+
+  defp capped(path, args, nil, _prlimit), do: {path, args}
+  defp capped(path, args, _memory_mb, nil), do: {path, args}
+
+  defp capped(path, args, memory_mb, prlimit),
+    do: {prlimit, ["--as=#{memory_mb * 1024 * 1024}", "--", path | args]}
 
   @doc "Clears every environment variable but PATH, so a program sees none of the app's secrets."
   def without_environment,

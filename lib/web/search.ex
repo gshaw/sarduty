@@ -51,7 +51,8 @@ defmodule Web.Search do
       Web.OutboxLive => "Only a demo has an Outbox, and its banner links it.",
       Web.EquipmentBrandLive =>
         "A brand, found from Equipment settings, or from an item that has it.",
-      Web.EquipmentPlaceLive => "An item place or a category, found from Equipment settings."
+      Web.EquipmentPlaceLive => "An item place or a category, found from Equipment settings.",
+      Web.ActivityFileLive => "A file on an activity: find the activity, then its Files tab."
     }
 
   @doc """

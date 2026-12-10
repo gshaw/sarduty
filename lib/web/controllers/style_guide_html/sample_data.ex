@@ -472,6 +472,51 @@ defmodule Web.StyleGuideHTML.SampleData do
     ]
   end
 
+  @doc """
+  An activity's files (#1184), newest first: two photos, a PDF SAR Duty drew, one it
+  couldn't, and a photo only team admins see.
+  """
+  def sample_files do
+    at = fn days -> DateTime.add(~U[2026-12-03 03:02:00Z], -days, :day) end
+
+    [
+      sample_file(1, "Near miss notes.pdf", :document, 96_000, at.(0),
+        admins_only: true,
+        preview: true,
+        width: 816,
+        height: 1056,
+        pages: 2
+      ),
+      sample_file(2, "IMG_4127.jpeg", :photo, 3_400_000, at.(1), width: 4032, height: 3024),
+      sample_file(3, "Swiftwater site plan.pdf", :document, 1_200_000, at.(1)),
+      sample_file(4, "IMG_4130.jpeg", :photo, 2_800_000, at.(2), width: 3024, height: 4032),
+      sample_file(5, "IMG_4131.jpeg", :photo, 3_100_000, at.(2),
+        admins_only: true,
+        width: 4032,
+        height: 3024
+      )
+    ]
+  end
+
+  defp sample_file(id, name, kind, size, at, opts \\ []) do
+    struct!(
+      App.Model.RecordFile,
+      [id: id, activity_id: 2, team_id: 0, name: name, kind: kind, size: size, inserted_at: at] ++
+        opts
+    )
+  end
+
+  @doc "Who added each of sample_files/0, by its id."
+  def sample_file_names,
+    do: Map.new(1..5, &{&1, if(&1 == 1, do: "Alex Chen", else: "Drew Patel")})
+
+  @doc "An image for each of sample_files/0, in place of its file."
+  def sample_file_src(%{kind: :photo, height: height, width: width}) when height > width,
+    do: "/images/sam-rivera.jpg"
+
+  def sample_file_src(%{kind: :photo}), do: "/images/photo-guide-busy-background.svg"
+  def sample_file_src(_document), do: "/images/photo-guide-good.svg"
+
   def sample_team do
     %App.Model.Team{
       id: 0,

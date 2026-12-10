@@ -76,6 +76,9 @@ defmodule Web.DeleteConfirm do
     |> Map.put("data-confirm-warning", "#{D4H.service_name(team)} can't bring it back.")
   end
 
+  @doc "A file (#1184): its row and its stored files go, and nothing brings them back."
+  def file(file), do: simple("Delete #{file.name}? It is gone for good.", "Delete file")
+
   @doc "A form no PDF was published from (App.Operation.DeleteForm), so only it goes."
   def form(form) do
     simple(
