@@ -68,7 +68,7 @@ defmodule Web.MemberGroupsLive do
 
   defp reload(socket) do
     member = find_member(socket.assigns.current_team, socket.assigns.member.id)
-    socket |> clear_flash() |> assign_member(member)
+    socket |> clear_flash() |> assign_member(member) |> load_sidebar()
   end
 
   defp assign_member(socket, member) do
@@ -102,6 +102,7 @@ defmodule Web.MemberGroupsLive do
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
       photo_waiting?={@photo_waiting?}
+      log_chore?={@log_chore?}
     >
       <.groups_content
         member={@member}

@@ -531,6 +531,7 @@ defmodule Web.ActivityLive do
         <.sidebar_end
           activity={@activity}
           team_admin?={@team_admin?}
+          adding={Activity.adding(@activity, @team_admin?, @now)}
           change_fields?={@change_fields?}
           send_attendance?={@send_attendance?}
           delete_confirm={@delete_confirm}
@@ -637,8 +638,11 @@ defmodule Web.ActivityLive do
     """
   end
 
+  defp add_equipment?(activity, team_admin?), do: team_admin? and !activity.deleted_at
+
   attr :activity, :map, required: true
   attr :team_admin?, :boolean, default: false
+  attr :adding, :atom, default: nil, doc: "Activity.adding/3, for Add members"
   attr :change_fields?, :boolean, default: false, doc: "whether its kind has custom fields"
   attr :send_attendance?, :boolean, default: false, doc: "whether anyone has scanned"
   attr :delete_confirm, :any, default: false, doc: "Delete's confirm dialog, or false for none"
@@ -684,6 +688,18 @@ defmodule Web.ActivityLive do
               id="activity-edit"
               navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/edit"}
             >Change activity</.a>
+          </li>
+          <li :if={@adding == :open}>
+            <.a
+              id="activity-actions-add-members"
+              navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/members/add"}
+            >Add members</.a>
+          </li>
+          <li :if={add_equipment?(@activity, @team_admin?)}>
+            <.a
+              id="activity-actions-add-equipment"
+              navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/equipment/add"}
+            >Add equipment</.a>
           </li>
           <li :if={@change_fields?}>
             <.a
@@ -772,7 +788,7 @@ defmodule Web.ActivityLive do
   def equipment_section(assigns) do
     ~H"""
     <section id="activity-equipment">
-      <p :if={@team_admin? and !@activity.deleted_at} class="action">
+      <p :if={add_equipment?(@activity, @team_admin?)} class="action">
         <.a
           id="activity-equipment-add"
           navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/equipment/add"}

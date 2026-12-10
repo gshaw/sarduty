@@ -41,9 +41,22 @@ defmodule Web.Components.MemberSidebar do
       equipment: EquipmentItem.held_by(member.team, member),
       field_rows: field_rows(member, team_admin?),
       fields?: fields?(member, team_admin?),
+      log_chore?: log_chore?(socket.assigns, member),
       photo_waiting?: photo_waiting?(member, team_admin?)
     )
   end
+
+  @doc """
+  Whether a team admin who is on the team can log a chore for the member, from the
+  Chores tab and the sidebar: a current member, not retiring and a person, on a team
+  with chores on. A team admin from Adminland isn't on it, so has no member to log as.
+  """
+  def log_chore?(%{team_admin?: true, current_member: %Member{}}, member) do
+    Team.chores?(member.team) and Member.current?(member, DateTime.utc_now()) and
+      Member.counted?(member, Standing.retiring_ids(member.team))
+  end
+
+  def log_chore?(_assigns, _member), do: false
 
   @doc """
   Whether the ID card tab counts a photo: one the member added waits for a team admin
@@ -119,6 +132,8 @@ defmodule Web.Components.MemberSidebar do
 
   attr :team_admin?, :boolean, default: false, doc: "adds contact details and Actions"
   attr :fields?, :boolean, default: false, doc: "from load_sidebar/1: adds Change fields"
+  attr :log_chore?, :boolean, default: false, doc: "from load_sidebar/1: adds Log a chore"
+  attr :standing, :any, default: :active, doc: "adds Add away period and Record check-in"
 
   # The header has the photo, role, joined, standing, and last attended, so the
   # sidebar is the member's ID, how to reach them, and D4H. Members see the ID and
@@ -136,13 +151,21 @@ defmodule Web.Components.MemberSidebar do
       <dt>Milestones</dt>
       <.milestones_summary member={@member} milestones={@milestones} />
 
-      <.member_actions :if={@team_admin?} member={@member} fields?={@fields?} />
+      <.member_actions
+        :if={@team_admin?}
+        member={@member}
+        fields?={@fields?}
+        log_chore?={@log_chore?}
+        standing={@standing}
+      />
     </dl>
     """
   end
 
   attr :member, :map, required: true
   attr :fields?, :boolean, required: true
+  attr :log_chore?, :boolean, required: true
+  attr :standing, :any, required: true
 
   # Details and the photo (#1028) change here on every team, and custom fields on every
   # team that has them (#705). A team on SAR Duty Records has no D4H to open.
@@ -158,7 +181,25 @@ defmodule Web.Components.MemberSidebar do
           <.a
             id="member-change-photo"
             navigate={~p"/teams/#{@member.team}/members/#{@member.id}/photo"}
-          >Change photo</.a>
+          >{photo_label(@member)}</.a>
+        </li>
+        <li :if={@log_chore?}>
+          <.a
+            id="member-actions-log-chore"
+            navigate={~p"/teams/#{@member.team}/chores/new?#{[member: @member.id]}"}
+          >Log a chore</.a>
+        </li>
+        <li :if={Standing.adds_time?(@standing)}>
+          <.a
+            id="member-actions-add-away"
+            navigate={~p"/teams/#{@member.team}/members/#{@member.id}/standing/away/new"}
+          >Add away period</.a>
+        </li>
+        <li :if={Standing.adds_time?(@standing)}>
+          <.a
+            id="member-actions-record-check-in"
+            navigate={~p"/teams/#{@member.team}/members/#{@member.id}/standing/check-ins/new"}
+          >Record check-in</.a>
         </li>
         <li :if={@fields?}>
           <.a
@@ -287,4 +328,7 @@ defmodule Web.Components.MemberSidebar do
   @doc "An emergency contact's phone numbers, as D4H has them."
   def phones(contact),
     do: Enum.filter([contact["primary_phone"], contact["secondary_phone"]], &present?/1)
+
+  defp photo_label(%{has_photo: true}), do: "Change photo"
+  defp photo_label(_member), do: "Add a photo"
 end

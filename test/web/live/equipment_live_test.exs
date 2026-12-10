@@ -911,6 +911,10 @@ defmodule Web.EquipmentLiveTest do
     assert has_element?(lv, "#template-groups #template-edit-groups", "Add groups")
     assert has_element?(lv, "#template-edit-fields", "Change fields")
 
+    assert has_element?(lv, "#template-actions #template-actions-items", "Change items")
+    assert has_element?(lv, "#template-actions #template-actions-groups", "Add groups")
+    assert has_element?(lv, "#template-actions #template-actions-fields", "Change fields")
+
     assert has_element?(
              lv,
              "#template-actions #template-delete[data-confirm-button='Delete template']"
@@ -1151,7 +1155,13 @@ defmodule Web.EquipmentLiveTest do
 
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/activities/#{activity.id}/equipment")
     assert has_element?(lv, "#activity-equipment-table", "Radio 7")
-    assert has_element?(lv, "#activity-equipment-add")
+    assert has_element?(lv, "#activity-equipment .action #activity-equipment-add")
+
+    assert has_element?(
+             lv,
+             ~s{#activity-actions #activity-actions-add-equipment[href="/teams/#{ctx.team.subdomain}/activities/#{activity.id}/equipment/add"]},
+             "Add equipment"
+           )
   end
 
   test "same as last copies the previous activity's items", ctx do

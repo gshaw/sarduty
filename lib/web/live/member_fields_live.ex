@@ -44,13 +44,14 @@ defmodule Web.MemberFieldsLive do
       maps_app={@current_user.maps_app}
       team_admin?={@team_admin?}
       photo_waiting?={@photo_waiting?}
+      log_chore?={@log_chore?}
     >
       <.custom_fields_table
         id="member-fields"
         rows={@field_rows}
         fields_path={~p"/teams/#{@current_team}/settings/fields"}
       />
-      <p class="action">
+      <p :if={@fields?} class="action">
         <.a
           id="member-fields-change"
           navigate={~p"/teams/#{@member.team}/members/#{@member.id}/fields/edit"}

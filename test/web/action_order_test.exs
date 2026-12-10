@@ -1,14 +1,17 @@
 defmodule Web.ActionOrderTest do
   use ExUnit.Case, async: true
 
-  # Every record's Actions run in one order, so a link is where it was on the last record:
-  # change the record, send, reports, Open in D4H, Delete. The Detail list page in the
-  # style guide says why. Each link ranks by its words; an unknown one counts as a report.
+  # Every record's Actions run in one order, so a link is where it was on the last record.
+  # The Detail list page in the style guide says why.
   @ranks [
     {~r/^Change fields/, 2},
     {~r/^Change tags/, 3},
     {~r/^Apply /, 4},
     {~r/^(Change |Rename)/, 1},
+    {~r/^Add activity from/, 6},
+    {~r/^(Add|Log|Record) /, 2},
+    # A label that says Add or Change by what the record has, such as a template's sections.
+    {~r/^\{\w+_label\(/, 2},
     {~r/^Send /, 5},
     {~r/^Open in /, 7},
     {~r/^Delete/, 8}

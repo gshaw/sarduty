@@ -30,6 +30,10 @@ defmodule Web.Components.MemberPage do
 
   attr :team_admin?, :boolean, default: false
 
+  attr :log_chore?, :boolean,
+    default: false,
+    doc: "from MemberSidebar.log_chore?/2: the Chores tab's action, in the sidebar too"
+
   attr :photo_waiting?, :boolean,
     default: false,
     doc: "from load_sidebar/1: the ID card tab counts a photo that waits for a check"
@@ -81,6 +85,8 @@ defmodule Web.Components.MemberPage do
           maps_app={@maps_app}
           milestones={@milestones}
           fields?={@fields?}
+          log_chore?={@log_chore?}
+          standing={@standing}
           team_admin?={@team_admin?}
         />
       </aside>

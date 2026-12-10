@@ -61,6 +61,9 @@ defmodule Web.MemberStandingLiveTest do
     conn = log_in_user(conn, user)
     {:ok, tab, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/standing")
     refute has_element?(tab, "#away-form")
+    assert has_element?(tab, "#away-periods .action #add-away")
+    assert has_element?(tab, "#member-actions #member-actions-add-away", "Add away period")
+    assert has_element?(tab, "#member-actions #member-actions-record-check-in", "Record check-in")
 
     # Its own page, from the tab (#1053), and back.
     {:ok, page, _html} = tab |> element("#add-away") |> render_click() |> follow_redirect(conn)
@@ -229,6 +232,8 @@ defmodule Web.MemberStandingLiveTest do
     assert has_element?(lv, "#check-in-list")
     refute has_element?(lv, "#add-away")
     refute has_element?(lv, "#record-check-in")
+    refute has_element?(lv, "#member-actions-add-away")
+    refute has_element?(lv, "#member-actions-record-check-in")
     refute has_element?(lv, "#no-shows")
   end
 
@@ -490,12 +495,14 @@ defmodule Web.MemberStandingLiveTest do
 
     test "Mark as retiring adds the member to the team's group, and Remove takes them out",
          %{conn: conn, user: user, team: team, leavers: leavers} do
+      team |> Ecto.Changeset.change(member_logins: true, chores_enabled: true) |> Repo.update!()
       member = member_fixture(team, %{name: "Avery Chen"})
 
       {:ok, lv, _html} =
         conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{member.id}/standing")
 
       assert has_element?(lv, "#mark-retiring[data-confirm*='Mark Avery Chen as retiring?']")
+      assert has_element?(lv, "#member-actions-log-chore")
       lv |> element("#mark-retiring") |> render_click()
 
       assert_received {:d4h, "POST", _path}
@@ -503,12 +510,14 @@ defmodule Web.MemberStandingLiveTest do
       assert has_element?(lv, "#member-head-standing", "Retiring")
       assert has_element?(lv, "#retiring-items", "Avery Chen holds no items.")
       assert has_element?(lv, "#unmark-retiring + #mark-retired")
+      refute has_element?(lv, "#member-actions-log-chore")
       assert GroupMember.get_by(group_id: leavers.id, member_id: member.id)
 
       lv |> element("#unmark-retiring", "Mark as not retiring") |> render_click()
 
       assert_received {:d4h, "DELETE", _path}
       assert has_element?(lv, "#standing-now", "Active")
+      assert has_element?(lv, "#member-actions-log-chore")
       refute GroupMember.get_by(group_id: leavers.id, member_id: member.id)
     end
 
