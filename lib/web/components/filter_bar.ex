@@ -267,7 +267,7 @@ defmodule Web.Components.FilterBar do
         prompt={@box.prompt}
         placeholder={@box.placeholder || "Type to search"}
         clearable={@box.clearable}
-        filled={@box.filled}
+        keep_pick
       />
       <select :if={!@box} id={@id} name={@name}>
         {Phoenix.HTML.Form.options_for_select(@options, @value)}

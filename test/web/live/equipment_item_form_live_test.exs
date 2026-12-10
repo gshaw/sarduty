@@ -159,7 +159,7 @@ defmodule Web.EquipmentItemFormLiveTest do
            }
   end
 
-  test "Where it is past 12 places is a combobox that always holds a pick, and saves it",
+  test "Where it is past 12 places is a combobox that keeps its pick, and saves it",
        %{conn: conn, team: team} do
     stub()
     for n <- 1..12, do: records_item(team, %{title: "Bin #{n}", d4h_equipment_id: 100 + n})
@@ -167,7 +167,7 @@ defmodule Web.EquipmentItemFormLiveTest do
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
 
-    assert has_element?(lv, "#form_place-combobox[data-filled]:not([data-clearable])")
+    assert has_element?(lv, "#form_place-combobox[data-keep-pick]:not([data-clearable])")
     refute has_element?(lv, ~s(#form_place-select option[value=""]))
     assert has_element?(lv, ~s(#form_place-select option[value="Equipment:101"][selected]))
 

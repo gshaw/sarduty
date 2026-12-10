@@ -95,10 +95,10 @@ defmodule Web.SelectTest do
       assert values(long, "#pick-select option[selected]") == ["3"]
     end
 
-    test "with no empty choice it stays filled, as the select was" do
+    test "with no empty choice it has none, and keeps its pick as the select did" do
       long = field(%{options: numbers(13), value: nil})
 
-      assert any?(long, "#pick-combobox[data-filled]")
+      assert any?(long, "#pick-combobox[data-keep-pick]")
       refute any?(long, "#pick-combobox[data-clearable]")
       assert length(values(long, "#pick-select option")) == 13
       refute "" in values(long, "#pick-select option")
@@ -107,7 +107,7 @@ defmodule Web.SelectTest do
     test "a prompt is its empty choice, listed first and shown while nothing is picked" do
       long = field(%{options: numbers(13), value: nil, prompt: "Select an answer"})
 
-      assert any?(long, "#pick-combobox[data-clearable]:not([data-filled])")
+      assert any?(long, "#pick-combobox[data-clearable][data-keep-pick]")
       assert any?(long, ~s(input#pick[placeholder="Select an answer"]))
       assert hd(values(long, "#pick-select option")) == ""
       assert length(values(long, "#pick-select option")) == 14
@@ -116,7 +116,7 @@ defmodule Web.SelectTest do
     test "an option with a blank value, such as None, is its empty choice" do
       long = field(%{options: [{"None", ""} | numbers(13)], value: ""})
 
-      assert any?(long, "#pick-combobox[data-clearable]:not([data-filled])")
+      assert any?(long, "#pick-combobox[data-clearable][data-keep-pick]")
       assert any?(long, ~s(input#pick[placeholder="None"]))
       assert long |> values("#pick-select option") |> Enum.count(&(&1 == "")) == 1
     end
@@ -125,7 +125,7 @@ defmodule Web.SelectTest do
       long = field(%{options: numbers(13), value: nil, prompt: ""})
 
       refute any?(long, "#pick-combobox[data-clearable]")
-      refute any?(long, "#pick-combobox[data-filled]")
+      assert any?(long, "#pick-combobox[data-keep-pick]")
       assert hd(values(long, "#pick-select option")) == ""
     end
 
@@ -161,11 +161,11 @@ defmodule Web.SelectTest do
       |> LazyHTML.from_fragment()
     end
 
-    test "12 options are a select, and 13 a filled combobox listing All" do
+    test "12 options are a select, and 13 a combobox listing All that keeps its pick" do
       assert any?(menu(%{options: [{"All", "all"} | numbers(11)], value: "all"}), "select#kind")
 
       long = menu(%{options: [{"All", "all"} | numbers(12)], value: "all"})
-      assert any?(long, ".filter-menu-combobox #kind-combobox[data-filled]")
+      assert any?(long, ".filter-menu-combobox #kind-combobox[data-keep-pick]")
       assert values(long, "#kind-select option[selected]") == ["all"]
     end
 

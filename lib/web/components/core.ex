@@ -411,9 +411,9 @@ defmodule Web.Components.Core do
     default: true,
     doc: "for a combobox: false keeps a phone's keyboard closed, for a short list to read"
 
-  attr :filled, :boolean,
+  attr :keep_pick, :boolean,
     default: false,
-    doc: "for a combobox: it always holds a pick, as a select with no empty option does"
+    doc: "for a combobox: it stands in for a select, so typing never drops the pick"
 
   slot :inner_block
   slot :below, doc: "under the box, such as what a time box read, or buttons that fill it"
@@ -542,7 +542,7 @@ defmodule Web.Components.Core do
         clearable={@clearable}
         free_text={@free_text}
         keyboard={@keyboard}
-        filled={@filled}
+        keep_pick={@keep_pick}
         class={[@errors != [] && "is-invalid", @class]}
         {@rest}
       />
@@ -705,10 +705,9 @@ defmodule Web.Components.Core do
 
   @doc """
   What a combobox takes to stand in for a select of `options` with `prompt`, sending the
-  same params. The select's empty choice, its prompt or an option with a blank value such
-  as None, is the combobox's own: listed first and shown while nothing is picked. With no
-  empty choice it is `filled`, so it always holds a pick as the select did. A select's
-  lines between options go.
+  same params. It keeps its pick while people type, as the select did. The select's empty
+  choice, its prompt or an option with a blank value such as None, is the combobox's own:
+  listed first and shown while nothing is picked. A select's lines between options go.
   """
   def combobox_for(options, prompt) do
     options = Enum.reject(options, &(&1 == :hr))
@@ -717,13 +716,13 @@ defmodule Web.Components.Core do
 
     case prompt || (blank && elem(blank, 0)) do
       nil ->
-        %{options: options, prompt: nil, clearable: false, filled: true, placeholder: nil}
+        %{options: options, prompt: nil, clearable: false, placeholder: nil}
 
       "" ->
-        %{options: options, prompt: nil, clearable: false, filled: false, placeholder: nil}
+        %{options: options, prompt: "", clearable: false, placeholder: nil}
 
       label ->
-        %{options: options, prompt: label, clearable: true, filled: false, placeholder: label}
+        %{options: options, prompt: label, clearable: true, placeholder: label}
     end
   end
 
@@ -740,7 +739,7 @@ defmodule Web.Components.Core do
 
     assigns
     |> assign(type: "combobox", options: box.options, prompt: box.prompt, rest: rest)
-    |> assign(clearable: box.clearable, filled: box.filled)
+    |> assign(clearable: box.clearable, keep_pick: true)
   end
 
   attr :id, :string, required: true
@@ -846,9 +845,9 @@ defmodule Web.Components.Core do
   the field, and the options only suggest. An option given as `[key: label, value: id,
   "data-hint": text]` shows its hint under its label in the list. `keyboard={false}` is for
   a short list people read rather than search: a phone keeps its keyboard closed, so the
-  list has the screen. `filled` is for a pick that is never empty, as a select with no
-  empty option: typing only searches, the x empties the text to search again, and text
-  left without a pick goes back to the last one. See /styles/combobox.
+  list has the screen. `keep_pick` is for one that stands in for a select: typing only
+  searches, and text left without a pick goes back to the last one. With no `prompt` it
+  has no empty choice, and the x empties only the text. See /styles/combobox.
 
   `<.input type="select">` draws this by itself past 12 options, so write a select for one
   answer from a list and this only for what a select can't do.
@@ -885,10 +884,9 @@ defmodule Web.Components.Core do
     default: true,
     doc: "false keeps a phone's keyboard closed when the box is tapped, for a short list"
 
-  attr :filled, :boolean,
+  attr :keep_pick, :boolean,
     default: false,
-    doc:
-      "it always holds a pick, as a select with no empty option: text left without one goes back"
+    doc: "stands in for a select: typing only searches, and text left without a pick goes back"
 
   # Not "name": Safari offers contacts to a field whose placeholder says it.
   attr :placeholder, :string, default: "Type to search"
@@ -904,7 +902,7 @@ defmodule Web.Components.Core do
       phx-hook="Combobox"
       data-clearable={@clearable}
       data-free-text={@free_text}
-      data-filled={@filled}
+      data-keep-pick={@keep_pick}
     >
       <%!-- With free text the select only holds the suggestions and the text box is sent.
         Its blank placeholder lets the CSS hide the x while it is empty. --%>
@@ -915,7 +913,7 @@ defmodule Web.Components.Core do
         tabindex="-1"
         aria-hidden="true"
       >
-        <option :if={!@filled} value="">{@prompt}</option>
+        <option :if={!@keep_pick or @prompt} value="">{@prompt}</option>
         {Phoenix.HTML.Form.options_for_select(@options, @value)}
       </select>
       <div id={"#{@id}-ui"} phx-update="ignore">
