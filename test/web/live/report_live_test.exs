@@ -440,7 +440,7 @@ defmodule Web.ReportLiveTest do
 
       {first, last} = days("#{this_year()}")
       assert has_element?(lv, "#report-filters-summary", Service.Format.date_span(first, last))
-      refute has_element?(lv, "#report-filters-summary strong")
+      refute has_element?(lv, "#report-filters-summary .table-summary-count")
     end
 
     test "with no default, it opens with no Clear filters, and this year leaves the link", ctx do

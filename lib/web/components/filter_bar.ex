@@ -202,7 +202,7 @@ defmodule Web.Components.FilterBar do
       id={"#{@id}-summary"}
     >
       <span>
-        <strong :if={!@repeats} class="text-text">{@count}</strong><span
+        <span :if={!@repeats} class="table-summary-count">{@count}</span><span
           :if={@dates}
           id={"#{@id}-dates"}
         >{!@repeats && ", "}{@dates}</span>
