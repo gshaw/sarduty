@@ -114,6 +114,25 @@ defmodule App.Adapter.CleanUpTest do
       assert face.y - face.height / 2 >= 0
     end
 
+    test "counts the faces in the photo as taken, though the turn crops one off" do
+      test = self()
+      Req.Test.stub(CleanUp, &cut_out(&1, test))
+      face = Image.open!("test/support/fixtures/files/generated-face.jpg")
+
+      # The tilted face, and a smaller one at the right edge, inside the turn's crop.
+      jpeg =
+        800
+        |> Image.new!(400, color: [200, 200, 200])
+        |> Image.compose!(face, x: 200, y: 0)
+        |> Image.compose!(Image.thumbnail!(face, 180), x: 640, y: 110)
+        |> Image.flatten!()
+        |> Image.write!(:memory, suffix: ".jpg")
+
+      assert {:ok, %{faces: 2, face: %{}}} = CleanUp.call(jpeg, :member)
+      assert_received {:sent, _key, sent}
+      assert {696, _height} = size(sent)
+    end
+
     test "a photo with no face is cut out as it is, and says so" do
       test = self()
       Req.Test.stub(CleanUp, &cut_out(&1, test))

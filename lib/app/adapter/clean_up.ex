@@ -45,10 +45,11 @@ defmodule App.Adapter.CleanUp do
 
   defp answer(:cloudflare, jpeg, :member) do
     with {:ok, image} <- read(jpeg),
-         {image, faces} = level(image, FaceDetector.faces(image)),
+         taken = FaceDetector.faces(image),
+         {image, faces} = level(image, taken),
          {:ok, mask} <- cut_out(image),
          {:ok, bytes} <- Service.CleanUp.finish(image, mask) do
-      {:ok, %{bytes: bytes, faces: length(faces), face: face(faces, mask)}}
+      {:ok, %{bytes: bytes, faces: length(taken), face: face(faces, mask)}}
     end
   end
 
@@ -61,7 +62,8 @@ defmodule App.Adapter.CleanUp do
     end
   end
 
-  # Turned to level the largest face's eyes, the faces are found again in the turned photo.
+  # Turned to level the largest face's eyes, the faces are found again in the turned photo
+  # to place it. The count stays the photo's as taken: the crop can cut a second face off.
   defp level(image, [main | _rest] = faces) do
     with {_degrees, _centre} = turn <- Service.CleanUp.level(main),
          {:ok, kept} <- Service.CleanUp.straighten(image, turn) do
