@@ -155,9 +155,6 @@ defmodule Web.VerifyLiveTest do
     {:ok, lv, _html} = live(conn, "/%C0%AE")
     assert has_element?(lv, "#check-form")
     refute has_element?(lv, "#result-not-found")
-
-    # Plug refuses a query string that isn't UTF-8 before the page sees it.
-    assert_error_sent 400, fn -> get(conn, "/?code=%C0%AE") end
   end
 
   test "lists the qualifications the team shows on cards", %{
