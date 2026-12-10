@@ -291,9 +291,8 @@ defmodule Web.Components.ReportPage do
       }
   end
 
-  # A combobox's empty choice is All, so its options leave All out. A period has no All:
-  # it's a select with lines between its kinds (#1137), which the bar makes a combobox
-  # past 12 choices, as it does any select.
+  # A combobox's empty choice is All, so its options leave All out. A period has none:
+  # every choice is a span of dates (#1137).
   defp menu(%{period: true} = filter, _combobox),
     do: Map.merge(filter, %{type: "select", options: period_lines(filter.options)})
 

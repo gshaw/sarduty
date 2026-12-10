@@ -6,12 +6,6 @@ defmodule Web.SelectTest do
   import Web.Components.Core
   import Web.Components.FilterBar, only: [filter_menu: 1]
 
-  # One answer from a list is `<.input type="select">`, or `<.filter_menu>` for a menu
-  # with its label inside it. Each draws a select up to 12 options and the combobox past
-  # that (/styles/forms#select), so nobody decides and a team's list can grow. A page
-  # that writes its own `<select>`, or its own count, is outside the rule: it is listed
-  # here with why its list stays short.
-
   @own_select %{
     "lib/web/components/core.ex" => {2, "the select and the combobox themselves"},
     "lib/web/components/filter_bar.ex" => {1, "the filter menu itself"},
