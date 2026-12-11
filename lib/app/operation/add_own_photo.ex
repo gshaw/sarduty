@@ -18,6 +18,7 @@ defmodule App.Operation.AddOwnPhoto do
   alias App.Model.Member
   alias App.Model.MemberPhoto
   alias App.Model.PhotoAsk
+  alias App.Model.Team
   alias App.Repo
 
   require Logger
@@ -41,11 +42,14 @@ defmodule App.Operation.AddOwnPhoto do
     {cleaned, on?} = clean_up || {%{bytes: nil, width: nil, height: nil}, false}
     row = row(member, photo, placed, cleaned, on?)
 
-    MemberPhoto.locked(member.id, fn ->
-      with {:ok, keys} <- put_files(row, bytes, cleaned.bytes) do
-        add(member, row, keys, ask)
-      end
-    end)
+    result =
+      MemberPhoto.locked(member.id, fn ->
+        with {:ok, keys} <- put_files(row, bytes, cleaned.bytes) do
+          add(member, row, keys, ask)
+        end
+      end)
+
+    Team.to_do_changed(result, member.team_id)
   end
 
   defp row(member, photo, placed, cleaned, on?) do

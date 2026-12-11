@@ -32,6 +32,7 @@ defmodule App.Operation.SaveCertificate do
       transaction(fn ->
         changeset |> put_file(prepared) |> Repo.insert() |> keep_file(prepared)
       end)
+      |> Team.to_do_changed(member.team_id)
     end
   end
 
@@ -70,7 +71,7 @@ defmodule App.Operation.SaveCertificate do
              do: Repo.delete(current)
       end)
 
-    with {:ok, _certificate} <- result, do: :ok
+    with {:ok, _certificate} <- Team.to_do_changed(result, member.team_id), do: :ok
   end
 
   @doc """
@@ -79,12 +80,15 @@ defmodule App.Operation.SaveCertificate do
   """
   def decline(%Team{} = team, %Certificate{team_id: team_id} = certificate, reason, user, now)
       when team_id == team.id and is_struct(user, User) do
-    locked_transaction(certificate, fn ->
-      case Repo.get_by(Certificate, id: certificate.id, team_id: team.id) do
-        %Certificate{status: :waiting} = current -> decline_now(current, reason, user, now)
-        _decided -> {:error, :decided}
-      end
-    end)
+    result =
+      locked_transaction(certificate, fn ->
+        case Repo.get_by(Certificate, id: certificate.id, team_id: team.id) do
+          %Certificate{status: :waiting} = current -> decline_now(current, reason, user, now)
+          _decided -> {:error, :decided}
+        end
+      end)
+
+    Team.to_do_changed(result, team.id)
   end
 
   @doc """

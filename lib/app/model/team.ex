@@ -171,14 +171,41 @@ defmodule App.Model.Team do
 
   @doc """
   The team's PubSub topic (#1183), for its open pages: `{:activity_changed, activity_id}`
-  when SAR Duty changed an activity's copy (Activity.changed/1), and `{:synced, lists}`
-  when the D4H sync copied changes to those lists (synced/2).
+  when SAR Duty changed an activity's copy (Activity.changed/1), `{:synced, lists}` when
+  the D4H sync copied changes to those lists (synced/2), `{:team_refreshed, team}` at
+  each step of a refresh and when a sync changed something (refreshed/1), and
+  `:to_do_changed` when SAR Duty changed what Needs attention or For you to do counts
+  (to_do_changed/1).
   """
   def topic(team_id), do: "team:#{team_id}"
 
   @doc "Tells the team's open pages that the sync copied changes to these D4H `lists`."
   def synced(team_id, lists),
     do: Phoenix.PubSub.broadcast(App.PubSub, topic(team_id), {:synced, lists})
+
+  @doc """
+  Tells the team's open pages, and Adminland's on `"team_refresh"`, which follow every
+  team, where its refresh or sync stands: `team` as it is now.
+  """
+  def refreshed(%Team{} = team) do
+    Phoenix.PubSub.broadcast(App.PubSub, topic(team.id), {:team_refreshed, team})
+    Phoenix.PubSub.broadcast(App.PubSub, "team_refresh", {:team_refreshed, team})
+  end
+
+  @doc """
+  Tells the team's other open pages that SAR Duty changed something the Dashboard counts
+  and no activity's change covers (#1183): a chore, a certificate, a safety report, a
+  member photo, or a snooze. Never the process that made the change, as Activity.changed/1.
+
+  With a `result`, tells them only on `:ok` or `{:ok, _}`, and returns it.
+  """
+  def to_do_changed(team_id),
+    do: Phoenix.PubSub.broadcast_from(App.PubSub, self(), topic(team_id), :to_do_changed)
+
+  def to_do_changed(result, team_id) do
+    if result == :ok or match?({:ok, _}, result), do: to_do_changed(team_id)
+    result
+  end
 
   @doc "Whether the team has a Retiring group (#514)."
   def retiring?(%Team{retiring_d4h_group_id: id}), do: id != nil

@@ -91,11 +91,6 @@ defmodule App.Operation.RefreshD4HData.Progress do
     status = format_status(progress)
 
     {:ok, team} = Team.update(team, %{d4h_refresh_result: status})
-
-    Phoenix.PubSub.broadcast(
-      App.PubSub,
-      "team_refresh",
-      {:team_refreshed, team}
-    )
+    Team.refreshed(team)
   end
 end

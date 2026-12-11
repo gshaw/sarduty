@@ -21,15 +21,18 @@ defmodule App.Operation.SnoozeAttentionItem do
   def call(%Team{} = team, %User{} = user, key, period, now \\ DateTime.utc_now())
       when period in @periods do
     case plan(TeamDashboardViewData.attention_items(team, now), key, period, now) do
-      {:ok, %{ids: ids, until: until}} -> {:ok, AttentionSnooze.put!(team, user, key, ids, until)}
-      error -> error
+      {:ok, %{ids: ids, until: until}} ->
+        Team.to_do_changed({:ok, AttentionSnooze.put!(team, user, key, ids, until)}, team.id)
+
+      error ->
+        error
     end
   end
 
   @doc "Show again: ends the team's snooze of the item with the string `key`."
   def show_again(%Team{} = team, key) do
     AttentionSnooze.delete(team, key)
-    :ok
+    Team.to_do_changed(team.id)
   end
 
   @doc """

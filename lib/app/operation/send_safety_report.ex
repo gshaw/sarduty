@@ -41,7 +41,10 @@ defmodule App.Operation.SendSafetyReport do
       when team_id == team.id and is_struct(user, User) do
     if SafetyReport.own?(report, Keyword.fetch!(opts, :member)) and opts[:own] != true,
       do: {:error, :own},
-      else: SaveSafetyReport.locked(report, fn -> accept_now(team, report, user, now, opts) end)
+      else:
+        report
+        |> SaveSafetyReport.locked(fn -> accept_now(team, report, user, now, opts) end)
+        |> Team.to_do_changed(team.id)
   end
 
   defp accept_now(team, report, user, now, opts) do

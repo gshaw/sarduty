@@ -49,6 +49,7 @@ defmodule App.Operation.SendChores do
         |> ChoreEvent.get_to_send()
         |> Enum.map(&send_event(team, &1, tags, user, now))
 
+      if results != [], do: Team.to_do_changed(team.id)
       %{events: length(results), failed: Enum.count(results, &(&1 == :failed))}
     end)
   end

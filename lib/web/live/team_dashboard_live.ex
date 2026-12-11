@@ -56,7 +56,7 @@ defmodule Web.TeamDashboardLive do
     current_team = socket.assigns.current_team
 
     if connected?(socket) do
-      Phoenix.PubSub.subscribe(App.PubSub, "team_refresh")
+      Phoenix.PubSub.subscribe(App.PubSub, Team.topic(current_team.id))
       # Opening the dashboard catches up with D4H rather than waiting for the next sync.
       if socket.assigns.team_admin?,
         do: SyncTeamChangesWorker.enqueue_if_stale(current_team, DateTime.utc_now())
@@ -66,7 +66,7 @@ defmodule Web.TeamDashboardLive do
       socket
       |> assign(page_title: current_team.name)
       |> assign(org_name: WhiteboardText.org_name(current_team))
-      |> assign(show_more_attention?: false)
+      |> assign(show_more_attention?: false, reload_pending?: false)
       |> assign_page(current_team)
 
     {:ok, socket}
@@ -1044,18 +1044,27 @@ defmodule Web.TeamDashboardLive do
   # Progress messages arrive at every stage of a full refresh; the page recounts once the
   # refresh or sync is done, not at each stage.
   def handle_info({:team_refreshed, %Team{} = updated_team}, socket) do
-    if updated_team.id == socket.assigns.current_team.id do
-      socket = assign(socket, current_team: updated_team)
+    socket = assign(socket, current_team: updated_team)
 
-      if Team.refresh_state(updated_team.d4h_refresh_result) == :refreshing do
-        view_data = %{socket.assigns.view_data | refresh_result: updated_team.d4h_refresh_result}
-        {:noreply, assign(socket, view_data: view_data)}
-      else
-        {:noreply, assign_page(socket, updated_team)}
-      end
+    if Team.refresh_state(updated_team.d4h_refresh_result) == :refreshing do
+      view_data = %{socket.assigns.view_data | refresh_result: updated_team.d4h_refresh_result}
+      {:noreply, assign(socket, view_data: view_data)}
     else
-      {:noreply, socket}
+      {:noreply, assign_page(socket, updated_team)}
     end
+  end
+
+  # SAR Duty's own changes, made elsewhere, reload the top half (#1183): a burst of scans
+  # or replies is one reload, a second after the first. The charts wait for the sync.
+  def handle_info({:activity_changed, _id}, socket), do: {:noreply, reload_soon(socket)}
+  def handle_info(:to_do_changed, socket), do: {:noreply, reload_soon(socket)}
+
+  # The sync's {:team_refreshed, team} reloads the whole page.
+  def handle_info({:synced, _lists}, socket), do: {:noreply, socket}
+
+  def handle_info(:reload_dashboard, socket) do
+    socket = assign(socket, reload_pending?: false)
+    {:noreply, assign_top_half(socket, socket.assigns.current_team)}
   end
 
   def handle_info({:replied, _attendance}, socket), do: {:noreply, assign_replies(socket)}
@@ -1096,6 +1105,15 @@ defmodule Web.TeamDashboardLive do
     team = socket.assigns.current_team
     :ok = SnoozeAttentionItem.show_again(team, key)
     {:noreply, assign_top_half(socket, team)}
+  end
+
+  @reload_after Application.compile_env(:sarduty, [__MODULE__, :reload_after_ms], 1000)
+
+  defp reload_soon(%{assigns: %{reload_pending?: true}} = socket), do: socket
+
+  defp reload_soon(socket) do
+    Process.send_after(self(), :reload_dashboard, @reload_after)
+    assign(socket, reload_pending?: true)
   end
 
   defp start_refresh(socket) do

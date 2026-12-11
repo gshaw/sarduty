@@ -108,7 +108,7 @@ defmodule App.Operation.AskForPhoto do
     rows = team |> load_plan(members, now) |> askable()
 
     case asked_since(rows, acknowledged) do
-      [] -> {:ok, Enum.map(rows, &ask(&1, team, user, nil, now))}
+      [] -> Team.to_do_changed({:ok, Enum.map(rows, &ask(&1, team, user, nil, now))}, team.id)
       since -> {:error, {:asked_since, since}}
     end
   end
@@ -156,6 +156,7 @@ defmodule App.Operation.AskForPhoto do
 
       {:ok,
        for(%{member: m} = row <- rows, m.id in member_ids, do: ask(row, team, user, nil, now))}
+      |> Team.to_do_changed(team.id)
     else
       {:error, :member_photos_off}
     end

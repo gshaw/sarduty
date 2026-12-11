@@ -8,7 +8,9 @@ defmodule Web.GroupReviewLive do
   alias App.Worker.RefreshTeamDataWorker
 
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Phoenix.PubSub.subscribe(App.PubSub, "team_refresh")
+    if connected?(socket),
+      do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(socket.assigns.current_team.id))
+
     {:ok, socket}
   end
 
@@ -25,17 +27,15 @@ defmodule Web.GroupReviewLive do
   end
 
   def handle_info({:team_refreshed, %Team{} = team}, socket) do
-    cond do
-      team.id != socket.assigns.current_team.id ->
-        {:noreply, socket}
-
-      Team.refresh_state(team.d4h_refresh_result) == :ok ->
-        {:noreply, socket |> assign(:current_team, team) |> load_preview()}
-
-      true ->
-        {:noreply, assign(socket, :current_team, team)}
-    end
+    if Team.refresh_state(team.d4h_refresh_result) == :ok,
+      do: {:noreply, socket |> assign(:current_team, team) |> load_preview()},
+      else: {:noreply, assign(socket, :current_team, team)}
   end
+
+  # The team's other news is for the activity pages and the Dashboard.
+  def handle_info({:activity_changed, _id}, socket), do: {:noreply, socket}
+  def handle_info({:synced, _lists}, socket), do: {:noreply, socket}
+  def handle_info(:to_do_changed, socket), do: {:noreply, socket}
 
   def handle_event("select", params, socket) do
     {:noreply, assign(socket, :selected, params |> selected_ids() |> MapSet.new())}

@@ -37,7 +37,7 @@ defmodule App.Operation.SaveChore do
     changeset =
       Chore.build_changeset(%Chore{}, params, category_ids(team.id, nil), today, who)
 
-    transaction(fn ->
+    transaction(team.id, fn ->
       with {:ok, current} <- current_people(team, people),
            {:ok, people} <- check_people(logger, current, who, context_now(team)),
            {:ok, _valid} <- Ecto.Changeset.apply_action(changeset, :insert),
@@ -101,7 +101,7 @@ defmodule App.Operation.SaveChore do
   has decided it, even after the member's page opened.
   """
   def change_own(%Member{} = member, %Chore{} = chore, params, %Date{} = today) do
-    transaction(fn ->
+    transaction(member.team_id, fn ->
       with {:ok, current} <- own_now(member, chore, &Chore.member_can_change?/1) do
         current
         |> Chore.build_changeset(params, category_ids(member.team_id, current), today)
@@ -124,7 +124,7 @@ defmodule App.Operation.SaveChore do
         else: &Chore.member_can_delete?/1
 
     result =
-      transaction(fn ->
+      transaction(member.team_id, fn ->
         with {:ok, current} <- own_now(member, chore, allowed?),
              :ok <- others_wait(current, who),
              do: Repo.delete(current)
@@ -176,6 +176,7 @@ defmodule App.Operation.SaveChore do
       :ok = ChoreEvent.place!(team.id)
       length(chores)
     end)
+    |> Team.to_do_changed(team.id)
   end
 
   @doc """
@@ -226,7 +227,7 @@ defmodule App.Operation.SaveChore do
   # The chore's event has changes to send even when the chore stays on it, since its
   # minutes or what it says may have changed. Placing it may move it to another event.
   defp admin_change(team, chore, build, check \\ fn _chore -> :ok end) do
-    transaction(fn ->
+    transaction(team.id, fn ->
       current =
         Chore
         |> Repo.get_by!(id: chore.id, team_id: team.id)
@@ -257,7 +258,11 @@ defmodule App.Operation.SaveChore do
 
   defp others_wait(_chore, :member), do: :ok
 
-  defp transaction(fun), do: Repo.transaction(fn -> fun.() |> ok_or_rollback() end)
+  # Every change here tells the team's open pages once it commits (#1183).
+  defp transaction(team_id, fun) do
+    result = Repo.transaction(fn -> fun.() |> ok_or_rollback() end)
+    Team.to_do_changed(result, team_id)
+  end
 
   defp ok_or_rollback({:ok, chore}), do: chore
   defp ok_or_rollback({:error, error}), do: Repo.rollback(error)

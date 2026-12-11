@@ -127,7 +127,10 @@ defmodule App.Operation.SaveSafetyReport do
 
     with {:ok, prepared} <- prepare(files, 0, changeset) do
       readers = if changeset.valid?, do: readers(member), else: []
-      save(changeset, prepared, fn cs, stored -> rows(cs, stored, &Repo.insert/1, readers) end)
+
+      changeset
+      |> save(prepared, fn cs, stored -> rows(cs, stored, &Repo.insert/1, readers) end)
+      |> Team.to_do_changed(member.team_id)
     end
   end
 
@@ -232,10 +235,13 @@ defmodule App.Operation.SaveSafetyReport do
   :decided}` once a team admin has accepted it or started sending it.
   """
   def delete_own(%Member{} = member, %SafetyReport{} = report) do
-    locked(report, fn ->
-      with {:ok, current} <- own_now(member, report, &SafetyReport.member_can_delete?/1),
-           do: delete_now(current)
-    end)
+    result =
+      locked(report, fn ->
+        with {:ok, current} <- own_now(member, report, &SafetyReport.member_can_delete?/1),
+             do: delete_now(current)
+      end)
+
+    Team.to_do_changed(result, member.team_id)
   end
 
   @doc """
@@ -243,10 +249,13 @@ defmodule App.Operation.SaveSafetyReport do
   never deletes one D4H has (#841 pick 9). `:ok` or `{:error, :decided}`.
   """
   def delete(%Team{} = team, %SafetyReport{team_id: team_id} = report) when team_id == team.id do
-    locked(report, fn ->
-      with {:ok, current} <- team_now(team, report, &SafetyReport.can_decline?/1),
-           do: delete_now(current)
-    end)
+    result =
+      locked(report, fn ->
+        with {:ok, current} <- team_now(team, report, &SafetyReport.can_decline?/1),
+             do: delete_now(current)
+      end)
+
+    Team.to_do_changed(result, team.id)
   end
 
   defp delete_now(current) do
@@ -267,10 +276,13 @@ defmodule App.Operation.SaveSafetyReport do
   """
   def decline(%Team{} = team, %SafetyReport{team_id: team_id} = report, reason, user, now)
       when team_id == team.id and is_struct(user, User) do
-    locked(report, fn ->
-      with {:ok, current} <- team_now(team, report, &SafetyReport.can_decline?/1),
-           do: decline_now(current, reason, user, now)
-    end)
+    result =
+      locked(report, fn ->
+        with {:ok, current} <- team_now(team, report, &SafetyReport.can_decline?/1),
+             do: decline_now(current, reason, user, now)
+      end)
+
+    Team.to_do_changed(result, team.id)
   end
 
   defp decline_now(current, reason, user, now) do

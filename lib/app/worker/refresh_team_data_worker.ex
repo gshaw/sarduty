@@ -27,7 +27,7 @@ defmodule App.Worker.RefreshTeamDataWorker do
     team = Team.get!(team_id)
     started_at = DateTime.utc_now()
     {:ok, team} = Team.update(team, %{d4h_refresh_result: "Refreshing"})
-    broadcast_team_refresh(team)
+    Team.refreshed(team)
 
     try do
       team |> RefreshD4HData.call() |> finish(team, started_at)
@@ -36,7 +36,7 @@ defmodule App.Worker.RefreshTeamDataWorker do
         record(team, started_at, %{outcome: "failed", error: e |> Exception.message() |> short()})
 
         {:ok, team} = Team.update(team, %{d4h_refresh_result: "Error: #{refresh_error(team, e)}"})
-        broadcast_team_refresh(team)
+        Team.refreshed(team)
         # Reraise so the job fails with the real exception and stacktrace, which
         # App.Worker.ErrorReporter sends to Honeybadger.
         reraise e, __STACKTRACE__
@@ -46,7 +46,7 @@ defmodule App.Worker.RefreshTeamDataWorker do
   defp finish({:ok, team, missed}, _team, started_at) do
     record(team, started_at, %{outcome: "ok", missed: missed})
     {:ok, team} = Team.update(team, %{d4h_refresh_result: "OK"})
-    broadcast_team_refresh(team)
+    Team.refreshed(team)
     Team.synced(team.id, SyncD4HChanges.lists())
     PushPassUpdatesWorker.enqueue(team)
     # New photos are found here, nightly, so the switch's cards go to them (#1012).
@@ -61,7 +61,7 @@ defmodule App.Worker.RefreshTeamDataWorker do
     message = RefreshD4HData.error_message(team, reason)
     record(team, started_at, %{outcome: "key_error", error: message})
     {:ok, team} = Team.update(team, %{d4h_refresh_result: "Error: #{message}"})
-    broadcast_team_refresh(team)
+    Team.refreshed(team)
     {:cancel, message}
   end
 
@@ -69,10 +69,6 @@ defmodule App.Worker.RefreshTeamDataWorker do
   defp refresh_error(team, %D4H.Error{} = error), do: D4H.error_text(team, error)
   defp refresh_error(team, %Req.TransportError{} = error), do: D4H.error_text(team, error)
   defp refresh_error(_team, error), do: Exception.message(error)
-
-  defp broadcast_team_refresh(team) do
-    Phoenix.PubSub.broadcast(App.PubSub, "team_refresh", {:team_refreshed, team})
-  end
 
   # One event per attempt, so a retried team shows each failure.
   defp record(team, started_at, data) do

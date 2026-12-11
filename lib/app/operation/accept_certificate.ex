@@ -50,15 +50,18 @@ defmodule App.Operation.AcceptCertificate do
   # One change at a time per certificate, so two team admins never award it twice, and a
   # member's change or another team admin's decline waits until it is in D4H.
   defp accept(team, certificate, params, user, now) do
-    SaveCertificate.locked(certificate, fn ->
-      current = Repo.get_by!(Certificate, id: certificate.id, team_id: team.id)
+    result =
+      SaveCertificate.locked(certificate, fn ->
+        current = Repo.get_by!(Certificate, id: certificate.id, team_id: team.id)
 
-      with :ok <- check_waiting(current),
-           {:ok, current} <- save_values(current, params),
-           {:ok, bytes} <- file(current) do
-        send_set(team, current, bytes, user, now)
-      end
-    end)
+        with :ok <- check_waiting(current),
+             {:ok, current} <- save_values(current, params),
+             {:ok, bytes} <- file(current) do
+          send_set(team, current, bytes, user, now)
+        end
+      end)
+
+    Team.to_do_changed(result, team.id)
   end
 
   defp send_set(team, current, bytes, user, now) do

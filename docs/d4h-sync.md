@@ -52,11 +52,17 @@ refresh once a night as the safety net (#163).
   D4H has but this copy skips keep the counts apart.
 - The cursor is the newest `updatedAt` D4H showed last time, less 5 minutes, so the
   server's clock never matters.
-- Nothing changed means no broadcast. A change broadcasts on `team_refresh`, and
-  `{:synced, lists}` with the lists that changed on the team's topic (`Team.topic/1`),
-  where an open activity page reloads when they can touch it (#1183). It also queues
+- Nothing changed means no broadcast. A change sends `{:team_refreshed, team}`
+  (`Team.refreshed/1`) and `{:synced, lists}` with the lists that changed on the team's
+  topic (`Team.topic/1`), where an open activity page reloads when they can touch it and
+  the Dashboard and Group review reload (#1183). Adminland, which follows every team,
+  hears `{:team_refreshed, team}` on the global `team_refresh` topic too. It also queues
   pass updates. Syncs never write `d4h_refresh_result`; they set `teams.d4h_synced_at`,
   and the dashboards say "Updated from D4H 4 min ago".
+- SAR Duty's own changes go on the same topic: `{:activity_changed, id}` from each
+  operation that changes an activity, and `:to_do_changed` from a chore, certificate,
+  safety report, or member photo (`Team.to_do_changed/1`). The Dashboard reloads its top
+  half on either, at most once a second, and its year's charts only after a sync.
 - A failed sync isn't retried, since the next is 10 minutes away. Honeybadger hears about
   it once, after an hour of failures. A missing or rejected key is left for the nightly
   refresh to report.
@@ -187,8 +193,8 @@ Each stage does `get_by` then `update!` or `insert!` on the D4H id, rather than 
 ([upsert_members.ex](../lib/app/operation/refresh_d4h_data/upsert_members.ex)).
 
 Progress goes through [Progress](../lib/app/operation/refresh_d4h_data/progress.ex): each
-update writes `teams.d4h_refresh_result` and broadcasts on the `"team_refresh"` PubSub
-topic. `Team.refresh_state/1` reads the column for both dashboards: `OK`, anything
+update writes `teams.d4h_refresh_result` and broadcasts it with `Team.refreshed/1`, on
+the team's topic and the global `"team_refresh"`. `Team.refresh_state/1` reads the column for both dashboards: `OK`, anything
 starting `Error:` is a failure, and any other text is a stage in progress.
 
 ## Whiteboard
