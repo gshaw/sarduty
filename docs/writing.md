@@ -91,8 +91,11 @@ to do next, then gets out of the way. It does not sell, apologize, or celebrate.
     activity, member, item, or qualification the page is about, or the team on its
     dashboard. One that opens something else names it: "Open member in D4H" on a
     certificate, "Open location bookmarks in D4H" on places. Never "Open D4H activity".
-    It goes last in the page's Actions, as an action link with the arrow
-    ([/styles/typography](https://sarduty.com/styles/typography)). A Records team gets none.
+    In a sidebar's Actions it goes last, as an action link with the arrow
+    ([/styles/typography](https://sarduty.com/styles/typography)). In an action row under
+    a title or a heading it's a gray button with the external icon
+    ([/styles/page-actions](https://sarduty.com/styles/page-actions)). A Records team gets
+    none.
 
 ## Patterns
 
