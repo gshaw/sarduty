@@ -98,11 +98,11 @@ to do next, then gets out of the way. It does not sell, apologize, or celebrate.
 
 **Buttons.** A verb and its object, three words or fewer, saying what happens: "Create
 letter", "Save settings", "Send 3 changes". Never "Submit", "OK", "Yes", "Go", or "Click
-here". A list's Add is the verb and the list's noun, with no article and never "New":
-"Add certificate", "Log chore", "Add report". The button that confirms a delete names
-the thing: "Delete endorsement". Never a name someone typed, such as a group's or a
-team's: it can run to any length, and a button doesn't wrap. Name it in the question or
-the hint instead. The reply buttons are the exception: see
+here". A list's Add, a button or a link, is the verb and the list's noun, with no
+article and never "New": "Add certificate", "Log chore", "Add report". The button that
+confirms a delete names the thing: "Delete endorsement". Never a name someone typed,
+such as a group's or a team's: it can run to any length, and a button doesn't wrap. Name
+it in the question or the hint instead. The reply buttons are the exception: see
 [Invitations and attendance](#invitations-and-attendance). So is a button for checked
 rows, which counts who it reaches and may take a fourth word for it: "Remove 1 from
 group", "Mark 3 as retiring".

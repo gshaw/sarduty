@@ -1,14 +1,23 @@
 <.shell current={:page_actions} theme={@theme}>
   <h1>Page actions</h1>
   <p class="lead">
-    The actions under a title or a heading: the table's Add, then links, from the leading edge.
+    The actions under a title or a heading, from the leading edge: an Add, then links.
   </p>
 
   <div class="demo">
     <h1 class="title">Equipment</h1>
     <.page_actions id="demo-list-actions">
-      <:add><.button variant={:success}>Add item</.button></:add>
+      <:action><.a href="#">Add item</.a></:action>
       <:action><.a href="#">Equipment settings</.a></:action>
+    </.page_actions>
+  </div>
+
+  <h3>An Add that adds here</h3>
+  <div class="demo">
+    <h2 class="subheading">Members</h2>
+    <.page_actions id="demo-add-actions">
+      <:add><.button variant={:success}>Add to group</.button></:add>
+      <:action><.a href="#">All members</.a></:action>
     </.page_actions>
   </div>
 
@@ -32,7 +41,7 @@
     </li>
     <li>
       A list page's links to related pages, such as Equipment settings from Equipment, after
-      its Add. They are never a second button.
+      its Add. They are never a button.
     </li>
     <li>
       A page about one thing with no sidebar, such as a report: changing it, downloading it, deleting it.
@@ -46,7 +55,7 @@
         page_path(:detail_list)
       }>details</a>.
     </li>
-    <li>A second button. One Add for each table, then links.</li>
+    <li>A second green button. One for each table, and only when it adds the row here.</li>
   </ul>
 
   <h2>How it works</h2>
@@ -54,8 +63,10 @@
     <li>It goes under the title and its lead, or under a heading and its hint.</li>
     <li>A byline first when the page has one: who made it, and when.</li>
     <li>
-      Then the Add, in green at the default size, named with a verb and the table's noun:
-      Add item, Log chore.
+      Then the Add, named with a verb and the table's noun: Add item, Log chore. When it
+      opens a page, such as a form, it is an arrow link, the first one. When it adds the row
+      right here without leaving the page, such as a picker and its Add to group, it is a
+      green button at the default size.
     </li>
     <li>
       Then the links, side by side, each an arrow link. They wrap on a phone, and each takes
@@ -76,8 +87,9 @@
   <p>
     <code>&lt;.page_actions id="…"&gt;</code>
     with an <code>&lt;:add&gt;</code>
-    slot for the button, a <code>&lt;:byline&gt;</code>
+    slot for a green Add that adds in place, a <code>&lt;:byline&gt;</code>
     slot, and one <code>&lt;:action&gt;</code>
-    slot per link. A test fails on an Add that is not one green button.
+    slot per link, an Add that opens a page first. A test fails on a green Add that opens a
+    page, on an Add link that adds in place, and on an Add link after another link.
   </p>
 </.shell>

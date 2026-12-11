@@ -10,7 +10,7 @@
     <h1 class="title">Equipment</h1>
     <p class="lead measure">What your team owns: vehicles, radios, and supplies.</p>
     <.page_actions id="sample-list-actions">
-      <:add><.button variant={:success}>Add item</.button></:add>
+      <:action><.a href="#">Add item</.a></:action>
       <:action><.a href="#">Equipment settings</.a></:action>
     </.page_actions>
     <.row_count count={length(SampleData.counted_items())} noun="items" />
@@ -99,7 +99,8 @@
     </li>
     <li>
       <strong>Add.</strong>
-      The table's Add in green, or a picker and its Add. Then a link to the whole list.
+      The table's Add: an arrow link when it opens a page, a picker and its green Add when it
+      adds here. Then a link to the whole list.
     </li>
     <li>
       <strong>Filters.</strong>
@@ -145,11 +146,15 @@
   </p>
 
   <h2 id="looks">What an action looks like</h2>
+  <p>
+    Green adds the row here, without leaving the page. An arrow link opens a page, Adds
+    included. Decide by what the click does, not by its label.
+  </p>
   <ul>
     <li>
-      <.button variant={:success}>Add activity</.button>
-      It adds a row to the table it sits over, or says yes to an activity. One for each table:
-      Add activity, Log chore, Add to group, I'll be there.
+      <.button variant={:success}>Add to group</.button>
+      It adds the row to the table it sits over, right here, or says yes to an activity: a
+      picker and its Add to group, I'll be there. One for each table.
     </li>
     <li>
       <.button variant={:primary}>Take attendance</.button>
@@ -164,8 +169,9 @@
       It deletes, in a form's row of buttons. It is the one button set apart at the trailing end.
     </li>
     <li>
-      <span class="action"><.a href="#">Rename group</.a></span>
-      It is in Actions, or it only opens a page: Add rules, Rename group, Delete group, Your chores.
+      <span class="action"><.a href="#">Add item</.a></span>
+      It opens a page: Add item, Log chore, Equipment settings, Rename group. An Add that
+      opens a form is a link too, the first in its row.
     </li>
   </ul>
   <ul>
@@ -202,9 +208,11 @@
   <p class="spec">
     In the app: an <code>h1</code>
     with <code>class="title"</code>, <code>&lt;.page_actions&gt;</code>
-    with an <code>&lt;:add&gt;</code>
-    slot, <code>&lt;.row_count&gt;</code>, and <code>&lt;.table&gt;</code>. A test fails on an Add that
-    is not one green button, on a label that starts with New or has an article, and on
-    anything put beside a title or a heading.
+    with its <code>&lt;:action&gt;</code>
+    and <code>&lt;:add&gt;</code>
+    slots, <code>&lt;.row_count&gt;</code>, and <code>&lt;.table&gt;</code>. A test fails on a green Add
+    that opens a page, on an Add link that adds in place or comes after another link, on a
+    label that starts with New or has an article, and on anything put beside a title or a
+    heading.
   </p>
 </.shell>

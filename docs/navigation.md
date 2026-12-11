@@ -149,7 +149,7 @@ another pair. So a feature gets one home, picked by these rules in order.
    home in progress (#261). Off call lasts days, so it stays on the Dashboard and in your
    header.
 5. **No wrong door.** Where someone looks for an action, it is there. A team admin's queue
-   has the member's button too: Log chore on Chores, Add certificate on Certificates.
+   has the member's Add too: Log chore on Chores, Add certificate on Certificates.
    A team admin on their own member page gets the team admin's view, with a banner that
    sends them to Your membership.
 
