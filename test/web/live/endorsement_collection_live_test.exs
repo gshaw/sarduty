@@ -83,8 +83,10 @@ defmodule Web.EndorsementCollectionLiveTest do
     endorsement_qualification_fixture(basic, seventy)
     endorsement_qualification_fixture(advanced, seventy)
 
-    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/endorsements")
+    {:ok, lv, html} = live(conn, ~p"/teams/#{team}/endorsements")
     refute has_element?(lv, "#endorsement-#{basic.id}-hidden")
+    assert has_element?(lv, "#endorsement-add.btn-secondary")
+    assert Web.MainButtons.problems(html) == []
 
     lv
     |> form("#endorsements-form")
@@ -111,8 +113,10 @@ defmodule Web.EndorsementCollectionLiveTest do
     team = team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
     endorsement_fixture(team)
 
-    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/endorsements")
+    {:ok, lv, html} = live(conn, ~p"/teams/#{team}/endorsements")
 
     refute has_element?(lv, "#endorsements-form input[type=checkbox]")
+    assert has_element?(lv, "#endorsement-add.btn-primary")
+    assert Web.MainButtons.problems(html) == []
   end
 end
