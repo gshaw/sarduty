@@ -7,8 +7,7 @@ defmodule Web.Components.PageActionsTest do
 
   @add_verbs ~r/^(Add|Log|Record|Post|Write) /
 
-  # Components that draw a page's own blue or green button, so a page that shows one has
-  # no blue row: the panel's Take attendance, a reply, and travel.
+  # The activity panel draws Take attendance, a reply, or travel.
   @body_buttons ~w(<.activity_panel)
 
   # A dialog, the phone's filter sheet, and the bar over checked rows finish their own
