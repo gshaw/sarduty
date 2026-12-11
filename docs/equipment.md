@@ -250,7 +250,7 @@ and the form says so.
 
 ## Equipment settings
 
-Equipment's Equipment settings link opens it (#1149), team admins only, with three
+Equipment's Equipment settings button opens it (#1149), team admins only, with three
 tabs: Brands and models (`/equipment/settings`), Item places
 (`/equipment/settings/places`), and Categories (`/equipment/settings/categories`). Each
 row names a record and its items, and opens its page: the items, then Rename and Delete

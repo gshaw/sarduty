@@ -28,14 +28,22 @@
 
   <h2>When to use</h2>
   <ul>
-    <li><strong>Primary</strong>: the one main action on a page.</li>
-    <li><strong>Secondary</strong>: everything else, including Cancel and Reset.</li>
+    <li>
+      <strong>Primary</strong>: the one main action on a page, such as Take attendance, or
+      the first button of the first <a href={page_path(:page_actions)}>action row</a>
+      above the page's content when the page has no blue or green button of its own.
+    </li>
+    <li>
+      <strong>Secondary</strong>: everything else, including Cancel and Reset, and every
+      other button in an action row.
+    </li>
     <li>
       <strong>Success</strong>: an action that creates or adds right here, without leaving the
-      page: a form's Add, a picker's Add to group in the
-      <a href={page_path(:page_actions)}>page actions</a>
-      over its table, a create in a table row. An Add that opens a page is an arrow link, not
-      a button. <a href={page_path(:page_slots) <> "#looks"}>Page slots</a>
+      page: a form's Add, a picker's Add to group in the page actions over its table, a
+      create in a table row. An Add that opens a page is blue or gray, by where its row sits.
+      <a href={
+        page_path(:page_slots) <> "#looks"
+      }>Page slots</a>
       says which kind every action gets.
     </li>
     <li><strong>Danger</strong>: deletes or removes. Ask first when it cannot be undone.</li>

@@ -1,23 +1,44 @@
 <.shell current={:page_actions} theme={@theme}>
   <h1>Page actions</h1>
   <p class="lead">
-    The actions under a title or a heading, from the leading edge: an Add, then links.
+    The buttons under a title or a heading, from the leading edge. The first action row above
+    a page's content gets a blue first button, unless the page already has a blue or green
+    button. Every other action is gray. Green adds the row in place.
   </p>
 
   <div class="demo">
     <h1 class="title">Equipment</h1>
-    <.page_actions id="demo-list-actions">
-      <:action><.a href="#">Add item</.a></:action>
-      <:action><.a href="#">Equipment settings</.a></:action>
+    <.page_actions id="demo-list-actions" primary>
+      <:action id="demo-list-add" href="#">Add item</:action>
+      <:action id="demo-list-settings" href="#">Equipment settings</:action>
+    </.page_actions>
+  </div>
+
+  <h3>A later row</h3>
+  <div class="demo">
+    <h2 class="subheading">Qualifications</h2>
+    <.page_actions id="demo-heading-actions">
+      <:action id="demo-heading-add" href="#">Add certificate</:action>
+      <:action id="demo-heading-all" href="#">All certificates</:action>
     </.page_actions>
   </div>
 
   <h3>An Add that adds here</h3>
   <div class="demo">
     <h2 class="subheading">Members</h2>
-    <.page_actions id="demo-add-actions">
+    <.page_actions id="demo-add-actions" primary>
       <:add><.button variant={:success}>Add to group</.button></:add>
-      <:action><.a href="#">All members</.a></:action>
+      <:action id="demo-add-all" href="#">All members</:action>
+    </.page_actions>
+  </div>
+
+  <h3>A list kept somewhere else</h3>
+  <div class="demo">
+    <h1 class="title">Places</h1>
+    <.page_actions id="demo-external-actions" primary>
+      <:action id="demo-external-open" href="#" kind={:external}>
+        Open location bookmarks in {App.Adapter.D4H.service_name(sample_team())}
+      </:action>
     </.page_actions>
   </div>
 
@@ -25,11 +46,11 @@
   <div class="demo">
     <h1 class="title">Incident hours</h1>
     <p class="lead">Incidents since a date, most hours first.</p>
-    <.page_actions id="demo-page-actions">
+    <.page_actions id="demo-page-actions" primary>
       <:byline>Saved by Alex Chen on Nov 1, 2026.</:byline>
-      <:action><.a href="#">Change report</.a></:action>
-      <:action><.a href="#">Download CSV</.a></:action>
-      <:action><.a href="#">Delete report</.a></:action>
+      <:action id="demo-page-change" href="#">Change report</:action>
+      <:action id="demo-page-csv" href="#">Download CSV</:action>
+      <:action id="demo-page-delete" kind={:destructive}>Delete report</:action>
     </.page_actions>
   </div>
 
@@ -40,8 +61,7 @@
       heading on a page with several. Nothing sits beside a title or a heading.
     </li>
     <li>
-      A list page's links to related pages, such as Equipment settings from Equipment, after
-      its Add. They are never a button.
+      A list page's other pages, such as Equipment settings from Equipment, after its Add.
     </li>
     <li>
       A page about one thing with no sidebar, such as a report: changing it, downloading it, deleting it.
@@ -53,7 +73,7 @@
     <li>
       What you do to a record, on a page with a sidebar. That goes in the Actions list in its <a href={
         page_path(:detail_list)
-      }>details</a>.
+      }>details</a>, as arrow links.
     </li>
     <li>A second green button. One for each table, and only when it adds the row here.</li>
   </ul>
@@ -63,20 +83,35 @@
     <li>It goes under the title and its lead, or under a heading and its hint.</li>
     <li>A byline first when the page has one: who made it, and when.</li>
     <li>
-      Then the Add, named with a verb and the table's noun: Add item, Log chore. When it
-      opens a page, such as a form, it is an arrow link, the first one. When it adds the row
-      right here without leaving the page, such as a picker and its Add to group, it is a
-      green button at the default size.
+      Then the Add, named with a verb and the table's noun: Add item, Log chore. When it adds
+      the row right here without leaving the page, such as a picker and its Add to group, it
+      is green, and the row has no blue.
     </li>
     <li>
-      Then the links, side by side, each an arrow link. They wrap on a phone, and each takes
-      a 44px row on a touch screen.
+      Then the other actions, each a button, side by side. They wrap on a phone, and each is
+      44px tall on a touch screen.
+    </li>
+    <li>
+      The first action row above the page's content has a blue first button, unless the page
+      already has a blue or green button, such as a form's green Save or the activity
+      panel's Take attendance. A dialog, the phone's filter sheet, and the bar over checked
+      rows don't count: they finish their own small task.
+    </li>
+    <li>Every other action is gray, and so is every action in a later row.</li>
+    <li>
+      A row at the foot of a list, such as Save as report and Download CSV, is always gray,
+      and never counts as the first row.
+    </li>
+    <li>
+      A button that leaves SAR Duty, such as Open {App.Adapter.D4H.service_name(sample_team())}, is gray with the external icon, never blue.
     </li>
     <li>The order is the Actions list's: change, send, reports, Open in D4H, Delete.</li>
     <li>
-      Delete opens the <a href={page_path(:confirm_dialog)}>confirm dialog</a>, as it does in a sidebar.
+      Delete and Archive are gray, last in the row. They open the <a href={
+        page_path(:confirm_dialog)
+      }>confirm dialog</a>, whose button is red.
     </li>
-    <li>With no Add and no links, it shows nothing and takes no space.</li>
+    <li>With no Add and no actions, it shows nothing and takes no space.</li>
   </ul>
   <p>
     <a href={page_path(:page_slots)}>Page slots</a>
@@ -85,11 +120,17 @@
 
   <h2>In the app</h2>
   <p>
-    <code>&lt;.page_actions id="…"&gt;</code>
-    with an <code>&lt;:add&gt;</code>
-    slot for a green Add that adds in place, a <code>&lt;:byline&gt;</code>
-    slot, and one <code>&lt;:action&gt;</code>
-    slot per link, an Add that opens a page first. A test fails on a green Add that opens a
-    page, on an Add link that adds in place, and on an Add link after another link.
+    <code>&lt;.page_actions id="…" primary&gt;</code>
+    on the page's first action row, when the page has no blue or green button of its own,
+    and <code>foot</code>
+    on a row at the foot of a list. An <code>&lt;:add&gt;</code>
+    slot holds a green Add that adds in place, a <code>&lt;:byline&gt;</code>
+    slot the byline, and one <code>&lt;:action id="…"&gt;</code>
+    slot each action, with <code>navigate</code>, <code>href</code>, or <code>phx-click</code>.
+    <code>kind=&lbrace;:external&rbrace;</code>
+    marks one that leaves SAR Duty, and <code>kind=&lbrace;:destructive&rbrace;</code>
+    a Delete or Archive. The row colours the buttons. A test fails on an arrow link in a
+    row, two blue rows on a page, a blue row that isn't the first, a blue row on a page
+    with a blue or green button, and a Delete, Archive, or external action not marked.
   </p>
 </.shell>

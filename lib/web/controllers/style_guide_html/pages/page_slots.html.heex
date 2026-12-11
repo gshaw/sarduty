@@ -9,9 +9,9 @@
   <div class="example">
     <h1 class="title">Equipment</h1>
     <p class="lead measure">What your team owns: vehicles, radios, and supplies.</p>
-    <.page_actions id="sample-list-actions">
-      <:action><.a href="#">Add item</.a></:action>
-      <:action><.a href="#">Equipment settings</.a></:action>
+    <.page_actions id="sample-list-actions" primary>
+      <:action id="sample-list-add" href="#">Add item</:action>
+      <:action id="sample-list-settings" href="#">Equipment settings</:action>
     </.page_actions>
     <.row_count count={length(SampleData.counted_items())} noun="items" />
     <.table id="sample-list-page" rows={SampleData.counted_items()} class="table-striped">
@@ -75,7 +75,7 @@
     <li><strong>Lead.</strong> One or two sentences on what the page is for.</li>
     <li>
       <strong>Actions.</strong>
-      On a page with no sidebar: its table's Add, then links. See <a href={
+      On a page with no sidebar: its table's Add, then other buttons. See <a href={
         page_path(:page_actions)
       }>page actions</a>.
     </li>
@@ -99,8 +99,8 @@
     </li>
     <li>
       <strong>Add.</strong>
-      The table's Add: an arrow link when it opens a page, a picker and its green Add when it
-      adds here. Then a link to the whole list.
+      The table's Add: a button when it opens a page, a picker and its green Add when it adds
+      here. Then a button to the whole list.
     </li>
     <li>
       <strong>Filters.</strong>
@@ -147,9 +147,34 @@
 
   <h2 id="looks">What an action looks like</h2>
   <p>
-    Green adds the row here, without leaving the page. An arrow link opens a page, Adds
-    included. Decide by what the click does, not by its label.
+    The first action row above a page's content gets a blue first button, unless the page
+    already has a blue or green button. Every other action is gray. Green adds the row in
+    place. Decide by what the click does and where the row sits, not by its label.
   </p>
+  <.page_actions id="sample-looks-actions" primary>
+    <:action id="sample-looks-add" href="#">Add item</:action>
+    <:action id="sample-looks-settings" href="#">Equipment settings</:action>
+  </.page_actions>
+  <ul>
+    <li>
+      A row at the foot of a list, such as Save as report and Download CSV, is always gray,
+      and never counts as the first row.
+    </li>
+    <li>
+      A green button in the page counts as its main action, the same as a blue one. A form's
+      green Save, a reply, or the activity panel's Take attendance leaves every row gray.
+    </li>
+    <li>
+      A button that leaves SAR Duty, such as Open {App.Adapter.D4H.service_name(sample_team())}, is gray with the external icon, never blue.
+    </li>
+    <li>
+      Delete and Archive are gray, last in the row. Their confirm dialog has the red button.
+    </li>
+    <li>
+      A dialog, the phone's filter sheet, and the bar over checked rows finish their own
+      small task, so their buttons don't count.
+    </li>
+  </ul>
   <ul>
     <li>
       <.button variant={:success}>Add to group</.button>
@@ -159,19 +184,20 @@
     <li>
       <.button variant={:primary}>Take attendance</.button>
       It is the one thing the page is for doing now. One on a page: Take attendance, Review
-      changes, a form's Save.
+      changes, a form's Save, or the first button of the first action row.
     </li>
     <li>
-      <.button>Cancel</.button> Any other button: Cancel, a row's Remove, Can't make it.
+      <.button>Equipment settings</.button>
+      Any other button: every other action in a row, Cancel, a row's Remove, Can't make it.
     </li>
     <li>
       <.button variant={:danger}>Delete place</.button>
-      It deletes, in a form's row of buttons. It is the one button set apart at the trailing end.
+      It deletes, in a form's row of buttons or a confirm dialog. In a form it is the one
+      button set apart at the trailing end.
     </li>
     <li>
-      <span class="action"><.a href="#">Add item</.a></span>
-      It opens a page: Add item, Log chore, Equipment settings, Rename group. An Add that
-      opens a form is a link too, the first in its row.
+      <span class="action"><.a href="#">Rename group</.a></span>
+      An arrow link is for a sidebar's Actions, which list everything you can do to the record.
     </li>
   </ul>
   <ul>
@@ -181,7 +207,8 @@
     </li>
     <li>
       A list the team changes in {App.Adapter.D4H.service_name(sample_team())}, not here, has
-      a link there in place of Add, named for what it opens. The lead says who keeps the list.
+      a gray button there in place of Add, with the external icon, named for what it opens.
+      The lead says who keeps the list.
     </li>
   </ul>
 
@@ -210,9 +237,9 @@
     with <code>class="title"</code>, <code>&lt;.page_actions&gt;</code>
     with its <code>&lt;:action&gt;</code>
     and <code>&lt;:add&gt;</code>
-    slots, <code>&lt;.row_count&gt;</code>, and <code>&lt;.table&gt;</code>. A test fails on a green Add
-    that opens a page, on an Add link that adds in place or comes after another link, on a
-    label that starts with New or has an article, and on anything put beside a title or a
-    heading.
+    slots, <code>&lt;.row_count&gt;</code>, and <code>&lt;.table&gt;</code>. A test fails on an arrow
+    link in a row, on a green Add that opens a page, on a blue that isn't the first row's or
+    shares the page with another blue or green, on an Add after another action, on a label
+    that starts with New or has an article, and on anything put beside a title or a heading.
   </p>
 </.shell>
