@@ -61,7 +61,9 @@ defmodule Web.MemberStandingLiveTest do
     conn = log_in_user(conn, user)
     {:ok, tab, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/standing")
     refute has_element?(tab, "#away-form")
-    assert has_element?(tab, "#away-periods .page-actions-row #add-away")
+    assert has_element?(tab, "#away-periods .page-actions-row #add-away.btn-primary")
+    assert has_element?(tab, "#record-check-in.btn-secondary")
+    assert tab |> render() |> Web.MainButtons.problems() == []
     assert has_element?(tab, "#member-actions #member-actions-add-away", "Add away period")
     assert has_element?(tab, "#member-actions #member-actions-record-check-in", "Record check-in")
 
