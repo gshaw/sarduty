@@ -8,6 +8,8 @@ defmodule App.Operation.ApplyEquipmentListRowsTest do
   alias App.Model.EquipmentBrand
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentModel
+  alias App.Model.RecordFile
+  alias App.Operation.ApplyEquipmentListRows
   alias App.Operation.ChangeEquipmentBrand
   alias App.RecordsStub
   alias App.Repo
@@ -168,5 +170,57 @@ defmodule App.Operation.ApplyEquipmentListRowsTest do
              {:error, "Kenwood has items. Delete only a brand with none."}
 
     assert Repo.all(ChangeSetRow) == []
+  end
+
+  describe "files go with their model (#1184 R46)" do
+    defp applied(action, d4h_id, new_value \\ %{}),
+      do: %ChangeSetRow{
+        action: action,
+        status: :applied,
+        d4h_record_id: d4h_id,
+        new_value: new_value
+      }
+
+    test "deleting a model deletes its files, and no other model's",
+         %{team: team, brand: brand, model: model} do
+      brand.(3, "Garmin")
+      gps = model.(30, 3, "GPSMAP")
+      messenger = model.(31, 3, "Messenger")
+      gone = record_file_fixture(messenger)
+      kept = record_file_fixture(gps)
+
+      ApplyEquipmentListRows.update_copy!(team, applied(:delete_equipment_model, 31))
+
+      refute Repo.get(RecordFile, gone.id)
+      assert gone |> record_file_bytes() |> Enum.all?(&(&1 == {:error, :not_found}))
+      assert Repo.get(RecordFile, kept.id)
+    end
+
+    test "a model merge, alone or in its brand's, moves the files to the one that stays",
+         %{team: team, brand: brand, model: model} do
+      brand.(1, "Motorola")
+      brand.(2, "Motorolla")
+      apx = model.(10, 1, "APX 900")
+      typo = model.(20, 2, "APX 900")
+      xr = model.(11, 1, "XR")
+      xr_typo = model.(21, 1, "XR 2")
+      manual = record_file_fixture(typo)
+      guide = record_file_fixture(xr_typo)
+
+      ApplyEquipmentListRows.update_copy!(
+        team,
+        applied(:merge_equipment_model, 21, %{"d4h_destination_id" => 11})
+      )
+
+      assert Repo.get!(RecordFile, guide.id).equipment_model_id == xr.id
+
+      ApplyEquipmentListRows.update_copy!(
+        team,
+        applied(:merge_equipment_brand, 2, %{"d4h_destination_id" => 1})
+      )
+
+      assert Repo.get!(RecordFile, manual.id).equipment_model_id == apx.id
+      assert manual |> record_file_bytes() |> Enum.all?(&match?({:ok, _bytes}, &1))
+    end
   end
 end

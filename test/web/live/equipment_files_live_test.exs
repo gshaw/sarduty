@@ -1,0 +1,431 @@
+defmodule Web.EquipmentFilesLiveTest do
+  use Web.ConnCase
+
+  import App.AccountsFixtures
+  import App.DataFixtures
+  import Phoenix.LiveViewTest
+
+  alias App.Model.EquipmentModel
+  alias App.Model.RecordFile
+  alias App.Operation.AddFiles
+  alias App.Repo
+
+  # An equipment item's files (#1184 Part 3): its own and its model's on its Files tab,
+  # a file's page under any item of the model, the item's photo, Add files with who the
+  # files are for, and the item's page as a member sees it.
+  setup %{conn: conn} do
+    team = member_logins_team_fixture(%{name: "Coast Range SAR", files_enabled: true})
+    admin = user_fixture()
+    manager_fixture(team, %{email: admin.email, name: "Alex Chen"})
+    cam = member_fixture(team, %{name: "Cameron Ruiz", d4h_permission: 2})
+    f550 = Repo.insert!(%EquipmentModel{team_id: team.id, d4h_model_id: 55, title: "F-550"})
+    truck = fn title -> item(team, title, %{brand: "Ford", model: "F-550", d4h_model_id: 55}) end
+
+    %{
+      team: team,
+      cam: cam,
+      f550: f550,
+      truck1: truck.("Truck 1"),
+      truck2: truck.("Truck 2"),
+      radio: item(team, "Radio 1", %{}),
+      admin_user: admin,
+      admin: log_in_user(conn, admin),
+      as_cam: log_in_user(conn, user_fixture(%{email: cam.email}))
+    }
+  end
+
+  defp item(team, title, attrs),
+    do: equipment_item_fixture(team, Map.merge(%{title: title, location_title: "Hall"}, attrs))
+
+  defp tab(team, item, query \\ ""), do: ~p"/teams/#{team}/equipment/#{item.id}/files" <> query
+  defp page(team, item, file), do: ~p"/teams/#{team}/equipment/#{item.id}/files/#{file.id}"
+
+  defp route(team, item, file),
+    do: ~p"/teams/#{team}/equipment/#{item.id}/files/#{file.id}/file"
+
+  defp at(minutes), do: DateTime.add(~U[2026-12-02 03:00:00.000000Z], minutes, :minute)
+
+  defp file(record, minutes, attrs \\ %{}),
+    do:
+      record_file_fixture(
+        record,
+        Map.merge(%{inserted_at: at(minutes), name: "IMG_#{minutes}.jpeg"}, attrs)
+      )
+
+  defp pdf(record, minutes, name),
+    do: file(record, minutes, %{bytes: pdf_fixture(), name: name})
+
+  defp text(lv, selector),
+    do:
+      lv
+      |> element(selector)
+      |> render()
+      |> Floki.parse_fragment!()
+      |> Floki.text()
+      |> String.trim()
+
+  describe "an item's Files tab" do
+    test "holds its own files and its model's, with For, and no other item's", ctx do
+      registration = pdf(ctx.truck1, 1, "Registration.pdf")
+      manual = pdf(ctx.f550, 2, "F-550 owner's manual.pdf")
+      radio_sheet = pdf(ctx.radio, 3, "Programming.pdf")
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.truck1, "?view=list"))
+      assert has_element?(lv, "#files-list-#{registration.id}")
+      assert has_element?(lv, "#files-list-#{manual.id}")
+      refute has_element?(lv, "#files-list-#{radio_sheet.id}")
+      assert lv |> element("#files-list-#{registration.id}") |> render() =~ "Truck 1"
+      assert lv |> element("#files-list-#{manual.id}") |> render() =~ "Every F-550"
+      assert has_element?(lv, "#item-files-tab th", "For")
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.truck2))
+      assert has_element?(lv, "#files-grid-#{manual.id}")
+      refute has_element?(lv, "#files-grid-#{registration.id}")
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.radio))
+      assert has_element?(lv, "#files-grid-#{radio_sheet.id}")
+      refute has_element?(lv, "#files-grid-#{manual.id}")
+    end
+
+    test "sits after Fields and before History, sorts by For, and is gone with Files off",
+         ctx do
+      pdf(ctx.truck1, 1, "Registration.pdf")
+      pdf(ctx.f550, 2, "Manual.pdf")
+
+      {:ok, lv, html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+      [tabs] = html |> Floki.parse_document!() |> Floki.find("nav[aria-label='Item']")
+      labels = tabs |> Floki.find("a") |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
+      assert labels == ["Activities", "Files", "History"]
+      assert has_element?(lv, "#item-add-files")
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.truck1, "?view=list&sort=for"))
+
+      names =
+        lv
+        |> render()
+        |> Floki.parse_fragment!()
+        |> Floki.find("#files-list a.link")
+        |> Enum.map(&Floki.text/1)
+
+      assert Enum.map(names, &String.trim/1) == ["Manual.pdf", "Registration.pdf"]
+
+      ctx.team |> Ecto.Changeset.change(files_enabled: false) |> Repo.update!()
+      assert_raise Web.Status.NotFound, fn -> live(ctx.admin, tab(ctx.team, ctx.truck1)) end
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+      refute has_element?(lv, "#item-add-files")
+    end
+  end
+
+  describe "a file's page on an item" do
+    test "a model's file opens under every item of the model and no other", ctx do
+      manual = pdf(ctx.f550, 1, "Manual.pdf")
+
+      {:ok, lv, _html} = live(ctx.admin, page(ctx.team, ctx.truck2, manual))
+      assert text(lv, "#file-on") == "Every F-550"
+      refute has_element?(lv, "a#file-on")
+
+      assert lv |> element("#file-delete") |> render() =~
+               "Delete Manual.pdf? All 2 F-550 items lose it. It is gone for good."
+
+      assert_raise Ecto.NoResultsError, fn ->
+        live(ctx.admin, page(ctx.team, ctx.radio, manual))
+      end
+
+      assert_error_sent 404, fn -> get(ctx.admin, route(ctx.team, ctx.radio, manual)) end
+      assert ctx.admin |> get(route(ctx.team, ctx.truck1, manual)) |> response(200)
+
+      lv |> element("#file-delete") |> render_click()
+      assert_redirect(lv, tab(ctx.team, ctx.truck2))
+      assert Repo.get(RecordFile, manual.id) == nil
+      assert manual |> record_file_bytes() |> Enum.all?(&(&1 == {:error, :not_found}))
+    end
+
+    test "an item's own file names the item, which opens it, and steps through both", ctx do
+      registration = pdf(ctx.truck1, 1, "Registration.pdf")
+      manual = pdf(ctx.f550, 2, "Manual.pdf")
+
+      {:ok, lv, _html} = live(ctx.admin, page(ctx.team, ctx.truck1, registration))
+
+      assert has_element?(
+               lv,
+               ~s|a#file-on[href="/teams/#{ctx.team.subdomain}/equipment/#{ctx.truck1.id}"]|
+             )
+
+      assert text(lv, "#file-position") == "2 of 2"
+      assert has_element?(lv, ~s|#file-previous[href="#{page(ctx.team, ctx.truck1, manual)}"]|)
+
+      assert lv |> element("#file-delete") |> render() =~
+               "Delete Registration.pdf? It is gone for good."
+    end
+
+    test "deleting a model of one item says so" do
+      assert Web.DeleteConfirm.file(%RecordFile{name: "M.pdf"}, {"F-550", 1})["data-confirm"] ==
+               "Delete M.pdf? The 1 F-550 item loses it. It is gone for good."
+    end
+  end
+
+  describe "deletes say the files go (#1184 R46)" do
+    test "an item's confirm counts its own files, not its model's", ctx do
+      pdf(ctx.f550, 1, "Manual.pdf")
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+
+      assert lv |> element("#item-delete") |> render() =~
+               "Delete Truck 1? Its activities lose it too. To keep its history, retire it instead."
+
+      for n <- 2..4, do: pdf(ctx.truck1, n, "Doc #{n}.pdf")
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+
+      assert lv |> element("#item-delete") |> render() =~
+               "Delete Truck 1? Its activities lose it too, and its 3 files are deleted. To keep its history, retire it instead."
+    end
+
+    test "a model's confirm counts its files" do
+      model = %EquipmentModel{title: "APX 6000"}
+      assert Web.DeleteConfirm.model(model)["data-confirm"] == "Delete APX 6000?"
+
+      assert Web.DeleteConfirm.model(model, 2)["data-confirm"] ==
+               "Delete APX 6000? Its 2 files are deleted too."
+    end
+  end
+
+  describe "the item's photo" do
+    test "is its first-added photo every member sees, then its model's, then none", ctx do
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+      refute has_element?(lv, "#item-photo")
+
+      model_photo = file(ctx.f550, 1)
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+      assert has_element?(lv, ~s|#item-photo[href="#{page(ctx.team, ctx.truck1, model_photo)}"]|)
+
+      file(ctx.truck1, 2, %{admins_only: true})
+      pdf(ctx.truck1, 3, "Doc.pdf")
+      first = file(ctx.truck1, 4)
+      file(ctx.truck1, 5)
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+      assert has_element?(lv, ~s|#item-photo[href="#{page(ctx.team, ctx.truck1, first)}"]|)
+
+      ctx.team |> Ecto.Changeset.change(files_enabled: false) |> Repo.update!()
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+      refute has_element?(lv, "#item-photo")
+
+      App.Model.Team
+      |> Repo.get!(ctx.team.id)
+      |> Ecto.Changeset.change(files_enabled: true)
+      |> Repo.update!()
+
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+      assert has_element?(lv, "#item-photo")
+    end
+  end
+
+  describe "Add files on an item" do
+    defp add_path(team, item), do: ~p"/teams/#{team}/equipment/#{item.id}/files/new"
+
+    test "asks who the files are for only on an item with a model, starting on the item",
+         ctx do
+      truck3 = item(ctx.team, "Truck 4", %{brand: "Ford", model: "F-550", d4h_model_id: 55})
+      {:ok, lv, _html} = live(ctx.admin, add_path(ctx.team, ctx.truck1))
+
+      assert text(lv, "#files-lead") == "For Truck 1. The team sees them as soon as you add them."
+      assert has_element?(lv, "#files-for-choices legend", "These files are for")
+      assert has_element?(lv, "#files-for[value=item][checked]")
+      assert render(lv) =~ "This item only, such as its programming sheet or a photo of damage."
+      assert render(lv) =~ "Every Ford F-550"
+      assert render(lv) =~ "3 items: Truck 1, Truck 2, and Truck 4. For a manual."
+      assert render(lv) =~ "For an invoice or a warranty, say."
+      assert has_element?(lv, "#files-rules li", "Everyone on Coast Range SAR sees these files.")
+
+      assert lv
+             |> element("#files-rules")
+             |> render()
+             |> Floki.parse_fragment!()
+             |> Floki.find("li")
+             |> length() == 1
+
+      assert truck3
+
+      {:ok, lv, _html} = live(ctx.admin, add_path(ctx.team, ctx.radio))
+      refute has_element?(lv, "#files-for-choices")
+    end
+
+    test "for the model keeps one file, which shows on every item of it", ctx do
+      {:ok, lv, _html} = live(ctx.admin, add_path(ctx.team, ctx.truck1))
+
+      input =
+        file_input(lv, "#files-form", :files, [
+          %{
+            name: "Manual.pdf",
+            content: pdf_fixture(),
+            type: "application/pdf",
+            size: byte_size(pdf_fixture())
+          }
+        ])
+
+      render_upload(input, "Manual.pdf")
+      lv |> form("#files-form") |> render_submit(%{"for" => "model"})
+      assert_redirect(lv, tab(ctx.team, ctx.truck1), 5000)
+
+      [file] = Repo.all(RecordFile)
+      assert file.equipment_model_id == ctx.f550.id
+      assert file.equipment_item_id == nil
+
+      for truck <- [ctx.truck1, ctx.truck2] do
+        {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, truck))
+        assert has_element?(lv, "#files-grid-#{file.id}")
+      end
+    end
+
+    test "a forged model on an item with none adds nothing, and a member adds nothing", ctx do
+      path = Path.join(System.tmp_dir!(), "forged-#{System.unique_integer([:positive])}.pdf")
+      File.write!(path, pdf_fixture())
+      files = [%{path: path, name: "Manual.pdf"}]
+      admin = %{user: ctx.admin_user, member: nil, team_admin?: true}
+      now = DateTime.utc_now()
+
+      assert AddFiles.call(ctx.team, {ctx.radio, :model}, admin, files, false, now) ==
+               {:error, :no_model}
+
+      member = %{user: user_fixture(), member: ctx.cam, team_admin?: false}
+
+      assert AddFiles.call(ctx.team, {ctx.truck1, :item}, member, files, false, now) ==
+               {:error, :not_team_admin}
+
+      assert Repo.all(RecordFile) == []
+      assert_raise Web.Status.NotFound, fn -> live(ctx.as_cam, add_path(ctx.team, ctx.truck1)) end
+    end
+  end
+
+  describe "a member on an item's page" do
+    setup ctx do
+      reason =
+        Repo.insert!(%App.Model.EquipmentRetiredReason{
+          team_id: ctx.team.id,
+          d4h_retired_reason_id: 4,
+          title: "Damaged"
+        })
+
+      truck =
+        ctx.truck1
+        |> Ecto.Changeset.change(
+          notes: "Spare key in the hall.",
+          status: "retired",
+          d4h_retired_reason_id: reason.d4h_retired_reason_id,
+          custom_values: %{"901" => "open", "902" => "secret"}
+        )
+        |> Repo.update!()
+
+      custom_field_fixture(ctx.team, %{
+        d4h_custom_field_id: 901,
+        target: "equipment",
+        title: "Tyres"
+      })
+
+      custom_field_fixture(ctx.team, %{
+        d4h_custom_field_id: 902,
+        target: "equipment",
+        title: "Lockbox",
+        restricted: true
+      })
+
+      template_fixture(ctx.team, "Callout", [{truck, 60}])
+      %{truck1: truck}
+    end
+
+    test "sees its notes and retired reason, and no Actions, History, Templates, or kept field",
+         ctx do
+      {:ok, lv, _html} = live(ctx.as_cam, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+      assert has_element?(lv, "#item-notes", "Spare key in the hall.")
+      assert has_element?(lv, "#item-retired-reason", "Damaged")
+      refute has_element?(lv, "#item-actions")
+      refute has_element?(lv, "a", "History")
+      refute has_element?(lv, "a", "Callout")
+      refute has_element?(lv, "#item-model a")
+
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
+      assert has_element?(lv, "a", "Callout")
+
+      {:ok, lv, _html} =
+        live(ctx.as_cam, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}/fields")
+
+      assert has_element?(lv, "#item-fields", "Tyres")
+      refute has_element?(lv, "#item-fields", "Lockbox")
+      refute has_element?(lv, "#item-fields-change")
+
+      assert_raise Web.Status.NotFound, fn ->
+        live(ctx.as_cam, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}/history")
+      end
+
+      assert_error_sent 404, fn -> get(ctx.as_cam, ~p"/teams/#{ctx.team}/equipment") end
+    end
+
+    test "has no link to Team settings on Fields when none is filled in", ctx do
+      {:ok, lv, _html} =
+        live(ctx.as_cam, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck2.id}/fields")
+
+      refute has_element?(lv, "#item-fields-meanings")
+
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck2.id}/fields")
+      assert has_element?(lv, "#item-fields-meanings")
+    end
+
+    test "opens its Files tab and a file's page, whose Download sends the file", ctx do
+      manual = pdf(ctx.f550, 1, "Manual.pdf")
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.truck1))
+      assert has_element?(lv, "#files-grid-#{manual.id}")
+      refute has_element?(lv, "#files-access")
+
+      {:ok, lv, _html} = live(ctx.as_cam, page(ctx.team, ctx.truck1, manual))
+      assert has_element?(lv, "#file-download")
+      refute has_element?(lv, "#file-delete")
+      refute has_element?(lv, "#file-admins-only")
+
+      conn = get(ctx.as_cam, route(ctx.team, ctx.truck1, manual) <> "?download=1")
+      [{:ok, original} | _rest] = record_file_bytes(manual)
+      assert response(conn, 200) == original
+      assert [disposition] = get_resp_header(conn, "content-disposition")
+      assert disposition =~ "attachment"
+    end
+
+    test "never gets a Team admins only file", ctx do
+      hidden =
+        ctx.truck1
+        |> pdf(1, "Insurance.pdf")
+        |> Ecto.Changeset.change(admins_only: true)
+        |> Repo.update!()
+
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.truck1))
+      refute has_element?(lv, "#files-grid-#{hidden.id}")
+
+      assert_raise Ecto.NoResultsError, fn ->
+        live(ctx.as_cam, page(ctx.team, ctx.truck1, hidden))
+      end
+
+      assert_error_sent 404, fn -> get(ctx.as_cam, route(ctx.team, ctx.truck1, hidden)) end
+    end
+
+    test "finds the item in search, with no All equipment link", ctx do
+      for n <- 1..6, do: item(ctx.team, "Truck spare #{n}", %{})
+
+      groups = Web.Search.run(ctx.team, "truck", team_admin?: false, member?: true)
+      equipment = Enum.find(groups, &(&1.kind == :equipment))
+      assert equipment.hits != []
+      refute equipment.more?
+
+      groups = Web.Search.run(ctx.team, "truck", team_admin?: true, member?: false)
+      assert Enum.find(groups, &(&1.kind == :equipment)).more?
+    end
+
+    test "opens the item from an activity's Equipment tab", ctx do
+      activity = activity_fixture(ctx.team)
+      equipment_usage_fixture(activity, ctx.truck2)
+
+      {:ok, lv, _html} =
+        live(ctx.as_cam, ~p"/teams/#{ctx.team}/activities/#{activity.id}/equipment")
+
+      assert has_element?(
+               lv,
+               ~s|a[href="/teams/#{ctx.team.subdomain}/equipment/#{ctx.truck2.id}"]|
+             )
+    end
+  end
+end

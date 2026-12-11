@@ -50,6 +50,10 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/equipment/:id",
     "/teams/:subdomain/equipment/:id/fields",
     "/teams/:subdomain/equipment/:id/fields/edit",
+    "/teams/:subdomain/equipment/:id/files",
+    "/teams/:subdomain/equipment/:id/files/new",
+    "/teams/:subdomain/equipment/:id/files/:file_id",
+    "/teams/:subdomain/equipment/:id/files/:file_id/file",
     "/teams/:subdomain/equipment/:id/edit",
     "/teams/:subdomain/equipment/:id/history",
     "/teams/:subdomain/equipment/:id/retire",
@@ -161,6 +165,7 @@ defmodule Web.TeamScopingTest do
 
     organization = organization_fixture([other_team])
     activity = activity_fixture(other_team, %{activity_kind: "incident"})
+    item = equipment_item_fixture(other_team)
 
     other = %{
       activity: activity,
@@ -171,7 +176,8 @@ defmodule Web.TeamScopingTest do
       group: group,
       rule: group_rule_fixture(group, endorsement),
       qualification: qualification_fixture(other_team),
-      item: equipment_item_fixture(other_team),
+      item: item,
+      item_file: record_file_fixture(item),
       brand:
         Repo.insert!(%EquipmentBrand{team_id: other_team.id, d4h_brand_id: 1, title: "Theirs"}),
       model:
@@ -364,6 +370,18 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/equipment/:id", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}"
+
+  defp path_for("/teams/:subdomain/equipment/:id/files", s, o),
+    do: ~p"/teams/#{s}/equipment/#{o.item.id}/files"
+
+  defp path_for("/teams/:subdomain/equipment/:id/files/new", s, o),
+    do: ~p"/teams/#{s}/equipment/#{o.item.id}/files/new"
+
+  defp path_for("/teams/:subdomain/equipment/:id/files/:file_id", s, o),
+    do: ~p"/teams/#{s}/equipment/#{o.item.id}/files/#{o.item_file.id}"
+
+  defp path_for("/teams/:subdomain/equipment/:id/files/:file_id/file", s, o),
+    do: ~p"/teams/#{s}/equipment/#{o.item.id}/files/#{o.item_file.id}/file"
 
   defp path_for("/teams/:subdomain/equipment/:id/fields", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}/fields"

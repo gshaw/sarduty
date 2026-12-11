@@ -13,6 +13,7 @@ defmodule App.DataFixtures do
   alias App.Model.Endorsement
   alias App.Model.EndorsementQualification
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentModel
   alias App.Model.EquipmentUsage
   alias App.Model.Form
   alias App.Model.FormPage
@@ -888,13 +889,14 @@ defmodule App.DataFixtures do
   `member_id:` or `added_by_user_id:` says who added it. `name:` is what it was picked
   as, and `inserted_at:` when it was added.
   """
-  def record_file_fixture(%Activity{} = activity, attrs \\ %{}) do
+  def record_file_fixture(record, attrs \\ %{}) do
     {bytes, attrs} = Map.pop_lazy(attrs, :bytes, fn -> png_fixture(60, 40) end)
     {name, attrs} = Map.pop(attrs, :name, "Photo.png")
     {:ok, prepared} = Service.RecordFile.prepare(bytes, name)
 
     file =
-      %RecordFile{team_id: activity.team_id, activity_id: activity.id}
+      record
+      |> file_on()
       |> RecordFile.prepared(prepared)
       |> Map.merge(attrs)
       |> Repo.insert!()
@@ -904,6 +906,14 @@ defmodule App.DataFixtures do
 
     file
   end
+
+  defp file_on(%Activity{} = a), do: %RecordFile{team_id: a.team_id, activity_id: a.id}
+
+  defp file_on(%EquipmentItem{} = item),
+    do: %RecordFile{team_id: item.team_id, equipment_item_id: item.id}
+
+  defp file_on(%EquipmentModel{} = model),
+    do: %RecordFile{team_id: model.team_id, equipment_model_id: model.id}
 
   @doc "What the file store has for each of the file's variants: `{:ok, bytes}` or `{:error, :not_found}`."
   def record_file_bytes(%RecordFile{} = file),

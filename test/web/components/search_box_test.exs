@@ -108,7 +108,8 @@ defmodule Web.Components.SearchBoxTest do
     end
   end
 
-  test "a member finds members, activities, and pages (#440)", %{conn: conn} do
+  test "a member finds members, activities, equipment, and pages (#440, #1184)",
+       %{conn: conn} do
     %{team: team, user: user} = member_with_login_fixture()
     rider = member_fixture(team, %{name: "Rope Rider"})
     activity = activity_fixture(team, %{title: "Rope night"})
@@ -117,7 +118,7 @@ defmodule Web.Components.SearchBoxTest do
     assert has_element?(
              lv,
              "#search-hint",
-             "Find members, activities, and pages by name or ID number."
+             "Find members, activities, equipment, and pages by name, ID number, barcode, or serial number."
            )
 
     lv |> form("#search-form", %{q: "rope"}) |> render_change()

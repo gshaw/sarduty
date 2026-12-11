@@ -71,6 +71,16 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/activities/:id/files/:file_id/file",
     "/teams/:subdomain/activities/:id/files/new",
     "/teams/:subdomain/activities/:id/members",
+    # An equipment item's page and its tabs (#1184 Part 3): members see what
+    # a team admin sees, minus Actions and what's kept from them. Its files' pages and
+    # the files themselves as on an activity. History and Add files 404 for a member.
+    "/teams/:subdomain/equipment/:id",
+    "/teams/:subdomain/equipment/:id/fields",
+    "/teams/:subdomain/equipment/:id/files",
+    "/teams/:subdomain/equipment/:id/files/:file_id",
+    "/teams/:subdomain/equipment/:id/files/:file_id/file",
+    "/teams/:subdomain/equipment/:id/files/new",
+    "/teams/:subdomain/equipment/:id/history",
     # The Members tab's steps (#895): its LiveView, so a member opening one lands on the
     # tab, as nothing on it is offered to them.
     "/teams/:subdomain/activities/:id/members/ask",
@@ -141,7 +151,8 @@ defmodule Web.RouterTest do
 
   defp member_route?(%{plug: Web.CertificateController, plug_opts: action}), do: action == :file
 
-  defp member_route?(%{plug: Web.RecordFileController, plug_opts: action}), do: action == :file
+  defp member_route?(%{plug: Web.RecordFileController, plug_opts: action}),
+    do: action in [:file, :item_file]
 
   defp member_route?(%{plug: Web.MemberPhotoController, plug_opts: action}),
     do: action == :waiting

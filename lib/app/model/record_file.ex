@@ -4,13 +4,16 @@ defmodule App.Model.RecordFile do
   alias App.Accounts.User
   alias App.Adapter.FileStore
   alias App.Model.Activity
+  alias App.Model.EquipmentItem
+  alias App.Model.EquipmentModel
   alias App.Model.Member
   alias App.Model.RecordFile
   alias App.Model.Team
   alias App.Repo
 
-  # A file someone added to a record (#1184): a photo or a document on an activity. `File`
-  # is Elixir's own module, hence the name. Everyone on the team sees it unless
+  # A file someone added to a record (#1184): a photo or a document on an activity, an
+  # equipment item, or an equipment model, exactly one of them. A model's file shows on
+  # every item of the model. `File` is Elixir's own module, hence the name. Everyone on the team sees it unless
   # `admins_only`, Team admins only, is on: `visible/2` is that rule, and every read goes
   # through it, so a member never learns a hidden file is there.
   #
@@ -23,6 +26,8 @@ defmodule App.Model.RecordFile do
   schema "record_files" do
     belongs_to :team, Team
     belongs_to :activity, Activity
+    belongs_to :equipment_item, EquipmentItem
+    belongs_to :equipment_model, EquipmentModel
     belongs_to :member, Member
     belongs_to :added_by_user, User
     field :name, :string
@@ -129,7 +134,119 @@ defmodule App.Model.RecordFile do
     |> Repo.one!()
   end
 
+  @doc """
+  The item's files `viewer` sees, newest first: its own and its model's, each with who
+  added it and its model. `model` is the item's EquipmentModel, or nil.
+  """
+  def for_item(%EquipmentItem{} = item, model, viewer) do
+    item
+    |> item_query(model)
+    |> visible(viewer)
+    |> order_by([f], desc: f.inserted_at, desc: f.id)
+    |> preload([:member, :added_by_user, :equipment_model])
+    |> Repo.all()
+  end
+
+  @doc """
+  One of the item's files `viewer` sees, its own or its model's, with who added it and
+  its model. Raises when there is none, so the page or the route is not found.
+  """
+  def find_visible_on_item!(%EquipmentItem{} = item, model, id, viewer) do
+    item
+    |> item_query(model)
+    |> where([f], f.id == ^id)
+    |> visible(viewer)
+    |> preload([:member, :added_by_user, :equipment_model])
+    |> Repo.one!()
+  end
+
+  defp item_query(%EquipmentItem{id: item_id, team_id: team_id}, model) do
+    query = where(RecordFile, [f], f.team_id == ^team_id)
+
+    case model do
+      %EquipmentModel{id: model_id, team_id: ^team_id} ->
+        where(query, [f], f.equipment_item_id == ^item_id or f.equipment_model_id == ^model_id)
+
+      _none ->
+        where(query, [f], f.equipment_item_id == ^item_id)
+    end
+  end
+
+  @doc """
+  The item's photo for the top of its page (#1184 R42): of its own photos every member
+  sees, the one added first, else its model's, picked the same way, else nil.
+  """
+  def item_photo(%EquipmentItem{} = item, model) do
+    own = first_photo(where(RecordFile, [f], f.equipment_item_id == ^item.id), item.team_id)
+
+    own ||
+      (model &&
+         first_photo(where(RecordFile, [f], f.equipment_model_id == ^model.id), item.team_id))
+  end
+
+  defp first_photo(query, team_id) do
+    query
+    |> where([f], f.team_id == ^team_id and f.kind == :photo and not f.admins_only)
+    |> order_by([f], asc: f.inserted_at, asc: f.id)
+    |> limit(1)
+    |> Repo.one()
+  end
+
+  @doc "How many files are on the item itself, or on the model, for a delete's confirm."
+  def count_on(%EquipmentItem{id: id, team_id: team_id}),
+    do:
+      RecordFile
+      |> where([f], f.team_id == ^team_id and f.equipment_item_id == ^id)
+      |> count_rows()
+
+  def count_on(%EquipmentModel{id: id, team_id: team_id}),
+    do:
+      RecordFile
+      |> where([f], f.team_id == ^team_id and f.equipment_model_id == ^id)
+      |> count_rows()
+
+  defp count_rows(query), do: Repo.aggregate(query, :count)
+
+  @doc "How many files each of the team's models has, by its id, without those with none."
+  def counts_on_models(team_id) do
+    RecordFile
+    |> where([f], f.team_id == ^team_id and not is_nil(f.equipment_model_id))
+    |> group_by([f], f.equipment_model_id)
+    |> select([f], {f.equipment_model_id, count(f.id)})
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  @doc """
+  Deletes the files `query` finds, their rows and their stored variants queued to go
+  (FileStore.delete_later/1), when their record goes (#1184 R46). Run it in the
+  transaction that removes the record, before the record, so no row is left to cascade.
+  """
+  def delete_all(query) do
+    files = Repo.all(query)
+    files |> Enum.flat_map(&keys/1) |> Enum.map(&elem(&1, 1)) |> FileStore.delete_later()
+    ids = Enum.map(files, & &1.id)
+    RecordFile |> where([f], f.id in ^ids) |> Repo.delete_all()
+    length(files)
+  end
+
+  @doc "The files on the team's items in `item_ids`, for delete_all/1."
+  def on_items(team_id, item_ids),
+    do: where(RecordFile, [f], f.team_id == ^team_id and f.equipment_item_id in ^item_ids)
+
+  @doc "The files on the team's models in `model_ids`, for delete_all/1."
+  def on_models(team_id, model_ids),
+    do: where(RecordFile, [f], f.team_id == ^team_id and f.equipment_model_id in ^model_ids)
+
+  @doc "A model merged into another gives it its files (#1184 R46)."
+  def move_to_model(team_id, from_model_id, to_model_id) do
+    team_id
+    |> on_models([from_model_id])
+    |> Repo.update_all(set: [equipment_model_id: to_model_id])
+  end
+
   @sorts ~w(added- added name name- size- size by by-)
+  @item_sorts @sorts ++ ~w(for for-)
 
   @doc """
   The sorts a list of files takes, as the address names them: `added-`, newest first,
@@ -137,28 +254,39 @@ defmodule App.Model.RecordFile do
   """
   def sorts, do: @sorts
 
+  @doc "An item's sorts: sorts/0's, and `for` and `for-`, by its For column (#1184 R39)."
+  def item_sorts, do: @item_sorts
+
   @doc """
-  Pure. The files in `sort`'s order. `added_by` names who added each, for `by`. A name
-  sorts ignoring case, and a tie keeps the newest first.
+  Pure. The files in `sort`'s order. `labels` names who added each, `by`, and on an item
+  who each is for, `for`, as functions of the file. A name sorts ignoring case, and a
+  tie keeps the newest first.
   """
-  def sort(files, sort, added_by \\ fn _file -> "" end) do
+  def sort(files, sort, labels \\ %{}) do
     newest = Enum.sort_by(files, &{&1.inserted_at, &1.id}, &newer?/2)
 
-    case sort_by(sort, added_by) do
+    case sort_by(sort, labels) do
       nil -> newest
       :oldest -> Enum.reverse(newest)
       {key, order} -> Enum.sort_by(newest, key, order)
     end
   end
 
-  defp sort_by("added", _added_by), do: :oldest
-  defp sort_by("name", _added_by), do: {&String.downcase(&1.name), :asc}
-  defp sort_by("name-", _added_by), do: {&String.downcase(&1.name), :desc}
-  defp sort_by("size-", _added_by), do: {& &1.size, :desc}
-  defp sort_by("size", _added_by), do: {& &1.size, :asc}
-  defp sort_by("by", added_by), do: {&String.downcase(added_by.(&1) || ""), :asc}
-  defp sort_by("by-", added_by), do: {&String.downcase(added_by.(&1) || ""), :desc}
-  defp sort_by(_newest, _added_by), do: nil
+  defp sort_by("added", _labels), do: :oldest
+  defp sort_by("name", _labels), do: {&String.downcase(&1.name), :asc}
+  defp sort_by("name-", _labels), do: {&String.downcase(&1.name), :desc}
+  defp sort_by("size-", _labels), do: {& &1.size, :desc}
+  defp sort_by("size", _labels), do: {& &1.size, :asc}
+  defp sort_by("by", labels), do: {label(labels, :by), :asc}
+  defp sort_by("by-", labels), do: {label(labels, :by), :desc}
+  defp sort_by("for", labels), do: {label(labels, :for), :asc}
+  defp sort_by("for-", labels), do: {label(labels, :for), :desc}
+  defp sort_by(_newest, _labels), do: nil
+
+  defp label(labels, name) do
+    label = Map.get(labels, name, fn _file -> "" end)
+    &String.downcase(label.(&1) || "")
+  end
 
   defp newer?({at, id}, {other_at, other_id}) do
     case DateTime.compare(at, other_at) do

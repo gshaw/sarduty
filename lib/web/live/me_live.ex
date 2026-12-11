@@ -551,12 +551,12 @@ defmodule Web.MeLive do
   attr :rows, :list, required: true
 
   # Everything they hold, so they know what to bring back (#490), as a team admin sees it
-  # on their Equipment tab. No links: item pages are for team admins.
+  # on their Equipment tab.
   defp equipment(assigns) do
     ~H"""
     <section id="equipment" class="mt-8">
       <h2 class="heading">Equipment</h2>
-      <.held_table id="equipment-list" rows={@rows} team={@team} links={false} />
+      <.held_table id="equipment-list" rows={@rows} team={@team} />
     </section>
     """
   end

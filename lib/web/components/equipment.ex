@@ -16,7 +16,6 @@ defmodule Web.Components.Equipment do
   attr :id, :string, required: true
   attr :rows, :list, required: true, doc: "`%{item, inside}`, kits then their contents"
   attr :team, :map, required: true
-  attr :links, :boolean, default: true, doc: "false for a member: item pages are for team admins"
   attr :status, :boolean, default: true, doc: "false where a tile already names the status"
   attr :count, :boolean, default: true, doc: "false under a filter bar, which counts the items"
 
@@ -31,7 +30,7 @@ defmodule Web.Components.Equipment do
     <.row_count :if={@count} count={length(@rows)} noun="items" id={"#{@id}-count"} />
     <.table id={@id} rows={@rows} row_id={&"#{@id}-#{&1.item.id}"} class="table-striped">
       <:col :let={row} label="Item">
-        <.item_cell item={row.item} team={@team} link={@links} status={@status} />
+        <.item_cell item={row.item} team={@team} status={@status} />
       </:col>
       <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
       <:col :let={row} :if={@where?} label="Where">{row.inside}</:col>

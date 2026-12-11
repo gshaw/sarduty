@@ -1,53 +1,130 @@
 defmodule Web.EquipmentItemLive do
-  use Web, :live_view_app_layout
+  use Web, {:live_view_app_layout, access: :team, view_events: ["files-choices"]}
 
   import Ecto.Query
   import Web.Components.ChangeHistory
   import Web.Components.CustomFields
+  import Web.Components.Files
 
   alias App.Adapter.D4H
   alias App.Model.CustomField
   alias App.Model.EquipmentBrand
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentModel
   alias App.Model.EquipmentRetiredReason
   alias App.Model.EquipmentUsage
+  alias App.Model.RecordFile
+  alias App.Operation.AddFiles
   alias App.Operation.RetireEquipmentItem
   alias App.Operation.SaveEquipmentItem
   alias App.Repo
   alias App.ViewData.ChangeHistory
   alias App.ViewData.EquipmentList
+  alias App.ViewData.FilesTab
 
+  # An equipment item (#271), for team admins and, since Files (#1184 Part 3), members
+  # too. A member sees what a team admin sees, its notes and why it was retired too (D4H
+  # shows members both), but no Actions, no History, no Templates, and no field kept
+  # from members; the Equipment list, and brand and place pages, stay team admins', so
+  # for a member those links are plain text. See docs/members.md.
+  #
+  # Files holds the item's own files and its model's, while the team has Files, with the
+  # item's first photo at the top of the sidebar.
   def mount(%{"id" => id}, _session, socket) do
-    team = socket.assigns.current_team
+    %{current_team: team, team_admin?: team_admin?} = socket.assigns
     item = team |> EquipmentItem.find!(id) |> Repo.preload(:member)
-    items = EquipmentItem.get_all(team.id)
-    row = items |> EquipmentList.rows() |> Enum.find(&(&1.item.id == item.id))
-
     tab = socket.assigns.live_action
-    fields = CustomField.get_all(team.id, "equipment")
+    if tab == :history and !team_admin?, do: raise(Web.Status.NotFound)
+    if tab == :files and !RecordFile.on?(team), do: raise(Web.Status.NotFound)
 
     socket =
-      assign(socket,
+      socket
+      |> assign(
         page_title: page_title(item, tab),
         tab: tab,
         item: item,
         entries: if(tab == :history, do: ChangeHistory.for_equipment_item(team, item), else: []),
-        row: row,
-        reason: EquipmentRetiredReason.get_by_d4h_id(team, item.d4h_retired_reason_id),
-        brand: item.d4h_brand_id && EquipmentBrand.get_by_d4h_id(team, item.d4h_brand_id),
-        contents: Enum.filter(items, &(&1.d4h_container_id == item.d4h_equipment_id)),
-        usages: EquipmentUsage.for_item(item),
-        templates: templates_with(item),
-        fields?: fields != [],
-        field_rows: CustomField.rows(fields, item.custom_values, team.timezone, restricted: true)
+        templates: if(team_admin?, do: templates_with(item), else: [])
       )
+      |> assign_details()
+      |> assign_fields()
+      |> assign_files()
 
     {:ok, socket}
   end
 
+  defp assign_details(%{assigns: %{current_team: team, item: item}} = socket) do
+    items = EquipmentItem.get_all(team.id)
+
+    assign(socket,
+      row: items |> EquipmentList.rows() |> Enum.find(&(&1.item.id == item.id)),
+      reason: EquipmentRetiredReason.get_by_d4h_id(team, item.d4h_retired_reason_id),
+      brand: item.d4h_brand_id && EquipmentBrand.get_by_d4h_id(team, item.d4h_brand_id),
+      contents: Enum.filter(items, &(&1.d4h_container_id == item.d4h_equipment_id)),
+      usages: EquipmentUsage.for_item(item)
+    )
+  end
+
+  # A field D4H keeps from members stays a team admin's.
+  defp assign_fields(socket) do
+    %{current_team: team, item: item, team_admin?: team_admin?} = socket.assigns
+    fields = CustomField.get_all(team.id, "equipment")
+
+    assign(socket,
+      fields?: fields != [],
+      field_rows:
+        CustomField.rows(fields, item.custom_values, team.timezone, restricted: team_admin?)
+    )
+  end
+
+  defp assign_files(socket) do
+    %{current_team: team, team_admin?: team_admin?, item: item} = socket.assigns
+    files? = RecordFile.on?(team)
+    model = EquipmentModel.for_item(item)
+    now = DateTime.utc_now()
+
+    assign(socket,
+      model: model,
+      files?: files?,
+      photo: files? && RecordFile.item_photo(item, model),
+      may_add_files?: AddFiles.may_add?(team, item, %{team_admin?: team_admin?}, now),
+      now: now
+    )
+  end
+
   defp page_title(item, :activities), do: item.title
   defp page_title(item, :fields), do: "#{item.title} · Fields"
+  defp page_title(item, :files), do: "#{item.title} · Files"
   defp page_title(item, :history), do: "#{item.title} · History"
+
+  def handle_params(params, _uri, %{assigns: %{tab: :files}} = socket) do
+    %{current_team: team, item: item, model: model, team_admin?: team_admin?, now: now} =
+      socket.assigns
+
+    files = RecordFile.for_item(item, model, %{team_admin?: team_admin?})
+    added_by = added_by(files, team, now)
+    for = for_labels(files, item)
+    options = FilesTab.options(params, team_admin?, RecordFile.item_sorts())
+
+    {:noreply,
+     assign(socket,
+       files: files,
+       files_added_by: added_by,
+       files_for: for,
+       files_options: options,
+       files_shown: FilesTab.shown(files, options, %{by: &added_by[&1.id], for: &for[&1.id]}),
+       files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts()
+     )}
+  end
+
+  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+
+  def handle_event("files-choices", %{"files" => choices} = params, socket) do
+    %{current_team: team, item: item, files_options: options} = socket.assigns
+    changes = FilesTab.changes(choices, params["_target"])
+
+    {:noreply, push_patch(socket, to: tab_path(team, on(item), FilesTab.query(options, changes)))}
+  end
 
   def handle_event("delete", _params, socket) do
     %{current_team: team, current_user: user, item: item} = socket.assigns
@@ -90,13 +167,27 @@ defmodule Web.EquipmentItemLive do
   def render(assigns) do
     ~H"""
     <.breadcrumbs>
-      <:item label="Equipment" path={~p"/teams/#{@current_team}/equipment"} />
+      <:item label="Equipment" path={@team_admin? && ~p"/teams/#{@current_team}/equipment"} />
       <:item label={@item.title} />
     </.breadcrumbs>
     <h1 class="title">{@item.title}</h1>
 
     <div class="content-wrapper">
       <aside class="content-1/3">
+        <.link
+          :if={@photo}
+          id="item-photo"
+          class="item-photo"
+          navigate={page_path(@current_team, on(@item), @photo)}
+          aria-label={@photo.name}
+        >
+          <img
+            src={file_path(@current_team, on(@item), @photo, :show)}
+            alt=""
+            width={@photo.width}
+            height={@photo.height}
+          />
+        </.link>
         <dl id="item-details">
           <dt>Status</dt>
           <dd>
@@ -121,15 +212,21 @@ defmodule Web.EquipmentItemLive do
           <div :if={@item.brand}>
             <dt>Brand</dt>
             <dd id="item-brand">
-              <.a :if={@brand} navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}>{@item.brand}</.a>
-              <span :if={!@brand}>{@item.brand}</span>
+              <.a
+                :if={@brand && @team_admin?}
+                navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}
+              >{@item.brand}</.a>
+              <span :if={!(@brand && @team_admin?)}>{@item.brand}</span>
             </dd>
           </div>
           <div :if={@item.model}>
             <dt>Model</dt>
             <dd id="item-model">
-              <.a :if={@brand} navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}>{@item.model}</.a>
-              <span :if={!@brand}>{@item.model}</span>
+              <.a
+                :if={@brand && @team_admin?}
+                navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}
+              >{@item.model}</.a>
+              <span :if={!(@brand && @team_admin?)}>{@item.model}</span>
             </dd>
           </div>
           <div :if={@item.barcode}>
@@ -159,7 +256,7 @@ defmodule Web.EquipmentItemLive do
             </dd>
           </div>
         </dl>
-        <dl>
+        <dl :if={@team_admin?}>
           <dt>Actions</dt>
           <dd>
             <ul id="item-actions" class="action-list">
@@ -171,6 +268,9 @@ defmodule Web.EquipmentItemLive do
                   id="item-actions-change-fields"
                   navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/fields/edit"}
                 >Change fields</.a>
+              </li>
+              <li :if={@may_add_files?}>
+                <.a id="item-add-files" navigate={add_path(@current_team, on(@item))}>Add files</.a>
               </li>
               <li :if={@item.status != "retired"}>
                 <.a
@@ -197,7 +297,7 @@ defmodule Web.EquipmentItemLive do
                   href="#"
                   phx-click="delete"
                   phx-disable-with="Deleting…"
-                  {Web.DeleteConfirm.item(@item)}
+                  {Web.DeleteConfirm.item(@item, RecordFile.count_on(@item))}
                 >Delete item</.a>
               </li>
             </ul>
@@ -231,6 +331,14 @@ defmodule Web.EquipmentItemLive do
             Fields
           </:tab>
           <:tab
+            :if={@files?}
+            navigate={tab_path(@current_team, on(@item))}
+            current={@tab == :files}
+          >
+            Files
+          </:tab>
+          <:tab
+            :if={@team_admin?}
             navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/history"}
             current={@tab == :history}
           >
@@ -241,9 +349,24 @@ defmodule Web.EquipmentItemLive do
           :if={@tab == :fields}
           id="item-fields"
           rows={@field_rows}
-          fields_path={~p"/teams/#{@current_team}/settings/fields"}
+          fields_path={@team_admin? && ~p"/teams/#{@current_team}/settings/fields"}
         />
-        <p :if={@tab == :fields and @fields?} class="action">
+        <.files_tab
+          :if={@tab == :files}
+          id="item-files-tab"
+          team={@current_team}
+          on={on(@item)}
+          noun="item"
+          team_admin?={@team_admin?}
+          may_add?={@may_add_files?}
+          files={@files}
+          shown={@files_shown}
+          counts={@files_counts}
+          options={@files_options}
+          added_by={@files_added_by}
+          for={@files_for}
+        />
+        <p :if={@tab == :fields and @fields? and @team_admin?} class="action">
           <.a
             id="item-fields-change"
             navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/fields/edit"}

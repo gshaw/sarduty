@@ -52,7 +52,8 @@ defmodule Web.Search do
       Web.EquipmentBrandLive =>
         "A brand, found from Equipment settings, or from an item that has it.",
       Web.EquipmentPlaceLive => "An item place or a category, found from Equipment settings.",
-      Web.ActivityFileLive => "A file on an activity: find the activity, then its Files tab."
+      Web.ActivityFileLive => "A file on an activity: find the activity, then its Files tab.",
+      Web.EquipmentFileLive => "A file on an item: find the item, then its Files tab."
     }
 
   @doc """
@@ -62,6 +63,7 @@ defmodule Web.Search do
   """
   def run(team, query, opts) do
     team_admin? = Keyword.fetch!(opts, :team_admin?)
+    member? = Keyword.fetch!(opts, :member?)
 
     search_opts = [
       kinds: kinds(team, team_admin?, Keyword.fetch!(opts, :member?)),
@@ -72,8 +74,31 @@ defmodule Web.Search do
     team
     |> Search.run(query, search_opts)
     |> Enum.map(fn group ->
-      %{group | hits: Enum.map(group.hits, &shown(&1, group.kind, team, team_admin?))}
+      %{
+        group
+        | hits: Enum.map(group.hits, &shown(&1, group.kind, team, team_admin?)),
+          more?: group.more? and list_opens?(group.kind, team_admin?, member?)
+      }
     end)
+  end
+
+  # The list each kind's "All …" link opens. A member finds items (#1184) but never opens
+  # Equipment, so their search has no link to it.
+  @lists %{
+    member: Web.MemberCollectionLive,
+    activity: Web.ActivityCollectionLive,
+    equipment: Web.EquipmentCollectionLive,
+    qualification: Web.QualificationCollectionLive
+  }
+
+  defp list_opens?(kind, team_admin?, member?) do
+    case Map.fetch(@lists, kind) do
+      {:ok, live_view} ->
+        live_view |> UserAuth.page_access() |> UserAuth.opens?(team_admin?, member?)
+
+      :error ->
+        true
+    end
   end
 
   @recent 5

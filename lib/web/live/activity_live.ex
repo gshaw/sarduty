@@ -147,7 +147,7 @@ defmodule Web.ActivityLive do
 
     assign(socket,
       files_options: options,
-      files_shown: FilesTab.shown(files, options, &added_by[&1.id]),
+      files_shown: FilesTab.shown(files, options, %{by: &added_by[&1.id]}),
       files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts()
     )
   end
@@ -286,16 +286,10 @@ defmodule Web.ActivityLive do
   def handle_event("files-choices", %{"files" => choices} = params, socket) do
     %{current_team: team, activity: activity, files_options: options} = socket.assigns
 
-    # Only the menu changed: Grid's Sort by shows Newest for a sort only List has, and
-    # sending it back would lose that sort.
-    changes =
-      for {name, key} <- [sort: "sort", access: "access"],
-          params["_target"] in [nil, ["files", key]],
-          Map.has_key?(choices, key),
-          do: {name, if(choices[key] == "", do: nil, else: choices[key])}
+    changes = FilesTab.changes(choices, params["_target"])
 
     {:noreply,
-     push_patch(socket, to: tab_path(team, activity.id, FilesTab.query(options, changes)))}
+     push_patch(socket, to: tab_path(team, on(activity), FilesTab.query(options, changes)))}
   end
 
   def handle_event("delete", _params, %{assigns: %{delete_confirm: false}} = socket),
@@ -560,7 +554,7 @@ defmodule Web.ActivityLive do
       </:tab>
       <:tab
         :if={@files?}
-        navigate={tab_path(@activity.team, @activity.id)}
+        navigate={tab_path(@activity.team, on(@activity))}
         current={@tab == :files}
       >
         Files
@@ -596,7 +590,7 @@ defmodule Web.ActivityLive do
         <.files_tab
           :if={@tab == :files}
           team={@current_team}
-          activity={@activity}
+          on={on(@activity)}
           team_admin?={@team_admin?}
           may_add?={@may_add_files?}
           files={@files}
@@ -853,7 +847,7 @@ defmodule Web.ActivityLive do
             >Change fields</.a>
           </li>
           <li :if={@may_add_files?}>
-            <.a id="activity-add-files" navigate={add_path(@activity.team, @activity.id)}>Add files</.a>
+            <.a id="activity-add-files" navigate={add_path(@activity.team, on(@activity))}>Add files</.a>
           </li>
           <%!-- D4H refuses tags on a published activity (#358). --%>
           <li :if={@admin_actions? and Activity.locked?(@activity)}>
@@ -928,7 +922,7 @@ defmodule Web.ActivityLive do
         id="activity-files"
         files={@files}
         team={@activity.team}
-        activity_id={@activity.id}
+        on={on(@activity)}
       />
 
       <div class="mb-4">
@@ -960,7 +954,7 @@ defmodule Web.ActivityLive do
         class="table-striped w-fit"
       >
         <:col :let={usage} label="Item">
-          <.item_cell item={usage.equipment_item} team={@activity.team} link={@team_admin?} />
+          <.item_cell item={usage.equipment_item} team={@activity.team} />
         </:col>
         <:col :let={usage} label="Type">{usage.equipment_item.kind}</:col>
         <:col :let={usage} label="Used" align="right" class="whitespace-nowrap">

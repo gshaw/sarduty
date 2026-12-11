@@ -718,6 +718,12 @@ someone or their welfare. A value members can already see needs no guard.
 5. **One home for a rule pages share**: another member's standing as the viewer sees it
    is `MemberAwayPeriod.visible_standing/2`, which the header and search both use.
 
+An equipment item's page (#1184 Part 3) follows this test: D4H shows members an item's
+notes and why it was retired, so they stay, while History, Templates, Actions, and a
+field D4H keeps from members go. The Equipment list, Equipment settings, and brand and
+place pages stay team admins', so those links are plain text for a member, and search's
+"All equipment with …" link is left out for them.
+
 Each guard gets a test: an element id that must be absent (`member-phone`), a member's
 URL params, and an event from a member that changes nothing.
 [Web.MemberPagesTest](../test/web/member_pages_test.exs) opens every page members reach,

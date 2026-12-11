@@ -35,7 +35,9 @@ enforces the top-level list and the held URLs.
   `/activities/:id/files`, with its choices in the query (`?kind=`, `?sort=`, `?access=`,
   `?view=list`), Add files is `/files/new`, a file's page is `/files/:file_id`, and its
   bytes `/files/:file_id/file`, with `?size=show` or `tile` for a smaller one and
-  `&download=1` to save it.
+  `&download=1` to save it. An equipment item's are the same under
+  `/equipment/:id/files`, and a model's file, which has no page of its own, opens under
+  any item of the model.
 - **A member's photo is under the member** (#1028): a team admin's Change photo is
   `/members/:id/photo`, with `?from=card` when it goes back to the ID card tab, and
   `&waiting=1` to open the photo the member added (#1029), whose file is

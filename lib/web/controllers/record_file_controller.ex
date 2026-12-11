@@ -2,10 +2,13 @@ defmodule Web.RecordFileController do
   use Web, :controller
 
   alias App.Adapter.FileStore
+  alias App.Model.EquipmentItem
+  alias App.Model.EquipmentModel
   alias App.Model.RecordFile
 
-  # A file on an activity (#1184): one URL for everyone on the team who sees it
-  # (RecordFile.find_visible!/4), checked on every request, so a browser never shows a
+  # A file on an activity or an equipment item (#1184): one URL for everyone on the team
+  # who sees it (RecordFile.find_visible!/4, find_visible_on_item!/4), checked on every
+  # request, so a browser never shows a
   # file from its own copy alone. `?size=` picks the variant: `tile`, `show`, or
   # `original`, the default. `?download=1` sends the original under its name, to save.
   #
@@ -17,7 +20,15 @@ defmodule Web.RecordFileController do
   @sizes %{"tile" => :tile, "show" => :show, "original" => :original}
 
   def file(conn, %{"id" => activity_id, "file_id" => id} = params) do
-    file = find!(conn.assigns, activity_id, id)
+    send_record_file(conn, find!(conn.assigns, activity_id, id), params)
+  end
+
+  @doc "A file on an equipment item, its own or its model's (#1184 Part 3)."
+  def item_file(conn, %{"id" => item_id, "file_id" => id} = params) do
+    send_record_file(conn, find_on_item!(conn.assigns, item_id, id), params)
+  end
+
+  defp send_record_file(conn, file, params) do
     variant = variant(file, Map.get(@sizes, params["size"] || "original"))
     download? = params["download"] == "1"
     etag = ~s("#{file.file_token}-#{variant}#{if download?, do: "-d"}")
@@ -81,6 +92,15 @@ defmodule Web.RecordFileController do
       do: raise(Web.Status.NotFound)
 
     RecordFile.find_visible!(team, activity_id, id, %{team_admin?: assigns.team_admin?})
+  end
+
+  defp find_on_item!(%{current_team: team} = assigns, item_id, id) do
+    if !(RecordFile.on?(team) and integer?(item_id) and integer?(id)),
+      do: raise(Web.Status.NotFound)
+
+    item = EquipmentItem.find!(team, item_id)
+    model = EquipmentModel.for_item(item)
+    RecordFile.find_visible_on_item!(item, model, id, %{team_admin?: assigns.team_admin?})
   end
 
   defp integer?(id), do: is_binary(id) and match?({_integer, ""}, Integer.parse(id))

@@ -439,7 +439,7 @@ defmodule Web.MeLiveTest do
       refute has_element?(lv, "#milestones-list-years-15 .badge")
     end
 
-    test "every item the member holds, with no cap and no links (#490)",
+    test "every item the member holds, with no cap, each opening its page (#490, #1184)",
          %{conn: conn, team: team, member: member} do
       items =
         for n <- 1..7,
@@ -461,7 +461,12 @@ defmodule Web.MeLiveTest do
           do: assert(has_element?(lv, "#equipment-list-#{item.id}", item.title))
 
       assert has_element?(lv, "#equipment-list-#{hd(items).id}", "Radio")
-      refute has_element?(lv, "#equipment-list a")
+
+      assert has_element?(
+               lv,
+               ~s|#equipment-list a[href="/teams/#{team.subdomain}/equipment/#{old.id}"]|
+             )
+
       assert has_element?(lv, "#equipment-list-#{old.id} .badge", "Retired")
       refute has_element?(lv, "#equipment-list", "Stray kit")
     end

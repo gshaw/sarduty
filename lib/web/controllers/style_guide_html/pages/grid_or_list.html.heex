@@ -12,6 +12,7 @@
       id="grid-or-list-grid"
       files={sample_files()}
       team={sample_team()}
+      on={{:activity, 1}}
       src={sample_file_src()}
     />
   </div>
@@ -22,6 +23,7 @@
       id="grid-or-list-list"
       files={sample_files()}
       team={sample_team()}
+      on={{:activity, 1}}
       added_by={sample_file_names()}
       sort="added-"
       path_fn={fn _changes -> "#" end}
