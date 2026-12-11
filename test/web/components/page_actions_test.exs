@@ -32,6 +32,7 @@ defmodule Web.Components.PageActionsTest do
       assert html =~ ~r{<a[^>]*href="/items/new"[^>]*class="btn btn-primary"}
       assert html =~ ~r{<a[^>]*href="/items/settings"[^>]*class="btn btn-secondary"}
       assert html =~ ~r{<button[^>]*class="[^"]*btn btn-secondary"[^>]*data-confirm="Delete\?"}
+      assert html =~ "data-confirm-danger"
       assert html =~ ~s(id="delete")
       assert html =~ ~s(phx-click="delete")
       assert length(Regex.scan(~r/btn-primary/, html)) == 1

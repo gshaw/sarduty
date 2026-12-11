@@ -97,6 +97,11 @@ defmodule Web.Components.PageActions do
 
   defp rest(action) do
     rest = Map.drop(action, @button_keys)
-    if action[:kind] == :external, do: Map.put(rest, :target, "_blank"), else: rest
+
+    case action[:kind] do
+      :external -> Map.put(rest, :target, "_blank")
+      :destructive -> Map.put(rest, :"data-confirm-danger", true)
+      nil -> rest
+    end
   end
 end
