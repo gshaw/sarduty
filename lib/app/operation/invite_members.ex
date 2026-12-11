@@ -140,6 +140,7 @@ defmodule App.Operation.InviteMembers do
 
         with {:ok, rows} <- apply_rows(team, activity, rows, user, source, now) do
           write_copy(activity, rows)
+          Activity.changed(activity)
           {:ok, %{plan_result(plan) | rows: rows}}
         end
     end

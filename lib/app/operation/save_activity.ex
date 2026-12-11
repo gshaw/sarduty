@@ -61,10 +61,13 @@ defmodule App.Operation.SaveActivity do
 
   defp apply_row(team, user, activity, row, now) do
     with {:ok, d4h_activity_id} <-
-           ApplyEdit.call(team, user, row, now, activity_id: activity && activity.id) do
-      Activity
-      |> Repo.get_by(team_id: team.id, d4h_activity_id: d4h_activity_id)
-      |> put_enough_and_full(row)
+           ApplyEdit.call(team, user, row, now, activity_id: activity && activity.id),
+         {:ok, saved} <-
+           Activity
+           |> Repo.get_by(team_id: team.id, d4h_activity_id: d4h_activity_id)
+           |> put_enough_and_full(row) do
+      if saved, do: Activity.changed(saved)
+      {:ok, saved}
     end
   end
 

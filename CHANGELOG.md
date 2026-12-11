@@ -4,6 +4,7 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
 ## Dec 7–13
 
+- Activity pages update by themselves when someone else changes the activity.
 - ⭐ Files: turn it on under Features, and an activity gets a Files tab for its photos
   and PDFs. Members who attended add theirs from a phone or a computer, and team admins
   add to any activity. A team admin can keep a file to team admins only, and Overview

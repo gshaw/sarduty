@@ -236,6 +236,7 @@ defmodule App.Operation.SendAttendanceToD4H do
         kept = for change <- changes, sendable?(change), change.key in keys, do: change
         result = apply_changes(team, activity, user, kept, now)
         mark_sent(result, activity, changes, reviewed_at)
+        Activity.changed(activity)
         result
 
       {:ok, %{published: true}} ->

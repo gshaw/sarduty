@@ -63,6 +63,39 @@ defmodule App.Model.ActivityTest do
     end
   end
 
+  describe "an open activity page follows changes (#1183)" do
+    test "the sync's lists an activity page shows reload it, the others don't" do
+      assert Activity.synced?(["members", "attendance"])
+      assert Activity.synced?(["open-year activities"])
+      assert Activity.synced?(["incidents"])
+      refute Activity.synced?(["members", "whiteboard", "member-qualifications"])
+      refute Activity.synced?([])
+    end
+
+    # Each operation that writes an activity to D4H tells its open pages once the copy
+    # has the change: never ApplyChangeSet, which returns before the copy is written.
+    @not_changed %{
+      "lib/app/operation/apply_edit.ex" => "its callers send it, once they wrote the copy",
+      "lib/app/operation/send_chores.ex" =>
+        "writes D4H's chore events only; the sync copies them and tells the page",
+      "lib/app/operation/send_safety_report.ex" =>
+        "a safety report has its own page, and few a month (#1183)"
+    }
+
+    test "every operation that writes an activity to D4H sends Activity.changed" do
+      missing =
+        for path <- Path.wildcard("lib/app/operation/**/*.ex"),
+            not Map.has_key?(@not_changed, path),
+            source = File.read!(path),
+            source =~ ~r/ChangeSet\.propose!|ApplyEdit\.call/,
+            source =~ "activity_id:",
+            not (source =~ "Activity.changed("),
+            do: path
+
+      assert missing == []
+    end
+  end
+
   describe "finished_draft?/2" do
     test "an unpublished activity is a finished draft only once it has finished" do
       draft = %{@evening | is_published: false}

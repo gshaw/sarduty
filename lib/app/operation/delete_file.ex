@@ -7,6 +7,7 @@ defmodule App.Operation.DeleteFile do
   """
 
   alias App.Adapter.FileStore
+  alias App.Model.Activity
   alias App.Model.RecordFile
   alias App.Model.Team
   alias App.Repo
@@ -38,6 +39,10 @@ defmodule App.Operation.DeleteFile do
         file |> RecordFile.keys() |> Enum.map(&elem(&1, 1)) |> FileStore.delete_later()
       end)
 
+    changed(file)
     :ok
   end
+
+  defp changed(%RecordFile{activity_id: nil}), do: :ok
+  defp changed(%RecordFile{} = file), do: Activity.changed(file.team_id, file.activity_id)
 end

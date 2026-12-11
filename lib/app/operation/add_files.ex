@@ -86,7 +86,9 @@ defmodule App.Operation.AddFiles do
     with :ok <- check_send(team, files),
          :ok <- check(activity, attendance(activity, who, now)) do
       row = row(activity, who, admins_only? and who.team_admin?)
-      {:ok, files |> Enum.map(&add(row, &1)) |> count()}
+      counts = files |> Enum.map(&add(row, &1)) |> count()
+      if counts.added > 0, do: Activity.changed(activity)
+      {:ok, counts}
     end
   end
 

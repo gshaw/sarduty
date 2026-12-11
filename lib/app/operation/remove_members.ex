@@ -129,7 +129,9 @@ defmodule App.Operation.RemoveMembers do
   defp remove(team, activity, checked, {message, email}, user, now) do
     with {:ok, plan} <- plan(checked, copy_rows(activity), message, email),
          {:ok, rows} <- apply_plan(team, activity, plan, message, user, now) do
-      {:ok, finish(activity, plan, rows, user, message, now)}
+      result = finish(activity, plan, rows, user, message, now)
+      Activity.changed(activity)
+      {:ok, result}
     end
   end
 

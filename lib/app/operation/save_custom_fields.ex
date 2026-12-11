@@ -55,7 +55,9 @@ defmodule App.Operation.SaveCustomFields do
     opts = if match?(%Activity{}, record), do: [activity_id: record.id], else: []
 
     with {:ok, _d4h_id} <- ApplyEdit.call(team, user, row, now, opts) do
-      {:ok, copy_values(record, row.new_value["custom_values"])}
+      record = copy_values(record, row.new_value["custom_values"])
+      if match?(%Activity{}, record), do: Activity.changed(record)
+      {:ok, record}
     end
   end
 

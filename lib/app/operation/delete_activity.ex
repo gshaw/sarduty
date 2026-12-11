@@ -26,6 +26,7 @@ defmodule App.Operation.DeleteActivity do
       if Activity.find!(team, activity.id).deleted_at == nil,
         do: UpsertActivities.mark_one_deleted(team, activity.id, now)
 
+      Activity.changed(activity)
       {:ok, Activity.find!(team, activity.id)}
     end
   end

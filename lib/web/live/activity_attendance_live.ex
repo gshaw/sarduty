@@ -10,6 +10,7 @@ defmodule Web.ActivityAttendanceLive do
   alias App.Model.AttendanceScan
   alias App.Model.NoShow
   alias App.Model.Standing
+  alias App.Model.Team
   alias App.Operation.BuildAttendanceTimes
   alias App.Operation.BuildYetToArrive
   alias App.Operation.FollowUpNoShow
@@ -19,33 +20,40 @@ defmodule Web.ActivityAttendanceLive do
   # The team admin's side of taking attendance (#475): watch arrivals and departures come
   # in from the Take attendance page, with who recorded each, then review and send them to
   # D4H, and follow up no-shows.
-  def mount(_params, _session, socket), do: {:ok, socket}
+  def mount(_params, _session, socket) do
+    if connected?(socket),
+      do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(socket.assigns.current_team.id))
+
+    {:ok, socket}
+  end
 
   def handle_params(params, _uri, socket) do
-    team = socket.assigns.current_team
-    activity = team |> Activity.find!(params["id"]) |> Repo.preload(:team)
+    socket = assign(socket, review: nil, reviewed_at: nil, selected: MapSet.new(), failures: [])
+    {:noreply, load(socket, params["id"])}
+  end
+
+  defp load(socket, id) do
+    activity = socket.assigns.current_team |> Activity.find!(id) |> Repo.preload(:team)
 
     if Activity.deleted?(activity),
-      do: {:noreply, Web.ActivityLive.leave_deleted(socket, activity)},
-      else: load(socket, activity)
+      do: Web.ActivityLive.leave_deleted(socket, activity),
+      else:
+        socket
+        |> assign(page_title: "#{activity.title} · Attendance", activity: activity)
+        |> load_times()
+        |> load_no_shows()
   end
 
-  defp load(socket, activity) do
-    if connected?(socket),
-      do: Phoenix.PubSub.subscribe(App.PubSub, AttendanceScan.topic(activity.id))
+  def handle_info({:activity_changed, id}, %{assigns: %{activity: %{id: id}}} = socket),
+    do: {:noreply, load(socket, id)}
 
-    socket =
-      socket
-      |> assign(page_title: "#{activity.title} · Attendance", activity: activity)
-      |> assign(review: nil, reviewed_at: nil, selected: MapSet.new(), failures: [])
-      |> load_times()
-      |> load_no_shows()
+  def handle_info({:activity_changed, _other_activity}, socket), do: {:noreply, socket}
 
-    {:noreply, socket}
+  def handle_info({:synced, lists}, socket) do
+    if Activity.synced?(lists),
+      do: {:noreply, load(socket, socket.assigns.activity.id)},
+      else: {:noreply, socket}
   end
-
-  def handle_info(:attendance_scans_changed, socket),
-    do: {:noreply, socket |> load_times() |> assign_standings()}
 
   # Reads D4H live, so the plan matches D4H now.
   def handle_event("review", _params, socket) do

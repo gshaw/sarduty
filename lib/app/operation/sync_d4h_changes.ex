@@ -62,6 +62,9 @@ defmodule App.Operation.SyncD4HChanges do
             member-group-memberships equipment equipment-usages whiteboard
             location-bookmarks custom-fields health-safety-reports)
 
+  @doc "Every D4H list the sync copies, by name: what a full refresh changes."
+  def lists, do: @lists
+
   # A D4H team may not have the equipment module (#271).
   @equipment_lists ~w(equipment equipment-usages)
 

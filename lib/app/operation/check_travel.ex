@@ -34,6 +34,7 @@ defmodule App.Operation.CheckTravel do
       Activity.locked?(activity) -> {:error, :published}
       true -> check(team, activity, member, user, d4h_attendance_id, choice, km_text, now)
     end
+    |> tap(&if(match?({:ok, _}, &1), do: Activity.changed(activity)))
   end
 
   defp check(team, activity, member, user, d4h_attendance_id, choice, km_text, now) do

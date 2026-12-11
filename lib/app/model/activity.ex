@@ -39,6 +39,37 @@ defmodule App.Model.Activity do
   def takes_files?(activity), do: not logged?(activity)
 
   @doc """
+  Tells every other page open on the activity that its copy changed (#1183), once the
+  change is written, on the team's topic (Team.topic/1). Never the process that made
+  the change: a page running an operation shows its own result.
+  """
+  def changed(%{team_id: team_id, id: id}), do: changed(team_id, id)
+
+  def changed(team_id, activity_id),
+    do:
+      Phoenix.PubSub.broadcast_from(
+        App.PubSub,
+        self(),
+        Team.topic(team_id),
+        {:activity_changed, activity_id}
+      )
+
+  @shown_lists [
+    "exercises",
+    "events",
+    "incidents",
+    "open-year activities",
+    "attendance",
+    "tags",
+    "equipment-usages",
+    "custom-fields",
+    "health-safety-reports"
+  ]
+
+  @doc "Whether the sync's changed `lists` can change what an activity page shows."
+  def synced?(lists), do: Enum.any?(lists, &(&1 in @shown_lists))
+
+  @doc """
   The D4H tags that say which hours an activity counts for, as `%{primary: tag,
   secondary: tag, other: tag}`. Other is for activities that count for no hours, and is
   nil when nobody names one. A team's organization names each tag (#289); a team names

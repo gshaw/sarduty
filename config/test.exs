@@ -100,3 +100,6 @@ config :sarduty, App.Adapter.Claude,
   plug: {Req.Test, App.Adapter.Claude},
   api_key: "test-key",
   retry: false
+
+# Tests wait for the activity page's reload, a second in production.
+config :sarduty, Web.ActivityLive, reload_after_ms: 50

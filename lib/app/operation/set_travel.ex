@@ -33,6 +33,7 @@ defmodule App.Operation.SetTravel do
     with {:ok, plan} <- plan(view.rows, ids, travel, km_text) do
       Trip.save_all!(activity, user, plan.sets, now, own_id(team, user, now))
       Trip.delete_all!(activity, Enum.map(plan.cleared, & &1.attendance.d4h_attendance_id))
+      Activity.changed(activity)
       {:ok, plan}
     end
   end

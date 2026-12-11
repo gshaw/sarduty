@@ -6,7 +6,10 @@ defmodule Web.ActivityFilesLiveTest do
   import Phoenix.LiveViewTest
 
   alias App.Adapter.FileStore
+  alias App.Model.Activity
   alias App.Model.RecordFile
+  alias App.Operation.DeleteFile
+  alias App.Operation.SetFileAccess
   alias App.Repo
 
   # cspell:ignore Noor -- Noor Aziz, of the Coast Range SAR cast
@@ -110,6 +113,28 @@ defmodule Web.ActivityFilesLiveTest do
              |> String.trim() == "Files"
 
       assert has_element?(lv, "#files-kind-all", "14")
+    end
+
+    test "follows a file added or deleted elsewhere (#1183)", ctx do
+      file = photo(ctx, 1)
+      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
+      assert has_element?(lv, "#files-kind-all", "1")
+
+      reloads(lv, fn ->
+        photo(ctx, 2)
+        Activity.changed(ctx.activity)
+      end)
+
+      assert has_element?(lv, "#files-kind-all", "2")
+
+      reloads(lv, fn -> :ok = DeleteFile.call(ctx.team, file, %{team_admin?: true}) end)
+      assert has_element?(lv, "#files-kind-all", "1")
+
+      reloads(lv, fn ->
+        {:ok, _file} = SetFileAccess.call(ctx.team, Repo.one!(RecordFile), true)
+      end)
+
+      assert has_element?(lv, "#files-none")
     end
 
     test "is missing on an activity with logged time, whose address is not found", ctx do

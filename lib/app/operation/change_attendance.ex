@@ -215,6 +215,7 @@ defmodule App.Operation.ChangeAttendance do
       end)
 
     write_copy(activity, change, rows, changed)
+    Activity.changed(activity)
 
     %{
       change: change,

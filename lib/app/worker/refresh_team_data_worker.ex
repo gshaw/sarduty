@@ -12,6 +12,7 @@ defmodule App.Worker.RefreshTeamDataWorker do
   alias App.Operation.CheckMemberPhoto
   alias App.Operation.IssueEveryMemberCard
   alias App.Operation.RefreshD4HData
+  alias App.Operation.SyncD4HChanges
   alias App.Worker.PushPassUpdatesWorker
 
   @doc "Queues a full refresh of the team, unless one is already waiting or running."
@@ -46,6 +47,7 @@ defmodule App.Worker.RefreshTeamDataWorker do
     record(team, started_at, %{outcome: "ok", missed: missed})
     {:ok, team} = Team.update(team, %{d4h_refresh_result: "OK"})
     broadcast_team_refresh(team)
+    Team.synced(team.id, SyncD4HChanges.lists())
     PushPassUpdatesWorker.enqueue(team)
     # New photos are found here, nightly, so the switch's cards go to them (#1012).
     CheckMemberPhoto.check_team(team, DateTime.utc_now())

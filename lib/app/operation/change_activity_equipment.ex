@@ -195,6 +195,7 @@ defmodule App.Operation.ChangeActivityEquipment do
       {:ok, rows} ->
         read_back(team, activity)
         copy_tags(activity, rows)
+        Activity.changed(activity)
         {:ok, rows}
 
       {:error, reason} ->
