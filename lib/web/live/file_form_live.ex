@@ -1,19 +1,27 @@
-defmodule Web.ActivityFileFormLive do
+defmodule Web.FileFormLive do
   use Web,
       {:live_view_app_layout,
        access: :team, view_events: ["validate", "remove"], member_events: ["save"]}
 
-  import Web.Components.Files, only: [tab_path: 2]
+  import Web.Components.Files, only: [tab_path: 2, on: 1]
 
+  alias App.Model.EquipmentItem
+  alias App.Model.EquipmentModel
   alias App.Operation.AddFiles
   alias Service.Format
   alias Web.ActivityLive
+  alias Web.Components.Messages
   alias Web.Components.Reply
 
-  # Add files, /teams/:subdomain/activities/:id/files/new (#1184): photos and PDFs from
-  # an activity. It opens only for whoever may add now (AddFiles.may_add?/4): a member
-  # who attended, or a team admin. Anyone else gets a 404. Add files and Cancel go back
-  # to the Files tab.
+  # Add files (#1184): photos and PDFs, on an activity at
+  # /teams/:subdomain/activities/:id/files/new (:activity), or on an equipment item at
+  # /teams/:subdomain/equipment/:id/files/new (:item). It opens only for whoever may add
+  # now (AddFiles.may_add?/4): on an activity a member who attended or a team admin, on
+  # an item a team admin. Anyone else gets a 404. Add files and Cancel go back to the
+  # record's Files tab.
+  #
+  # On an item with a model, the page first asks who the files are for: the item, to
+  # start, or every item of its model, as for a manual (Part 3).
   #
   # The files on the left and Before you add in a panel beside them; on a phone the
   # panel comes first. A computer gets a box that takes files dropped on it, and a phone
@@ -27,18 +35,20 @@ defmodule Web.ActivityFileFormLive do
   # App.TaskSupervisor, not the page, so leaving the page never stops it halfway.
   def mount(%{"id" => id}, _session, socket) do
     %{current_team: team, team_admin?: team_admin?, current_user: user} = socket.assigns
-    activity = ActivityLive.fetch_activity(team, id)
+    record = record(socket.assigns.live_action, team, id)
     now = DateTime.utc_now()
     # Who adds: the member logged in, or a team admin's own member row when they have one.
     who = %{user: user, team_admin?: team_admin?, member: Reply.replier(socket.assigns, now)}
-    if !AddFiles.may_add?(team, activity, who, now), do: raise(Web.Status.NotFound)
+    if !AddFiles.may_add?(team, record, who, now), do: raise(Web.Status.NotFound)
 
     socket =
       socket
       |> assign(
-        page_title: "#{activity.title} · Add files",
+        page_title: "#{record.title} · Add files",
         team: team,
-        activity: activity,
+        record: record,
+        model: model(record),
+        for: "item",
         who: who,
         admins_only?: false,
         error: nil,
@@ -58,6 +68,18 @@ defmodule Web.ActivityFileFormLive do
 
     {:ok, socket}
   end
+
+  defp record(:activity, team, id), do: ActivityLive.fetch_activity(team, id)
+  defp record(:item, team, id), do: EquipmentItem.find!(team, id)
+
+  defp model(%EquipmentItem{} = item) do
+    case EquipmentModel.for_item(item) do
+      nil -> nil
+      model -> %{model: model, items: EquipmentModel.item_titles(model)}
+    end
+  end
+
+  defp model(_activity), do: nil
 
   defp handle_progress(:files, %{done?: true} = entry, socket) do
     checked =
@@ -85,6 +107,7 @@ defmodule Web.ActivityFileFormLive do
     {:noreply,
      socket
      |> assign(error: nil, admins_only?: params["admins_only"] == "true")
+     |> assign_for(params)
      |> refuse_uploads()}
   end
 
@@ -100,6 +123,7 @@ defmodule Web.ActivityFileFormLive do
     socket =
       socket
       |> assign(error: nil, admins_only?: params["admins_only"] == "true")
+      |> assign_for(params)
       |> refuse_uploads()
 
     entries = socket.assigns.uploads.files.entries
@@ -117,10 +141,14 @@ defmodule Web.ActivityFileFormLive do
     end
   end
 
+  defp assign_for(socket, params),
+    do: assign(socket, for: if(params["for"] == "model", do: "model", else: "item"))
+
   # The uploads move to a folder of this send's own, and the files are read beside the
   # page. The folder goes when the reading ends, whatever it did.
   defp add(socket) do
-    %{team: team, activity: activity, who: who, admins_only?: admins_only?} = socket.assigns
+    %{team: team, who: who, admins_only?: admins_only?} = socket.assigns
+    target = target(socket.assigns)
     dir = Path.join(System.tmp_dir!(), "sarduty-add-files-#{Ecto.UUID.generate()}")
     File.mkdir_p!(dir)
 
@@ -135,7 +163,7 @@ defmodule Web.ActivityFileFormLive do
     task =
       Task.Supervisor.async_nolink(App.TaskSupervisor, fn ->
         try do
-          AddFiles.call(team, activity, who, files, admins_only?, DateTime.utc_now())
+          AddFiles.call(team, target, who, files, admins_only?, DateTime.utc_now())
         after
           File.rm_rf(dir)
         end
@@ -143,6 +171,11 @@ defmodule Web.ActivityFileFormLive do
 
     assign(socket, adding: length(files), adding_ref: task.ref)
   end
+
+  # A forged "model" on an item with none is refused by AddFiles (:no_model).
+  defp target(%{record: %EquipmentItem{} = item, for: "model"}), do: {item, :model}
+  defp target(%{record: %EquipmentItem{} = item}), do: {item, :item}
+  defp target(%{record: activity}), do: activity
 
   # cspell:ignore demonitor -- Process.demonitor/2, Elixir's
   def handle_info({ref, result}, %{assigns: %{adding_ref: ref}} = socket) do
@@ -160,12 +193,12 @@ defmodule Web.ActivityFileFormLive do
   def handle_info(_message, socket), do: {:noreply, socket}
 
   defp landed({:ok, %{added: added} = result}, socket) when added > 0 do
-    %{team: team, activity: activity} = socket.assigns
+    %{team: team, record: record} = socket.assigns
     {kind, text} = AddFiles.result_text(result)
 
     socket
     |> put_flash(kind, text)
-    |> push_navigate(to: tab_path(team, activity.id))
+    |> push_navigate(to: tab_path(team, on(record)))
   end
 
   defp landed({:ok, result}, socket) do
@@ -233,23 +266,32 @@ defmodule Web.ActivityFileFormLive do
     assigns =
       assign(assigns,
         entries: picked(assigns.uploads.files),
-        back: tab_path(assigns.team, assigns.activity.id)
+        back: tab_path(assigns.team, on(assigns.record))
       )
 
     ~H"""
-    <.breadcrumbs>
-      <:item label="Activities" path={~p"/teams/#{@team}/activities"} />
-      <:item label={@activity.ref_id} path={~p"/teams/#{@team}/activities/#{@activity.id}"} />
-      <:item label="Add files" />
-    </.breadcrumbs>
+    <.crumbs team={@team} record={@record} />
     <h1 class="title">Add files</h1>
     <p id="files-lead" class="lead">
-      For {@activity.title}, {Format.date_short(@activity.started_at, @team.timezone)}. The team sees them as soon as you add them.
+      For {for_text(@record, @team)}. The team sees them as soon as you add them.
     </p>
 
     <form id="files-form" phx-change="validate" phx-submit="save">
       <div class="cert-layout">
         <div class="cert-layout-file">
+          <.input
+            :if={@model}
+            type="radios"
+            id="files-for"
+            name="for"
+            label="These files are for"
+            value={@for}
+            options={[
+              {@record.title, "item",
+               "This item only, such as its programming sheet or a photo of damage."},
+              {"Every #{model_name(@record, @model.model)}", "model", model_hint(@model.items)}
+            ]}
+          />
           <div
             id="files-pick"
             phx-hook="PhotoPick"
@@ -264,7 +306,7 @@ defmodule Web.ActivityFileFormLive do
               <div class="photo-drop-body">
                 <span class="photo-drop-text">Drop photos and PDFs here.</span>
                 <div class="flex flex-wrap gap-2">
-                  <%!-- The camera on the back of the phone: the photo is of the activity. --%>
+                  <%!-- The camera on the back of the phone: the photo is of the record. --%>
                   <.button
                     id="files-take"
                     type="button"
@@ -334,13 +376,13 @@ defmodule Web.ActivityFileFormLive do
           <h2 class="subheading">Before you add</h2>
           <ul id="files-rules" class="file-rules">
             <li>Everyone on {@team.name} sees these files.</li>
-            <li :if={@who.team_admin?}>
+            <li :if={@who.team_admin? and !item?(@record)}>
               Nothing that shows or names someone the team came to help, unless only team admins see it.
             </li>
-            <li :if={!@who.team_admin?}>
+            <li :if={!@who.team_admin? and !item?(@record)}>
               Nothing that shows or names someone the team came to help.
             </li>
-            <li>Ask a member before you add a close-up of them.</li>
+            <li :if={!item?(@record)}>Ask a member before you add a close-up of them.</li>
           </ul>
           <.input
             :if={@who.team_admin?}
@@ -350,12 +392,59 @@ defmodule Web.ActivityFileFormLive do
             label="Only team admins see these"
             checked={@admins_only?}
           >
-            For anything that shows or names someone the team came to help.
+            {if item?(@record),
+              do: "For an invoice or a warranty, say.",
+              else: "For anything that shows or names someone the team came to help."}
           </.input>
         </aside>
       </div>
     </form>
     """
+  end
+
+  attr :team, :any, required: true
+  attr :record, :any, required: true
+
+  defp crumbs(%{record: %EquipmentItem{}} = assigns) do
+    ~H"""
+    <.breadcrumbs>
+      <:item label="Equipment" path={~p"/teams/#{@team}/equipment"} />
+      <:item label={@record.title} path={~p"/teams/#{@team}/equipment/#{@record.id}"} />
+      <:item label="Add files" />
+    </.breadcrumbs>
+    """
+  end
+
+  defp crumbs(assigns) do
+    ~H"""
+    <.breadcrumbs>
+      <:item label="Activities" path={~p"/teams/#{@team}/activities"} />
+      <:item label={@record.ref_id} path={~p"/teams/#{@team}/activities/#{@record.id}"} />
+      <:item label="Add files" />
+    </.breadcrumbs>
+    """
+  end
+
+  defp item?(record), do: match?(%EquipmentItem{}, record)
+
+  defp for_text(%EquipmentItem{title: title}, _team), do: title
+
+  defp for_text(activity, team),
+    do: "#{activity.title}, #{Format.date_short(activity.started_at, team.timezone)}"
+
+  # The brand and model, as the item names them: "Motorola APX 900".
+  defp model_name(%EquipmentItem{brand: brand}, model) when is_binary(brand),
+    do: "#{brand} #{model.title}"
+
+  defp model_name(_item, model), do: model.title
+
+  # Names the items, or counts them past a few, as Messages.names_or_count/2 does.
+  defp model_hint(items) do
+    counted = items |> length() |> Format.count(one: "%d item", many: "%d items")
+
+    if Messages.name_them?(items),
+      do: "#{counted}: #{Format.and_list(items)}. For a manual.",
+      else: "#{counted}. For a manual."
   end
 
   defp save_text(adding, _picked) when is_integer(adding), do: "Adding…"

@@ -64,6 +64,16 @@ names its rows' status. Expires is a filter, not a tile: it cuts across every st
 with In service it lists what to renew. It reads `BuildGroupRulePreview.expiry/2`, the
 app's one expiry rule.
 
+## Files on an item
+
+An item's Files tab (#1184 Part 3) holds its own photos and PDFs and its model's, such
+as a manual every item of the model shares; a model has no page, so its files open under
+whichever item the reader came from. Only team admins add them. The item's first photo
+every member sees, else its model's, shows at the top of its sidebar. Files go with their
+record: deleting an item, or a model, deletes their files, also when D4H stops listing
+them, and a model merge moves the files to the model that stays. Members open an item's
+page, its Fields and Files tabs, and its files, but not Equipment itself.
+
 ## Items members hold
 
 D4H can put an item's location at a member, and the copy keeps it as

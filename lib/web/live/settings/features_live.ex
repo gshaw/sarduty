@@ -236,8 +236,8 @@ defmodule Web.Settings.FeaturesLive do
           phx-click="set"
           phx-value-feature="files"
         >
-          Photos and documents on an activity. Members who attended add theirs, and team admins
-          add to any activity.
+          Photos and documents on an activity or an equipment item. Members who attended add to
+          an activity, and team admins add to any activity or item.
         </.switch>
 
         <.set_by_sar_duty id="feature-id-cards" label="ID cards" on?={@current_team.id_cards_enabled}>

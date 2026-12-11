@@ -357,7 +357,7 @@ defmodule Web.Router do
       # An activity's files (#1184): the tab, Add files, and each file's own page, which
       # members open too. /files/new goes first, so "new" is never a file's id.
       live "/teams/:subdomain/activities/:id/files", ActivityLive, :files
-      live "/teams/:subdomain/activities/:id/files/new", ActivityFileFormLive
+      live "/teams/:subdomain/activities/:id/files/new", FileFormLive, :activity
       live "/teams/:subdomain/activities/:id/files/:file_id", ActivityFileLive
 
       live "/teams/:subdomain/templates", TemplateCollectionLive
@@ -384,6 +384,11 @@ defmodule Web.Router do
       live "/teams/:subdomain/equipment/:id", EquipmentItemLive, :activities
       live "/teams/:subdomain/equipment/:id/fields", EquipmentItemLive, :fields
       live "/teams/:subdomain/equipment/:id/fields/edit", CustomFieldsFormLive, :equipment
+      # An item's files (#1184 Part 3), its own and its model's: the tab, Add files, and
+      # each file's page, which members open too. /files/new goes first.
+      live "/teams/:subdomain/equipment/:id/files", EquipmentItemLive, :files
+      live "/teams/:subdomain/equipment/:id/files/new", FileFormLive, :item
+      live "/teams/:subdomain/equipment/:id/files/:file_id", EquipmentFileLive
       live "/teams/:subdomain/equipment/:id/edit", EquipmentItemFormLive, :edit
       live "/teams/:subdomain/equipment/:id/retire", EquipmentRetireLive
       live "/teams/:subdomain/equipment/:id/history", EquipmentItemLive, :history
@@ -518,6 +523,8 @@ defmodule Web.Router do
       get "/safety-reports/:id/documents/:document_id", SafetyReportController, :document
       # A file on an activity (#1184), for whoever sees it (RecordFile.find_visible!/4).
       get "/activities/:id/files/:file_id/file", RecordFileController, :file
+      # A file on an equipment item, its own or its model's (find_visible_on_item!/4).
+      get "/equipment/:id/files/:file_id/file", RecordFileController, :item_file
     end
 
     scope "/teams/:subdomain" do

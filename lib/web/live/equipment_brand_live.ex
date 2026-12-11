@@ -5,6 +5,7 @@ defmodule Web.EquipmentBrandLive do
 
   alias App.Model.EquipmentBrand
   alias App.Model.EquipmentModel
+  alias App.Model.RecordFile
   alias App.Operation.ChangeEquipmentBrand
   alias App.Operation.ChangeEquipmentModel
   alias App.ViewData.EquipmentList
@@ -27,7 +28,8 @@ defmodule Web.EquipmentBrandLive do
         lists.items
         |> EquipmentList.rows()
         |> Enum.filter(&MapSet.member?(items, &1.item.id)),
-      delete_blocker: ChangeEquipmentBrand.delete_blocker(brand, lists)
+      delete_blocker: ChangeEquipmentBrand.delete_blocker(brand, lists),
+      model_files: RecordFile.counts_on_models(brand.team_id)
     )
   end
 
@@ -103,7 +105,7 @@ defmodule Web.EquipmentBrandLive do
                   phx-click="delete-model"
                   phx-value-id={entry.model.id}
                   phx-disable-with="Deleting…"
-                  {Web.DeleteConfirm.model(entry.model)}
+                  {Web.DeleteConfirm.model(entry.model, Map.get(@model_files, entry.model.id, 0))}
                 >Delete</.a>
               </span>
             </:col>

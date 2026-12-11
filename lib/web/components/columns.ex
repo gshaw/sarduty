@@ -93,7 +93,7 @@ defmodule Web.Components.Columns do
 
   attr :item, :map, required: true, doc: "an EquipmentItem"
   attr :team, :any, default: nil, doc: "for the link"
-  attr :link, :boolean, default: true, doc: "false for a member: item pages are for team admins"
+  attr :link, :boolean, default: true, doc: "false for the name alone, such as on a scanner"
 
   attr :status, :boolean,
     default: true,

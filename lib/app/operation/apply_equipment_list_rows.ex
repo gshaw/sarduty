@@ -19,6 +19,7 @@ defmodule App.Operation.ApplyEquipmentListRows do
   alias App.Model.EquipmentKind
   alias App.Model.EquipmentModel
   alias App.Model.EquipmentPlace
+  alias App.Model.RecordFile
   alias App.Model.Team
   alias App.Operation.ApplyEdit
   alias App.Repo
@@ -78,8 +79,12 @@ defmodule App.Operation.ApplyEquipmentListRows do
   defp copy(team_id, %ChangeSetRow{action: :delete_equipment_brand} = row),
     do: team_id |> brand_query(row.d4h_record_id) |> Repo.delete_all()
 
-  defp copy(team_id, %ChangeSetRow{action: :delete_equipment_model} = row),
-    do: team_id |> model_query(row.d4h_record_id) |> Repo.delete_all()
+  # A model's files go with it (#1184 R46), Delete brand's unused models' too.
+  defp copy(team_id, %ChangeSetRow{action: :delete_equipment_model} = row) do
+    model_ids = team_id |> model_query(row.d4h_record_id) |> select([m], m.id) |> Repo.all()
+    team_id |> RecordFile.on_models(model_ids) |> RecordFile.delete_all()
+    team_id |> model_query(row.d4h_record_id) |> Repo.delete_all()
+  end
 
   defp copy(team_id, %ChangeSetRow{action: :delete_equipment_place} = row) do
     EquipmentPlace
@@ -150,10 +155,13 @@ defmodule App.Operation.ApplyEquipmentListRows do
     end
   end
 
-  # A model merge moves the origin's items to the destination, under its brand, as D4H
-  # does across brands, and deletes the origin.
+  # A model merge moves the origin's items and files to the destination, under its
+  # brand, as D4H does across brands, and deletes the origin.
   defp merge_model(team_id, origin_id, %EquipmentModel{} = destination) do
     brand = team_id |> brand_query(destination.d4h_brand_id) |> Repo.one()
+
+    for origin <- team_id |> model_query(origin_id) |> Repo.all(),
+        do: RecordFile.move_to_model(team_id, origin.id, destination.id)
 
     team_id
     |> items(d4h_model_id: origin_id)

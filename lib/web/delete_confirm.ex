@@ -34,9 +34,21 @@ defmodule Web.DeleteConfirm do
     end
   end
 
-  def item(item) do
+  def item(item, files \\ 0)
+
+  def item(item, 0) do
     simple(
       "Delete #{item.title}? Its activities lose it too. To keep its history, retire it instead.",
+      "Delete item"
+    )
+  end
+
+  # Its files go with it (#1184 R46); its model's stay.
+  def item(item, files) do
+    files = Service.Format.count(files, one: "its %d file is", many: "its %d files are")
+
+    simple(
+      "Delete #{item.title}? Its activities lose it too, and #{files} deleted. To keep its history, retire it instead.",
       "Delete item"
     )
   end
@@ -44,7 +56,14 @@ defmodule Web.DeleteConfirm do
   @doc "A brand no item has takes its unused models with it (#1149)."
   def brand(brand), do: simple("Delete #{brand.title}? Its unused models go too.", "Delete brand")
 
-  def model(model), do: simple("Delete #{model.title}?", "Delete model")
+  def model(model, files \\ 0)
+  def model(model, 0), do: simple("Delete #{model.title}?", "Delete model")
+
+  def model(model, files) do
+    files = Service.Format.count(files, one: "Its %d file is", many: "Its %d files are")
+    simple("Delete #{model.title}? #{files} deleted too.", "Delete model")
+  end
+
   def place(place), do: simple("Delete #{place.title}?", "Delete place")
   def category(kind), do: simple("Delete #{kind.title}?", "Delete category")
 
@@ -77,7 +96,20 @@ defmodule Web.DeleteConfirm do
   end
 
   @doc "A file (#1184): its row and its stored files go, and nothing brings them back."
-  def file(file), do: simple("Delete #{file.name}? It is gone for good.", "Delete file")
+  def file(file, model_items \\ nil)
+
+  def file(file, nil), do: simple("Delete #{file.name}? It is gone for good.", "Delete file")
+
+  # A model's file shows on every item of the model (#1184 R41).
+  def file(file, {model, items}) do
+    lose =
+      Service.Format.count(items,
+        one: "The %d #{model} item loses it.",
+        many: "All %d #{model} items lose it."
+      )
+
+    simple("Delete #{file.name}? #{lose} It is gone for good.", "Delete file")
+  end
 
   @doc "A form no PDF was published from (App.Operation.DeleteForm), so only it goes."
   def form(form) do

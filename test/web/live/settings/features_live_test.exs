@@ -89,6 +89,12 @@ defmodule Web.Settings.FeaturesLiveTest do
 
     {:ok, lv, _html} = open(conn, team)
     refute has_element?(lv, "#feature-files[checked]")
+
+    hint = lv |> element("#feature-files-hint") |> render() |> Floki.parse_fragment!()
+
+    assert hint |> Floki.text() |> String.split() |> Enum.join(" ") ==
+             "Photos and documents on an activity or an equipment item. Members who attended add to an activity, and team admins add to any activity or item."
+
     flip(lv, "files")
     assert Repo.reload!(team).files_enabled
     assert render(lv) =~ "Files turned on."

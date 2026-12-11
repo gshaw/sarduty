@@ -1,4 +1,4 @@
-defmodule Web.ActivityFileFormLiveTest do
+defmodule Web.FileFormLiveTest do
   use Web.ConnCase
 
   import App.AccountsFixtures

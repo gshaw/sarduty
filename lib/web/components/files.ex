@@ -22,33 +22,58 @@ defmodule Web.Components.Files do
   import Web.Components.StatSwitch
   import Web.Components.Table
 
+  alias App.Model.Activity
+  alias App.Model.EquipmentItem
   alias App.Model.Member
   alias App.Model.RecordFile
   alias App.Model.Team
   alias App.ViewData.FilesTab
   alias Service.Format
 
-  @doc "The activity's Files tab, with `query`'s choices."
-  def tab_path(%Team{} = team, activity_id, query \\ []),
-    do: ~p"/teams/#{team}/activities/#{activity_id}/files?#{query}"
+  @typedoc """
+  Where a file shows, which its addresses hang under: an activity, or an item, whose
+  page also shows its model's files.
+  """
+  @type on :: {:activity, integer()} | {:item, integer()}
 
-  @doc "The file's own page."
-  def page_path(%Team{} = team, %RecordFile{id: id, activity_id: activity_id}),
-    do: ~p"/teams/#{team}/activities/#{activity_id}/files/#{id}"
+  @doc "Where a record's files show."
+  def on(%Activity{id: id}), do: {:activity, id}
+  def on(%EquipmentItem{id: id}), do: {:item, id}
 
-  @doc "Add files, on an activity."
-  def add_path(%Team{} = team, activity_id),
-    do: ~p"/teams/#{team}/activities/#{activity_id}/files/new"
+  @doc "The record's Files tab, with `query`'s choices."
+  def tab_path(team, on, query \\ [])
+
+  def tab_path(team, {:activity, id}, query),
+    do: ~p"/teams/#{team}/activities/#{id}/files?#{query}"
+
+  def tab_path(team, {:item, id}, query), do: ~p"/teams/#{team}/equipment/#{id}/files?#{query}"
+
+  @doc "The file's own page, under the record it's shown on."
+  def page_path(%Team{} = team, {:activity, id}, %RecordFile{id: file_id}),
+    do: ~p"/teams/#{team}/activities/#{id}/files/#{file_id}"
+
+  def page_path(%Team{} = team, {:item, id}, %RecordFile{id: file_id}),
+    do: ~p"/teams/#{team}/equipment/#{id}/files/#{file_id}"
+
+  @doc "Add files, on the record."
+  def add_path(%Team{} = team, {:activity, id}), do: ~p"/teams/#{team}/activities/#{id}/files/new"
+  def add_path(%Team{} = team, {:item, id}), do: ~p"/teams/#{team}/equipment/#{id}/files/new"
 
   @doc """
   One of the file's variants, for an `<img>`, a frame, or a link: `:tile`, `:show`, or
   `:original`. `download: true` sends the original as an attachment.
   """
-  def file_path(%Team{} = team, %RecordFile{} = file, variant, opts \\ [])
+  def file_path(%Team{} = team, on, %RecordFile{} = file, variant, opts \\ [])
       when variant in [:tile, :show, :original] do
     query = [size: variant] ++ if(opts[:download], do: [download: 1], else: [])
-    ~p"/teams/#{team}/activities/#{file.activity_id}/files/#{file.id}/file?#{query}"
+    raw_file_path(team, on, file, query)
   end
+
+  defp raw_file_path(team, {:activity, id}, file, query),
+    do: ~p"/teams/#{team}/activities/#{id}/files/#{file.id}/file?#{query}"
+
+  defp raw_file_path(team, {:item, id}, file, query),
+    do: ~p"/teams/#{team}/equipment/#{id}/files/#{file.id}/file?#{query}"
 
   @doc """
   Who added each file, as people read it, by the file's id: the member's name, or for a
@@ -71,6 +96,17 @@ defmodule Web.Components.Files do
     Map.new(users, &{&1 && &1.id, Member.name_for_user(team, &1, now)})
   end
 
+  @doc """
+  On an item, who each file is for, by the file's id (#1184 R39): the item's name for
+  its own, and "Every F-550" for its model's. Needs `equipment_model` loaded.
+  """
+  def for_labels(files, %EquipmentItem{title: title}) do
+    Map.new(files, fn
+      %RecordFile{equipment_model: %{title: model}} = file -> {file.id, "Every #{model}"}
+      file -> {file.id, title}
+    end)
+  end
+
   @doc ~s(The file's size, and a PDF's pages when SAR Duty counted them: "96 KB · 2 pages".)
   def size_text(%RecordFile{size: size, pages: pages}) when is_integer(pages),
     do: "#{Format.file_size(size)} · #{Format.count(pages, one: "%d page", many: "%d pages")}"
@@ -84,6 +120,7 @@ defmodule Web.Components.Files do
   attr :id, :string, required: true
   attr :file, RecordFile, required: true
   attr :team, Team, required: true
+  attr :on, :any, required: true, doc: "on/1's, where the file shows"
   attr :class, :string, default: nil
   attr :src, :string, default: nil, doc: "the image in place of the file's, for /styles"
 
@@ -105,7 +142,7 @@ defmodule Web.Components.Files do
     >
       <img
         :if={picture?(@file)}
-        src={@src || file_path(@team, @file, :tile)}
+        src={@src || file_path(@team, @on, @file, :tile)}
         alt=""
         width={@file.width}
         height={@file.height}
@@ -125,6 +162,7 @@ defmodule Web.Components.Files do
   attr :id, :string, required: true
   attr :files, :list, required: true
   attr :team, Team, required: true
+  attr :on, :any, required: true, doc: "on/1's, where the files show"
   attr :src, :any, default: nil, doc: "a function from a file to its image, for /styles"
 
   @doc """
@@ -139,11 +177,12 @@ defmodule Web.Components.Files do
         id={"#{@id}-#{file.id}"}
         class={["file-grid-item", file.kind == :photo && "is-photo"]}
       >
-        <.link navigate={page_path(@team, file)} aria-label={file.name}>
+        <.link navigate={page_path(@team, @on, file)} aria-label={file.name}>
           <.picture
             id={"#{@id}-#{file.id}-picture"}
             file={file}
             team={@team}
+            on={@on}
             src={@src && @src.(file)}
           />
           <span :if={file.kind != :photo} class="file-grid-name">{file.name}</span>
@@ -156,40 +195,47 @@ defmodule Web.Components.Files do
   attr :id, :string, required: true
   attr :files, :list, required: true
   attr :team, Team, required: true
+  attr :on, :any, required: true, doc: "on/1's, where the files show"
   attr :added_by, :map, required: true, doc: "added_by/3's names"
+  attr :for, :map, default: nil, doc: "on an item, who each file is for, by its id: for/2's"
   attr :sort, :string, required: true
   attr :path_fn, :any, required: true, doc: "the tab's address with the sort changed"
   attr :src, :any, default: nil, doc: "a function from a file to its image, for /styles"
 
   @doc """
-  The list: a row for each file, its small picture and name, its size, who added it,
-  and when. Every header sorts it.
+  The list: a row for each file, its small picture and name, on an item who it's for,
+  its size, who added it, and when. Every header sorts it.
   """
   def file_list(assigns) do
     assigns =
       assign(assigns,
         sizes: ["999 KB", "99.9 MB"],
-        names: assigns.added_by |> Map.values() |> Enum.reject(&is_nil/1) |> Enum.uniq()
+        names: assigns.added_by |> Map.values() |> Enum.reject(&is_nil/1) |> Enum.uniq(),
+        for_widths: if(assigns.for, do: assigns.for |> Map.values() |> Enum.uniq(), else: [])
       )
 
     ~H"""
     <.table id={@id} rows={@files} row_id={&"#{@id}-#{&1.id}"} sort={@sort} path_fn={@path_fn}>
       <:col :let={file} label="File" sorts={[{"↑", "name"}, {"↓", "name-"}]}>
         <span class="file-list-file">
-          <.link navigate={page_path(@team, file)} tabindex="-1" aria-hidden="true">
+          <.link navigate={page_path(@team, @on, file)} tabindex="-1" aria-hidden="true">
             <.picture
               id={"#{@id}-#{file.id}-picture"}
               file={file}
               team={@team}
+              on={@on}
               class="is-small"
               src={@src && @src.(file)}
             />
           </.link>
           <span>
-            <.a id={"#{@id}-#{file.id}-name"} navigate={page_path(@team, file)}>{file.name}</.a>
+            <.a id={"#{@id}-#{file.id}-name"} navigate={page_path(@team, @on, file)}>{file.name}</.a>
             <.badge :if={file.admins_only}>Team admins only</.badge>
           </span>
         </span>
+      </:col>
+      <:col :let={file} :if={@for} label="For" sorts={[{"↑", "for"}, {"↓", "for-"}]} fit={@for_widths}>
+        {@for[file.id]}
       </:col>
       <:col
         :let={file}
@@ -218,7 +264,7 @@ defmodule Web.Components.Files do
   attr :id, :string, required: true
   attr :files, :list, required: true, doc: "every file the viewer sees, newest first"
   attr :team, Team, required: true
-  attr :activity_id, :integer, required: true
+  attr :on, :any, required: true, doc: "on/1's, where the files show"
 
   @doc """
   Overview's photos: up to 8 of the newest the viewer sees, each opening its page, then
@@ -237,18 +283,20 @@ defmodule Web.Components.Files do
     <div :if={@files != []} id={@id} class="mb-4">
       <ul :if={@photos != []} class="file-strip">
         <li :for={file <- @photos} id={"#{@id}-#{file.id}"}>
-          <.link navigate={page_path(@team, file)} aria-label={file.name}>
-            <.picture id={"#{@id}-#{file.id}-picture"} file={file} team={@team} />
+          <.link navigate={page_path(@team, @on, file)} aria-label={file.name}>
+            <.picture id={"#{@id}-#{file.id}-picture"} file={file} team={@team} on={@on} />
           </.link>
         </li>
       </ul>
-      <.a id={"#{@id}-all"} navigate={tab_path(@team, @activity_id)}>{@all}</.a>
+      <.a id={"#{@id}-all"} navigate={tab_path(@team, @on)}>{@all}</.a>
     </div>
     """
   end
 
+  attr :id, :string, default: "activity-files-tab"
   attr :team, Team, required: true
-  attr :activity, :map, required: true
+  attr :on, :any, required: true, doc: "on/1's, the record's"
+  attr :noun, :string, default: "activity", doc: "the record, for No files yet"
   attr :team_admin?, :boolean, required: true
   attr :may_add?, :boolean, required: true, doc: "AddFiles.may_add?/4"
   attr :files, :list, required: true, doc: "every file the viewer sees"
@@ -256,20 +304,21 @@ defmodule Web.Components.Files do
   attr :counts, :map, required: true
   attr :options, :map, required: true, doc: "FilesTab.options/2's"
   attr :added_by, :map, required: true
+  attr :for, :map, default: nil, doc: "file_list/1's, on an item"
 
   @doc """
-  An activity's Files tab: counts that filter by kind, then Sort by (Grid only), Access
+  A record's Files tab: counts that filter by kind, then Sort by (Grid only), Access
   (team admins), and Grid or List, then the files. Every choice rides in the address,
   and the menus send `files-choices` to the page.
   """
   def files_tab(assigns) do
-    %{team: team, activity: activity, options: options} = assigns
-    path = fn changes -> tab_path(team, activity.id, FilesTab.query(options, changes)) end
+    %{team: team, on: on, options: options} = assigns
+    path = fn changes -> tab_path(team, on, FilesTab.query(options, changes)) end
     choices = %{"sort" => FilesTab.shown_sort(options), "access" => options.access || ""}
     assigns = assign(assigns, path: path, form: to_form(choices, as: :files))
 
     ~H"""
-    <section id="activity-files-tab">
+    <section id={@id}>
       <.stat_switch id="files-kinds" label="Kind">
         <:view
           id="files-kind-all"
@@ -331,13 +380,13 @@ defmodule Web.Components.Files do
         />
       </div>
       <p :if={@may_add? and @files != []} class="action">
-        <.a id="files-add" navigate={add_path(@team, @activity.id)}>Add files</.a>
+        <.a id="files-add" navigate={add_path(@team, @on)}>Add files</.a>
       </p>
       <.empty_state :if={@files == []} id="files-none" title="No files yet">
-        Photos and documents added to this activity show here.
+        Photos and documents added to this {@noun} show here.
         <:action :if={@may_add?}>
           <p class="action">
-            <.a id="files-none-add" navigate={add_path(@team, @activity.id)}>Add files</.a>
+            <.a id="files-none-add" navigate={add_path(@team, @on)}>Add files</.a>
           </p>
         </:action>
       </.empty_state>
@@ -351,13 +400,16 @@ defmodule Web.Components.Files do
         id="files-grid"
         files={@shown}
         team={@team}
+        on={@on}
       />
       <.file_list
         :if={@shown != [] and @options.view == :list}
         id="files-list"
         files={@shown}
         team={@team}
+        on={@on}
         added_by={@added_by}
+        for={@for}
         sort={@options.sort}
         path_fn={fn changes -> @path.(Keyword.take(changes, [:sort])) end}
       />

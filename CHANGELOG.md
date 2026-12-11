@@ -4,6 +4,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
 ## Dec 7–13
 
+- Files on equipment: an item gets a Files tab too, for its own photos and PDFs and its
+  model's, such as a manual every F-550 shares. Team admins add them, the item's first
+  photo shows at the top of its page, and members can now open an item's page.
 - Activity pages and the Dashboard update by themselves when someone else changes an
   activity, replies, scans in at the door, or sends a chore, certificate, or safety
   report.

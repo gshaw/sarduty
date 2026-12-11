@@ -32,7 +32,22 @@ defmodule Web.MemberPagesTest do
     group_member_fixture(group_fixture(team, %{title: "Callout"}), avery)
     certificate_award_fixture(team, avery)
     away_period_fixture(avery, Date.add(Date.utc_today(), -5), Date.add(Date.utc_today(), 30))
-    equipment_item_fixture(team, %{member_id: avery.id})
+    # An item with a model and a file on each (#1184 Part 3), on an activity, so the
+    # Equipment tab links it.
+    item =
+      equipment_item_fixture(team, %{
+        member_id: avery.id,
+        brand: "Ford",
+        model: "F-550",
+        d4h_model_id: 77,
+        notes: "Spare key in the hall."
+      })
+
+    model =
+      Repo.insert!(%App.Model.EquipmentModel{team_id: team.id, d4h_model_id: 77, title: "F-550"})
+
+    item_file = record_file_fixture(item, %{member_id: sam.id})
+    record_file_fixture(model, %{name: "Manual.png"})
 
     now = DateTime.utc_now() |> DateTime.truncate(:second)
     past = activity_fixture(team, %{started_at: DateTime.add(now, -3, :day)})
@@ -54,6 +69,7 @@ defmodule Web.MemberPagesTest do
     attendance_fixture(coming, sam, %{status: "requested"})
     # A file of their own on an activity they attended (#1184), so its page offers Delete.
     file = record_file_fixture(past, %{member_id: sam.id})
+    equipment_usage_fixture(past, item)
     whiteboard_note_fixture(team)
     chore = chore_fixture(sam, chore_category_fixture(team))
     tax_credit_letter_fixture(sam)
@@ -101,6 +117,10 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/activities/#{past.id}/files/new",
       "/teams/#{s}/activities/#{past.id}/files/#{file.id}",
       "/teams/#{s}/activities/#{past.id}/forms/#{form.id}/sign",
+      "/teams/#{s}/equipment/#{item.id}",
+      "/teams/#{s}/equipment/#{item.id}/fields",
+      "/teams/#{s}/equipment/#{item.id}/files",
+      "/teams/#{s}/equipment/#{item.id}/files/#{item_file.id}",
       "/teams/#{s}/activities/#{coming.id}",
       "/teams/#{s}/activities/#{coming.id}/members",
       "/teams/#{s}/take-attendance",
@@ -142,7 +162,11 @@ defmodule Web.MemberPagesTest do
 
   # The Members tab's steps (#895) are its own LiveView's routes, but offer a member
   # nothing: they land on the tab. Web.ActivityMembersLiveTest opens one as a member.
+  # An item's History and Add files are its LiveViews' routes, but 404 for a member
+  # (#1184 Part 3); Web.EquipmentFilesLiveTest opens them as one.
   @not_swept [
+    "/teams/:subdomain/equipment/:id/history",
+    "/teams/:subdomain/equipment/:id/files/new",
     "/teams/:subdomain/activities/:id/members/ask",
     "/teams/:subdomain/activities/:id/members/remove",
     "/teams/:subdomain/activities/:id/members/update"

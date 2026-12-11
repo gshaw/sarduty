@@ -14,6 +14,7 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
   alias App.Model.EquipmentPlace
   alias App.Model.EquipmentRetiredReason
   alias App.Model.EquipmentUsage
+  alias App.Model.RecordFile
   alias App.Model.TemplateItem
   alias App.Operation.RecordD4HChanges
   alias App.Operation.RefreshD4HData.Progress
@@ -139,6 +140,25 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
     refute Repo.get(EquipmentUsage, gone_usage.id)
     assert Repo.get(EquipmentItem, their_item.id)
     assert Repo.get(EquipmentUsage, their_usage.id)
+  end
+
+  # Delete item lands here too, after its sync (#1184 R46).
+  test "an item D4H no longer lists takes its files, and leaves its model's" do
+    team = team_fixture()
+    model = Repo.insert!(%EquipmentModel{team_id: team.id, d4h_model_id: 70, title: "F-550"})
+    kept = equipment_item_fixture(team, %{d4h_model_id: 70})
+    gone = equipment_item_fixture(team, %{d4h_model_id: 70})
+    gone_file = record_file_fixture(gone)
+    kept_file = record_file_fixture(kept)
+    model_file = record_file_fixture(model)
+
+    UpsertEquipmentItems.delete_stale(team.id, MapSet.new([kept.d4h_equipment_id]))
+
+    refute Repo.get(RecordFile, gone_file.id)
+    assert gone_file |> record_file_bytes() |> Enum.all?(&(&1 == {:error, :not_found}))
+    assert Repo.get(RecordFile, kept_file.id)
+    assert Repo.get(RecordFile, model_file.id)
+    assert model_file |> record_file_bytes() |> Enum.all?(&match?({:ok, _bytes}, &1))
   end
 
   test "a refresh copies brand and model to a new item and one copied before, and updates them" do
@@ -279,6 +299,23 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
       assert titles(EquipmentPlace, team) == ["The hall"]
       assert titles(EquipmentRetiredReason, team) == []
       assert titles(EquipmentBrand, other_team) == ["Garmin"]
+    end
+
+    test "a model the service stops listing takes its files (#1184 R46)" do
+      team = team_fixture(%{d4h_access_key: "team-key"})
+      stub(lists())
+      run(team)
+      gone = Repo.get_by!(EquipmentModel, team_id: team.id, d4h_model_id: 71)
+      kept = Repo.get_by!(EquipmentModel, team_id: team.id, d4h_model_id: 70)
+      gone_file = record_file_fixture(gone)
+      kept_file = record_file_fixture(kept)
+
+      stub(lists(%{"equipment-models" => [hd(lists()["equipment-models"])]}))
+      run(team)
+
+      refute Repo.get(RecordFile, gone_file.id)
+      assert gone_file |> record_file_bytes() |> Enum.all?(&(&1 == {:error, :not_found}))
+      assert Repo.get(RecordFile, kept_file.id)
     end
 
     test "a list SAR Duty Records doesn't serve yet skips the whole copy" do

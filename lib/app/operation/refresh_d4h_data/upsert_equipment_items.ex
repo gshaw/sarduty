@@ -9,6 +9,7 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
   alias App.Model.EquipmentPlace
   alias App.Model.EquipmentRetiredReason
   alias App.Model.Member
+  alias App.Model.RecordFile
   alias App.Operation.RecordD4HChanges
   alias App.Operation.RefreshD4HData.Progress
   alias App.Operation.RefreshD4HData.StaleRows
@@ -82,21 +83,33 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
     end
 
     ids = Enum.map(rows, &Map.fetch!(&1, id_field))
+    stale = where(schema, [r], r.team_id == ^team_id and field(r, ^id_field) not in ^ids)
+    if schema == EquipmentModel, do: delete_model_files(team_id, stale)
+    Repo.delete_all(stale)
+  end
 
-    schema
-    |> where([r], r.team_id == ^team_id and field(r, ^id_field) not in ^ids)
-    |> Repo.delete_all()
+  # A model D4H no longer lists takes its files with it (#1184 R46). A merge in D4H's own
+  # pages looks the same to the refresh, so the files of the model that went go too.
+  defp delete_model_files(team_id, stale) do
+    model_ids = stale |> select([m], m.id) |> Repo.all()
+    team_id |> RecordFile.on_models(model_ids) |> RecordFile.delete_all()
   end
 
   # An item D4H deleted takes its usages, its place in templates, and its history with it:
-  # nothing shows the history of an item that has no page.
+  # nothing shows the history of an item that has no page. Its files go too, queued in the
+  # same transaction (#1184 R46). Delete item on its page lands here, after its sync.
   def delete_stale(team_id, synced_d4h_ids) do
     stale_ids =
       EquipmentItem
       |> where([i], i.team_id == ^team_id)
       |> StaleRows.ids(:d4h_equipment_id, synced_d4h_ids)
 
-    {count, _} = EquipmentItem |> where([i], i.id in ^stale_ids) |> Repo.delete_all()
+    {:ok, {count, _}} =
+      Repo.transaction(fn ->
+        team_id |> RecordFile.on_items(stale_ids) |> RecordFile.delete_all()
+        EquipmentItem |> where([i], i.id in ^stale_ids) |> Repo.delete_all()
+      end)
+
     if count > 0, do: Logger.info("Deleted #{count} stale equipment items for team #{team_id}")
   end
 

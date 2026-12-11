@@ -21,12 +21,13 @@ defmodule App.ViewData.FilesTab do
 
   @doc """
   The tab's choices from its address: `%{kind:, sort:, access:, view:}`. `access` is nil
-  for anyone but a team admin, whatever the address says.
+  for anyone but a team admin, whatever the address says. `sorts` are the record's:
+  RecordFile.item_sorts/0 on an item.
   """
-  def options(params, team_admin?) do
+  def options(params, team_admin?, sorts \\ RecordFile.sorts()) do
     %{
       kind: if(params["kind"] in Map.keys(@kinds), do: params["kind"]),
-      sort: if(params["sort"] in RecordFile.sorts(), do: params["sort"], else: "added-"),
+      sort: if(params["sort"] in sorts, do: params["sort"], else: "added-"),
       access: if(team_admin? and params["access"] in @accesses, do: params["access"]),
       view: if(params["view"] == "list", do: :list, else: :grid)
     }
@@ -51,6 +52,18 @@ defmodule App.ViewData.FilesTab do
   defp start?(:view, :grid), do: true
   defp start?(_name, value), do: value == nil
 
+  @doc """
+  The choices a menu change makes, from the form's `files` params and its `_target`:
+  only the menu that changed, so Grid's Sort by, which shows Newest for a sort only List
+  has, never sends that sort back and loses it.
+  """
+  def changes(choices, target) do
+    for {name, key} <- [sort: "sort", access: "access"],
+        target in [nil, ["files", key]],
+        Map.has_key?(choices, key),
+        do: {name, if(choices[key] == "", do: nil, else: choices[key])}
+  end
+
   @doc "The files that Access leaves, for the counts and the list."
   def by_access(files, %{access: "members"}), do: Enum.reject(files, & &1.admins_only)
   def by_access(files, %{access: "admins"}), do: Enum.filter(files, & &1.admins_only)
@@ -62,12 +75,15 @@ defmodule App.ViewData.FilesTab do
     %{all: length(files), photos: photos, documents: length(files) - photos}
   end
 
-  @doc "The files the tab shows: Access's, of the kind picked, in the order shown."
-  def shown(files, options, added_by) do
+  @doc """
+  The files the tab shows: Access's, of the kind picked, in the order shown. `labels`
+  are RecordFile.sort/3's.
+  """
+  def shown(files, options, labels) do
     files
     |> by_access(options)
     |> by_kind(options)
-    |> RecordFile.sort(shown_sort(options), added_by)
+    |> RecordFile.sort(shown_sort(options), labels)
   end
 
   defp by_kind(files, %{kind: nil}), do: files
