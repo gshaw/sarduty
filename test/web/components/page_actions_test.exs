@@ -60,8 +60,6 @@ defmodule Web.Components.PageActionsTest do
              "as a hint (/styles/page-slots): #{inspect(found)}"
   end
 
-  # On a page with a sidebar, what you do to the record goes in its Actions, so they are
-  # all in one place. Its page actions are for a table's Add and a link to the whole list.
   test "a page with a sidebar keeps its record's actions in the sidebar" do
     verbs = ~w(Change Rename Restore Archive Delete)
 

@@ -220,8 +220,6 @@ defmodule Web.Components.FilterBar do
 
   defp paged?(page), do: page != nil and page.total_pages > 1
 
-  # The count as one phrase: "212 activities", or "1–50 of 212 activities" when the list
-  # pages. Under a stat switch the tile has the noun, so it is "1–50 of 212" or nothing.
   defp shown(count, page, repeats) do
     cond do
       paged?(page) and repeats -> range(page)

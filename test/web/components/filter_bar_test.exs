@@ -15,8 +15,6 @@ defmodule Web.Components.FilterBarTest do
     assert range(page) == "201–212 of 212"
   end
 
-  # The count was at one end of the line and the page's rows at the other. Now the line is
-  # one phrase from the leading edge, so the count is in the same place on every table.
   describe "the line under the bar" do
     setup do
       %{

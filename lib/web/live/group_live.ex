@@ -232,15 +232,12 @@ defmodule Web.GroupLive do
   # take out every member. Settings offer only groups without rules for it.
   defp retiring_group?(team, group), do: team.retiring_d4h_group_id == group.d4h_group_id
 
-  # The Actions link that opens the rule editor. None while the editor is open, or on the
-  # Retiring group. An organization's group gets it too, as it always has.
   defp rules_label(false, false, []), do: "Add rules"
   defp rules_label(false, false, _rules), do: "Edit rules"
   defp rules_label(_editing, _retiring?, _rules), do: nil
 
   # Facts first, then Actions, as on every record's page. The main column counts the
-  # members, so the sidebar doesn't. Everything you can do to the group is in Actions,
-  # its rules too.
+  # members, so the sidebar doesn't.
   defp sidebar_content(assigns) do
     ~H"""
     <dl>

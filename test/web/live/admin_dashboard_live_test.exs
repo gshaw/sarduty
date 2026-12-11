@@ -16,7 +16,7 @@ defmodule Web.AdminDashboardLiveTest do
       |> live(~p"/admin")
 
     assert html =~ "Admin"
-    # A link under the title, which asks first: it adds nothing, so it is no button.
+
     assert has_element?(
              lv,
              "#teams-actions a#refresh-all[data-confirm^='Refresh all teams now?']"
