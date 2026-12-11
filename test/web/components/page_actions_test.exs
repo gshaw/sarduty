@@ -33,7 +33,6 @@ defmodule Web.Components.PageActionsTest do
 
   # Gerry, 2026-12-10: green Adds on Activities, Templates and Equipment only opened
   # another page, so a green button meant both "adds it here" and "takes you there".
-  # Green adds the row without leaving the page; an Add that opens a page is a link.
   test "an <:add> is one green button that adds in place, named with a verb and its noun" do
     found =
       for {path, row} <- page_actions(),
