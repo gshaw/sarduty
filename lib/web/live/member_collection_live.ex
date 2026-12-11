@@ -130,15 +130,9 @@ defmodule Web.MemberCollectionLive do
     ~H"""
     <h1 class="title">{@page_title}</h1>
     <.page_actions id="members-actions">
-      <:add :if={@team_admin? and D4H.records?(@current_team)}>
-        <.button
-          id="member-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/members/new"}
-        >
-          Add member
-        </.button>
-      </:add>
+      <:action :if={@team_admin? and D4H.records?(@current_team)}>
+        <.a id="member-add" navigate={~p"/teams/#{@current_team}/members/new"}>Add member</.a>
+      </:action>
     </.page_actions>
 
     <.banner

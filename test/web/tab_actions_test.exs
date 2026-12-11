@@ -1,9 +1,9 @@
 defmodule Web.TabActionsTest do
   @moduledoc """
   A record page's tab action that opens a page is an arrow link, listed in the record's
-  Actions too (/styles/tabs). The one button is a table's Add, in the `<:add>` of the
-  page actions over it, as on every page (/styles/page-slots). Any other button that
-  opens a page from a record page is a mistake unless it's listed here with why.
+  Actions too (/styles/tabs), and so is an Add that opens a page (/styles/page-slots).
+  Any button that opens a page from a record page is a mistake unless it's listed here
+  with why.
   """
   use ExUnit.Case, async: true
 
@@ -21,8 +21,7 @@ defmodule Web.TabActionsTest do
       for path <- Path.wildcard("lib/web/live/**/*.ex"),
           source = File.read!(path),
           record_page?(source),
-          rest = Regex.replace(~r/<:add\b.*?<\/:add>/s, source, ""),
-          [tag] <- Regex.scan(~r/<\.button\b[^>]*>/s, rest),
+          [tag] <- Regex.scan(~r/<\.button\b[^>]*>/s, source),
           tag =~ ~r/\b(navigate|patch|href)=/,
           id = button_id(tag),
           not Map.has_key?(@allowed, id),
@@ -30,8 +29,7 @@ defmodule Web.TabActionsTest do
 
     assert found == [], """
     These buttons open a page from a record page. Make each an arrow link over or under
-    what it changes, or the <:add> of the page actions over its table, and add it to the
-    record's Actions (/styles/tabs):
+    what it changes, and add it to the record's Actions (/styles/tabs):
 
     #{Enum.join(found, "\n")}
     """

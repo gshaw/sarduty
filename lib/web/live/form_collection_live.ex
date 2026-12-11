@@ -55,11 +55,9 @@ defmodule Web.FormCollectionLive do
       its Forms tab, read-only.
     </p>
     <.page_actions id="forms-actions">
-      <:add :if={SaveForm.allowed?(@owner, @current_user)}>
-        <.button id="new-form" navigate={FormOwner.new_path(@owner)} variant={:success}>
-          Add form
-        </.button>
-      </:add>
+      <:action :if={SaveForm.allowed?(@owner, @current_user)}>
+        <.a id="new-form" navigate={FormOwner.new_path(@owner)}>Add form</.a>
+      </:action>
     </.page_actions>
 
     <.empty_state :if={@forms == []} id="no-forms" title="No forms yet" class="mt-8">
@@ -105,11 +103,9 @@ defmodule Web.FormCollectionLive do
           {@owner.name}'s forms
         </h2>
         <.page_actions id="forms-actions">
-          <:add :if={SaveForm.allowed?(@owner, @current_user)}>
-            <.button id="new-form" navigate={FormOwner.new_path(@owner)} variant={:success}>
-              Add form
-            </.button>
-          </:add>
+          <:action :if={SaveForm.allowed?(@owner, @current_user)}>
+            <.a id="new-form" navigate={FormOwner.new_path(@owner)}>Add form</.a>
+          </:action>
         </.page_actions>
         <p :if={@forms == []} id="no-forms" class="hint">
           None yet. Add form starts one from the agency's PDF.

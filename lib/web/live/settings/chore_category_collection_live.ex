@@ -37,15 +37,12 @@ defmodule Web.Settings.ChoreCategoryCollectionLive do
       Members pick a category when they log a chore. Each send makes one activity for each category and year.
     </p>
     <.page_actions id="chore-categories-actions">
-      <:add>
-        <.button
+      <:action>
+        <.a
           id="chore-category-add"
-          variant={:success}
           navigate={~p"/teams/#{@current_team}/settings/chore-categories/new"}
-        >
-          Add category
-        </.button>
-      </:add>
+        >Add category</.a>
+      </:action>
     </.page_actions>
 
     <.row_count count={length(@categories)} noun="categories" id="chore-categories-count" />

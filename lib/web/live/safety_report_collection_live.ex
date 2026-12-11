@@ -92,15 +92,9 @@ defmodule Web.SafetyReportCollectionLive do
       Tell team admins when someone is hurt or ill, something is lost or damaged, or something nearly goes wrong. Only you and team admins see your reports.
     </p>
     <.page_actions id="safety-reports-actions">
-      <:add :if={@writer}>
-        <.button
-          id="safety-report-write"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/safety-reports/new"}
-        >
-          Write report
-        </.button>
-      </:add>
+      <:action :if={@writer}>
+        <.a id="safety-report-write" navigate={~p"/teams/#{@current_team}/safety-reports/new"}>Write report</.a>
+      </:action>
     </.page_actions>
 
     <.stat_switch :if={@team_admin?} id="safety-reports-switch" label="Safety reports">

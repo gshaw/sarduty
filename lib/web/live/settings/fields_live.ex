@@ -90,13 +90,9 @@ defmodule Web.Settings.FieldsLive do
     <.empty_state :if={@counts == []} id="no-fields" title="No fields yet" class="mt-8">
       Your team and organization have added no fields to records.
       <:action :if={@can_change}>
-        <.button
-          id="field-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/settings/fields/new?kind=incident"}
-        >
-          Add field
-        </.button>
+        <p class="action">
+          <.a id="field-add" navigate={~p"/teams/#{@current_team}/settings/fields/new?kind=incident"}>Add field</.a>
+        </p>
       </:action>
     </.empty_state>
 
@@ -135,15 +131,12 @@ defmodule Web.Settings.FieldsLive do
       >
         <:team_actions :if={@can_change}>
           <.page_actions id="fields-team-actions">
-            <:add>
-              <.button
+            <:action>
+              <.a
                 id="field-add"
-                variant={:success}
                 navigate={~p"/teams/#{@current_team}/settings/fields/new?kind=#{@kind}"}
-              >
-                Add field
-              </.button>
-            </:add>
+              >Add field</.a>
+            </:action>
             <:action :if={@own_count > 1}>
               <.a
                 id="field-order"

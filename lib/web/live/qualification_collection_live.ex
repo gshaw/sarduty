@@ -136,15 +136,9 @@ defmodule Web.QualificationCollectionLive do
     ~H"""
     <h1 class="title">{@page_title}</h1>
     <.page_actions id="qualifications-actions">
-      <:add :if={D4H.records?(@current_team)}>
-        <.button
-          id="qualification-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/qualifications/new"}
-        >
-          Add qualification
-        </.button>
-      </:add>
+      <:action :if={D4H.records?(@current_team)}>
+        <.a id="qualification-add" navigate={~p"/teams/#{@current_team}/qualifications/new"}>Add qualification</.a>
+      </:action>
     </.page_actions>
 
     <.stat_switch label="Qualifications">

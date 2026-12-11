@@ -186,15 +186,9 @@ defmodule Web.EquipmentCollectionLive do
     ~H"""
     <h1 class="title">{@page_title}</h1>
     <.page_actions id="equipment-actions">
-      <:add>
-        <.button
-          id="equipment-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/equipment/new"}
-        >
-          Add item
-        </.button>
-      </:add>
+      <:action>
+        <.a id="equipment-add" navigate={~p"/teams/#{@current_team}/equipment/new"}>Add item</.a>
+      </:action>
       <:action>
         <.a id="equipment-settings" navigate={~p"/teams/#{@current_team}/equipment/settings"}>Equipment settings</.a>
       </:action>
@@ -352,15 +346,17 @@ defmodule Web.EquipmentCollectionLive do
 
   defp count_table(assigns) do
     ~H"""
-    <.row_count count={length(@counts)} noun={@noun} id={"#{@id}-count"} />
-    <.table id={@id} rows={@counts} row_id={&"#{@id}-#{slug(elem(&1, 0))}"} class="table-striped">
-      <:col :let={{name, _count}} label={@label}>
-        <.a patch={@path.(name)}>{name}</.a>
-      </:col>
-      <:col :let={{_name, count}} label="Items" align="right" class="w-px whitespace-nowrap">
-        {count}
-      </:col>
-    </.table>
+    <div>
+      <.row_count count={length(@counts)} noun={@noun} id={"#{@id}-count"} />
+      <.table id={@id} rows={@counts} row_id={&"#{@id}-#{slug(elem(&1, 0))}"} class="table-striped">
+        <:col :let={{name, _count}} label={@label}>
+          <.a patch={@path.(name)}>{name}</.a>
+        </:col>
+        <:col :let={{_name, count}} label="Items" align="right" class="w-px whitespace-nowrap">
+          {count}
+        </:col>
+      </.table>
+    </div>
     """
   end
 

@@ -56,15 +56,9 @@ defmodule Web.ActivityCollectionLive do
     ~H"""
     <h1 class="title">Activities</h1>
     <.page_actions id="activities-actions">
-      <:add :if={@team_admin?}>
-        <.button
-          id="activity-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/activities/new"}
-        >
-          Add activity
-        </.button>
-      </:add>
+      <:action :if={@team_admin?}>
+        <.a id="activity-add" navigate={~p"/teams/#{@current_team}/activities/new"}>Add activity</.a>
+      </:action>
     </.page_actions>
 
     <.report_page

@@ -283,11 +283,9 @@ defmodule Web.MeLive do
       </p>
       <p :if={@chores.any?} id="chores-summary">{chores_summary(@chores)}</p>
       <.page_actions id="chores-actions">
-        <:add>
-          <.button id="chore-log" variant={:success} navigate={~p"/teams/#{@team}/chores/new"}>
-            Log chore
-          </.button>
-        </:add>
+        <:action>
+          <.a id="chore-log" navigate={~p"/teams/#{@team}/chores/new"}>Log chore</.a>
+        </:action>
         <:action :if={@chores.any?}>
           <.a id="all-chores" navigate={Web.ChoreCollectionLive.view_path(@team, :yours)}>Your chores</.a>
         </:action>
@@ -324,15 +322,9 @@ defmodule Web.MeLive do
     <section id="qualifications" class="mt-8">
       <h2 class="heading">Qualifications</h2>
       <.page_actions id="qualifications-actions">
-        <:add :if={@certificates}>
-          <.button
-            id="certificate-add"
-            variant={:success}
-            navigate={~p"/teams/#{@team}/certificates/new"}
-          >
-            Add certificate
-          </.button>
-        </:add>
+        <:action :if={@certificates}>
+          <.a id="certificate-add" navigate={~p"/teams/#{@team}/certificates/new"}>Add certificate</.a>
+        </:action>
       </.page_actions>
       <.empty_state :if={@rows == []} id="no-qualifications" title="No qualifications yet">
         Qualifications your team records show here.

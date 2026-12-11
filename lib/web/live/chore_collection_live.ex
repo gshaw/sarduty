@@ -271,11 +271,9 @@ defmodule Web.ChoreCollectionLive do
       Time you give the team outside activities, such as fixing equipment or admin. A team admin accepts each chore before it counts.
     </p>
     <.page_actions id="chores-actions">
-      <:add :if={@current_member}>
-        <.button id="chore-log" variant={:success} navigate={~p"/teams/#{@current_team}/chores/new"}>
-          Log chore
-        </.button>
-      </:add>
+      <:action :if={@current_member}>
+        <.a id="chore-log" navigate={~p"/teams/#{@current_team}/chores/new"}>Log chore</.a>
+      </:action>
     </.page_actions>
 
     <.banner :if={@to_send > 0} kind={:warning} title="Changes not sent" id="chores-to-send">

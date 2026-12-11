@@ -15,7 +15,7 @@ defmodule Web.Components.Files do
 
   import Web.Components.A
   import Web.Components.Columns, only: [date_cell: 1, date_fit: 1]
-  import Web.Components.Core, only: [icon: 1, badge: 1, button: 1]
+  import Web.Components.Core, only: [icon: 1, badge: 1]
   import Web.Components.FilterBar, only: [filter_menu: 1]
   import Web.Components.GridOrList
   import Web.Components.Messages, only: [empty_state: 1]
@@ -329,11 +329,9 @@ defmodule Web.Components.Files do
     ~H"""
     <section id={@id}>
       <.page_actions id="files-actions">
-        <:add :if={@may_add?}>
-          <.button id="files-add" variant={:success} navigate={add_path(@team, @on)}>
-            Add files
-          </.button>
-        </:add>
+        <:action :if={@may_add?}>
+          <.a id="files-add" navigate={add_path(@team, @on)}>Add files</.a>
+        </:action>
       </.page_actions>
       <.stat_switch id="files-kinds" label="Kind">
         <:view

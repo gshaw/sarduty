@@ -50,15 +50,9 @@ defmodule Web.CertificateCollectionLive do
     </p>
     <.page_actions id="certificates-actions">
       <%!-- A team admin who is a member sends their own from here too (#645). --%>
-      <:add :if={@current_member}>
-        <.button
-          id="certificate-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/certificates/new"}
-        >
-          Add certificate
-        </.button>
-      </:add>
+      <:action :if={@current_member}>
+        <.a id="certificate-add" navigate={~p"/teams/#{@current_team}/certificates/new"}>Add certificate</.a>
+      </:action>
     </.page_actions>
 
     <.stat_switch id="certificates-switch" label="Certificates">

@@ -18,15 +18,9 @@ defmodule Web.TemplateCollectionLive do
       A template starts an activity, or adds items, tags, members, and field values to one in one step.
     </p>
     <.page_actions id="templates-actions">
-      <:add>
-        <.button
-          id="template-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/templates/new"}
-        >
-          Add template
-        </.button>
-      </:add>
+      <:action>
+        <.a id="template-add" navigate={~p"/teams/#{@current_team}/templates/new"}>Add template</.a>
+      </:action>
     </.page_actions>
 
     <.row_count count={length(@templates)} noun="templates" id="templates-count" />

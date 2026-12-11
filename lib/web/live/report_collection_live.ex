@@ -102,11 +102,9 @@ defmodule Web.ReportCollectionLive do
       Questions about your team's records, as tables you can download. Every report runs here, on your records.
     </p>
     <.page_actions id="reports-actions">
-      <:add>
-        <.button id="report-new" variant={:success} navigate={~p"/teams/#{@current_team}/reports/new"}>
-          Add report
-        </.button>
-      </:add>
+      <:action>
+        <.a id="report-new" navigate={~p"/teams/#{@current_team}/reports/new"}>Add report</.a>
+      </:action>
     </.page_actions>
 
     <.stat_switch id="report-switch" label="Reports">

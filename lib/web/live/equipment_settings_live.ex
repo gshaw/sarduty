@@ -121,15 +121,9 @@ defmodule Web.EquipmentSettingsLive do
         Add a category in {@service}.
       </p>
       <.page_actions id="categories-actions">
-        <:add :if={@records?}>
-          <.button
-            id="category-add"
-            variant={:success}
-            navigate={~p"/teams/#{@current_team}/equipment/categories/new"}
-          >
-            Add category
-          </.button>
-        </:add>
+        <:action :if={@records?}>
+          <.a id="category-add" navigate={~p"/teams/#{@current_team}/equipment/categories/new"}>Add category</.a>
+        </:action>
         <:action :if={!@records?}>
           <.a id="categories-open-service" external={true} href={D4H.build_url(@current_team)}>Open {@service}</.a>
         </:action>

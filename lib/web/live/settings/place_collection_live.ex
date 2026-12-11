@@ -33,15 +33,9 @@ defmodule Web.Settings.PlaceCollectionLive do
       These are your team's location bookmarks in {@service}. {@service} does not let SAR Duty change them, so add or change them there. SAR Duty follows within 10 minutes.
     </p>
     <.page_actions id="places-actions">
-      <:add :if={@records?}>
-        <.button
-          id="place-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/settings/places/new"}
-        >
-          Add place
-        </.button>
-      </:add>
+      <:action :if={@records?}>
+        <.a id="place-add" navigate={~p"/teams/#{@current_team}/settings/places/new"}>Add place</.a>
+      </:action>
       <:action :if={!@records?}>
         <.a
           id="places-in-service-link"
