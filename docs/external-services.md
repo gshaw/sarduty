@@ -191,38 +191,35 @@ don't collide.
 ## Clean up
 
 [App.Adapter.CleanUp](../lib/app/adapter/clean_up.ex) cleans up a photo for Add a photo
-([photos.md](photos.md#clean-up), #1031, #1181). SAR Duty finds the faces and levels the
-eyes itself, then posts the photo to a Cloudflare Worker, which passes it to Cloudflare
-Images to cut the person out (`segment: "foreground"`) and sends back a PNG with the
-background transparent. Cloudflare keeps nothing: the Worker stores and caches no photo
-and logs timings only. The call is made while the person waits, and gives up after 30
-seconds.
+([photos.md](photos.md#clean-up), #1031, #1181). It posts the photo to Gerry's headshot
+service, [gshaw/headshot](https://github.com/gshaw/headshot) at headshot.gshaw.ca: a
+Cloudflare Worker that finds the faces, levels the eyes, has Cloudflare Images cut the
+person out, and puts them on grey. Nothing is kept: the Worker stores and caches no
+photo. The call is made while the person waits, and gives up after 30 seconds.
 
-The Worker lives in sarduty-ops, in tofu, and doesn't exist yet. Until it does,
-**production runs with Clean up off**, so no page mentions it. The adapter has three
-modes, set by `config :sarduty, App.Adapter.CleanUp, mode:`:
+**Production runs with Clean up off** for now, so no page mentions it. The adapter has
+three modes, set by `config :sarduty, App.Adapter.CleanUp, mode:`:
 
 - `:off`, the default.
-- `:cloudflare`, the real one, whenever `CLEAN_UP_URL` is set.
+- `:headshot`, the real one, whenever `CLEAN_UP_URL` and `CLEAN_UP_KEY` are both set.
 - `:stand_in`, for dev and tests: it cuts the photo to a centred square and reports 1
-  face, with no Worker, so the whole flow can be tried.
+  face, with no service, so the whole flow can be tried.
 
 Its variables, read by config/runtime.exs in dev and production:
 
-- `CLEAN_UP_URL` — optional: the Worker's URL. Set, Clean up is on; unset, off.
-- `CLEAN_UP_KEY` — required with `CLEAN_UP_URL`: the key the Worker checks, sent as
-  `Authorization: Bearer <key>`. In production, a Fly secret.
-- `CLEAN_UP` — dev only, optional: `CLEAN_UP=stand-in` turns the stand-in on when
-  `CLEAN_UP_URL` is unset. Production and tests never read it.
+- `CLEAN_UP_URL` — optional: the service's URL, `https://headshot.gshaw.ca/`.
+- `CLEAN_UP_KEY` — optional: the service's key, sent as `Authorization: Bearer <key>`.
+  In fnox as `HEADSHOT_KEY`; in production, a Fly secret. With either unset, Clean up
+  is off.
+- `CLEAN_UP` — dev only, optional: `CLEAN_UP=stand-in` turns the stand-in on when the
+  other two are unset. Production and tests never read it.
 
-The Worker takes the photo as a JPEG in the request's body and answers 200 with the
-PNG, the same size, or 401 without the key. Any other answer is an error, and so is a
-PNG with no alpha or of another size; the page says Clean up did not answer. Without the Worker, nothing else breaks: the person places
+The service takes the photo's bytes as the body and answers 200 with JSON: `jpeg`, the
+headshot as base64; `faces`, the count in the photo as taken; and `face`, the largest
+face's centre `x` and `y` and its `width` and `height`, as shares of the headshot, or
+null. It answers 401 without the key. Any other answer is an error, and the page says
+Clean up did not answer. Without the service, nothing else breaks: the person places
 the photo by hand.
-
-Finding the faces needs no service: YuNet runs in the app through Ortex
-([photos.md](photos.md#how-clean-up-works)). Ortex builds its ONNX Runtime NIF with Rust,
-so `.mise.toml` pins Rust and the Dockerfile's build stage installs it.
 
 ## Litestream and Cloudflare R2
 

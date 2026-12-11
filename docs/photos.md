@@ -6,8 +6,8 @@ the only way to set one. Member photos (#1028) lets a team admin add or change a
 member's photo in SAR Duty, on a D4H team and on a Records team. A member adds their
 own, and a team admin checks it first (#1029). A team admin asks a member for one by
 email (#1030). [Clean up](#clean-up) removes the background, levels the eyes, and
-centres the face (#1031, #1181), once its Cloudflare Worker exists: until then it is off
-in production, and a stand-in runs in dev.
+centres the face (#1031, #1181), through Gerry's headshot service. It is off in
+production for now, and a stand-in runs in dev.
 These are parts 1 to 4 of the photos stack (#1023).
 
 Member photos has no page of its own, and no link in the side navigation. A member's
@@ -220,12 +220,12 @@ would never go.
 
 ## Clean up
 
-Clean up removes a photo's background, levels the eyes, and centres the
-face (#1031, #1181). Cloudflare cuts the person out, through a Worker that doesn't exist
-yet, so it is **off in production**, and with it off no page mentions it: everything
+Clean up removes a photo's background, levels the eyes, and centres the face
+(#1031, #1181). Gerry's headshot service on Cloudflare does all of it and keeps nothing.
+It is **off in production** for now, and with it off no page mentions it: everything
 above is how Member photos works today.
 [App.Adapter.CleanUp](../lib/app/adapter/clean_up.ex) is the only module that knows the
-Worker. Its modes, and the variables that turn it on, are in
+service. Its modes, and the variables that turn it on, are in
 [external-services.md](external-services.md#clean-up). `CleanUpPhoto.available?/0` is
 the one test pages ask.
 
@@ -268,30 +268,24 @@ through `App.CleanUpStandIn`, to try each warning, an error, and a timeout.
 
 ### How Clean up works
 
-The numbers come from tests on 109 real member photos (#1181). Each step is a function
-in [Service.FaceDetector](../lib/service/face_detector.ex) or
-[Service.CleanUp](../lib/service/clean_up.ex), and the pure ones are tested without a
-photo.
+The headshot service, [gshaw/headshot](https://github.com/gshaw/headshot) at
+headshot.gshaw.ca, is a Cloudflare Worker and Cloudflare Images. SAR Duty posts it the
+photo and gets back the headshot, how many faces the photo as taken has, and where the
+largest face is. Its numbers come from tests on 109 real member photos (#1181):
 
-1. **Find the faces** with YuNet, OpenCV's face detector, in `priv/models/`
-   (`face_detection_yunet_2023mar.onnx`, 230 KB, from opencv_zoo), run in the app by
-   Ortex. It reads a copy 640 px on its longer side and keeps faces scored 0.8 or more.
-   A face under 35% of the largest one's width doesn't count: a poster, or someone far
-   behind. The count is what the warnings use.
-2. **Level the eyes.** The angle between the largest face's eyes turns the photo about
-   the point between them, only between 1° and 30°. The turn leaves empty corners: the
-   bottom loses `ceil(|sin a| × the width)`, so none cuts into the shoulders, and the
-   rest turn grey with the backdrop. Cropping the sides too cut close photos into the
-   face. The faces are found again in the turned photo.
-3. **Cut the person out** with Cloudflare Images, through the Worker. Member photos pass
-   through Cloudflare, and Cloudflare keeps nothing.
-4. **Put them on grey,** as taken, `#E0E0E0`, for every team. White loses pale skin and light
-   hair; a cool grey prints unevenly. The cut-out's edge is softened: under a quarter is
-   background, over 90% the person.
+1. **Find the faces** with YuNet, OpenCV's face detector. A face under 35% of the
+   largest one's width doesn't count: a poster, or someone far behind. The count is what
+   the warnings use.
+2. **Level the eyes.** It turns the photo by the angle between the eyes, only between 1°
+   and 30°, and crops off the bottom corners the turn leaves, so none cuts into the
+   shoulders. The other corners turn grey with the backdrop.
+3. **Cut the person out** with Cloudflare Images.
+4. **Put them on grey,** as taken, `#E0E0E0`, for every team. White loses pale skin and
+   light hair; a cool grey prints unevenly.
 5. **Find the face's box** for `face_placement/2`: the sides and the chin from YuNet,
-   the box 10% wider, and the top at the top of the hair: the highest row above YuNet's
-   box that the cut-out covers over a third of, at most a face height up. With none,
-   0.35 of a face height above the box.
+   and the top at the top of the hair. The box can run past the photo's edge on a close
+   head shot, whose chin the crop cut off; `face_placement/2` then shows the whole
+   photo.
 
 What it still gets wrong is a team admin's to catch: a frame baked into the photo, or
 gear beside the person outdoors. A close head shot stays as big as the photo allows.

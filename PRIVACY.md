@@ -37,7 +37,8 @@ SAR Duty's server and database are in Canada. The other services it uses can be
 anywhere, and get only what they need.
 
 When Clean up removes the background from a member's photo, SAR Duty sends the photo to
-Cloudflare to do it. Cloudflare sends it back and keeps nothing.
+Gerry's headshot service on Cloudflare to do it. The service sends it back and keeps
+nothing.
 
 ## Who runs SAR Duty
 

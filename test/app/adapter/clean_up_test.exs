@@ -58,93 +58,73 @@ defmodule App.Adapter.CleanUpTest do
     assert {:error, %RuntimeError{message: "no function"}} = CleanUp.call("jpeg", :member)
   end
 
-  describe "Cloudflare" do
+  describe "the headshot service" do
     setup do
       original = Application.get_env(:sarduty, CleanUp, [])
 
       Application.put_env(
         :sarduty,
         CleanUp,
-        Keyword.merge(original, mode: :cloudflare, url: "https://clean-up.test/", key: "test-key")
+        Keyword.merge(original, mode: :headshot, url: "https://headshot.test/", key: "test-key")
       )
 
       on_exit(fn -> Application.put_env(:sarduty, CleanUp, original) end)
     end
 
-    # The Worker's answer: the photo it was sent, as a PNG, transparent on its right half.
-    # The adapter calls it from its own process, so it tells `test` what it was sent.
-    defp cut_out(conn, test) do
-      {:ok, jpeg, conn} = Plug.Conn.read_body(conn, length: 20_000_000)
-      send(test, {:sent, Plug.Conn.get_req_header(conn, "authorization"), jpeg})
-      photo = Image.from_binary!(jpeg)
-      {width, height} = {Image.width(photo), Image.height(photo)}
+    @headshot "a headshot"
 
-      alpha =
-        width
-        |> Image.new!(height, color: 0, bands: 1)
-        |> Image.Draw.rect!(0, 0, div(width, 2), height, color: 255)
+    # The service's answer, as headshot.gshaw.ca gave it for the generated face. The
+    # adapter calls it from its own process, so it tells `test` what it was sent.
+    defp answer(conn, test, faces, face) do
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(test, {:sent, Plug.Conn.get_req_header(conn, "authorization"), body})
 
-      png = photo |> Image.add_alpha!(alpha) |> Image.write!(:memory, suffix: ".png")
-
-      conn
-      |> Plug.Conn.put_resp_content_type("image/png")
-      |> Plug.Conn.send_resp(200, png)
+      Req.Test.json(conn, %{
+        jpeg: Base.encode64(@headshot),
+        width: 400,
+        height: 340,
+        faces: faces,
+        face: face,
+        turned: 8.5
+      })
     end
 
-    test "levels the eyes, sends the photo with the key, and puts the person on grey" do
+    @face %{"x" => 0.553, "y" => 0.549, "width" => 0.619, "height" => 1.098}
+
+    test "sends the photo with the key, and maps the answer" do
       test = self()
-      Req.Test.stub(CleanUp, &cut_out(&1, test))
-      # A generated face, 400 px square, its eyes 8.5° off level.
-      jpeg = File.read!("test/support/fixtures/files/generated-face.jpg")
+      Req.Test.stub(CleanUp, &answer(&1, test, 1, @face))
 
-      assert {:ok, %{bytes: cleaned, faces: 1, face: face}} = CleanUp.call(jpeg, :member)
-      assert_received {:sent, ["Bearer test-key"], sent}
+      assert CleanUp.call("a photo", :member) ==
+               {:ok,
+                %{
+                  bytes: @headshot,
+                  faces: 1,
+                  face: %{x: 0.553, y: 0.549, width: 0.619, height: 1.098}
+                }}
 
-      # Turned, its bottom corners cropped off: ceil(sin 8.5° × 400) is 60.
-      assert size(sent) == {400, 340}
-      assert size(cleaned) == {400, 340}
-
-      # Where the Worker cut the background, the grey.
-      assert [224, 224, 224] = cleaned |> Image.from_binary!() |> Image.get_pixel!(270, 20)
-
-      assert face.x > 0.4 and face.x < 0.6
-      assert face.width > 0.5 and face.width < 1.0
-      assert face.y - face.height / 2 >= 0
+      assert_received {:sent, ["Bearer test-key"], "a photo"}
     end
 
-    test "counts the faces in the photo as taken, not the turned one" do
+    test "no face and 2 faces pass through, for the warnings" do
       test = self()
-      Req.Test.stub(CleanUp, &cut_out(&1, test))
-      face = Image.open!("test/support/fixtures/files/generated-face.jpg")
+      Req.Test.stub(CleanUp, &answer(&1, test, 0, nil))
+      assert {:ok, %{bytes: @headshot, faces: 0, face: nil}} = CleanUp.call("a photo", :member)
 
-      # The tilted face, and a smaller one at the right edge.
-      jpeg =
-        800
-        |> Image.new!(400, color: [200, 200, 200])
-        |> Image.compose!(face, x: 200, y: 0)
-        |> Image.compose!(Image.thumbnail!(face, 180), x: 640, y: 110)
-        |> Image.flatten!()
-        |> Image.write!(:memory, suffix: ".jpg")
-
-      assert {:ok, %{faces: 2, face: %{}}} = CleanUp.call(jpeg, :member)
-      assert_received {:sent, _key, sent}
-      assert {800, _height} = size(sent)
+      Req.Test.stub(CleanUp, &answer(&1, test, 2, @face))
+      assert {:ok, %{faces: 2, face: %{x: 0.553}}} = CleanUp.call("a photo", :member)
     end
 
-    test "a photo with no face is cut out as it is, and says so" do
-      test = self()
-      Req.Test.stub(CleanUp, &cut_out(&1, test))
-      jpeg = 300 |> Image.new!(200, color: :steelblue) |> Image.write!(:memory, suffix: ".jpg")
-
-      assert {:ok, %{bytes: cleaned, faces: 0, face: nil}} = CleanUp.call(jpeg, :member)
-      assert_received {:sent, ["Bearer test-key"], _sent}
-      assert size(cleaned) == {300, 200}
+    test "a 401 or a 5xx is an error" do
+      for status <- [401, 500, 502] do
+        Req.Test.stub(CleanUp, &Req.Test.json(Plug.Conn.put_status(&1, status), %{error: "no"}))
+        assert CleanUp.call("a photo", :member) == {:error, {:headshot, status}}
+      end
     end
 
-    test "an error from the Worker is an error" do
-      Req.Test.stub(CleanUp, &Plug.Conn.send_resp(&1, 401, "No"))
-      jpeg = 300 |> Image.new!(200, color: :steelblue) |> Image.write!(:memory, suffix: ".jpg")
-      assert CleanUp.call(jpeg, :member) == {:error, {:cut_out, 401}}
+    test "an answer that isn't a headshot is an error" do
+      Req.Test.stub(CleanUp, &Req.Test.json(&1, %{error: "failed"}))
+      assert {:error, %FunctionClauseError{}} = CleanUp.call("a photo", :member)
     end
   end
 end

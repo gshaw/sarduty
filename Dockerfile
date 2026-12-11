@@ -1,4 +1,4 @@
-# cspell:ignore rebar trixie libvips musl esac rustup tlsv
+# cspell:ignore rebar trixie libvips musl esac
 
 # Debian rather than Alpine, to avoid DNS resolution issues in production.
 # Keep the versions in step with .mise.toml. Image tags:
@@ -41,15 +41,8 @@ FROM ${BUILDER_IMAGE} AS builder
 # install build dependencies
 # libvips-dev: vix builds against Debian's libvips rather than downloading its own (#497)
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends build-essential ca-certificates curl git libvips-dev pkg-config \
+  && apt-get install -y --no-install-recommends build-essential git libvips-dev pkg-config \
   && rm -rf /var/lib/apt/lists/*
-
-# Ortex builds its ONNX Runtime NIF with cargo, for Clean up's face finder (#1181), and
-# fetches ONNX Runtime's library as it builds. Keep RUST_VERSION in step with .mise.toml.
-ARG RUST_VERSION=1.98.1
-ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-  | sh -s -- -y --no-modify-path --profile minimal --default-toolchain "${RUST_VERSION}"
 
 # prepare build dir
 WORKDIR /app

@@ -5,12 +5,11 @@ defmodule App.Adapter.CleanUp do
   modes:
 
   - `:off`, the default. Clean up is not available, and no page mentions it.
-  - `:cloudflare`, the real one (docs/photos.md#clean-up). SAR Duty finds the faces
-    (Service.FaceDetector) and turns the photo to level the eyes, a Cloudflare Worker
-    cuts the person out with Cloudflare Images, and SAR Duty puts them on grey
-    (Service.CleanUp). It needs `url:` and `key:`, the Worker's, which
-    config/runtime.exs reads from `CLEAN_UP_URL` and `CLEAN_UP_KEY`.
-  - `:stand_in`, for dev and tests, with no Worker: it cuts the photo to a centred
+  - `:headshot`, the real one (docs/photos.md#clean-up): Gerry's headshot service, a
+    Cloudflare Worker at headshot.gshaw.ca, does every step and keeps nothing. It needs
+    `url:` and `key:`, which config/runtime.exs reads from `CLEAN_UP_URL` and
+    `CLEAN_UP_KEY`.
+  - `:stand_in`, for dev and tests, with no service: it cuts the photo to a centred
     square and reports 1 face, where the oval is. A dev turns it on with
     `CLEAN_UP=stand-in` (config/runtime.exs).
 
@@ -18,9 +17,6 @@ defmodule App.Adapter.CleanUp do
   seconds. A test gives the stand-in its own answer with `answer:`, a function of the
   photo and its kind, and a shorter wait with `timeout:`.
   """
-
-  # cspell:ignore srgb (Image's name for sRGB)
-  alias Service.FaceDetector
 
   # What the photo is: a member's, for their ID card. An activity's comes with #1035.
   @kinds [:member]
@@ -42,52 +38,11 @@ defmodule App.Adapter.CleanUp do
     end
   end
 
-  defp answer(:cloudflare, jpeg, :member) do
-    with {:ok, image} <- read(jpeg),
-         taken = FaceDetector.faces(image),
-         {image, faces} = level(image, taken),
-         {:ok, mask} <- cut_out(image),
-         {:ok, bytes} <- Service.CleanUp.finish(image, mask) do
-      {:ok, %{bytes: bytes, faces: length(taken), face: face(faces, mask)}}
-    end
+  defp answer(:headshot, jpeg, :member) do
+    with {:ok, body} <- post(jpeg), do: {:ok, headshot(body)}
   end
 
   defp answer(:stand_in, jpeg, kind), do: (config()[:answer] || (&stand_in/2)).(jpeg, kind)
-
-  defp read(jpeg) do
-    with {:ok, taken} <- Image.from_binary(jpeg),
-         {:ok, image} <- Image.to_colorspace(taken, :srgb) do
-      Image.flatten(image)
-    end
-  end
-
-  # The count stays the photo's as taken: the crop can cut a second face off.
-  defp level(image, [main | _rest] = faces) do
-    with {_degrees, _centre} = turn <- Service.CleanUp.level(main),
-         {:ok, kept} <- Service.CleanUp.straighten(image, turn) do
-      {kept, FaceDetector.faces(kept)}
-    else
-      _level_enough -> {image, faces}
-    end
-  end
-
-  defp level(image, []), do: {image, []}
-
-  defp face([main | _rest], mask),
-    do: Service.CleanUp.face_box(main, Service.CleanUp.cover(mask, main), size(mask))
-
-  defp face([], _mask), do: nil
-
-  defp size(image), do: {Image.width(image), Image.height(image)}
-
-  # The Worker answers the photo with a PNG of the same size, the background transparent.
-  # It keeps nothing.
-  defp cut_out(image) do
-    with {:ok, jpeg} <- Image.write(image, :memory, suffix: ".jpg", quality: 90),
-         {:ok, png} <- post(jpeg) do
-      Service.CleanUp.mask(png, size(image))
-    end
-  end
 
   defp post(jpeg) do
     request =
@@ -96,17 +51,27 @@ defmodule App.Adapter.CleanUp do
         body: jpeg,
         auth: {:bearer, config()[:key]},
         headers: [content_type: "image/jpeg"],
-        decode_body: false,
         retry: false,
         receive_timeout: @timeout
       )
 
     case request |> Req.merge(Keyword.take(config(), [:plug])) |> Req.post() do
-      {:ok, %Req.Response{status: 200, body: png}} -> {:ok, png}
-      {:ok, %Req.Response{status: status}} -> {:error, {:cut_out, status}}
+      {:ok, %Req.Response{status: 200, body: body}} -> {:ok, body}
+      {:ok, %Req.Response{status: status}} -> {:error, {:headshot, status}}
       {:error, reason} -> {:error, reason}
     end
   end
+
+  # The service's answer: the headshot as base64, the faces in the photo as taken, and the
+  # largest face's centre and size as shares of the headshot, or nil. Any other answer
+  # crashes, and `within/2` makes that an error.
+  defp headshot(%{"jpeg" => jpeg, "faces" => faces, "face" => face}) when is_integer(faces),
+    do: %{bytes: Base.decode64!(jpeg), faces: faces, face: face(face)}
+
+  defp face(%{"x" => x, "y" => y, "width" => width, "height" => height}),
+    do: %{x: x, y: y, width: width, height: height}
+
+  defp face(nil), do: nil
 
   defp stand_in(jpeg, :member) do
     with {:ok, image} <- Image.from_binary(jpeg),
