@@ -102,8 +102,9 @@ config :sarduty, Oban,
   repo: App.Repo,
   # One sync at a time, so two teams' syncs never hold the SQLite write lock together.
   # Bulk is for fan-out, one job per email or card, so a long send never holds up a
-  # login code and its PDFs leave the one CPU for pages (docs/jobs.md).
-  queues: [default: 5, bulk: 2, refresh: 1, sync: 1, demos: 1],
+  # login code and its PDFs leave the one CPU for pages. Files copies from D4H one file
+  # at a time, to keep memory down (docs/jobs.md).
+  queues: [default: 5, bulk: 2, refresh: 1, sync: 1, demos: 1, files: 1],
   # Lifeline puts back a job left executing by a restart, so it runs again rather than
   # sitting there for good; an hour is far longer than any team's refresh. Pruner keeps a
   # week of finished jobs for looking into a run; events keep the longer history.

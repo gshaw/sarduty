@@ -36,7 +36,7 @@ defmodule App.Operation.DeleteTeam do
 
   @team_tables ~w(activities activity_updates ai_asks ai_drafts attendance_scans
                   attention_snoozes certificates change_set_rows change_sets chore_categories
-                  chore_events chores custom_fields custom_field_bundles d4h_changes demo_teams
+                  chore_events chores custom_fields custom_field_bundles d4h_changes d4h_file_copies demo_teams
                   endorsements equipment_brands equipment_items equipment_kinds
                   equipment_models equipment_places equipment_retired_reasons
                   equipment_usages events forms group_membership_changes group_rules groups

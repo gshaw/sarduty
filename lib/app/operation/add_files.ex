@@ -18,7 +18,6 @@ defmodule App.Operation.AddFiles do
   """
 
   alias App.Accounts.User
-  alias App.Adapter.FileStore
   alias App.Model.Activity
   alias App.Model.Attendance
   alias App.Model.EquipmentItem
@@ -170,26 +169,15 @@ defmodule App.Operation.AddFiles do
   end
 
   defp keep(file, bytes, name) do
-    with :ok <- put_files(file, bytes),
+    with :ok <- RecordFile.put_variants(file, bytes),
          {:ok, _file} <- Repo.insert(file) do
       :added
     else
       error ->
         Logger.error("A file did not save: #{inspect(error)}")
-        file |> RecordFile.keys() |> Enum.map(&elem(&1, 1)) |> FileStore.delete_later()
+        RecordFile.delete_variants_later(file)
         {:unsaved, name}
     end
-  end
-
-  defp put_files(file, bytes) do
-    file
-    |> RecordFile.keys()
-    |> Enum.reduce_while(:ok, fn {variant, key}, :ok ->
-      case FileStore.put(key, Map.fetch!(bytes, variant), RecordFile.content_type(file, variant)) do
-        :ok -> {:cont, :ok}
-        error -> {:halt, error}
-      end
-    end)
   end
 
   defp count(results) do
