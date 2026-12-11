@@ -258,7 +258,6 @@ defmodule App.Operation.SaveChore do
 
   defp others_wait(_chore, :member), do: :ok
 
-  # Every change here tells the team's open pages once it commits (#1183).
   defp transaction(team_id, fun) do
     result = Repo.transaction(fn -> fun.() |> ok_or_rollback() end)
     Team.to_do_changed(result, team_id)

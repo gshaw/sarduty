@@ -1054,8 +1054,7 @@ defmodule Web.TeamDashboardLive do
     end
   end
 
-  # SAR Duty's own changes, made elsewhere, reload the top half (#1183): a burst of scans
-  # or replies is one reload, a second after the first. The charts wait for the sync.
+  # The charts wait for the sync.
   def handle_info({:activity_changed, _id}, socket), do: {:noreply, reload_soon(socket)}
   def handle_info(:to_do_changed, socket), do: {:noreply, reload_soon(socket)}
 

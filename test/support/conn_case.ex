@@ -62,7 +62,6 @@ defmodule Web.ConnCase do
     |> Plug.Conn.put_session(:user_token, token)
   end
 
-  # What an open activity page and the Dashboard send themselves to reload (#1183).
   @reloads [:reload_activity, :reload_dashboard]
 
   @doc """
