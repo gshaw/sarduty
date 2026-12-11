@@ -317,7 +317,7 @@ fi
   anything beside a heading.
 - **Reach for a component or a class before utilities.** Banners, warning text, empty
   states, the error summary, and the result band are components; `.hint`,
-  `.lead`, `.action`, `.card`, `.media`, `.heading-row`, `.code-block`, and `.small-print` are
+  `.lead`, `.action`, `.card`, `.media`, `.code-block`, and `.small-print` are
   classes. Utilities on the scale are for one-off layout only.
 - **An email or phone number people use to reach someone is `<.email>` or `<.phone>`**,
   with its copy button (and `call_and_text` where they may call now). One that says who
