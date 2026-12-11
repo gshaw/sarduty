@@ -10,9 +10,11 @@ defmodule App.Worker.RefreshTeamDataWorker do
   alias App.Model.Event
   alias App.Model.Team
   alias App.Operation.CheckMemberPhoto
+  alias App.Operation.CopyD4HFiles
   alias App.Operation.IssueEveryMemberCard
   alias App.Operation.RefreshD4HData
   alias App.Operation.SyncD4HChanges
+  alias App.Worker.CopyD4HFilesWorker
   alias App.Worker.PushPassUpdatesWorker
 
   @doc "Queues a full refresh of the team, unless one is already waiting or running."
@@ -52,6 +54,8 @@ defmodule App.Worker.RefreshTeamDataWorker do
     # New photos are found here, nightly, so the switch's cards go to them (#1012).
     CheckMemberPhoto.check_team(team, DateTime.utc_now())
     IssueEveryMemberCard.call(team, DateTime.utc_now())
+    # After the refresh, so a new record's files have it to go on (#1184 R53).
+    if CopyD4HFiles.copies?(team), do: CopyD4HFilesWorker.enqueue(team)
     :ok
   end
 

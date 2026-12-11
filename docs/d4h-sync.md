@@ -185,6 +185,9 @@ process, **without a transaction** — a failure halfway leaves the earlier stag
 10. Safety reports, while the team has them on; see [Safety reports](#safety-reports).
 11. Location bookmarks; see [Location bookmarks](#location-bookmarks).
 
+After the last stage, a team with Files on queues the copy of its D4H files; see
+[Files from D4H](#files-from-d4h).
+
 Order matters: attendance needs members and activities, awards need qualifications,
 memberships need groups. A row whose parent is unknown locally is skipped.
 
@@ -254,6 +257,36 @@ See [safety-reports.md](safety-reports.md).
   copied, and sets `teams.d4h_safety_reports` false, which hides the pages. The sync
   stops asking, and the nightly refresh asks every night while the switch is on, so
   the pages come back the morning after the team turns the module on in D4H.
+
+## Files from D4H
+
+On a D4H team with Files on, each full refresh queues
+[CopyD4HFilesWorker](../lib/app/worker/copy_d4h_files_worker.ex) once it finishes, and
+[CopyD4HFiles](../lib/app/operation/copy_d4h_files.ex) copies the files D4H holds on
+the team's events, exercises, incidents, equipment items, and equipment models into
+Files, on the same record here (#1184 Part 4). The sync every 10 minutes never copies.
+
+- **It only adds, once.** `d4h_file_copies` keeps each D4H document id copied, and
+  outlives the file's row, so a file deleted or changed here is never copied again,
+  and one changed in D4H isn't either. `record_files.d4h_document_id` marks a copy.
+- **What a copy is.** D4H's title, with its extension when the title lacks it, is its
+  name. Added is when D4H got it, and Added by the member D4H names, or "D4H" when the
+  team has no such member. Team admins only unless D4H says `UNRESTRICTED`. It is kept
+  as Add files keeps a file: a photo becomes JPEGs, a PDF stays as it came.
+- **Main photos come with the documents.** D4H keeps an item's or a model's main photo
+  as one of its documents (`profile`). Each type is listed with `profile=true` and
+  `profile=false`, since D4H doesn't say what a list without it holds, and a document in
+  both comes once. The copy never asks for an item's or a model's image.
+- **What stays in D4H.** A file on a member, an award, a safety report, a repair, a
+  folder, or the team; on a record SAR Duty doesn't have, an activity with logged time,
+  or a deleted activity; and one over 100 MB, by D4H's listed size. Only photos and PDFs
+  come until SAR Duty keeps every type (#1184 Part 2): another type is left uncopied and
+  unrecorded, so the copy takes it then. A photo or PDF SAR Duty can't read is recorded
+  and never tried again.
+- **In the background.** The job runs on the `files` queue, one file in memory at a
+  time, and the refresh neither waits for it nor fails with it. A file that didn't
+  download is tried again at the next full refresh. A team with Files off, or on SAR
+  Duty Records, copies nothing; turning Files on copies at the next full refresh.
 
 ## Location bookmarks
 

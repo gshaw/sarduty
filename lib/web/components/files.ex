@@ -22,6 +22,7 @@ defmodule Web.Components.Files do
   import Web.Components.StatSwitch
   import Web.Components.Table
 
+  alias App.Adapter.D4H
   alias App.Model.Activity
   alias App.Model.EquipmentItem
   alias App.Model.Member
@@ -77,15 +78,22 @@ defmodule Web.Components.Files do
 
   @doc """
   Who added each file, as people read it, by the file's id: the member's name, or for a
-  team admin with no member row, who their login is on the team (Member.name_for_user/3).
-  Nil when neither is left. Needs `member` and `added_by_user` loaded.
+  team admin with no member row, who their login is on the team (Member.name_for_user/3),
+  or for a copy from D4H with no member, the service's name (#1184 R51). Nil when
+  neither is left. Needs `member` and `added_by_user` loaded.
   """
   def added_by(files, %Team{} = team, now) do
     logins = logins(files, team, now)
 
     Map.new(files, fn
-      %RecordFile{member: %Member{name: name}} = file -> {file.id, name}
-      file -> {file.id, logins[file.added_by_user_id]}
+      %RecordFile{member: %Member{name: name}} = file ->
+        {file.id, name}
+
+      %RecordFile{added_by_user_id: nil, d4h_document_id: id} = file when is_integer(id) ->
+        {file.id, D4H.service_name(team)}
+
+      file ->
+        {file.id, logins[file.added_by_user_id]}
     end)
   end
 

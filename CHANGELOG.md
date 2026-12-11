@@ -4,6 +4,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
 ## Dec 7–13
 
+- Files from D4H: with Files on, the photos and PDFs a D4H team keeps on its activities
+  and equipment come into Files each night, once, with D4H's restricted ones kept to
+  team admins.
 - Files on equipment: an item gets a Files tab too, for its own photos and PDFs and its
   model's, such as a manual every F-550 shares. Team admins add them, the item's first
   photo shows at the top of its page, and members can now open an item's page.

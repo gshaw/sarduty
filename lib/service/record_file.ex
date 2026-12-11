@@ -48,14 +48,16 @@ defmodule Service.RecordFile do
   @doc """
   What SAR Duty keeps of `bytes`, picked as `name`: `{:ok, %{kind:, name:, content_type:,
   size:, width:, height:, pages:, files:}}`, where `files` maps each variant to its bytes,
-  or `{:error, text}`. `size` is the kept original's.
+  or `{:error, text}`. `size` is the kept original's. A copy from D4H passes its own
+  `max_bytes` (App.Operation.CopyD4HFiles).
   """
-  def prepare(bytes, name) when is_binary(bytes) and is_binary(name) do
+  def prepare(bytes, name, max_bytes \\ @max_bytes)
+      when is_binary(bytes) and is_binary(name) do
     type = Service.MemberFile.type(bytes)
 
-    with :ok <- check_size(bytes),
+    with :ok <- check_size(bytes, max_bytes),
          :ok <- check_type(type),
-         {:ok, prepared} <- prepare(type, bytes, name) do
+         {:ok, prepared} <- prepare_type(type, bytes, name) do
       {:ok, prepared}
     else
       error -> {:error, error_text(type, error)}
@@ -74,7 +76,7 @@ defmodule Service.RecordFile do
     end
   end
 
-  defp prepare(:pdf, bytes, name) do
+  defp prepare_type(:pdf, bytes, name) do
     pages = count_pages(bytes)
 
     files =
@@ -98,7 +100,7 @@ defmodule Service.RecordFile do
      }}
   end
 
-  defp prepare(_photo, bytes, name) do
+  defp prepare_type(_photo, bytes, name) do
     with {:ok, original} <- Service.Image.full_jpeg(bytes),
          {:ok, show} <- Service.Image.jpeg(bytes, @show_side),
          {:ok, tile} <- Service.Image.jpeg(bytes, @tile_side),
@@ -133,8 +135,8 @@ defmodule Service.RecordFile do
     end
   end
 
-  defp check_size(bytes),
-    do: if(byte_size(bytes) > @max_bytes, do: {:error, :too_large}, else: :ok)
+  defp check_size(bytes, max_bytes \\ @max_bytes),
+    do: if(byte_size(bytes) > max_bytes, do: {:error, :too_large}, else: :ok)
 
   defp check_type(:unknown), do: {:error, :type}
   defp check_type(_type), do: :ok

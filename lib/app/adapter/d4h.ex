@@ -393,6 +393,25 @@ defmodule App.Adapter.D4H do
   @doc "The params that pick out award documents, for the sync's list head."
   def award_documents_params, do: @award_documents
 
+  @record_document_types ~w(Event Exercise Incident Equipment EquipmentModel)
+
+  @doc """
+  Every document on the team's activities, equipment items, and equipment models, for
+  copying into Files (#1184 R48), restricted ones too, and each record's main photo
+  once. D4H's API leaves open whether a list without `profile` holds main photos, so
+  each type is asked for with and without, and a document in both comes once.
+  """
+  def fetch_record_documents(context) do
+    for type <- @record_document_types, profile <- [true, false] do
+      fetch_all(context, "/documents", &D4H.Document.build/1,
+        target_resource_type: type,
+        profile: profile
+      )
+    end
+    |> Enum.concat()
+    |> Enum.uniq_by(& &1.d4h_document_id)
+  end
+
   @doc """
   A document's file and its content type, as D4H sends it: the file itself, not a link.
   """

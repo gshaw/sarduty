@@ -22,7 +22,8 @@ defmodule App.Model.RecordFile do
   # `tile`; a PDF as it came, `original`, and when SAR Duty could draw it, a picture of
   # its first page, `tile` (`preview`). `name` is what it was picked as, with `.jpeg` for
   # a photo that wasn't a JPEG. `member` is who added it, or nil for a team admin with
-  # no member row, and `added_by_user` their login.
+  # no member row, and `added_by_user` their login. `d4h_document_id` is the D4H
+  # document a file was copied from, whose Added is when D4H got it.
   schema "record_files" do
     belongs_to :team, Team
     belongs_to :activity, Activity
@@ -40,6 +41,7 @@ defmodule App.Model.RecordFile do
     field :preview, :boolean, default: false
     field :file_token, :string, redact: true
     field :admins_only, :boolean, default: false
+    field :d4h_document_id, :integer
     timestamps(type: :utc_datetime_usec)
   end
 
@@ -78,6 +80,25 @@ defmodule App.Model.RecordFile do
       do: FileStore.key(:teams, team_id, :record_file, token, file_name(file, variant))
 
   def keys(%RecordFile{} = file), do: for(v <- variants(file), do: {v, key(file, v)})
+
+  @doc """
+  Puts the file's variants in the file store, from `bytes`, a map of variant to bytes,
+  before its row is inserted. `:ok`, or the first error.
+  """
+  def put_variants(%RecordFile{} = file, bytes) do
+    file
+    |> keys()
+    |> Enum.reduce_while(:ok, fn {variant, key}, :ok ->
+      case FileStore.put(key, Map.fetch!(bytes, variant), content_type(file, variant)) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  @doc "Queues the file's stored variants to go, for a row that was never inserted."
+  def delete_variants_later(%RecordFile{} = file),
+    do: file |> keys() |> Enum.map(&elem(&1, 1)) |> FileStore.delete_later()
 
   defp file_name(%RecordFile{kind: :photo}, variant), do: "#{variant}.jpg"
   defp file_name(%RecordFile{}, :tile), do: "tile.png"

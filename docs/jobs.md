@@ -61,6 +61,7 @@ discarded without a word, so a job that matters gets 2 or more, or a status.
 | `refresh` | 1     | The full D4H refresh, nightly or from a button                   |
 | `sync`    | 1     | The 10-minute D4H sync                                           |
 | `demos`   | 1     | Building a Try a demo copy, while its visitor waits (#857)       |
+| `files`   | 1     | Copying a team's files from D4H, one file in memory (#1184)      |
 
 `bulk` keeps a long send from holding up a login code, and leaves the one CPU for
 pages. `refresh`, `sync`, and `demos` take 1 so two teams' copies never hold the write
