@@ -207,7 +207,12 @@ defmodule Web.EquipmentCollectionLive do
     </.stat_switch>
 
     <div :if={@rows != []} class="hidden pointer-coarse:block measure mb-6">
-      <.qr_scanner id="equipment-scanner" label="Scan a barcode" reader={:barcode} />
+      <.qr_scanner
+        id="equipment-scanner"
+        label="Scan a barcode"
+        reader={:barcode}
+        variant={:secondary}
+      />
       <.scan_message message={@scan_message} scan_failed={@scan_failed} />
     </div>
 
