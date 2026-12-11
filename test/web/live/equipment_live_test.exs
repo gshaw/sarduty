@@ -328,7 +328,8 @@ defmodule Web.EquipmentLiveTest do
 
   test "a scanned barcode opens its item, and an unknown one says so", ctx do
     item = equipment_item_fixture(ctx.team, %{title: "Thermal camera 2", barcode: "SF0119"})
-    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment")
+    {:ok, lv, html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment")
+    assert html =~ ~r/id="equipment-scanner".*id="equipment-filter"/s
 
     lv |> element("#equipment-scanner") |> render_hook("scanned", %{"code" => "SF9999"})
     assert has_element?(lv, "#scan-message", "No item has the barcode SF9999.")

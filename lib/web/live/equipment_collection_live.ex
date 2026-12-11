@@ -212,6 +212,11 @@ defmodule Web.EquipmentCollectionLive do
       </:view>
     </.stat_switch>
 
+    <div :if={@rows != []} class="hidden pointer-coarse:block measure mb-6">
+      <.qr_scanner id="equipment-scanner" label="Scan a barcode" reader={:barcode} />
+      <.scan_message message={@scan_message} scan_failed={@scan_failed} />
+    </div>
+
     <.filter_bar
       for={@form}
       id="equipment-filter"
@@ -240,11 +245,6 @@ defmodule Web.EquipmentCollectionLive do
         <.collapse_all table={if @by_holder?, do: "equipment-holders", else: "equipment-items"} />
       </:summary_end>
     </.filter_bar>
-
-    <div :if={@rows != []} class="hidden pointer-coarse:block measure mb-6">
-      <.qr_scanner id="equipment-scanner" label="Scan a barcode" reader={:barcode} />
-      <.scan_message message={@scan_message} scan_failed={@scan_failed} />
-    </div>
 
     <div
       :if={@browsing and @rows != []}

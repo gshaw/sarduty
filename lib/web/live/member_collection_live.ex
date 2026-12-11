@@ -154,11 +154,6 @@ defmodule Web.MemberCollectionLive do
       combobox={["group"]}
     >
       <:table>
-        <p :if={@attended not in [nil, "all"]} id="attended-hint" class="hint">
-          Attended counts from the latest of a member's last activity, the day they joined,
-          the end of an away period, and a check-in.
-        </p>
-
         <.banner
           :if={@not_changed}
           kind={:danger}
@@ -237,6 +232,11 @@ defmodule Web.MemberCollectionLive do
             <.a patch={@path_fn.(standing: "all", page: nil)}>Search all members</.a>
           </:action>
         </.empty_state>
+
+        <p :if={@attended not in [nil, "all"]} id="attended-hint" class="hint mt-4">
+          Attended counts from the latest of a member's last activity, the day they joined,
+          the end of an away period, and a check-in.
+        </p>
       </:table>
     </.report_page>
     """
