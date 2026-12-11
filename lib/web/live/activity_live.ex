@@ -269,9 +269,10 @@ defmodule Web.ActivityLive do
   end
 
   # The panel's Take attendance is blue, and a reply or travel has blue and green buttons.
+  # Published travel shows with no buttons.
   defp panel_button?(activity, team_admin?, now, invitation, your_travel?) do
     Activity.take_attendance?(activity, team_admin?, now) or
-      Reply.open?(invitation, activity, now) or your_travel?
+      Reply.open?(invitation, activity, now) or (your_travel? and not Activity.locked?(activity))
   end
 
   # Delete is an Actions link that opens the confirm dialog (docs/urls.md), for a Records
