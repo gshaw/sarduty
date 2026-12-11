@@ -209,10 +209,12 @@ Its variables, read by config/runtime.exs in dev and production:
 
 - `CLEAN_UP_URL` — optional: the service's URL, `https://headshot.gshaw.ca/`.
 - `CLEAN_UP_KEY` — optional: the service's key, sent as `Authorization: Bearer <key>`.
-  In fnox as `HEADSHOT_KEY`; in production, a Fly secret. With either unset, Clean up
-  is off.
-- `CLEAN_UP` — dev only, optional: `CLEAN_UP=stand-in` turns the stand-in on when the
-  other two are unset. Production and tests never read it.
+  In fnox as `HEADSHOT_KEY`; in production, a Fly secret.
+- `CLEAN_UP` — dev only, optional: `CLEAN_UP=stand-in` turns the stand-in on unless
+  both of the other two are set. Production and tests never read it.
+
+The mode, in order: both `CLEAN_UP_URL` and `CLEAN_UP_KEY` set is `:headshot`; else, in
+dev, `CLEAN_UP=stand-in` is `:stand_in`; else `:off`.
 
 The service takes the photo's bytes as the body and answers 200 with JSON: `jpeg`, the
 headshot as base64; `faces`, the count in the photo as taken; and `face`, the largest
