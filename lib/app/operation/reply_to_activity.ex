@@ -35,7 +35,9 @@ defmodule App.Operation.ReplyToActivity do
 
     with {:ok, row} <- plan(activity, attendance, reply, now),
          {:ok, row} <- send_row(team, activity, user, row, now) do
-      {:ok, update_copy(attendance, activity, row, now)}
+      attendance = update_copy(attendance, activity, row, now)
+      Activity.changed(activity)
+      {:ok, attendance}
     else
       {:error, reason} -> {:error, error_text(reason)}
     end

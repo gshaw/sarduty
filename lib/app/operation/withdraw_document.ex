@@ -7,6 +7,7 @@ defmodule App.Operation.WithdrawDocument do
   """
 
   alias App.Accounts.User
+  alias App.Model.Activity
   alias App.Model.PublishedPDF
   alias App.Model.Team
   alias App.Operation.PublishDocument
@@ -45,6 +46,7 @@ defmodule App.Operation.WithdrawDocument do
   defp withdraw(pdf, user, now) do
     case PublishedPDF.withdraw(pdf, user, now) do
       {:ok, pdf} ->
+        if pdf.activity_id, do: Activity.changed(pdf.team_id, pdf.activity_id)
         {:ok, pdf}
 
       {:error, :not_current} ->

@@ -52,7 +52,9 @@ refresh once a night as the safety net (#163).
   D4H has but this copy skips keep the counts apart.
 - The cursor is the newest `updatedAt` D4H showed last time, less 5 minutes, so the
   server's clock never matters.
-- Nothing changed means no broadcast. A change broadcasts on `team_refresh` and queues
+- Nothing changed means no broadcast. A change broadcasts on `team_refresh`, and
+  `{:synced, lists}` with the lists that changed on the team's topic (`Team.topic/1`),
+  where an open activity page reloads when they can touch it (#1183). It also queues
   pass updates. Syncs never write `d4h_refresh_result`; they set `teams.d4h_synced_at`,
   and the dashboards say "Updated from D4H 4 min ago".
 - A failed sync isn't retried, since the next is 10 minutes away. Honeybadger hears about

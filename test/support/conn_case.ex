@@ -61,4 +61,34 @@ defmodule Web.ConnCase do
     |> Phoenix.ConnTest.init_test_session(%{})
     |> Plug.Conn.put_session(:user_token, token)
   end
+
+  @doc """
+  Runs `change`, a change made elsewhere, and returns once the open activity page `lv`
+  reloaded for it and drew again (#1183). Returns how many times it reloaded, waiting
+  `ms` past the first for more.
+  """
+  def reloads(lv, change, ms \\ 0) do
+    :erlang.trace(lv.pid, true, [:receive])
+    change.()
+
+    receive do
+      {:trace, _pid, :receive, :reload_activity} -> :ok
+    after
+      2000 -> raise "the page didn't reload"
+    end
+
+    Process.sleep(ms)
+    :erlang.trace(lv.pid, false, [:receive])
+    Phoenix.LiveViewTest.render(lv)
+    1 + count_reloads()
+  end
+
+  defp count_reloads do
+    receive do
+      {:trace, _pid, :receive, :reload_activity} -> 1 + count_reloads()
+      {:trace, _pid, :receive, _other} -> count_reloads()
+    after
+      0 -> 0
+    end
+  end
 end

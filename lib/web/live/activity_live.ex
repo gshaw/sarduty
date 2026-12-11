@@ -26,7 +26,6 @@ defmodule Web.ActivityLive do
   alias App.Operation.AddFiles
   alias App.Operation.DeleteActivity
   alias App.Operation.SaveSafetyReport
-  alias App.Operation.SendReminders
   alias App.Repo
   alias App.ViewData.ActivityForms
   alias App.ViewData.ActivityMembers
@@ -41,12 +40,13 @@ defmodule Web.ActivityLive do
   alias Web.Components.TravelTab
   alias Web.SafetyReportText
 
-  # A reminder's job tells the page when it's sent or failed.
+  # The page follows changes made elsewhere (#1183): an operation's on this activity, a
+  # reminder's job, or the D4H sync.
   def mount(_params, _session, socket) do
     if connected?(socket),
-      do: Phoenix.PubSub.subscribe(App.PubSub, SendReminders.topic(socket.assigns.current_team))
+      do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(socket.assigns.current_team.id))
 
-    {:ok, socket}
+    {:ok, assign(socket, reload_pending?: false)}
   end
 
   # Members open it too (#406): the same activity, facts, and people a team admin sees.
@@ -64,6 +64,8 @@ defmodule Web.ActivityLive do
   # Actions, and the links to member and equipment pages. A member never gets an
   # activity D4H has deleted; a team admin sees it under a banner.
   def handle_params(params, _uri, socket) do
+    socket = assign(socket, page_params: params)
+
     if files_choice?(socket, params),
       do: {:noreply, load_files(socket, :files, params)},
       else: {:noreply, load_page(socket, params)}
@@ -334,13 +336,21 @@ defmodule Web.ActivityLive do
 
   def handle_info({:replied, _attendance}, socket), do: {:noreply, assign_people(socket)}
 
-  def handle_info(
-        {:reminder_done, activity_id},
-        %{assigns: %{activity: %{id: activity_id}}} = socket
-      ),
-      do: {:noreply, assign_people(socket)}
+  # Someone else changed the activity, or the sync copied D4H's changes. A burst of scans
+  # or replies is one reload, a second after the first.
+  def handle_info({:activity_changed, id}, %{assigns: %{activity: %{id: id}}} = socket),
+    do: {:noreply, reload_soon(socket)}
 
-  def handle_info({:reminder_done, _other_activity}, socket), do: {:noreply, socket}
+  def handle_info({:activity_changed, _other_activity}, socket), do: {:noreply, socket}
+
+  def handle_info({:synced, lists}, socket) do
+    if Activity.synced?(lists),
+      do: {:noreply, reload_soon(socket)},
+      else: {:noreply, socket}
+  end
+
+  def handle_info(:reload_activity, socket),
+    do: {:noreply, socket |> assign(reload_pending?: false) |> reload()}
 
   def handle_info({:reply_failed, text}, socket), do: {:noreply, put_flash(socket, :error, text)}
 
@@ -364,6 +374,32 @@ defmodule Web.ActivityLive do
 
   # Swoosh's test adapter tells each process a reminder came from, this one included.
   def handle_info({:email, _email}, socket), do: {:noreply, socket}
+
+  @reload_after Application.compile_env(:sarduty, [__MODULE__, :reload_after_ms], 1000)
+
+  defp reload_soon(%{assigns: %{reload_pending?: true}} = socket), do: socket
+
+  defp reload_soon(socket) do
+    Process.send_after(self(), :reload_activity, @reload_after)
+    assign(socket, reload_pending?: true)
+  end
+
+  # The page again from the copy, as handle_params loaded it; the Travel tab reloads its
+  # own rows and keeps its dialog. A member's activity that was deleted sends them to
+  # the list, as opening it would.
+  defp reload(socket) do
+    socket = load_page(socket, socket.assigns.page_params)
+
+    if socket.assigns.tab == :travel,
+      do: send_update(TravelTab, id: "activity-travel-tab", reload: true)
+
+    socket
+  rescue
+    Web.Status.NotFound ->
+      socket
+      |> put_flash(:info, "This activity was deleted.")
+      |> push_navigate(to: ~p"/teams/#{socket.assigns.current_team}/activities")
+  end
 
   @kinds %{"incident" => :incident, "exercise" => :exercise, "event" => :event}
 

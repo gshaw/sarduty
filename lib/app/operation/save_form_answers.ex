@@ -25,7 +25,14 @@ defmodule App.Operation.SaveFormAnswers do
   def call(%Activity{} = activity, %Document{} = doc, typed, %User{} = user, now \\ nil) do
     now = now || DateTime.utc_now()
     plan = plan(doc, FormAnswer.for_activity(activity), typed)
+    save(activity, plan, user, now)
 
+    if plan.errors == %{},
+      do: {:ok, FormAnswer.for_activity(activity)},
+      else: {:error, plan.errors}
+  end
+
+  defp save(activity, plan, user, now) do
     Repo.transaction(fn ->
       Enum.each(plan.put, fn {{name, row}, text} -> put!(activity, name, row, text, user, now) end)
 
@@ -36,9 +43,7 @@ defmodule App.Operation.SaveFormAnswers do
       end
     end)
 
-    if plan.errors == %{},
-      do: {:ok, FormAnswer.for_activity(activity)},
-      else: {:error, plan.errors}
+    unless Enum.empty?(plan.put) and Enum.empty?(plan.delete), do: Activity.changed(activity)
   end
 
   @doc """

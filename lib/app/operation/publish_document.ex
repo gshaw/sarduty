@@ -234,8 +234,12 @@ defmodule App.Operation.PublishDocument do
       end)
 
     case saved do
-      {:ok, pdf} -> {:ok, pdf}
-      {:error, :stale} -> {:error, "Someone just published this. Reload to see it."}
+      {:ok, pdf} ->
+        Activity.changed(pdf.team_id, pdf.activity_id)
+        {:ok, pdf}
+
+      {:error, :stale} ->
+        {:error, "Someone just published this. Reload to see it."}
     end
   end
 

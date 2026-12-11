@@ -104,6 +104,7 @@ defmodule App.Operation.ChangeActivityTags do
     case ApplyChangeSet.call(team, change_set, user, now) do
       {:ok, [%ChangeSetRow{status: :applied} = row]} ->
         copy_tags(activity, row, titles)
+        Activity.changed(activity)
         {:ok, row}
 
       {:ok, [row]} ->

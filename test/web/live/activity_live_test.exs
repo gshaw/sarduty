@@ -228,8 +228,10 @@ defmodule Web.ActivityLiveTest do
       assert has_element?(lv, "#members-batch", "1 sending")
       assert has_element?(lv, "#member-asked-#{cameron.id}", "Sending")
 
-      reminder |> Ecto.Changeset.change(status: :sent) |> Repo.update!()
-      send(lv.pid, {:reminder_done, activity.id})
+      reloads(lv, fn ->
+        reminder |> Ecto.Changeset.change(status: :sent) |> Repo.update!()
+        Activity.changed(activity)
+      end)
 
       assert has_element?(lv, "#members-batch", "1 sent")
       assert has_element?(lv, "#member-asked-#{cameron.id}", "Asked ")

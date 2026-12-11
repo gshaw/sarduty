@@ -126,11 +126,7 @@ defmodule Web.ActivityMembersLive do
     ctx = ctx(socket.assigns)
 
     if action && action.count(ctx, checked) > 0 do
-      assign(socket,
-        step: action,
-        choice: action.value(),
-        page_title: "#{socket.assigns.activity.title} · #{action.label()}"
-      )
+      socket |> assign(step: action, choice: action.value()) |> step_title()
     else
       socket
       |> assign(step: nil)
@@ -138,6 +134,11 @@ defmodule Web.ActivityMembersLive do
       |> push_patch(to: tab_path(socket.assigns))
     end
   end
+
+  defp step_title(%{assigns: %{step: nil}} = socket), do: socket
+
+  defp step_title(%{assigns: %{step: step, activity: activity}} = socket),
+    do: assign(socket, page_title: "#{activity.title} · #{step.label()}")
 
   # What the actions read: the activity, its team, now, and the team's retiring members.
   defp ctx(assigns),
@@ -265,6 +266,13 @@ defmodule Web.ActivityMembersLive do
 
   # Swoosh's test adapter tells each process an email came from, this one included.
   def handle_info({:email, _email}, socket), do: {:noreply, socket}
+
+  # A change made elsewhere reloads the page (#1183). The ticks stay on the members the
+  # tab still shows, and an open step stays open, with its plan as it opened.
+  def handle_info(:reload_activity, socket) do
+    {:noreply, socket} = ActivityLive.handle_info(:reload_activity, socket)
+    {:noreply, socket |> keep_ticks() |> step_title()}
+  end
 
   def handle_info(message, socket), do: ActivityLive.handle_info(message, socket)
 

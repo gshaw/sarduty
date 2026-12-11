@@ -4,7 +4,7 @@ defmodule App.Worker.SendReminderWorkerTest do
   import App.DataFixtures
 
   alias App.Model.Reminder
-  alias App.Operation.SendReminders
+  alias App.Model.Team
   alias App.Worker.SendReminderWorker
 
   setup do
@@ -36,12 +36,13 @@ defmodule App.Worker.SendReminderWorkerTest do
   end
 
   test "sends a queued reminder once, and tells its page", %{team: team} = ctx do
-    Phoenix.PubSub.subscribe(App.PubSub, SendReminders.topic(team))
+    Phoenix.PubSub.subscribe(App.PubSub, Team.topic(team.id))
 
-    assert perform(ctx.reminder) == :ok
+    # The job's own process never hears its change, as in production.
+    assert fn -> perform(ctx.reminder) end |> Task.async() |> Task.await() == :ok
     assert_received {:email, %{to: [{"Cameron Ruiz", "cameron@example.com"}]}}
     assert Repo.reload!(ctx.reminder).status == :sent
-    assert_received {:reminder_done, activity_id} when activity_id == ctx.activity.id
+    assert_received {:activity_changed, activity_id} when activity_id == ctx.activity.id
 
     assert {:cancel, _reason} = perform(ctx.reminder)
     refute_received {:email, _}

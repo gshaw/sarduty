@@ -100,3 +100,6 @@ config :sarduty, App.Adapter.Claude,
   plug: {Req.Test, App.Adapter.Claude},
   api_key: "test-key",
   retry: false
+
+# The activity page waits this long after a change made elsewhere, so a burst reloads once.
+config :sarduty, Web.ActivityLive, reload_after_ms: 50

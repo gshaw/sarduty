@@ -100,7 +100,9 @@ defmodule App.Operation.SendReminders do
         {:error, :message_too_long}
 
       true ->
-        {:ok, queue_picked(team, activity, user, ids, message, now)}
+        queued = queue_picked(team, activity, user, ids, message, now)
+        Activity.changed(activity)
+        {:ok, queued}
     end
   end
 
@@ -182,11 +184,11 @@ defmodule App.Operation.SendReminders do
   defp deliver_queued(%Reminder{activity: activity} = reminder, last?, now) do
     cond do
       not Activity.open?(activity, now) ->
-        reminder |> Reminder.fail!("The activity started before it went.") |> broadcast()
+        reminder |> Reminder.fail!("The activity started before it went.") |> changed()
         {:cancel, "the activity started"}
 
       Attendance.invitation(activity, reminder.member) == nil ->
-        reminder |> Reminder.fail!("The member left the activity before it went.") |> broadcast()
+        reminder |> Reminder.fail!("The member left the activity before it went.") |> changed()
         {:cancel, "the member left the activity"}
 
       true ->
@@ -205,25 +207,17 @@ defmodule App.Operation.SendReminders do
            reminder.message
          ) do
       {:ok, _sent} ->
-        reminder |> Reminder.sent!() |> broadcast()
+        reminder |> Reminder.sent!() |> changed()
         :ok
 
       {:error, error} ->
-        if last?, do: reminder |> Reminder.fail!(inspect(error)) |> broadcast()
+        if last?, do: reminder |> Reminder.fail!(inspect(error)) |> changed()
         {:error, error}
     end
   end
 
-  @doc "The topic a team's reminder changes go out on, as `{:reminder_done, activity_id}`."
-  def topic(%Team{id: team_id}), do: "reminders:#{team_id}"
-
-  defp broadcast(%Reminder{} = reminder) do
-    Phoenix.PubSub.broadcast(
-      App.PubSub,
-      topic(%Team{id: reminder.team_id}),
-      {:reminder_done, reminder.activity_id}
-    )
-  end
+  defp changed(%Reminder{} = reminder),
+    do: Activity.changed(reminder.team_id, reminder.activity_id)
 
   @doc """
   Who a reminder is from, `%{name:, email:}`: the team admin's own member name on the

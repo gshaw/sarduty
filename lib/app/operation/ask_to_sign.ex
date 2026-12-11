@@ -12,6 +12,7 @@ defmodule App.Operation.AskToSign do
   cancels it or signs for them, or the Task Leader's Name no longer names them.
   """
 
+  alias App.Model.Activity
   alias App.Model.Member
   alias App.Model.SignRequest
   alias App.Model.Team
@@ -62,6 +63,7 @@ defmodule App.Operation.AskToSign do
       EmailSignRequestWorker.enqueue_ask(request)
       request
     end)
+    |> tap(fn _asked -> Activity.changed(request.team_id, request.activity_id) end)
   end
 
   @doc """
@@ -108,7 +110,9 @@ defmodule App.Operation.AskToSign do
         {:error, "This request has ended."}
 
       true ->
-        SignRequest.end_open(request.activity_id, request.form_id, :cancelled, now)
+        ended = SignRequest.end_open(request.activity_id, request.form_id, :cancelled, now)
+        Activity.changed(request.team_id, request.activity_id)
+        ended
     end
   end
 

@@ -169,6 +169,17 @@ defmodule App.Model.Team do
       end)
   end
 
+  @doc """
+  The team's PubSub topic (#1183), for its open pages: `{:activity_changed, activity_id}`
+  when SAR Duty changed an activity's copy (Activity.changed/1), and `{:synced, lists}`
+  when the D4H sync copied changes to those lists (synced/2).
+  """
+  def topic(team_id), do: "team:#{team_id}"
+
+  @doc "Tells the team's open pages that the sync copied changes to these D4H `lists`."
+  def synced(team_id, lists),
+    do: Phoenix.PubSub.broadcast(App.PubSub, topic(team_id), {:synced, lists})
+
   @doc "Whether the team has a Retiring group (#514)."
   def retiring?(%Team{retiring_d4h_group_id: id}), do: id != nil
 

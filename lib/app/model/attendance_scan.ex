@@ -32,7 +32,7 @@ defmodule App.Model.AttendanceScan do
 
   def insert!(%AttendanceScan{kind: kind} = scan) when kind in ["arrived", "left"] do
     scan = Repo.insert!(scan)
-    broadcast(scan.activity_id)
+    broadcast(scan.team_id, scan.activity_id)
     scan
   end
 
@@ -44,7 +44,7 @@ defmodule App.Model.AttendanceScan do
       |> where([s], s.team_id == ^activity.team_id)
       |> Repo.delete_all()
 
-    if count > 0, do: broadcast(activity.id)
+    if count > 0, do: broadcast(activity.team_id, activity.id)
     count
   end
 
@@ -69,9 +69,12 @@ defmodule App.Model.AttendanceScan do
     |> Repo.exists?()
   end
 
-  @doc "The topic a page listens on to hear about an activity's scans."
+  @doc "The topic Take attendance listens on to hear about an activity's scans."
   def topic(activity_id), do: "attendance_scans:#{activity_id}"
 
-  defp broadcast(activity_id),
-    do: Phoenix.PubSub.broadcast(App.PubSub, topic(activity_id), :attendance_scans_changed)
+  # Every door hears a scan, its own too; the activity's other pages hear it as a change.
+  defp broadcast(team_id, activity_id) do
+    Phoenix.PubSub.broadcast(App.PubSub, topic(activity_id), :attendance_scans_changed)
+    Activity.changed(team_id, activity_id)
+  end
 end
