@@ -308,13 +308,16 @@ fi
   starts empty to find something to add, free text, or hints. A menu with its label
   inside is `<.filter_menu>`. `Web.SelectTest` fails on a `<select>` written by hand.
 - **Everything on a page has a slot** (/styles/page-slots), and every slot starts at the
-  leading edge of its column. Nothing sits beside a title or a heading. A table's Add is
-  one green button under it, in the `<:add>` of `<.page_actions>`, then links; filters
-  take a row of their own; the count line is on the table. What you do to a record on a
-  page with a sidebar goes in the sidebar's Actions. Only a row keeps its button at the
-  trailing end: a table row, and the activity panel's Take attendance.
-  `Web.Components.PageActionsTest` fails on an Add that isn't one green button, and on
-  anything beside a heading.
+  leading edge of its column. Nothing sits beside a title or a heading. A table's Add
+  goes under it in `<.page_actions>`, first, then the other actions, all buttons. The
+  first action row above a page's content gets a blue first button, unless the page
+  already has a blue or green button (`primary` on that row); every other action is
+  gray, and a green `<:add>` only adds the row without leaving the page. Filters take a row of their own; the count line is on the table. What you do to
+  a record on a page with a sidebar goes in the sidebar's Actions. Only a row keeps its
+  button at the trailing end: a table row, and the activity panel's Take attendance.
+  `Web.Components.PageActionsTest` fails on an arrow link in a row, a blue that isn't
+  the page's first row or shares it with another blue or green, a green Add that opens
+  a page, and anything beside a heading.
 - **Reach for a component or a class before utilities.** Banners, warning text, empty
   states, the error summary, and the result band are components; `.hint`,
   `.lead`, `.action`, `.card`, `.media`, `.code-block`, and `.small-print` are

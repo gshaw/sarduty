@@ -116,7 +116,7 @@ team in the organization has, never a team's own groups or tags.
 - **AI's reply** is its note, then **Left blank**: each label on the page it didn't
   fill, and why. Ask for one in the box, or leave it. Undo puts back the text from
   before an ask.
-- **Two ways past AI writing**, the page's links under the title:
+- **Two ways past AI writing**, the page's gray buttons under the title:
   - **Show how it fills in** opens the text, "How it fills in", for a small fix by
     hand, as Show query does on a report. Each change runs the checks saving runs
     (`SaveForm.check_for/5`); a mistake shows under it and keeps it open, and once it
