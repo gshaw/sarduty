@@ -94,7 +94,7 @@ forms for every team in it. The pages are one set for both (Web.FormOwner). An
 organization's form is tried on Coast Range SAR, and AI gets the custom fields every
 team in the organization has, never a team's own groups or tags.
 
-- **New form** (Team settings › Forms, or an organization's Forms,
+- **Add form** (Team settings › Forms, or an organization's Forms,
   [Web.FormStartLive](../lib/web/live/form_start_live.ex))
   takes the name, the agency's PDF, and What it's for (optional), "When it's filled in
   and who signs it." With AI writing open, its button is Write form. It saves the form
@@ -116,7 +116,7 @@ team in the organization has, never a team's own groups or tags.
 - **AI's reply** is its note, then **Left blank**: each label on the page it didn't
   fill, and why. Ask for one in the box, or leave it. Undo puts back the text from
   before an ask.
-- **Two ways past AI writing**, the page's links under the title:
+- **Two ways past AI writing**, the page's gray buttons under the title:
   - **Show how it fills in** opens the text, "How it fills in", for a small fix by
     hand, as Show query does on a report. Each change runs the checks saving runs
     (`SaveForm.check_for/5`); a mistake shows under it and keeps it open, and once it

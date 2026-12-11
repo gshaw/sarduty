@@ -26,29 +26,29 @@ defmodule Web.Settings.PlaceCollectionLive do
   def render(assigns) do
     ~H"""
     <.team_settings_tabs team={@current_team} current={:places} />
-    <.heading_row>
-      <p class="lead measure">
-        Places your team uses, by name. The Address box on an activity finds them by name, and shows the name for an address within 150 m.
-      </p>
-      <:action :if={@records?}>
-        <.button
-          id="place-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/settings/places/new"}
-        >
-          Add place
-        </.button>
-      </:action>
-    </.heading_row>
-
-    <p :if={!@records?} id="places-in-service" class="measure mb-6">
-      These are your team's location bookmarks in {@service}. {@service} does not let SAR Duty change them, so add or change them there. SAR Duty follows within 10 minutes.
-      <.a
-        id="places-in-service-link"
-        external={true}
-        href={D4H.build_url(@current_team, "/team/settings/locations")}
-      >Open location bookmarks in {@service}</.a>
+    <p class="lead measure">
+      Places your team uses, by name. The Address box on an activity finds them by name, and shows the name for an address within 150 m.
     </p>
+    <p :if={!@records?} id="places-in-service" class="measure">
+      These are your team's location bookmarks in {@service}. {@service} does not let SAR Duty change them, so add or change them there. SAR Duty follows within 10 minutes.
+    </p>
+    <.page_actions id="places-actions" primary>
+      <:action
+        :if={@records?}
+        id="place-add"
+        navigate={~p"/teams/#{@current_team}/settings/places/new"}
+      >
+        Add place
+      </:action>
+      <:action
+        :if={!@records?}
+        id="places-in-service-link"
+        kind={:external}
+        href={D4H.build_url(@current_team, "/team/settings/locations")}
+      >
+        Open location bookmarks in {@service}
+      </:action>
+    </.page_actions>
 
     <.row_count count={length(@places)} noun="places" id="places-count" />
     <.table

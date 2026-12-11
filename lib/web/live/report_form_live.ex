@@ -674,14 +674,20 @@ defmodule Web.ReportFormLive do
         <h1 id="report-title" class="title mb-2">{title(@form, @page_title)}</h1>
         <p :if={!@starting and about(@form)} id="report-about" class="lead">{about(@form)}</p>
         <.page_actions :if={!@starting and !@renaming} id="report-actions">
-          <:action>
-            <.a id="report-rename" href="#" phx-click="rename">Rename</.a>
+          <:action id="report-rename" phx-click="rename">Rename</:action>
+          <:action
+            :if={query_toggle?(assigns) and !query_shown?(assigns)}
+            id="report-show-query"
+            phx-click="show_query"
+          >
+            Show query
           </:action>
-          <:action :if={query_toggle?(assigns) and !query_shown?(assigns)}>
-            <.a id="report-show-query" href="#" phx-click="show_query">Show query</.a>
-          </:action>
-          <:action :if={query_toggle?(assigns) and query_shown?(assigns)}>
-            <.a id="report-hide-query" href="#" phx-click="hide_query">Hide query</.a>
+          <:action
+            :if={query_toggle?(assigns) and query_shown?(assigns)}
+            id="report-hide-query"
+            phx-click="hide_query"
+          >
+            Hide query
           </:action>
         </.page_actions>
       </:head>

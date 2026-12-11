@@ -8,7 +8,7 @@ defmodule Web.ChoreFormLiveTest do
   alias App.Model.Chore
   alias App.Repo
 
-  # Log a chore for everyone who did it (#1102). No D4H stub: logging sends nothing.
+  # Log chore for everyone who did it (#1102). No D4H stub: logging sends nothing.
   setup %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
 

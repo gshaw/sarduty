@@ -110,21 +110,18 @@ defmodule Web.AdminDashboardLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">Teams</h1>
-      <:note><span id="refresh-summary">{refresh_summary(@teams, @demos)}</span></:note>
-      <:action>
-        <.button
-          id="refresh-all"
-          type="button"
-          phx-click="refresh-all"
-          data-confirm="Refresh all teams now? Each team's full refresh runs, as it does every night."
-          data-confirm-button="Refresh all teams"
-        >
-          Refresh all teams
-        </.button>
+    <h1 class="title">Teams</h1>
+    <.page_actions id="teams-actions" primary>
+      <:byline><span id="refresh-summary">{refresh_summary(@teams, @demos)}</span></:byline>
+      <:action
+        id="refresh-all"
+        phx-click="refresh-all"
+        data-confirm="Refresh all teams now? Each team's full refresh runs, as it does every night."
+        data-confirm-button="Refresh all teams"
+      >
+        Refresh all teams
       </:action>
-    </.heading_row>
+    </.page_actions>
 
     <.stat_switch id="team-views" label="Teams">
       <:view

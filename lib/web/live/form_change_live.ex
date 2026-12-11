@@ -31,7 +31,7 @@ defmodule Web.FormChangeLive do
   # the agency's new PDF and asks AI to fit the form to it. Undo, Stop, or a failed ask
   # puts the old PDF back, and Save form saves both.
   #
-  # New form's Write form opens it with its first ask, What it's for, in the flash, so a
+  # Add form's Write form opens it with its first ask, What it's for, in the flash, so a
   # reload never asks again. A form with no text, as after Stop or a failed ask, asks the
   # same in the box: What it's for and Write form, until it has text. Nothing
   # is saved until Save form, which keeps the form's state.
@@ -546,14 +546,14 @@ defmodule Web.FormChangeLive do
       <:head>
         <h1 id="form-title" class="title mb-2">{title(@form, @text)}</h1>
         <.page_actions id="form-text-actions">
-          <:action :if={!text_shown?(assigns)}>
-            <.a id="form-show-text" href="#" phx-click="show_text">Show how it fills in</.a>
+          <:action :if={!text_shown?(assigns)} id="form-show-text" phx-click="show_text">
+            Show how it fills in
           </:action>
-          <:action :if={text_shown?(assigns)}>
-            <.a id="form-hide-text" href="#" phx-click="hide_text">Hide how it fills in</.a>
+          <:action :if={text_shown?(assigns)} id="form-hide-text" phx-click="hide_text">
+            Hide how it fills in
           </:action>
-          <:action :if={is_nil(@ai_pending)}>
-            <.a id="form-replace-pdf" href="#" phx-click="open_replace">Replace PDF</.a>
+          <:action :if={is_nil(@ai_pending)} id="form-replace-pdf" phx-click="open_replace">
+            Replace PDF
           </:action>
         </.page_actions>
       </:head>

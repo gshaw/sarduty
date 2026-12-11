@@ -134,18 +134,16 @@ defmodule Web.QualificationCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">{@page_title}</h1>
-      <:action>
-        <.button
-          :if={D4H.records?(@current_team)}
-          id="qualification-add"
-          navigate={~p"/teams/#{@current_team}/qualifications/new"}
-        >
-          Add qualification
-        </.button>
+    <h1 class="title">{@page_title}</h1>
+    <.page_actions id="qualifications-actions" primary>
+      <:action
+        :if={D4H.records?(@current_team)}
+        id="qualification-add"
+        navigate={~p"/teams/#{@current_team}/qualifications/new"}
+      >
+        Add qualification
       </:action>
-    </.heading_row>
+    </.page_actions>
 
     <.stat_switch label="Qualifications">
       <:view

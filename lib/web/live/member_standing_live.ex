@@ -277,6 +277,15 @@ defmodule Web.MemberStandingLive do
           Time away the team knows about, such as parental leave. The member is Away until
           the last day, and sees the day they are back on Your membership, never the reason.
         </p>
+        <.page_actions id="away-periods-actions" primary>
+          <:action
+            :if={Standing.adds_time?(@standing)}
+            id="add-away"
+            navigate={~p"/teams/#{@current_team}/members/#{@member.id}/standing/away/new"}
+          >
+            Add away period
+          </:action>
+        </.page_actions>
         <.row_count count={length(@periods)} noun="away periods" id="away-periods-count" />
         <.table
           :if={@periods != []}
@@ -320,13 +329,6 @@ defmodule Web.MemberStandingLive do
         <p :if={@periods == []} id="no-away-periods" class="text-text-muted">
           No away periods.
         </p>
-
-        <p :if={Standing.adds_time?(@standing)} class="action">
-          <.a
-            id="add-away"
-            navigate={~p"/teams/#{@current_team}/members/#{@member.id}/standing/away/new"}
-          >Add away period</.a>
-        </p>
       </section>
 
       <section :if={not bot?(@standing) or @check_ins != []} id="check-ins" class="mt-8">
@@ -335,6 +337,15 @@ defmodule Web.MemberStandingLive do
           Record when you reach a member who has not been coming. It restarts their attendance
           clock. The next team admin sees who called and what they heard.
         </p>
+        <.page_actions id="check-ins-actions">
+          <:action
+            :if={Standing.adds_time?(@standing)}
+            id="record-check-in"
+            navigate={~p"/teams/#{@current_team}/members/#{@member.id}/standing/check-ins/new"}
+          >
+            Record check-in
+          </:action>
+        </.page_actions>
         <.row_count count={length(@check_ins)} noun="check-ins" id="check-ins-count" />
         <.table
           :if={@check_ins != []}
@@ -364,13 +375,6 @@ defmodule Web.MemberStandingLive do
           </:col>
         </.table>
         <p :if={@check_ins == []} id="no-check-ins" class="text-text-muted">No check-ins yet.</p>
-
-        <p :if={Standing.adds_time?(@standing)} class="action">
-          <.a
-            id="record-check-in"
-            navigate={~p"/teams/#{@current_team}/members/#{@member.id}/standing/check-ins/new"}
-          >Record check-in</.a>
-        </p>
       </section>
 
       <%!-- Team admins only: Your membership never shows a tally (#650). --%>

@@ -384,7 +384,7 @@ defmodule Web.ActivityMembersLiveTest do
       filter(lv, ctx.leaders.id)
       assert_patch(lv, path(ctx) <> "?group=#{ctx.leaders.id}")
       # The tiles count the group, so the line keeps only Clear filters.
-      refute has_element?(lv, "#members-filter-summary strong")
+      refute has_element?(lv, "#members-filter-summary .table-summary-count")
       assert has_element?(lv, "#members-table #member-row-#{ctx.casey.id}")
       assert has_element?(lv, "#members-table #member-row-#{ctx.riley.id}")
       refute has_element?(lv, "#member-row-#{ctx.alex.id}")
@@ -516,7 +516,7 @@ defmodule Web.ActivityMembersLiveTest do
       refute has_element?(lv, "#member-row-#{ctx.cameron.id}")
       # The tiles count the search (#935), so the line keeps only Clear search.
       assert has_element?(lv, "#members-tile-no-reply", "1")
-      refute has_element?(lv, "#members-filter-summary strong")
+      refute has_element?(lv, "#members-filter-summary .table-summary-count")
       assert has_element?(lv, "#members-filter-summary a", "Clear search")
       assert has_element?(lv, "#members-change-send", "Mark 1 absent")
 

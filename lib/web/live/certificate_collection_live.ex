@@ -44,22 +44,20 @@ defmodule Web.CertificateCollectionLive do
     assigns = assign(assigns, views: @views)
 
     ~H"""
-    <.heading_row>
-      <h1 class="title">Certificates</h1>
-      <%!-- A team admin who is a member sends their own from here too (#645). --%>
-      <:action :if={@current_member}>
-        <.button
-          id="certificate-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/certificates/new"}
-        >
-          Add a certificate
-        </.button>
-      </:action>
-    </.heading_row>
+    <h1 class="title">Certificates</h1>
     <p class="lead measure">
       Members send a certificate. Accepting one records the award and attaches the certificate.
     </p>
+    <.page_actions id="certificates-actions" primary>
+      <%!-- A team admin who is a member sends their own from here too (#645). --%>
+      <:action
+        :if={@current_member}
+        id="certificate-add"
+        navigate={~p"/teams/#{@current_team}/certificates/new"}
+      >
+        Add certificate
+      </:action>
+    </.page_actions>
 
     <.stat_switch id="certificates-switch" label="Certificates">
       <:view

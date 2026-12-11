@@ -55,7 +55,7 @@ defmodule Web.SafetyReportCollectionLiveTest do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/safety-reports")
 
     assert has_element?(lv, "#side-nav-safety-reports[aria-current=page]")
-    assert has_element?(lv, "#safety-report-write", "Write a report")
+    assert has_element?(lv, "#safety-report-write", "Write report")
     assert has_element?(lv, "#safety-reports-view-waiting", "3")
     assert has_element?(lv, "#safety-reports-view-accepted", "1")
     assert has_element?(lv, "#safety-reports-view-declined", "0")

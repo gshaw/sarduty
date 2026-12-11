@@ -291,7 +291,6 @@
     each title row is a button that collapses its group, and Collapse all does every group.
   </p>
   <div class="table-summary">
-    <span></span>
     <.collapse_all table="sample-groups" />
   </div>
   <.table
@@ -318,7 +317,7 @@
     <li>Leave out an empty group. Give each group a title that says what is in it.</li>
     <li>Rows in groups are not striped: the title rows already break them up.</li>
     <li>
-      Put Collapse all at the right end of the line above the table, opposite Clear search:
+      Put Collapse all last on the line above the table, after the count and Clear search:
       the filter bar's <code>summary_end</code>. Every group opens expanded, and nothing
       remembers which were collapsed.
     </li>
@@ -352,6 +351,21 @@
     </li>
     <li>
       6 rows or more get the line, directly over the table, under any hint: <code>&lt;.row_count count=&#123;…&#125; noun="items" /&gt;</code>. It renders nothing under 6.
+    </li>
+    <li>
+      The line is quiet: hint-sized, muted, regular weight, and 4px over the table. Bold, it
+      read as a second heading under a heading that names the same rows, such as "Activities"
+      then "10 activities". The filter bar's count is the same text.
+    </li>
+    <li>
+      The line starts at the table's leading edge, so it is in the same place on every
+      table. Only Clear filters or Clear search follows it, then a grouped table's Collapse
+      all. Filters and the Add sit in rows of their own
+      above it, so it never shares a row and never moves.
+    </li>
+    <li>
+      A list in pages says which rows the page shows in the same phrase: "1–50 of 212
+      activities". Under count tiles that already say the number, it is "1–50 of 76".
     </li>
     <li>No rows: no line and no 0. The sentence that says the list is empty says it once.</li>
     <li>

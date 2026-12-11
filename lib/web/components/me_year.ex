@@ -20,12 +20,11 @@ defmodule Web.Components.MeYear do
 
   attr :years, :list, required: true
   attr :year, :integer, required: true
-  attr :class, :any, default: "mb-4", doc: "nil beside a heading, in a heading_row"
 
-  @doc "The year menu. Its page handles `year`, patching to `?year=`."
+  @doc "The year menu, in a row of its own. Its page handles `year`, patching to `?year=`."
   def year_menu(assigns) do
     ~H"""
-    <form :if={length(@years) > 1} id="years" class={@class} phx-change="year">
+    <form :if={length(@years) > 1} id="years" class="mb-4" phx-change="year">
       <.filter_menu id="year" name="year" label="Year" options={@years} value={@year} />
     </form>
     """

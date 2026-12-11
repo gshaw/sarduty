@@ -49,22 +49,23 @@ defmodule Web.FormCollectionLive do
 
   def render(%{owner: %Organization{}} = assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">Forms</h1>
-      <:action :if={SaveForm.allowed?(@owner, @current_user)}>
-        <.button id="new-form" navigate={FormOwner.new_path(@owner)} variant={:success}>
-          New form
-        </.button>
-      </:action>
-    </.heading_row>
-
+    <h1 class="title">Forms</h1>
     <p class="lead measure">
       The forms {@owner.short_name}'s teams fill in from an activity. Each team sees them on
       its Forms tab, read-only.
     </p>
+    <.page_actions id="forms-actions" primary>
+      <:action
+        :if={SaveForm.allowed?(@owner, @current_user)}
+        id="new-form"
+        navigate={FormOwner.new_path(@owner)}
+      >
+        Add form
+      </:action>
+    </.page_actions>
 
     <.empty_state :if={@forms == []} id="no-forms" title="No forms yet" class="mt-8">
-      Choose New form and give SAR Duty the agency's PDF.
+      Select Add form and give SAR Duty the agency's PDF.
     </.empty_state>
 
     <%!-- A reader's width, so each row's chevron sits by its words, as on a team's tab. --%>
@@ -101,19 +102,21 @@ defmodule Web.FormCollectionLive do
     <%!-- A reader's width, so each row's chevron sits by its words, as on Fields. --%>
     <div class="mt-8 max-w-3xl">
       <section :if={@own?} id="forms-team" class="mb-8">
-        <.heading_row class="mb-4">
-          <h2 class="heading flex items-center gap-3">
-            <.org_logo id="forms-team-logo" src={@team_logo} name={@owner.name} />
-            {@owner.name}'s forms
-          </h2>
-          <:action :if={SaveForm.allowed?(@owner, @current_user)}>
-            <.button id="new-form" navigate={FormOwner.new_path(@owner)} variant={:success}>
-              New form
-            </.button>
+        <h2 class="heading flex items-center gap-3 mb-4">
+          <.org_logo id="forms-team-logo" src={@team_logo} name={@owner.name} />
+          {@owner.name}'s forms
+        </h2>
+        <.page_actions id="forms-actions" primary>
+          <:action
+            :if={SaveForm.allowed?(@owner, @current_user)}
+            id="new-form"
+            navigate={FormOwner.new_path(@owner)}
+          >
+            Add form
           </:action>
-        </.heading_row>
+        </.page_actions>
         <p :if={@forms == []} id="no-forms" class="hint">
-          None yet. New form starts one from the agency's PDF.
+          None yet. Add form starts one from the agency's PDF.
         </p>
         <.form_rows
           id="forms"

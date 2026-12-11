@@ -224,8 +224,9 @@ defmodule Web.SlowButtonTest do
         do: {start, tag}
   end
 
+  # A slot counts: a <.page_actions> row's <:action> is a button the row draws.
   defp tag_starts(text) do
-    for [{start, _}] <- Regex.scan(~r/<[.a-z]/, text, return: :index), do: start
+    for [{start, _}] <- Regex.scan(~r/<[.:a-z]/, text, return: :index), do: start
   end
 
   # The tag from its "<" to its closing ">", skipping any ">" inside {…} or quotes.

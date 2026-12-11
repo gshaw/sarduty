@@ -91,19 +91,24 @@ to do next, then gets out of the way. It does not sell, apologize, or celebrate.
     activity, member, item, or qualification the page is about, or the team on its
     dashboard. One that opens something else names it: "Open member in D4H" on a
     certificate, "Open location bookmarks in D4H" on places. Never "Open D4H activity".
-    It goes last in the page's Actions, as an action link with the arrow
-    ([/styles/typography](https://sarduty.com/styles/typography)). A Records team gets none.
+    In a sidebar's Actions it goes last, as an action link with the arrow
+    ([/styles/typography](https://sarduty.com/styles/typography)). In an action row under
+    a title or a heading it's a gray button with the external icon
+    ([/styles/page-actions](https://sarduty.com/styles/page-actions)). A Records team gets
+    none.
 
 ## Patterns
 
 **Buttons.** A verb and its object, three words or fewer, saying what happens: "Create
 letter", "Save settings", "Send 3 changes". Never "Submit", "OK", "Yes", "Go", or "Click
-here". The button that confirms a delete names the thing: "Delete endorsement". Never a
-name someone typed, such as a group's or a team's: it can run to any length, and a button
-doesn't wrap. Name it in the question or the hint instead. The reply buttons are the
-exception: see [Invitations and attendance](#invitations-and-attendance). So is a button
-for checked rows, which counts who it reaches and may take a fourth word for it: "Remove 1
-from group", "Mark 3 as retiring".
+here". A list's Add, a button or a link, is the verb and the list's noun, with no
+article and never "New": "Add certificate", "Log chore", "Add report". The button that
+confirms a delete names the thing: "Delete endorsement". Never a name someone typed,
+such as a group's or a team's: it can run to any length, and a button doesn't wrap. Name
+it in the question or the hint instead. The reply buttons are the exception: see
+[Invitations and attendance](#invitations-and-attendance). So is a button for checked
+rows, which counts who it reaches and may take a fourth word for it: "Remove 1 from
+group", "Mark 3 as retiring".
 
 **Links.** The link text says where it goes and makes sense out of context: "tax credit
 letters for 2025". Never "here", "click here", "more", or "this page".

@@ -204,7 +204,7 @@ defmodule App.Report.Language do
     # How to write a report
 
     A report is a query on one team's records: which fields to show, which rows to keep, \
-    and how to sort them. Team admins write one on Reports, with New report. An agent can \
+    and how to sort them. Team admins write one on Reports, with Add report. An agent can \
     read this page as text at [/agents/reports.md](/agents/reports.md).
 
     The language is Google Sheets' QUERY language, plus `from`, a dot to a parent's \

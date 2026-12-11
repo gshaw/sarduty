@@ -13,17 +13,15 @@ defmodule Web.TemplateCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">{@page_title}</h1>
-      <:action>
-        <.button id="template-add" navigate={~p"/teams/#{@current_team}/templates/new"}>
-          Add template
-        </.button>
-      </:action>
-    </.heading_row>
+    <h1 class="title">{@page_title}</h1>
     <p class="lead">
       A template starts an activity, or adds items, tags, members, and field values to one in one step.
     </p>
+    <.page_actions id="templates-actions" primary>
+      <:action id="template-add" navigate={~p"/teams/#{@current_team}/templates/new"}>
+        Add template
+      </:action>
+    </.page_actions>
 
     <.row_count count={length(@templates)} noun="templates" id="templates-count" />
     <.table

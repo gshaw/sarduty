@@ -139,8 +139,8 @@ defmodule Web.Components.Table do
   attr :table, :string, required: true, doc: "the grouped table's id"
 
   @doc """
-  Collapses every group of a grouped table, or expands them once all are collapsed. It sits
-  at the right end of the line above the table, such as the filter bar's `summary_end`.
+  Collapses every group of a grouped table, or expands them once all are collapsed. It is
+  last on the line above the table, after the count, such as the filter bar's `summary_end`.
   """
   def collapse_all(assigns) do
     ~H"""
@@ -160,14 +160,14 @@ defmodule Web.Components.Table do
   attr :id, :string, default: nil
 
   @doc """
-  The count over a table or list of 6 rows or more, "14 activities", directly above it.
-  A shorter one gets nothing: its rows are the count. Headings carry no number. See
-  /styles/table#count.
+  The count over a table or list of 6 rows or more, "14 activities", directly above it
+  in quiet text, so it never reads as a second heading. A shorter one gets nothing: its
+  rows are the count. Headings carry no number. See /styles/table#count.
   """
   def row_count(assigns) do
     ~H"""
     <div :if={@count >= 6} class="table-summary" id={@id}>
-      <strong class="text-text">{Service.Format.number(@count)} {@noun}</strong>
+      <span class="table-summary-count">{Service.Format.number(@count)} {@noun}</span>
     </div>
     """
   end

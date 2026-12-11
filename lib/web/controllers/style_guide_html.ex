@@ -19,7 +19,6 @@ defmodule Web.StyleGuideHTML do
   import Web.Components.FilterBar
   import Web.Components.GridOrList
   import Web.Components.GroupRule
-  import Web.Components.HeadingRow
   import Web.Components.Columns
   import Web.Components.MemberLetter
   import Web.Components.MilestoneList
@@ -114,7 +113,6 @@ defmodule Web.StyleGuideHTML do
          {:forms, "Forms",
           "Fields that wait for Save: text, select, date, checkboxes, and radios."},
          {:grid_or_list, "Grid or list", "Files as pictures or as a table."},
-         {:heading_row, "Heading row", "A heading with its action, and a note."},
          {:map, "Map", "A dot per activity on a Mapbox map."},
          {:member_letter, "Member letter", "A member's tax credit letter for a year."},
          {:milestone_list, "Milestone list", "What a member reached, and the day."},
@@ -122,7 +120,7 @@ defmodule Web.StyleGuideHTML do
          {:open_on_device, "Open on device",
           "A QR code beside a page, to open it on a phone or iPad."},
          {:org_logo, "Org logo", "A team's or organization's logo, or its initials."},
-         {:page_actions, "Page actions", "A page's own actions, when it has no sidebar."},
+         {:page_actions, "Page actions", "The buttons under a title or a heading."},
          {:pagination, "Pagination", "Pages under a long table."},
          {:person_head, "Person head", "A member's photo, name, standing, and facts."},
          {:phone, "Phone", "A phone number with a copy button, and Call and Text buttons."},
@@ -151,7 +149,8 @@ defmodule Web.StyleGuideHTML do
        [
          {:build_a_group_rule, "Build a group rule", "An editor inside a page."},
          {:filter_a_list, "Filter a list", "Filters, a summary line, a table, and pages."},
-         {:fix_form_errors, "Fix form errors", "A settings form after a failed save."}
+         {:fix_form_errors, "Fix form errors", "A settings form after a failed save."},
+         {:page_slots, "Page slots", "Where everything on a page goes, and its actions."}
        ]}
     ]
   end

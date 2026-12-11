@@ -4,7 +4,7 @@ defmodule App.ViewModel.WhiteboardNoteFormViewModel do
   alias App.Field
   alias App.Model.WhiteboardNote
 
-  # Post a note and Change note (#515). Show until is the last day the note shows, on the
+  # Post note and Change note (#515). Show until is the last day the note shows, on the
   # team's calendar; App.Operation.SaveWhiteboardNote turns it into D4H's archivedAt.
   @primary_key false
   embedded_schema do

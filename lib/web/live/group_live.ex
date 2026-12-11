@@ -158,6 +158,7 @@ defmodule Web.GroupLive do
           group={@group}
           team={@current_team}
           organization_name={@organization_name}
+          rules_label={rules_label(@editing, retiring_group?(@current_team, @group), @rules)}
           delete_confirm={
             Web.DeleteConfirm.group(@current_team, @group, length(@members), @context, @templates)
           }
@@ -231,6 +232,10 @@ defmodule Web.GroupLive do
   # take out every member. Settings offer only groups without rules for it.
   defp retiring_group?(team, group), do: team.retiring_d4h_group_id == group.d4h_group_id
 
+  defp rules_label(false, false, []), do: "Add rules"
+  defp rules_label(false, false, _rules), do: "Edit rules"
+  defp rules_label(_editing, _retiring?, _rules), do: nil
+
   # Facts first, then Actions, as on every record's page. The main column counts the
   # members, so the sidebar doesn't.
   defp sidebar_content(assigns) do
@@ -246,13 +251,16 @@ defmodule Web.GroupLive do
         </dd>
       <% end %>
       <%!-- D4H has no page for one group, so there is no Open in D4H here. --%>
-      <dt :if={!@group.organization_owned}>Actions</dt>
-      <dd :if={!@group.organization_owned}>
+      <dt :if={@rules_label || !@group.organization_owned}>Actions</dt>
+      <dd :if={@rules_label || !@group.organization_owned}>
         <ul id="group-actions" class="action-list">
-          <li>
+          <li :if={!@group.organization_owned}>
             <.a id="group-edit" navigate={~p"/teams/#{@team}/groups/#{@group.id}/edit"}>Rename group</.a>
           </li>
-          <li>
+          <li :if={@rules_label}>
+            <.a id="edit-rules" href="#" phx-click="edit-rules">{@rules_label}</.a>
+          </li>
+          <li :if={!@group.organization_owned}>
             <.a
               id="group-delete"
               href="#"
@@ -269,20 +277,20 @@ defmodule Web.GroupLive do
 
   defp rule_summary(assigns) do
     ~H"""
-    <div class="card flex items-center justify-between gap-4">
-      <div>
-        <p id="rule-sentence" class="mb-0">{rule_sentence(@rules)}</p>
-        <p
-          :for={ref <- @referenced}
-          id={"rule-group-#{ref_id(ref)}"}
-          class="hint mb-0"
-        >
-          <.referenced_group ref={ref} team={@team} />
-        </p>
-      </div>
-      <.button id="edit-rules" class="shrink-0" phx-click="edit-rules">
-        {if @rules == [], do: "Add rules", else: "Edit rules"}
-      </.button>
+    <div id="rule-summary" class="mb-6">
+      <p id="rule-sentence" class="mb-0">
+        {rule_sentence(@rules)}
+        <span :if={@rules == []} id="rule-how">
+          Select Add rules to let rules decide who is in this group.
+        </span>
+      </p>
+      <p
+        :for={ref <- @referenced}
+        id={"rule-group-#{ref_id(ref)}"}
+        class="hint mb-0"
+      >
+        <.referenced_group ref={ref} team={@team} />
+      </p>
     </div>
     """
   end
@@ -454,7 +462,7 @@ defmodule Web.GroupLive do
         options={Enum.map(@other_members, &{&1.name, &1.id})}
         aria-label="Member"
       />
-      <.button id="add-member" phx-disable-with="Adding…">Add to group</.button>
+      <.button id="add-member" variant={:success} phx-disable-with="Adding…">Add to group</.button>
     </form>
     <.row_count count={length(@members)} noun="members" id="group-members-count" />
     <.table
