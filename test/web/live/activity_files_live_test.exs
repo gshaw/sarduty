@@ -648,13 +648,12 @@ defmodule Web.ActivityFilesLiveTest do
       refute has_element?(lv, "#activity-add-files")
     end
 
-    test "the tab has it too: in No files yet, then over the files, for whoever may add",
-         ctx do
+    test "the tab has it too, over the files from the first, for whoever may add", ctx do
       add = ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}/files/new"
 
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
-      assert has_element?(lv, ~s|#files-none #files-none-add[href="#{add}"]|, "Add files")
-      refute has_element?(lv, "#files-add")
+      assert has_element?(lv, ~s|#files-actions #files-add[href="#{add}"]|, "Add files")
+      refute has_element?(lv, "#files-none-add")
 
       photo(ctx, 1)
 

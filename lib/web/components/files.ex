@@ -329,7 +329,7 @@ defmodule Web.Components.Files do
     ~H"""
     <section id={@id}>
       <.page_actions id="files-actions">
-        <:add :if={@may_add? and @files != []}>
+        <:add :if={@may_add?}>
           <.button id="files-add" variant={:success} navigate={add_path(@team, @on)}>
             Add files
           </.button>
@@ -397,11 +397,6 @@ defmodule Web.Components.Files do
       </div>
       <.empty_state :if={@files == []} id="files-none" title="No files yet">
         Photos and documents added to this {@noun} show here.
-        <:action :if={@may_add?}>
-          <p class="action">
-            <.a id="files-none-add" navigate={add_path(@team, @on)}>Add files</.a>
-          </p>
-        </:action>
       </.empty_state>
       <.empty_state :if={@files != [] and @shown == []} id="files-no-match" title="No files match">
         {if @counts.all == 0,
