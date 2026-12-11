@@ -267,8 +267,6 @@ defmodule Web.ActivityMembersLive do
   # Swoosh's test adapter tells each process an email came from, this one included.
   def handle_info({:email, _email}, socket), do: {:noreply, socket}
 
-  # A change made elsewhere reloads the page (#1183). The ticks stay on the members the
-  # tab still shows, and an open step stays open, with its plan as it opened.
   def handle_info(:reload_activity, socket) do
     {:noreply, socket} = ActivityLive.handle_info(:reload_activity, socket)
     {:noreply, socket |> keep_ticks() |> step_title()}

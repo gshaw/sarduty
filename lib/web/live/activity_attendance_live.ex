@@ -19,8 +19,7 @@ defmodule Web.ActivityAttendanceLive do
 
   # The team admin's side of taking attendance (#475): watch arrivals and departures come
   # in from the Take attendance page, with who recorded each, then review and send them to
-  # D4H, and follow up no-shows. It follows the activity's changes made elsewhere, scans
-  # among them, and the D4H sync's (#1183), keeping a review open.
+  # D4H, and follow up no-shows.
   def mount(_params, _session, socket) do
     if connected?(socket),
       do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(socket.assigns.current_team.id))

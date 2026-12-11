@@ -40,8 +40,6 @@ defmodule Web.ActivityLive do
   alias Web.Components.TravelTab
   alias Web.SafetyReportText
 
-  # The page follows changes made elsewhere (#1183): an operation's on this activity, a
-  # reminder's job, or the D4H sync.
   def mount(_params, _session, socket) do
     if connected?(socket),
       do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(socket.assigns.current_team.id))
@@ -336,8 +334,7 @@ defmodule Web.ActivityLive do
 
   def handle_info({:replied, _attendance}, socket), do: {:noreply, assign_people(socket)}
 
-  # Someone else changed the activity, or the sync copied D4H's changes. A burst of scans
-  # or replies is one reload, a second after the first.
+  # A burst of scans or replies is one reload, a second after the first (#1183).
   def handle_info({:activity_changed, id}, %{assigns: %{activity: %{id: id}}} = socket),
     do: {:noreply, reload_soon(socket)}
 
@@ -384,9 +381,7 @@ defmodule Web.ActivityLive do
     assign(socket, reload_pending?: true)
   end
 
-  # The page again from the copy, as handle_params loaded it; the Travel tab reloads its
-  # own rows and keeps its dialog. A member's activity that was deleted sends them to
-  # the list, as opening it would.
+  # TravelTab loads its rows only on its first update.
   defp reload(socket) do
     socket = load_page(socket, socket.assigns.page_params)
 

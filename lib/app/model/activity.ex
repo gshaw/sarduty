@@ -54,7 +54,6 @@ defmodule App.Model.Activity do
         {:activity_changed, activity_id}
       )
 
-  # The sync's lists that hold what an activity page shows.
   @shown_lists [
     "exercises",
     "events",
