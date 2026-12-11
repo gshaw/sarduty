@@ -73,8 +73,8 @@ defmodule App.Adapter.CleanUpTest do
 
     @headshot "a headshot"
 
-    # The service's answer, as headshot.gshaw.ca gave it for the generated face. The
-    # adapter calls it from its own process, so it tells `test` what it was sent.
+    # The adapter calls the service from its own process, so this tells `test` what it
+    # was sent.
     defp answer(conn, test, faces, face) do
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       send(test, {:sent, Plug.Conn.get_req_header(conn, "authorization"), body})
@@ -89,6 +89,7 @@ defmodule App.Adapter.CleanUpTest do
       })
     end
 
+    # headshot.gshaw.ca's box for a generated face, 2026-12-11.
     @face %{"x" => 0.553, "y" => 0.549, "width" => 0.619, "height" => 1.098}
 
     test "sends the photo with the key, and maps the answer" do

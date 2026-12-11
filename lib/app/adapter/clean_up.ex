@@ -62,9 +62,6 @@ defmodule App.Adapter.CleanUp do
     end
   end
 
-  # The service's answer: the headshot as base64, the faces in the photo as taken, and the
-  # largest face's centre and size as shares of the headshot, or nil. Any other answer
-  # crashes, and `within/2` makes that an error.
   defp headshot(%{"jpeg" => jpeg, "faces" => faces, "face" => face}) when is_integer(faces),
     do: %{bytes: Base.decode64!(jpeg), faces: faces, face: face(face)}
 

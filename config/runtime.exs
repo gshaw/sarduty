@@ -52,9 +52,7 @@ if config_env() != :test do
       secret_access_key: System.fetch_env!("FILES_SECRET_ACCESS_KEY")
   end
 
-  # Clean up (App.Adapter.CleanUp, docs/photos.md#clean-up) is off without the headshot
-  # service's URL and key. Dev can run the stand-in instead, which needs no service: it
-  # cuts a photo to a centred square.
+  # Clean up's modes, in order: docs/external-services.md#clean-up.
   clean_up_url = System.get_env("CLEAN_UP_URL", "")
   clean_up_key = System.get_env("CLEAN_UP_KEY", "")
 
