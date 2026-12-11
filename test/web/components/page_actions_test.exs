@@ -35,8 +35,10 @@ defmodule Web.Components.PageActionsTest do
   test "an Add is one green button, named with a verb and its noun" do
     found =
       for path <- Path.wildcard("lib/**/*.{ex,heex}"),
-          [slot] <- Regex.scan(~r/<:add\b.*?<\/:add>/s, File.read!(path)),
-          problem = add_problem(slot),
+          [row] <- Regex.scan(~r/<\.page_actions\b.*?<\/\.page_actions>/s, File.read!(path)),
+          slots = Regex.scan(~r/<:add\b.*?<\/:add>/s, row),
+          problem <- [too_many(slots) | Enum.map(slots, fn [slot] -> add_problem(slot) end)],
+          problem,
           do: "#{path}: #{problem}"
 
     assert found == [], """
@@ -52,8 +54,14 @@ defmodule Web.Components.PageActionsTest do
   test "nothing sits beside a title or a heading" do
     beside = ~r/class="[^"]*\b(justify-between|heading-row)\b[^"]*"[^>]*>\s*<h[1-6]\b/
 
+    in_a_row =
+      ~r/class="(?![^"]*\bflex-col\b)[^"]*\bflex\b[^"]*"[^>]*>\s*<h[1-6]\b.*?<\/h[1-6]>\s*<(?!\/)/s
+
     found =
-      for path <- Path.wildcard("lib/**/*.{ex,heex}"), File.read!(path) =~ beside, do: path
+      for path <- Path.wildcard("lib/**/*.{ex,heex}"),
+          source = File.read!(path),
+          source =~ beside or source =~ in_a_row,
+          do: path
 
     assert found == [],
            "Put a heading's actions under it with <.page_actions>, and a note under it " <>
@@ -66,7 +74,7 @@ defmodule Web.Components.PageActionsTest do
     found =
       for path <- Path.wildcard("lib/**/*.{ex,heex}"),
           source = File.read!(path),
-          source =~ ~s(class="content-1/3"),
+          source =~ ~s(class="content-1/3") or source =~ "<.member_page",
           [actions] <- Regex.scan(~r/<\.page_actions.*?<\/\.page_actions>/s, source),
           [verb] <- Regex.scan(~r/>\s*(\w+) [\w ]+\s*<\/\.a>/, actions, capture: :all_but_first),
           verb in verbs,
@@ -76,6 +84,9 @@ defmodule Web.Components.PageActionsTest do
            "Put one record's actions in its sidebar's Actions (/styles/page-slots): " <>
              inspect(Enum.uniq(found))
   end
+
+  defp too_many(slots) when length(slots) > 1, do: "#{length(slots)} Adds in one row"
+  defp too_many(_slots), do: nil
 
   defp add_problem(slot) do
     buttons =
