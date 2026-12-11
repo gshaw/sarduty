@@ -17,16 +17,10 @@ defmodule Web.TemplateCollectionLive do
     <p class="lead">
       A template starts an activity, or adds items, tags, members, and field values to one in one step.
     </p>
-    <.page_actions id="templates-actions">
-      <:add>
-        <.button
-          id="template-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/templates/new"}
-        >
-          Add template
-        </.button>
-      </:add>
+    <.page_actions id="templates-actions" primary>
+      <:action id="template-add" navigate={~p"/teams/#{@current_team}/templates/new"}>
+        Add template
+      </:action>
     </.page_actions>
 
     <.row_count count={length(@templates)} noun="templates" id="templates-count" />

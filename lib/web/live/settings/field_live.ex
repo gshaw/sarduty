@@ -47,31 +47,33 @@ defmodule Web.Settings.FieldLive do
         Restore field
       </.button>
     </div>
-    <.page_actions :if={@changes and !@field.archived_at} id="field-actions">
-      <:action>
-        <.a
-          id="field-change"
-          navigate={~p"/teams/#{@current_team}/settings/fields/#{@field.id}/edit"}
-        >Change field</.a>
+    <.page_actions :if={@changes and !@field.archived_at} id="field-actions" primary>
+      <:action
+        id="field-change"
+        navigate={~p"/teams/#{@current_team}/settings/fields/#{@field.id}/edit"}
+      >
+        Change field
       </:action>
-      <:action :if={@deletable}>
-        <.a
-          id="field-delete"
-          href="#"
-          phx-click="delete"
-          phx-disable-with="Deleting…"
-          {Web.DeleteConfirm.field(@current_team, @field)}
-        >Delete field</.a>
+      <:action
+        :if={@deletable}
+        id="field-delete"
+        kind={:destructive}
+        phx-click="delete"
+        phx-disable-with="Deleting…"
+        {Web.DeleteConfirm.field(@current_team, @field)}
+      >
+        Delete field
       </:action>
-      <:action :if={!@deletable}>
-        <.a
-          id="field-archive"
-          href="#"
-          phx-click="archive"
-          phx-disable-with="Archiving…"
-          data-confirm={"Archive the #{@field.title} field? Its answers stay, and you can restore it."}
-          data-confirm-button="Archive field"
-        >Archive field</.a>
+      <:action
+        :if={!@deletable}
+        id="field-archive"
+        kind={:destructive}
+        phx-click="archive"
+        phx-disable-with="Archiving…"
+        data-confirm={"Archive the #{@field.title} field? Its answers stay, and you can restore it."}
+        data-confirm-button="Archive field"
+      >
+        Archive field
       </:action>
     </.page_actions>
     <.field_details

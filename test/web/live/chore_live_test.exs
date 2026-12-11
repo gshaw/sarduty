@@ -230,6 +230,17 @@ defmodule Web.ChoreLiveTest do
     %{conn: conn, team: team, member: member, category: category} = ctx
     chore = chore_fixture(member, category, %{status: :accepted})
 
+    {:ok, page, html} = live(conn, ~p"/teams/#{team}/chores/#{chore.id}")
+    assert has_element?(page, "#chore-change.btn-primary")
+    refute has_element?(page, "#chore-accept")
+    assert Web.MainButtons.problems(html) == []
+
+    waiting = chore_fixture(member, category, %{status: :waiting})
+    {:ok, page, html} = live(conn, ~p"/teams/#{team}/chores/#{waiting.id}")
+    assert has_element?(page, "#chore-change.btn-secondary")
+    assert has_element?(page, "#chore-accept.btn-success")
+    assert Web.MainButtons.problems(html) == []
+
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/chores/#{chore.id}/edit")
 
     stub_d4h(member)

@@ -78,16 +78,14 @@ defmodule Web.WhiteboardLive do
     <p class="lead measure">
       Short notes for everyone on the team. A note leaves the whiteboard after its last day, and stays here under Archived.
     </p>
-    <.page_actions id="whiteboard-actions">
-      <:add :if={@team_admin?}>
-        <.button
-          id="whiteboard-post"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/whiteboard/new"}
-        >
-          Post note
-        </.button>
-      </:add>
+    <.page_actions id="whiteboard-actions" primary>
+      <:action
+        :if={@team_admin?}
+        id="whiteboard-post"
+        navigate={~p"/teams/#{@current_team}/whiteboard/new"}
+      >
+        Post note
+      </:action>
     </.page_actions>
 
     <.stat_switch id="whiteboard-switch" label="Notes">

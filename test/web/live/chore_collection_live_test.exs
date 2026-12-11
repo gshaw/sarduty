@@ -336,7 +336,9 @@ defmodule Web.ChoreCollectionLiveTest do
       decided(dana, board, :accepted)
       decided(dana, board, :declined)
 
-      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/chores?category=#{hall.id}")
+      {:ok, lv, html} = live(conn, ~p"/teams/#{team}/chores?category=#{hall.id}")
+      assert has_element?(lv, "#chore-log.btn-secondary")
+      assert Web.MainButtons.problems(html) == []
       assert has_element?(lv, "#waiting-chores #chore-#{hall_chore.id}")
       refute has_element?(lv, "#waiting-chores #chore-#{board_chore.id}")
       assert has_element?(lv, "#chores-view-waiting", "1")
@@ -399,8 +401,10 @@ defmodule Web.ChoreCollectionLiveTest do
     end
 
     test "with no filters and no chores, the empty states are today's", ctx do
-      {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/chores")
+      {:ok, lv, html} = live(ctx.conn, ~p"/teams/#{ctx.team}/chores")
       assert has_element?(lv, "#no-waiting-chores")
+      assert has_element?(lv, "#chore-log.btn-primary")
+      assert Web.MainButtons.problems(html) == []
       {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/chores?view=accepted")
       assert has_element?(lv, "#no-chore-events")
     end

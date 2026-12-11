@@ -54,12 +54,14 @@ defmodule Web.FormCollectionLive do
       The forms {@owner.short_name}'s teams fill in from an activity. Each team sees them on
       its Forms tab, read-only.
     </p>
-    <.page_actions id="forms-actions">
-      <:add :if={SaveForm.allowed?(@owner, @current_user)}>
-        <.button id="new-form" navigate={FormOwner.new_path(@owner)} variant={:success}>
-          Add form
-        </.button>
-      </:add>
+    <.page_actions id="forms-actions" primary>
+      <:action
+        :if={SaveForm.allowed?(@owner, @current_user)}
+        id="new-form"
+        navigate={FormOwner.new_path(@owner)}
+      >
+        Add form
+      </:action>
     </.page_actions>
 
     <.empty_state :if={@forms == []} id="no-forms" title="No forms yet" class="mt-8">
@@ -104,12 +106,14 @@ defmodule Web.FormCollectionLive do
           <.org_logo id="forms-team-logo" src={@team_logo} name={@owner.name} />
           {@owner.name}'s forms
         </h2>
-        <.page_actions id="forms-actions">
-          <:add :if={SaveForm.allowed?(@owner, @current_user)}>
-            <.button id="new-form" navigate={FormOwner.new_path(@owner)} variant={:success}>
-              Add form
-            </.button>
-          </:add>
+        <.page_actions id="forms-actions" primary>
+          <:action
+            :if={SaveForm.allowed?(@owner, @current_user)}
+            id="new-form"
+            navigate={FormOwner.new_path(@owner)}
+          >
+            Add form
+          </:action>
         </.page_actions>
         <p :if={@forms == []} id="no-forms" class="hint">
           None yet. Add form starts one from the agency's PDF.

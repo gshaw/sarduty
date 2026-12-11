@@ -464,7 +464,8 @@ defmodule Web.EquipmentSettingsLiveTest do
       kind(team, 1, "Radio")
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/settings/categories")
       refute has_element?(lv, "#categories-elsewhere")
-      assert has_element?(lv, "#category-add", "Add category")
+      assert has_element?(lv, "#category-add.btn-primary", "Add category")
+      assert lv |> render() |> Web.MainButtons.problems() == []
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/categories/new")
       html = lv |> form("#name-form", form: %{title: "radio"}) |> render_submit()

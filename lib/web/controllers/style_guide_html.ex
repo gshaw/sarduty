@@ -120,7 +120,7 @@ defmodule Web.StyleGuideHTML do
          {:open_on_device, "Open on device",
           "A QR code beside a page, to open it on a phone or iPad."},
          {:org_logo, "Org logo", "A team's or organization's logo, or its initials."},
-         {:page_actions, "Page actions", "The Add and the links under a title or a heading."},
+         {:page_actions, "Page actions", "The buttons under a title or a heading."},
          {:pagination, "Pagination", "Pages under a long table."},
          {:person_head, "Person head", "A member's photo, name, standing, and facts."},
          {:phone, "Phone", "A phone number with a copy button, and Call and Text buttons."},

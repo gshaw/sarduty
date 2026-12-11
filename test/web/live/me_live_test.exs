@@ -176,6 +176,8 @@ defmodule Web.MeLiveTest do
       lv = open(conn, ~p"/teams/#{team}/me")
       assert has_element?(lv, "#no-chores")
       assert has_element?(lv, ~s{#chore-log[href="/teams/#{team.subdomain}/chores/new"]})
+      assert has_element?(lv, "#chore-log.btn-primary")
+      assert lv |> render() |> Web.MainButtons.problems() == []
       refute has_element?(lv, "#all-chores")
 
       category = chore_category_fixture(team)

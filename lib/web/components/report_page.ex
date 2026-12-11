@@ -11,7 +11,6 @@ defmodule Web.Components.ReportPage do
   """
   use Web, :function_component
 
-  import Web.Components.A
   import Web.Components.FilterBar
   import Web.Components.PageActions
   import Web.Components.Pagination
@@ -183,12 +182,12 @@ defmodule Web.Components.ReportPage do
 
     <.pagination :if={@view.page && @path_fn} class="my-4" paginated={@view.page} path_fn={@path_fn} />
 
-    <.page_actions :if={@save_path} id={"#{@id}-report-actions"} class="mt-8">
+    <.page_actions :if={@save_path} id={"#{@id}-report-actions"} class="mt-8" foot>
       <:byline>
         This list is a report: save it as your own to change its columns, filters, and tiles.
       </:byline>
-      <:action><.a id={"#{@id}-save-report"} navigate={@save_path}>Save as report</.a></:action>
-      <:action :if={@csv_path}><.a id={"#{@id}-csv"} href={@csv_path}>Download CSV</.a></:action>
+      <:action id={"#{@id}-save-report"} navigate={@save_path}>Save as report</:action>
+      <:action :if={@csv_path} id={"#{@id}-csv"} href={@csv_path}>Download CSV</:action>
     </.page_actions>
     """
   end

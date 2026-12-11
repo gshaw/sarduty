@@ -55,16 +55,14 @@ defmodule Web.MemberChoresLive do
       <p id="member-chores-summary" class="paragraph">
         {ChoreText.tab_summary(@stats, @today.year, @team_admin?)}
       </p>
-      <.page_actions id="member-chores-actions">
-        <:add :if={@log_chore?}>
-          <.button
-            id="member-chore-log"
-            variant={:success}
-            navigate={~p"/teams/#{@current_team}/chores/new?#{[member: @member.id]}"}
-          >
-            Log chore
-          </.button>
-        </:add>
+      <.page_actions id="member-chores-actions" primary>
+        <:action
+          :if={@log_chore?}
+          id="member-chore-log"
+          navigate={~p"/teams/#{@current_team}/chores/new?#{[member: @member.id]}"}
+        >
+          Log chore
+        </:action>
       </.page_actions>
 
       <.empty_state :if={@chores == []} id="no-member-chores" title="No chores yet">

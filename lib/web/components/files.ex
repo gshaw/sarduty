@@ -15,7 +15,7 @@ defmodule Web.Components.Files do
 
   import Web.Components.A
   import Web.Components.Columns, only: [date_cell: 1, date_fit: 1]
-  import Web.Components.Core, only: [icon: 1, badge: 1, button: 1]
+  import Web.Components.Core, only: [icon: 1, badge: 1]
   import Web.Components.FilterBar, only: [filter_menu: 1]
   import Web.Components.GridOrList
   import Web.Components.Messages, only: [empty_state: 1]
@@ -315,6 +315,10 @@ defmodule Web.Components.Files do
   attr :added_by, :map, required: true
   attr :for, :map, default: nil, doc: "file_list/1's, on an item"
 
+  attr :primary, :boolean,
+    required: true,
+    doc: "whether the page has no blue or green button of its own, so Add files is blue"
+
   @doc """
   A record's Files tab: counts that filter by kind, then Sort by (Grid only), Access
   (team admins), and Grid or List, then the files. Every choice rides in the address,
@@ -328,12 +332,10 @@ defmodule Web.Components.Files do
 
     ~H"""
     <section id={@id}>
-      <.page_actions id="files-actions">
-        <:add :if={@may_add?}>
-          <.button id="files-add" variant={:success} navigate={add_path(@team, @on)}>
-            Add files
-          </.button>
-        </:add>
+      <.page_actions id="files-actions" primary={@primary}>
+        <:action :if={@may_add?} id="files-add" navigate={add_path(@team, @on)}>
+          Add files
+        </:action>
       </.page_actions>
       <.stat_switch id="files-kinds" label="Kind">
         <:view

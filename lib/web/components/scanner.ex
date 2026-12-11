@@ -17,7 +17,7 @@ defmodule Web.Components.Scanner do
 
   attr :id, :string, default: "scanner"
   attr :label, :string, required: true, doc: "the start button, such as Scan ID cards"
-  attr :variant, :atom, default: :primary, values: [:primary, :success]
+  attr :variant, :atom, default: :primary, values: [:primary, :success, :secondary]
   attr :reader, :atom, default: :qr, values: [:qr, :barcode], doc: "QR codes, or barcodes too"
 
   attr :hint, :string,

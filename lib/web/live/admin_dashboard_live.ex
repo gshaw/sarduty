@@ -111,16 +111,15 @@ defmodule Web.AdminDashboardLive do
   def render(assigns) do
     ~H"""
     <h1 class="title">Teams</h1>
-    <.page_actions id="teams-actions">
+    <.page_actions id="teams-actions" primary>
       <:byline><span id="refresh-summary">{refresh_summary(@teams, @demos)}</span></:byline>
-      <:action>
-        <.a
-          id="refresh-all"
-          href="#"
-          phx-click="refresh-all"
-          data-confirm="Refresh all teams now? Each team's full refresh runs, as it does every night."
-          data-confirm-button="Refresh all teams"
-        >Refresh all teams</.a>
+      <:action
+        id="refresh-all"
+        phx-click="refresh-all"
+        data-confirm="Refresh all teams now? Each team's full refresh runs, as it does every night."
+        data-confirm-button="Refresh all teams"
+      >
+        Refresh all teams
       </:action>
     </.page_actions>
 

@@ -277,16 +277,14 @@ defmodule Web.MemberStandingLive do
           Time away the team knows about, such as parental leave. The member is Away until
           the last day, and sees the day they are back on Your membership, never the reason.
         </p>
-        <.page_actions id="away-periods-actions">
-          <:add :if={Standing.adds_time?(@standing)}>
-            <.button
-              id="add-away"
-              variant={:success}
-              navigate={~p"/teams/#{@current_team}/members/#{@member.id}/standing/away/new"}
-            >
-              Add away period
-            </.button>
-          </:add>
+        <.page_actions id="away-periods-actions" primary>
+          <:action
+            :if={Standing.adds_time?(@standing)}
+            id="add-away"
+            navigate={~p"/teams/#{@current_team}/members/#{@member.id}/standing/away/new"}
+          >
+            Add away period
+          </:action>
         </.page_actions>
         <.row_count count={length(@periods)} noun="away periods" id="away-periods-count" />
         <.table
@@ -340,15 +338,13 @@ defmodule Web.MemberStandingLive do
           clock. The next team admin sees who called and what they heard.
         </p>
         <.page_actions id="check-ins-actions">
-          <:add :if={Standing.adds_time?(@standing)}>
-            <.button
-              id="record-check-in"
-              variant={:success}
-              navigate={~p"/teams/#{@current_team}/members/#{@member.id}/standing/check-ins/new"}
-            >
-              Record check-in
-            </.button>
-          </:add>
+          <:action
+            :if={Standing.adds_time?(@standing)}
+            id="record-check-in"
+            navigate={~p"/teams/#{@current_team}/members/#{@member.id}/standing/check-ins/new"}
+          >
+            Record check-in
+          </:action>
         </.page_actions>
         <.row_count count={length(@check_ins)} noun="check-ins" id="check-ins-count" />
         <.table

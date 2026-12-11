@@ -36,16 +36,10 @@ defmodule Web.EndorsementCollectionLive do
   def render(assigns) do
     ~H"""
     <h1 class="title">{@page_title}</h1>
-    <.page_actions id="endorsements-actions">
-      <:add>
-        <.button
-          id="endorsement-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/endorsements/new"}
-        >
-          Add endorsement
-        </.button>
-      </:add>
+    <.page_actions id="endorsements-actions" primary={!@current_team.id_cards_enabled}>
+      <:action id="endorsement-add" navigate={~p"/teams/#{@current_team}/endorsements/new"}>
+        Add endorsement
+      </:action>
     </.page_actions>
 
     <.banner

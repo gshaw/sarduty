@@ -5,7 +5,7 @@ defmodule Web.ReportLive do
   filters, sortable headers, and pages (#784). Every pick rides in the URL, so two team
   admins can run it for different years; what the URL leaves out, a team's own report
   takes from the values saved with it. Download CSV gives the same rows, every page.
-  Its actions are a line of links under its description (`<.page_actions>`); History and
+  Its actions are a row of buttons under its description (`<.page_actions>`); History and
   Delete report are two of them, for a team's own report (#834). While the team admin
   has a draft of it from Change report (#1089), a banner says so, to them alone, with
   Open Change report and Discard them.
@@ -131,7 +131,7 @@ defmodule Web.ReportLive do
       change_path={~p"/teams/#{@current_team}/reports/#{@report.id}/edit"}
       timezone={@current_team.timezone}
     />
-    <.page_actions id="report-actions">
+    <.page_actions id="report-actions" primary>
       <:byline :if={@last_saved}>
         Saved by {@last_saved.by || "a team admin"} on {Format.date_short(
           @last_saved.on,
@@ -139,29 +139,37 @@ defmodule Web.ReportLive do
         )}{from_draft(@last_saved.agent)}.
       </:byline>
       <:byline :if={!@report.saved}>Built in, part of SAR Duty.</:byline>
-      <:action :if={@report.saved}>
-        <.a id="report-change" navigate={~p"/teams/#{@current_team}/reports/#{@report.id}/edit"}>Change report</.a>
+      <:action
+        :if={@report.saved}
+        id="report-change"
+        navigate={~p"/teams/#{@current_team}/reports/#{@report.id}/edit"}
+      >
+        Change report
       </:action>
-      <:action :if={!@report.saved}>
-        <.a
-          id="report-copy"
-          navigate={~p"/teams/#{@current_team}/reports/new?#{[from: @report.id]}"}
-        >Copy report</.a>
+      <:action
+        :if={!@report.saved}
+        id="report-copy"
+        navigate={~p"/teams/#{@current_team}/reports/new?#{[from: @report.id]}"}
+      >
+        Copy report
       </:action>
-      <:action :if={@csv_path}>
-        <.a id="report-csv" href={@csv_path}>Download CSV</.a>
+      <:action :if={@csv_path} id="report-csv" href={@csv_path}>Download CSV</:action>
+      <:action
+        :if={@report.saved}
+        id="report-history"
+        navigate={~p"/teams/#{@current_team}/reports/#{@report.id}/history"}
+      >
+        History
       </:action>
-      <:action :if={@report.saved}>
-        <.a id="report-history" navigate={~p"/teams/#{@current_team}/reports/#{@report.id}/history"}>History</.a>
-      </:action>
-      <:action :if={@report.saved}>
-        <.a
-          id="report-delete"
-          href="#"
-          phx-click="delete"
-          phx-disable-with="Deleting…"
-          {Web.DeleteConfirm.report(@report.saved)}
-        >Delete report</.a>
+      <:action
+        :if={@report.saved}
+        id="report-delete"
+        kind={:destructive}
+        phx-click="delete"
+        phx-disable-with="Deleting…"
+        {Web.DeleteConfirm.report(@report.saved)}
+      >
+        Delete report
       </:action>
     </.page_actions>
     <p :if={@fix} id="report-fix" class="hint">{@fix}</p>

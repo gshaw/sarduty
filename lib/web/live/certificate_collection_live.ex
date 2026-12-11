@@ -48,17 +48,15 @@ defmodule Web.CertificateCollectionLive do
     <p class="lead measure">
       Members send a certificate. Accepting one records the award and attaches the certificate.
     </p>
-    <.page_actions id="certificates-actions">
+    <.page_actions id="certificates-actions" primary>
       <%!-- A team admin who is a member sends their own from here too (#645). --%>
-      <:add :if={@current_member}>
-        <.button
-          id="certificate-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/certificates/new"}
-        >
-          Add certificate
-        </.button>
-      </:add>
+      <:action
+        :if={@current_member}
+        id="certificate-add"
+        navigate={~p"/teams/#{@current_team}/certificates/new"}
+      >
+        Add certificate
+      </:action>
     </.page_actions>
 
     <.stat_switch id="certificates-switch" label="Certificates">

@@ -91,16 +91,14 @@ defmodule Web.SafetyReportCollectionLive do
     <p :if={!@team_admin?} class="lead measure">
       Tell team admins when someone is hurt or ill, something is lost or damaged, or something nearly goes wrong. Only you and team admins see your reports.
     </p>
-    <.page_actions id="safety-reports-actions">
-      <:add :if={@writer}>
-        <.button
-          id="safety-report-write"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/safety-reports/new"}
-        >
-          Write report
-        </.button>
-      </:add>
+    <.page_actions id="safety-reports-actions" primary>
+      <:action
+        :if={@writer}
+        id="safety-report-write"
+        navigate={~p"/teams/#{@current_team}/safety-reports/new"}
+      >
+        Write report
+      </:action>
     </.page_actions>
 
     <.stat_switch :if={@team_admin?} id="safety-reports-switch" label="Safety reports">

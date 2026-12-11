@@ -93,16 +93,8 @@ defmodule Web.GroupCollectionLive do
   def render(assigns) do
     ~H"""
     <h1 class="title">{@page_title}</h1>
-    <.page_actions id="groups-actions">
-      <:add>
-        <.button
-          id="group-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/groups/new"}
-        >
-          Add group
-        </.button>
-      </:add>
+    <.page_actions id="groups-actions" primary>
+      <:action id="group-add" navigate={~p"/teams/#{@current_team}/groups/new"}>Add group</:action>
     </.page_actions>
 
     <.stat_switch :if={@any?} label="Groups">
