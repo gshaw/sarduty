@@ -693,6 +693,7 @@ defmodule Web.MemberCollectionLiveTest do
       assert has_element?(lv, "#flash-info", "1 member added to Trainees.")
       assert has_element?(lv, "#group-not-changed", "1 member not added to Trainees")
       assert has_element?(lv, "#not-changed-#{refused.id}", "Sky Refused")
+      assert render(lv) =~ ~r/id="group-not-changed".*id="member-filters"/s
       assert GroupMember.member_ids(ctx.team.id, ctx.trainees.id) == MapSet.new([ctx.avery.id])
 
       assert [%{error: error}] =

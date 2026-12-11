@@ -141,6 +141,20 @@ defmodule Web.MemberCollectionLive do
       </:add>
     </.page_actions>
 
+    <.banner
+      :if={@not_changed}
+      kind={:danger}
+      title={@not_changed.title}
+      id="group-not-changed"
+      class="mb-4"
+    >
+      <ul>
+        <li :for={{member, text} <- @not_changed.failed} id={"not-changed-#{member.id}"}>
+          {member.name}: {text}
+        </li>
+      </ul>
+    </.banner>
+
     <.report_page
       id="member"
       view={@view}
@@ -154,20 +168,6 @@ defmodule Web.MemberCollectionLive do
       combobox={["group"]}
     >
       <:table>
-        <.banner
-          :if={@not_changed}
-          kind={:danger}
-          title={@not_changed.title}
-          id="group-not-changed"
-          class="mb-4"
-        >
-          <ul>
-            <li :for={{member, text} <- @not_changed.failed} id={"not-changed-#{member.id}"}>
-              {member.name}: {text}
-            </li>
-          </ul>
-        </.banner>
-
         <%!-- Team admins only: the table, the choices, and the bar in one form, so the bar
         sticks while the table scrolls. The filter bar's form sits outside this slot. --%>
         <.form
