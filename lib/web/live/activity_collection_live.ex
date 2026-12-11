@@ -55,9 +55,13 @@ defmodule Web.ActivityCollectionLive do
   def render(assigns) do
     ~H"""
     <h1 class="title">Activities</h1>
-    <.page_actions id="activities-actions">
-      <:action :if={@team_admin?}>
-        <.a id="activity-add" navigate={~p"/teams/#{@current_team}/activities/new"}>Add activity</.a>
+    <.page_actions id="activities-actions" primary>
+      <:action
+        :if={@team_admin?}
+        id="activity-add"
+        navigate={~p"/teams/#{@current_team}/activities/new"}
+      >
+        Add activity
       </:action>
     </.page_actions>
 

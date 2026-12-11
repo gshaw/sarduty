@@ -19,7 +19,7 @@ defmodule Web.AdminDashboardLiveTest do
 
     assert has_element?(
              lv,
-             "#teams-actions a#refresh-all[data-confirm^='Refresh all teams now?']"
+             "#teams-actions button#refresh-all.btn-primary[data-confirm^='Refresh all teams now?']"
            )
   end
 

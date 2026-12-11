@@ -22,10 +22,8 @@ defmodule Web.Admin.OrganizationCollectionLive do
   def render(assigns) do
     ~H"""
     <h1 class="title">Organizations</h1>
-    <.page_actions id="organizations-actions">
-      <:action>
-        <.a id="organization-add" navigate={~p"/admin/orgs/new"}>Add organization</.a>
-      </:action>
+    <.page_actions id="organizations-actions" primary>
+      <:action id="organization-add" navigate={~p"/admin/orgs/new"}>Add organization</:action>
     </.page_actions>
     <.empty_state :if={@organizations == []} id="no-organizations" title="No organizations yet">
       Add organization makes one.

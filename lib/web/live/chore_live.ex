@@ -43,8 +43,8 @@ defmodule Web.ChoreLive do
     </.breadcrumbs>
     <h1 class="title">{@chore.description}</h1>
     <.page_actions id="chore-actions">
-      <:action>
-        <.a id="chore-change" navigate={~p"/teams/#{@current_team}/chores/#{@chore.id}/edit"}>Change chore</.a>
+      <:action id="chore-change" navigate={~p"/teams/#{@current_team}/chores/#{@chore.id}/edit"}>
+        Change chore
       </:action>
     </.page_actions>
 

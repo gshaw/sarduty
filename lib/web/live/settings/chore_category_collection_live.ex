@@ -36,12 +36,12 @@ defmodule Web.Settings.ChoreCategoryCollectionLive do
     <p class="lead measure">
       Members pick a category when they log a chore. Each send makes one activity for each category and year.
     </p>
-    <.page_actions id="chore-categories-actions">
-      <:action>
-        <.a
-          id="chore-category-add"
-          navigate={~p"/teams/#{@current_team}/settings/chore-categories/new"}
-        >Add category</.a>
+    <.page_actions id="chore-categories-actions" primary>
+      <:action
+        id="chore-category-add"
+        navigate={~p"/teams/#{@current_team}/settings/chore-categories/new"}
+      >
+        Add category
       </:action>
     </.page_actions>
 

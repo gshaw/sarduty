@@ -268,6 +268,12 @@ defmodule Web.ActivityLive do
     (attended? and not Activity.locked?(activity)) or Trip.for_member(activity, member) != %{}
   end
 
+  # The panel's Take attendance is blue, and a reply or travel has blue and green buttons.
+  defp panel_button?(activity, team_admin?, now, invitation, your_travel?) do
+    Activity.take_attendance?(activity, team_admin?, now) or
+      Reply.open?(invitation, activity, now) or your_travel?
+  end
+
   # Delete is an Actions link that opens the confirm dialog (docs/urls.md), for a Records
   # team's admins: D4H does not let SAR Duty delete activities. Send attendance shows once
   # someone has scanned (#766).
@@ -598,6 +604,7 @@ defmodule Web.ActivityLive do
           counts={@files_counts}
           options={@files_options}
           added_by={@files_added_by}
+          primary={!panel_button?(@activity, @team_admin?, @now, @invitation, @your_travel?)}
         />
         <.live_component
           :if={@tab == :travel and !@coming? and !@activity.deleted_at}
@@ -940,11 +947,12 @@ defmodule Web.ActivityLive do
     ~H"""
     <section id="activity-equipment">
       <.page_actions id="activity-equipment-actions">
-        <:action :if={add_equipment?(@activity, @team_admin?)}>
-          <.a
-            id="activity-equipment-add"
-            navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/equipment/add"}
-          >Add equipment</.a>
+        <:action
+          :if={add_equipment?(@activity, @team_admin?)}
+          id="activity-equipment-add"
+          navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/equipment/add"}
+        >
+          Add equipment
         </:action>
       </.page_actions>
       <.row_count count={length(@usages)} noun="items" id="activity-equipment-count" />

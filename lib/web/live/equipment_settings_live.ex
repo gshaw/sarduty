@@ -61,8 +61,13 @@ defmodule Web.EquipmentSettingsLive do
         Set an item's brand and model in {@service}.
       </p>
       <.page_actions id="brands-actions">
-        <:action :if={!@records?}>
-          <.a id="brands-open-service" external={true} href={D4H.build_url(@current_team)}>Open {@service}</.a>
+        <:action
+          :if={!@records?}
+          id="brands-open-service"
+          kind={:external}
+          href={D4H.build_url(@current_team)}
+        >
+          Open {@service}
         </:action>
       </.page_actions>
       <.row_count count={length(@brand_rows)} noun="brands" id="brands-count" />
@@ -120,12 +125,21 @@ defmodule Web.EquipmentSettingsLive do
       <p :if={!@records?} id="categories-elsewhere" class="measure">
         Add a category in {@service}.
       </p>
-      <.page_actions id="categories-actions">
-        <:action :if={@records?}>
-          <.a id="category-add" navigate={~p"/teams/#{@current_team}/equipment/categories/new"}>Add category</.a>
+      <.page_actions id="categories-actions" primary={@records?}>
+        <:action
+          :if={@records?}
+          id="category-add"
+          navigate={~p"/teams/#{@current_team}/equipment/categories/new"}
+        >
+          Add category
         </:action>
-        <:action :if={!@records?}>
-          <.a id="categories-open-service" external={true} href={D4H.build_url(@current_team)}>Open {@service}</.a>
+        <:action
+          :if={!@records?}
+          id="categories-open-service"
+          kind={:external}
+          href={D4H.build_url(@current_team)}
+        >
+          Open {@service}
         </:action>
       </.page_actions>
       <.row_count count={length(@category_rows)} noun="categories" id="categories-count" />

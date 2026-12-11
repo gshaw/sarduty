@@ -130,18 +130,19 @@ defmodule Web.Settings.FieldsLive do
         organization_logo={@organization_logo}
       >
         <:team_actions :if={@can_change}>
-          <.page_actions id="fields-team-actions">
-            <:action>
-              <.a
-                id="field-add"
-                navigate={~p"/teams/#{@current_team}/settings/fields/new?kind=#{@kind}"}
-              >Add field</.a>
+          <.page_actions id="fields-team-actions" primary>
+            <:action
+              id="field-add"
+              navigate={~p"/teams/#{@current_team}/settings/fields/new?kind=#{@kind}"}
+            >
+              Add field
             </:action>
-            <:action :if={@own_count > 1}>
-              <.a
-                id="field-order"
-                navigate={~p"/teams/#{@current_team}/settings/fields/order?kind=#{@kind}"}
-              >Change order</.a>
+            <:action
+              :if={@own_count > 1}
+              id="field-order"
+              navigate={~p"/teams/#{@current_team}/settings/fields/order?kind=#{@kind}"}
+            >
+              Change order
             </:action>
           </.page_actions>
         </:team_actions>

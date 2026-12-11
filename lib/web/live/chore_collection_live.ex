@@ -270,9 +270,9 @@ defmodule Web.ChoreCollectionLive do
     <p :if={!@team_admin?} class="lead measure">
       Time you give the team outside activities, such as fixing equipment or admin. A team admin accepts each chore before it counts.
     </p>
-    <.page_actions id="chores-actions">
-      <:action :if={@current_member}>
-        <.a id="chore-log" navigate={~p"/teams/#{@current_team}/chores/new"}>Log chore</.a>
+    <.page_actions id="chores-actions" primary={@view != :waiting or @rows == []}>
+      <:action :if={@current_member} id="chore-log" navigate={~p"/teams/#{@current_team}/chores/new"}>
+        Log chore
       </:action>
     </.page_actions>
 

@@ -546,14 +546,14 @@ defmodule Web.FormChangeLive do
       <:head>
         <h1 id="form-title" class="title mb-2">{title(@form, @text)}</h1>
         <.page_actions id="form-text-actions">
-          <:action :if={!text_shown?(assigns)}>
-            <.a id="form-show-text" href="#" phx-click="show_text">Show how it fills in</.a>
+          <:action :if={!text_shown?(assigns)} id="form-show-text" phx-click="show_text">
+            Show how it fills in
           </:action>
-          <:action :if={text_shown?(assigns)}>
-            <.a id="form-hide-text" href="#" phx-click="hide_text">Hide how it fills in</.a>
+          <:action :if={text_shown?(assigns)} id="form-hide-text" phx-click="hide_text">
+            Hide how it fills in
           </:action>
-          <:action :if={is_nil(@ai_pending)}>
-            <.a id="form-replace-pdf" href="#" phx-click="open_replace">Replace PDF</.a>
+          <:action :if={is_nil(@ai_pending)} id="form-replace-pdf" phx-click="open_replace">
+            Replace PDF
           </:action>
         </.page_actions>
       </:head>

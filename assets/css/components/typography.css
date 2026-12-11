@@ -23,21 +23,19 @@
   /* The arrow floats, so a space before the link text in a template starts the line and
      drops, rather than showing underlined after the arrow. A float is never underlined. */
   .action > a { display: inline-block; }
-  .action-list a::before, .action > a::before, .page-actions-list a::before { content: var(--list-style-type-arrow); float: left; white-space: pre; color: var(--text); }
+  .action-list a::before, .action > a::before { content: var(--list-style-type-arrow); float: left; white-space: pre; color: var(--text); }
   /* An action with its own icon, such as Add to calendar, puts it in the arrow's place:
      black like the arrow, never underlined, floated so a long label wraps under its
      words (<.a icon="…">). */
-  .action-list a.has-mark::before, .action > a.has-mark::before, .page-actions-list a.has-mark::before { content: none; }
-  /* The actions under a title or a heading (page_actions.ex): the table's Add, then the
-     same arrow links side by side, all from the leading edge and wrapping on a phone.
-     Under a heading the row sits closer to the table it adds to. See /styles/page-actions. */
+  .action-list a.has-mark::before, .action > a.has-mark::before { content: none; }
+  /* The actions under a title or a heading (page_actions.ex): buttons side by side from
+     the leading edge, wrapping on a phone. Under a heading the row sits closer to the
+     table it adds to. See /styles/page-actions. */
   .page-actions { margin-bottom: var(--sp-6); }
   .page-actions > .hint { margin-bottom: var(--sp-1); }
-  .page-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-6); }
+  .page-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
   :is(.heading, .subheading) ~ .page-actions { margin-bottom: var(--sp-3); }
   :is(.heading, .subheading) + .page-actions { margin-top: var(--sp-1); }
-  .page-actions-list { display: flex; flex-wrap: wrap; column-gap: var(--sp-6); row-gap: var(--sp-1); }
-  @media (pointer: coarse) { .page-actions-list a { display: inline-block; padding-block: calc((44px - var(--lh-md)) / 2); } }
   .link-mark { float: left; color: var(--text); margin-top: calc((var(--lh-md) - 16px) / 2); margin-right: 0.375em; }
 
   .link { color: var(--link); text-decoration: underline; text-underline-offset: 0.15em; text-decoration-thickness: 1px; }

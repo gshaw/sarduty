@@ -80,9 +80,13 @@ defmodule Web.Org.TeamCollectionLive do
   def render(assigns) do
     ~H"""
     <h1 class="title">Teams</h1>
-    <.page_actions id="teams-actions">
-      <:action :if={@current_user.is_admin}>
-        <.a id="add-team" navigate={~p"/orgs/#{@current_organization}/teams/new"}>Add team</.a>
+    <.page_actions id="teams-actions" primary>
+      <:action
+        :if={@current_user.is_admin}
+        id="add-team"
+        navigate={~p"/orgs/#{@current_organization}/teams/new"}
+      >
+        Add team
       </:action>
     </.page_actions>
 

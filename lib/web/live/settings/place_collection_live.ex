@@ -32,16 +32,21 @@ defmodule Web.Settings.PlaceCollectionLive do
     <p :if={!@records?} id="places-in-service" class="measure">
       These are your team's location bookmarks in {@service}. {@service} does not let SAR Duty change them, so add or change them there. SAR Duty follows within 10 minutes.
     </p>
-    <.page_actions id="places-actions">
-      <:action :if={@records?}>
-        <.a id="place-add" navigate={~p"/teams/#{@current_team}/settings/places/new"}>Add place</.a>
+    <.page_actions id="places-actions" primary>
+      <:action
+        :if={@records?}
+        id="place-add"
+        navigate={~p"/teams/#{@current_team}/settings/places/new"}
+      >
+        Add place
       </:action>
-      <:action :if={!@records?}>
-        <.a
-          id="places-in-service-link"
-          external={true}
-          href={D4H.build_url(@current_team, "/team/settings/locations")}
-        >Open location bookmarks in {@service}</.a>
+      <:action
+        :if={!@records?}
+        id="places-in-service-link"
+        kind={:external}
+        href={D4H.build_url(@current_team, "/team/settings/locations")}
+      >
+        Open location bookmarks in {@service}
       </:action>
     </.page_actions>
 

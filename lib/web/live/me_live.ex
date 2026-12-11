@@ -162,6 +162,7 @@ defmodule Web.MeLive do
           now={@now}
           qualifications={@qualifications}
           certificates={@certificates}
+          primary={!@chores}
         />
         <.equipment :if={@equipment != []} team={@team} rows={@equipment} />
       </div>
@@ -282,12 +283,14 @@ defmodule Web.MeLive do
         Log a chore after you do one, such as fixing equipment or admin. It counts once a team admin accepts it.
       </p>
       <p :if={@chores.any?} id="chores-summary">{chores_summary(@chores)}</p>
-      <.page_actions id="chores-actions">
-        <:action>
-          <.a id="chore-log" navigate={~p"/teams/#{@team}/chores/new"}>Log chore</.a>
-        </:action>
-        <:action :if={@chores.any?}>
-          <.a id="all-chores" navigate={Web.ChoreCollectionLive.view_path(@team, :yours)}>Your chores</.a>
+      <.page_actions id="chores-actions" primary>
+        <:action id="chore-log" navigate={~p"/teams/#{@team}/chores/new"}>Log chore</:action>
+        <:action
+          :if={@chores.any?}
+          id="all-chores"
+          navigate={Web.ChoreCollectionLive.view_path(@team, :yours)}
+        >
+          Your chores
         </:action>
       </.page_actions>
     </section>
@@ -307,6 +310,7 @@ defmodule Web.MeLive do
   attr :qualifications, :list, required: true
   attr :certificates, :list, default: nil
   attr :organization_name, :string, required: true
+  attr :primary, :boolean, required: true, doc: "with no chores above, Add certificate is blue"
 
   # Certificates the member sent (#493) sit at the top of the one table, so it reads the
   # same on a team on SAR Duty Records.
@@ -321,9 +325,13 @@ defmodule Web.MeLive do
     ~H"""
     <section id="qualifications" class="mt-8">
       <h2 class="heading">Qualifications</h2>
-      <.page_actions id="qualifications-actions">
-        <:action :if={@certificates}>
-          <.a id="certificate-add" navigate={~p"/teams/#{@team}/certificates/new"}>Add certificate</.a>
+      <.page_actions id="qualifications-actions" primary={@primary}>
+        <:action
+          :if={@certificates}
+          id="certificate-add"
+          navigate={~p"/teams/#{@team}/certificates/new"}
+        >
+          Add certificate
         </:action>
       </.page_actions>
       <.empty_state :if={@rows == []} id="no-qualifications" title="No qualifications yet">
