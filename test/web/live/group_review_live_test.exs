@@ -4,6 +4,7 @@ defmodule Web.GroupReviewLiveTest do
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
+  alias App.Model.Activity
   alias App.Model.GroupMember
   alias App.Model.GroupMembershipChange
   alias App.Model.Team
@@ -84,5 +85,20 @@ defmodule Web.GroupReviewLiveTest do
 
     assert has_element?(lv, "#no-team-key")
     assert has_element?(lv, "#apply[disabled]")
+  end
+
+  test "follows its own team's sync, on the team's topic, and not another team's (#1183)",
+       ctx do
+    {:ok, lv, _html} = live(ctx.conn, ctx.path)
+    assert has_element?(lv, "#review-remove-#{ctx.unqualified.id}")
+
+    GroupMember |> Repo.get_by!(member_id: ctx.unqualified.id) |> Repo.delete!()
+    other = team_fixture()
+    Team.refreshed(%{other | d4h_refresh_result: "OK"})
+    ctx.team |> activity_fixture() |> Activity.changed()
+    assert has_element?(lv, "#review-remove-#{ctx.unqualified.id}")
+
+    Team.refreshed(%{ctx.team | d4h_refresh_result: "OK"})
+    refute has_element?(lv, "#review-remove-#{ctx.unqualified.id}")
   end
 end

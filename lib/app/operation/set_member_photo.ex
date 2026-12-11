@@ -36,7 +36,7 @@ defmodule App.Operation.SetMemberPhoto do
       if bytes, do: PhotoAsk.close_for_member(member, now)
       RefreshMemberCard.resend(team, member, now)
       IssueEveryMemberCard.call(team, now)
-      :ok
+      Team.to_do_changed(team.id)
     end
   end
 

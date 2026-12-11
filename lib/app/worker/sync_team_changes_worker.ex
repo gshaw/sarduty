@@ -62,7 +62,7 @@ defmodule App.Worker.SyncTeamChangesWorker do
 
       {:ok, team, changed} ->
         record(team, started_at, %{outcome: "changed", lists: changed})
-        Phoenix.PubSub.broadcast(App.PubSub, "team_refresh", {:team_refreshed, team})
+        Team.refreshed(team)
         Team.synced(team.id, changed)
         PushPassUpdatesWorker.enqueue(team)
         IssueEveryMemberCard.call(team, DateTime.utc_now())

@@ -26,7 +26,9 @@ defmodule App.Operation.DeclineMemberPhoto do
       when team_id == team.id and is_struct(user, User) do
     decline = fn -> decline(team, photo, message, user, now) end
 
-    MemberPhoto.locked(photo.member_id, fn -> Repo.transaction(decline) end)
+    photo.member_id
+    |> MemberPhoto.locked(fn -> Repo.transaction(decline) end)
+    |> Team.to_do_changed(team.id)
   end
 
   # Inside the transaction: an error rolls it back, and is what `call/5` returns.
