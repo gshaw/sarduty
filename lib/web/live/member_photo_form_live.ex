@@ -490,7 +490,7 @@ defmodule Web.MemberPhotoFormLive do
         <div class="cert-layout-file">
           <.photo_column column={@column} upload={@uploads.file} />
         </div>
-        <aside :if={!@placed?} class="cert-layout-panel photo-guide-first">
+        <aside :if={!@placed? and !@busy?} class="cert-layout-panel photo-guide-first">
           <section :if={@member.has_photo} id="photo-now" class="mb-8">
             <h2 class="subheading">{now_heading(@own?, @team)}</h2>
             <div class="photo-card">
@@ -525,7 +525,7 @@ defmodule Web.MemberPhotoFormLive do
             </:trailing>
           </.form_actions>
         </aside>
-        <aside :if={@placed?} class="cert-layout-panel">
+        <aside :if={@placed? and !@busy?} class="cert-layout-panel">
           <section id="photo-preview-section">
             <h2 class="subheading">{new_heading(@team)}</h2>
             <Web.MemberPhoto.preview id={"#{@place_id}-preview"} src={@shown.src} />
@@ -572,6 +572,7 @@ defmodule Web.MemberPhotoFormLive do
     %{member: member, own?: own?} = assigns
     shown = assigns.photo && shown(assigns)
     placed? = assigns.photo != nil and !assigns.cleaning?
+    reading? = assigns.uploads.file.entries != []
 
     place_id = "photo-place-#{assigns.photo_count}-#{shape(assigns)}"
 
@@ -590,11 +591,18 @@ defmodule Web.MemberPhotoFormLive do
     column =
       assigns
       |> Map.take(keys)
-      |> Map.merge(%{shown: shown, shape: shape(assigns), placed?: placed?, place_id: place_id})
+      |> Map.merge(%{
+        shown: shown,
+        shape: shape(assigns),
+        placed?: placed?,
+        place_id: place_id,
+        reading?: reading?
+      })
 
     assign(assigns,
       shown: shown,
       placed?: placed?,
+      busy?: reading? or assigns.cleaning?,
       place_id: place_id,
       column: column,
       removable?: !own? and member.has_photo,
@@ -647,7 +655,7 @@ defmodule Web.MemberPhotoFormLive do
         </div>
       </div>
 
-      <div :if={!@photo}>
+      <div :if={!@photo and !@reading?}>
         <p id="photo-pick-hint" class="hint mb-2">
           Take one, or select one. Next, you place the face in the oval.
         </p>
@@ -676,11 +684,26 @@ defmodule Web.MemberPhotoFormLive do
         </p>
       </div>
 
-      <.spinner :if={@photo && @cleaning?} id="photo-cleaning" class="block">
-        Cleaning up…
-      </.spinner>
+      <%!-- While a photo reads and cleans up, it shows faded where it will go, under
+        what is happening, and nothing else on the page competes with it. --%>
+      <div :if={@reading? or @cleaning?} id="photo-working" class="photo-working">
+        <.live_img_preview
+          :for={entry <- @upload.entries}
+          entry={entry}
+          class="photo-working-image"
+          alt=""
+          data-hide-on-error
+        />
+        <img :if={!@reading? and @photo} class="photo-working-image" src={@photo.src} alt="" />
+        <.spinner :if={@reading?} id="photo-reading" class="photo-working-text">
+          Reading the photo…
+        </.spinner>
+        <.spinner :if={!@reading?} id="photo-cleaning" class="photo-working-text">
+          Cleaning up…
+        </.spinner>
+      </div>
 
-      <div :if={@placed?} id="photo-placed">
+      <div :if={@placed? and !@reading?} id="photo-placed">
         <.warning_text
           :for={warning <- @warnings}
           id={"photo-warning-#{warning_key(warning)}"}
@@ -749,9 +772,6 @@ defmodule Web.MemberPhotoFormLive do
         </div>
       </div>
 
-      <.spinner :if={@upload.entries != []} id="photo-reading" class="block mt-4">
-        Reading the photo…
-      </.spinner>
       <.live_file_input :if={!@waiting} upload={@upload} class="hidden" />
     </div>
     """
