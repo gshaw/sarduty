@@ -190,27 +190,39 @@ don't collide.
 
 ## Clean up
 
-[App.Adapter.CleanUp](../lib/app/adapter/clean_up.ex) removes a photo's background and
-centres the face, for Add a photo ([photos.md](photos.md#clean-up), #1031). It will call
-a function on AWS in Calgary, which does not exist yet: SAR Duty will send it one photo
-and what kind it is, and get back the cleaned-up photo, how many faces it found, and
-where the face is. The call is made while the person waits, and gives up after 30
-seconds. Nothing calls out today, and there is no key, library, or account.
+[App.Adapter.CleanUp](../lib/app/adapter/clean_up.ex) cleans up a photo for Add a photo
+([photos.md](photos.md#clean-up), #1031, #1181). It posts the photo to Gerry's headshot
+service, [gshaw/headshot](https://github.com/gshaw/headshot) at headshot.gshaw.ca: a
+Cloudflare Worker that finds the faces, levels the eyes, has Cloudflare Images cut the
+person out, puts them on grey, and frames the finished ID photo, a 1024 px square.
+SAR Duty uses that square as it is. Nothing is kept: the Worker stores and caches no
+photo. The call is made while the person waits, and gives up after 30 seconds.
 
-**It is off.** Production runs with it off, so no page mentions Clean up, and no photo
-is cleaned up. The adapter has three modes, set by `config :sarduty, App.Adapter.CleanUp,
-mode:`:
+**Production runs with Clean up off** for now, so no page mentions it. The adapter has
+three modes, set by `config :sarduty, App.Adapter.CleanUp, mode:`:
 
 - `:off`, the default.
+- `:headshot`, the real one, whenever `CLEAN_UP_URL` and `CLEAN_UP_KEY` are both set.
 - `:stand_in`, for dev and tests: it cuts the photo to a centred square and reports 1
-  face, with no AWS, so the whole flow can be tried.
-- The function, in its own issue. It gets its variables, its row in Adminland ›
-  Integrations, and the privacy page's line then.
+  face, with no service, so the whole flow can be tried.
 
-One variable picks the mode, in dev only:
+Its variables, read by config/runtime.exs in dev and production:
 
-- `CLEAN_UP` — dev only, optional: `CLEAN_UP=stand-in` turns the stand-in on. Any other
-  value, or none, leaves Clean up off. Production and tests never read it.
+- `CLEAN_UP_URL` — optional: the service's URL, `https://headshot.gshaw.ca/`.
+- `CLEAN_UP_KEY` — optional: the service's key, sent as `Authorization: Bearer <key>`.
+  In fnox as `HEADSHOT_KEY`; in production, a Fly secret.
+- `CLEAN_UP` — dev only, optional: `CLEAN_UP=stand-in` turns the stand-in on unless
+  both of the other two are set. Production and tests never read it.
+
+The mode, in order: both `CLEAN_UP_URL` and `CLEAN_UP_KEY` set is `:headshot`; else, in
+dev, `CLEAN_UP=stand-in` is `:stand_in`; else `:off`.
+
+The service takes the photo's bytes as the body and answers 200 with JSON. SAR Duty
+reads two fields: `jpeg`, the headshot as base64, and `faces`, the count in the photo as
+taken. The others, such as `face`, the largest face's box, it ignores: the headshot is
+finished, so nothing places it (#1181). It answers 401 without the key. Any other answer is an error, and the page says
+Clean up did not answer. Without the service, nothing else breaks: the person places
+the photo by hand.
 
 ## Litestream and Cloudflare R2
 

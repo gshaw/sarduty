@@ -11,6 +11,18 @@
     </p>
   </div>
 
+  <h3>Over a photo</h3>
+  <div class="demo">
+    <.busy_photo src={~p"/images/sam-rivera.jpg"}>Cleaning up…</.busy_photo>
+  </div>
+
+  <h3>Over a photo's thumb</h3>
+  <div class="demo">
+    <div class="file-picked-thumb">
+      <.busy_photo src={~p"/images/sam-rivera.jpg"} size={:thumb} />
+    </div>
+  </div>
+
   <h2>When to use</h2>
   <p>Work that takes more than a second, such as a refresh or a call to Mapbox.</p>
 
@@ -22,9 +34,20 @@
         page_path(:button)
       }>Button</a>.
     </li>
+    <li>
+      Over a photo, it names what is happening to that photo, and the photo fades: Change
+      photo while it reads and cleans up the photo, and each photo still uploading in Add
+      files.
+    </li>
     <li>Spinners slow down when the system asks for reduced motion.</li>
   </ul>
 
   <h2>In the app</h2>
   <p><code>&lt;.spinner&gt;Refreshing…&lt;/.spinner&gt;</code>.</p>
+  <p>
+    <code>&lt;.busy_photo entry=&lbrace;entry&rbrace;&gt;Cleaning up…&lt;/.busy_photo&gt;</code>, with
+    <code>src</code>
+    for a photo the page has, or <code>size=&lbrace;:thumb&rbrace;</code>
+    for the spinner alone.
+  </p>
 </.shell>

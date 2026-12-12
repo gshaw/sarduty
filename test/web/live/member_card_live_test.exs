@@ -242,6 +242,48 @@ defmodule Web.MemberCardLiveTest do
       assert Repo.reload!(cam).photo_changed_at
     end
 
+    test "a cleaned-up photo has no Fix the framing, and Accept photo sends it whole", %{
+      conn: conn,
+      team: team
+    } do
+      stub_documents()
+      jo = member_fixture(team, %{name: "Jo Park", has_photo: true})
+
+      photo =
+        member_photo_fixture(jo, %{
+          clean_up: true,
+          cleaned_width: 300,
+          cleaned_height: 300,
+          turns: 1,
+          x: 0.3,
+          y: 0.3,
+          side: 0.5
+        })
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{jo.id}/card")
+      assert has_element?(lv, "#photo-accept")
+      refute has_element?(lv, "#photo-fix")
+
+      lv |> element("#photo-accept") |> render_click()
+
+      assert has_element?(lv, "#flash-info", "Photo accepted.")
+      assert_received {:records, "POST", "/documents", {:multipart, _body}}
+
+      assert %{status: :accepted, clean_up: true, turns: 0, x: 0.5, y: 0.5, side: 1.0} =
+               Repo.reload!(photo)
+    end
+
+    test "a photo whose member turned Clean up off keeps Fix the framing", %{
+      conn: conn,
+      team: team
+    } do
+      jo = member_fixture(team, %{name: "Jo Park", has_photo: true})
+      member_photo_fixture(jo, %{clean_up: false, cleaned_width: 300, cleaned_height: 300})
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{jo.id}/card")
+      assert has_element?(lv, "#photo-fix", "Fix the framing")
+    end
+
     test "a refusal from the team's records keeps it waiting, and says why", %{
       conn: conn,
       team: team,

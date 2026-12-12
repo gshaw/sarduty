@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed November 15, 2026.
+Last changed December 10, 2026.
 
 ## What SAR Duty keeps
 
@@ -35,6 +35,10 @@ logged in.
 
 SAR Duty's server and database are in Canada. The other services it uses can be
 anywhere, and get only what they need.
+
+When Clean up removes the background from a member's photo, SAR Duty sends the photo to
+Gerry's headshot service on Cloudflare to do it. The service sends it back and keeps
+nothing.
 
 ## Who runs SAR Duty
 

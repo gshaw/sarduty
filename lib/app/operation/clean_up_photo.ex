@@ -1,9 +1,9 @@
 defmodule App.Operation.CleanUpPhoto do
   @moduledoc """
   Clean up for one photo (#1031), while the person waits on Add a photo. It asks
-  App.Adapter.CleanUp for the cleaned-up photo, then works out what the page shows with
-  it: where the photo starts in the square, and what to warn about. SAR Duty warns and
-  never blocks, so a warning changes no button's work.
+  App.Adapter.CleanUp for the cleaned-up photo, which is finished: the square the ID card
+  shows, with nothing left to place (#1181). Then it works out what to warn about. SAR
+  Duty warns and never blocks, so a warning changes no button's work.
   """
 
   alias App.Adapter.CleanUp
@@ -13,20 +13,16 @@ defmodule App.Operation.CleanUpPhoto do
 
   @doc """
   `photo` is `%{bytes:}` from Service.MemberPhoto.prepare/1, and `kind` what it is, as
-  the adapter takes it. `{:ok, %{cleaned:, placed:, warnings:}}`: the cleaned-up photo
-  as `%{bytes:, width:, height:}`, where it starts in the square, as
-  Service.MemberPhoto.placement/1 gives one, and `warnings/2`. `{:error, reason}` when
-  Clean up did not answer, or sent a photo that cannot be read.
+  the adapter takes it. `{:ok, %{cleaned:, warnings:}}`: the cleaned-up photo as
+  `%{bytes:, width:, height:}`, and `warnings/2`. `{:error, reason}` when Clean up did not
+  answer, or sent a photo that cannot be read.
   """
   def call(%{bytes: bytes}, kind) when is_binary(bytes) do
-    with {:ok, %{bytes: cleaned, faces: faces, face: face}} <- CleanUp.call(bytes, kind),
+    with {:ok, %{bytes: cleaned, faces: faces}} <- CleanUp.call(bytes, kind),
          {:ok, image} <- Image.from_binary(cleaned) do
-      {width, height} = {Image.width(image), Image.height(image)}
-
       {:ok,
        %{
-         cleaned: %{bytes: cleaned, width: width, height: height},
-         placed: Service.MemberPhoto.face_placement({width, height}, face),
+         cleaned: %{bytes: cleaned, width: Image.width(image), height: Image.height(image)},
          warnings: warnings(faces, Service.MemberPhoto.dark?(bytes))
        }}
     end

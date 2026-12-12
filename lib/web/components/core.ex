@@ -266,6 +266,33 @@ defmodule Web.Components.Core do
     """
   end
 
+  @doc """
+  A photo something slow is happening to, faded, with a spinner over it that names
+  the slow thing: "Cleaning up…". `entry` is an upload's entry, which the browser draws
+  before it is sent; `src` is a photo the page has. With neither, or a photo the browser
+  cannot draw, the square is plain. A `:thumb` keeps the photo's shape and shows the
+  spinner alone. /styles/spinner shows it.
+  """
+  attr :entry, :any, default: nil
+  attr :src, :string, default: nil
+  attr :size, :atom, values: [:square, :thumb], default: :square
+  attr :class, :any, default: nil
+  attr :rest, :global
+  slot :inner_block
+
+  def busy_photo(assigns) do
+    ~H"""
+    <div class={["busy-photo", @size == :thumb && "is-thumb", @class]} {@rest}>
+      <.live_img_preview :if={@entry} entry={@entry} alt="" data-hide-on-error />
+      <img :if={!@entry and @src} src={@src} alt="" />
+      <.spinner :if={@inner_block != []} class="busy-photo-status">
+        {render_slot(@inner_block)}
+      </.spinner>
+      <.spinner :if={@inner_block == []} class="busy-photo-status" />
+    </div>
+    """
+  end
+
   slot :inner_block, required: true
 
   def hint(assigns) do

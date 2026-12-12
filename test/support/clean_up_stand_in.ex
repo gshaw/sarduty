@@ -7,7 +7,7 @@ defmodule App.CleanUpStandIn do
   `turn_on/0` runs the stand-in as dev does: a centred square and 1 face. `turn_on/1`
   takes the adapter's test settings: `answer:`, a function of the photo and its kind
   that answers in the stand-in's place, and `timeout:`, how long the adapter waits.
-  `found/2` is an answer for a test to give.
+  `found/1` is an answer for a test to give.
   """
 
   alias App.Adapter.CleanUp
@@ -20,10 +20,10 @@ defmodule App.CleanUpStandIn do
 
   @doc """
   An answer that found `faces` faces: a 300 × 300 cleaned-up photo, a size no photo
-  as taken has in a test, with the face where the oval is, or nowhere with no face.
+  as taken has in a test.
   """
-  def found(faces, face \\ Service.MemberPhoto.oval()) do
+  def found(faces) do
     bytes = 300 |> Image.new!(300, color: :white) |> Image.write!(:memory, suffix: ".jpg")
-    {:ok, %{bytes: bytes, faces: faces, face: if(faces > 0, do: face)}}
+    {:ok, %{bytes: bytes, faces: faces}}
   end
 end

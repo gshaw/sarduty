@@ -10,8 +10,9 @@ defmodule Web.MemberPhotoController do
   # everyone, as a certificate's file has. A team admin gets any member's; anyone else
   # only their own, so a team admin viewing as a member gets the member's.
   # `?shape=placed` is the square the member placed, as their ID card would show it,
-  # cut from the photo their Clean up switch showed (#1031); `?shape=cleaned` the
-  # cleaned-up photo, for one that has it; and without either, the photo as taken.
+  # cut from the photo their Clean up switch showed (#1031), or the whole cleaned-up
+  # photo (#1181); `?shape=cleaned` the cleaned-up photo, for one that has it; and
+  # without either, the photo as taken.
   def waiting(conn, %{"id" => id} = params) do
     %{current_team: team, current_member: current, team_admin?: team_admin?} = conn.assigns
     if !Team.member_photos?(team), do: raise(Web.Status.NotFound)
@@ -38,8 +39,7 @@ defmodule Web.MemberPhotoController do
   end
 
   defp jpeg(photo, "placed") do
-    with bytes when is_binary(bytes) <-
-           AddOwnPhoto.bytes(photo, MemberPhoto.shape(photo, photo.clean_up)) do
+    with bytes when is_binary(bytes) <- AddOwnPhoto.bytes(photo, MemberPhoto.shape(photo)) do
       {turns, square} = MemberPhoto.placed(photo)
       Service.MemberPhoto.place(bytes, turns, square)
     end

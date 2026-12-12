@@ -52,11 +52,19 @@ if config_env() != :test do
       secret_access_key: System.fetch_env!("FILES_SECRET_ACCESS_KEY")
   end
 
-  # Clean up (#1031, App.Adapter.CleanUp) is off until its function exists. Dev can run
-  # the stand-in, which needs no AWS: it cuts a photo to a centred square. Production
-  # never reads this.
-  if config_env() == :dev and System.get_env("CLEAN_UP") == "stand-in" do
-    config :sarduty, App.Adapter.CleanUp, mode: :stand_in
+  # Clean up's modes, in order: docs/external-services.md#clean-up.
+  clean_up_url = System.get_env("CLEAN_UP_URL", "")
+  clean_up_key = System.get_env("CLEAN_UP_KEY", "")
+
+  cond do
+    clean_up_url != "" and clean_up_key != "" ->
+      config :sarduty, App.Adapter.CleanUp, mode: :headshot, url: clean_up_url, key: clean_up_key
+
+    config_env() == :dev and System.get_env("CLEAN_UP") == "stand-in" ->
+      config :sarduty, App.Adapter.CleanUp, mode: :stand_in
+
+    true ->
+      nil
   end
 
   # The key a script sends to make a test demo, for checking SAR Duty on a live server

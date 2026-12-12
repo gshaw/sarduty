@@ -339,7 +339,8 @@ defmodule Web.FileFormLive do
               <li :for={entry <- @entries} id={"files-entry-#{entry.ref}"}>
                 <%!-- A phone's own preview. A browser that cannot draw the file leaves the thumb plain. --%>
                 <span :if={photo?(entry)} class="file-picked-thumb">
-                  <.live_img_preview entry={entry} alt="" data-hide-on-error />
+                  <.busy_photo :if={!entry.done?} entry={entry} size={:thumb} />
+                  <.live_img_preview :if={entry.done?} entry={entry} alt="" data-hide-on-error />
                 </span>
                 <span :if={!photo?(entry)} class="file-picked-thumb is-plain">
                   <.icon name="file" />

@@ -7,8 +7,6 @@ defmodule App.Adapter.CleanUpTest do
   alias App.Adapter.CleanUp
   alias App.CleanUpStandIn
 
-  # Clean up's adapter (#1031): off unless config says otherwise, and a stand-in for dev
-  # and tests until the function exists.
   defp size(bytes) do
     image = Image.from_binary!(bytes)
     {Image.width(image), Image.height(image)}
@@ -19,7 +17,7 @@ defmodule App.Adapter.CleanUpTest do
     assert 800 |> png_fixture(600) |> CleanUp.call(:member) == {:error, :off}
   end
 
-  test "the stand-in cuts a centred square and reports 1 face, where the oval is" do
+  test "the stand-in cuts a centred square and reports 1 face" do
     CleanUpStandIn.turn_on()
     assert CleanUp.available?()
 
@@ -28,11 +26,11 @@ defmodule App.Adapter.CleanUpTest do
     {:ok, joined} = Image.join([red, Image.new!(300, 300, color: :white), red], across: 3)
     wide = Image.write!(joined, :memory, suffix: ".jpg")
 
-    assert {:ok, %{bytes: cleaned, faces: 1, face: face}} = CleanUp.call(wide, :member)
+    assert {:ok, %{bytes: cleaned, faces: 1} = answer} = CleanUp.call(wide, :member)
+    assert Map.keys(answer) == [:bytes, :faces]
     assert size(cleaned) == {300, 300}
     assert [red, green, blue] = cleaned |> Image.from_binary!() |> Image.average!()
     assert red > 250 and green > 250 and blue > 250
-    assert face == %{x: 0.5, y: 0.4, width: 0.42, height: 0.52}
 
     assert {:ok, %{bytes: tall}} = 600 |> png_fixture(800) |> CleanUp.call(:member)
     assert size(tall) == {600, 600}
@@ -58,5 +56,71 @@ defmodule App.Adapter.CleanUpTest do
   test "an answer that crashes is an error, not the caller's crash" do
     CleanUpStandIn.turn_on(answer: fn _jpeg, :member -> raise "no function" end)
     assert {:error, %RuntimeError{message: "no function"}} = CleanUp.call("jpeg", :member)
+  end
+
+  describe "the headshot service" do
+    setup do
+      original = Application.get_env(:sarduty, CleanUp, [])
+
+      Application.put_env(
+        :sarduty,
+        CleanUp,
+        Keyword.merge(original, mode: :headshot, url: "https://headshot.test/", key: "test-key")
+      )
+
+      on_exit(fn -> Application.put_env(:sarduty, CleanUp, original) end)
+    end
+
+    @headshot "a headshot"
+
+    # The adapter calls the service from its own process, so this tells `test` what it
+    # was sent.
+    defp answer(conn, test, faces, face) do
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(test, {:sent, Plug.Conn.get_req_header(conn, "authorization"), body})
+
+      Req.Test.json(conn, %{
+        jpeg: Base.encode64(@headshot),
+        width: 400,
+        height: 340,
+        faces: faces,
+        face: face,
+        turned: 8.5
+      })
+    end
+
+    # headshot.gshaw.ca's box for a generated face, 2026-12-11. It still sends one.
+    @face %{"x" => 0.553, "y" => 0.549, "width" => 0.619, "height" => 1.098}
+
+    # The headshot is finished (#1181), so nothing reads the face's box.
+    test "sends the photo with the key, and maps the answer" do
+      test = self()
+      Req.Test.stub(CleanUp, &answer(&1, test, 1, @face))
+
+      assert CleanUp.call("a photo", :member) == {:ok, %{bytes: @headshot, faces: 1}}
+
+      assert_received {:sent, ["Bearer test-key"], "a photo"}
+    end
+
+    test "no face and 2 faces pass through, for the warnings" do
+      test = self()
+      Req.Test.stub(CleanUp, &answer(&1, test, 0, nil))
+      assert CleanUp.call("a photo", :member) == {:ok, %{bytes: @headshot, faces: 0}}
+
+      Req.Test.stub(CleanUp, &answer(&1, test, 2, @face))
+      assert CleanUp.call("a photo", :member) == {:ok, %{bytes: @headshot, faces: 2}}
+    end
+
+    test "a 401 or a 5xx is an error" do
+      for status <- [401, 500, 502] do
+        Req.Test.stub(CleanUp, &Req.Test.json(Plug.Conn.put_status(&1, status), %{error: "no"}))
+        assert CleanUp.call("a photo", :member) == {:error, {:headshot, status}}
+      end
+    end
+
+    test "an answer that isn't a headshot is an error" do
+      Req.Test.stub(CleanUp, &Req.Test.json(&1, %{error: "failed"}))
+      assert {:error, %FunctionClauseError{}} = CleanUp.call("a photo", :member)
+    end
   end
 end

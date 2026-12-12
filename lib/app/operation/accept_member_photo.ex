@@ -1,7 +1,8 @@
 defmodule App.Operation.AcceptMemberPhoto do
   @moduledoc """
   A team admin accepts a photo a member added (#1029). The square as the team admin
-  placed it is cut from the photo the Clean up switch shows (#1031) and sent through
+  placed it is cut from the photo the Clean up switch shows (#1031), or the whole of a
+  cleaned-up one, which nothing moves (#1181), and sent through
   App.Operation.SetMemberPhoto, as a team admin's own Add a photo is: one change set
   row, `has_photo`, and the member's ID card on their phones again. Then SAR Duty
   deletes its copy of the photo, and the row stays with who accepted it and when.
@@ -25,12 +26,12 @@ defmodule App.Operation.AcceptMemberPhoto do
 
   @doc """
   `placed` is where the team admin left the square, as Service.MemberPhoto.placement/1
-  reads the form, and `clean_up?` where they left the Clean up switch (#1031): on, the
-  square is cut from the cleaned-up photo, and off, or for a photo with no cleaned-up
-  copy, from the photo as taken. `{:ok, member_photo}`; `{:error, :decided}` once it is
-  accepted, declined, or replaced by the member; `{:error, text}` when the send was
-  refused or the store did not give the photo, which stays waiting; or `{:error, reason}`
-  for a photo that cannot be cut.
+  reads the form, and `clean_up?` where they left the Clean up switch (#1031): on, it
+  sends the whole cleaned-up photo, whatever `placed` says, and off, or for a photo with
+  no cleaned-up copy, the square cut from the photo as taken. `{:ok, member_photo}`;
+  `{:error, :decided}` once it is accepted, declined, or replaced by the member;
+  `{:error, text}` when the send was refused or the store did not give the photo, which
+  stays waiting; or `{:error, reason}` for a photo that cannot be cut.
   """
   def call(
         %Team{} = team,
@@ -52,9 +53,9 @@ defmodule App.Operation.AcceptMemberPhoto do
   end
 
   defp accept(team, photo, placed, clean_up?, user, now) do
-    {turns, square} = Service.MemberPhoto.normalize(placed)
-
     with {:ok, current, shape, bytes} <- waiting(team, photo, clean_up?),
+         {turns, square} =
+           shape |> Service.MemberPhoto.placed_on(placed) |> Service.MemberPhoto.normalize(),
          {:ok, jpeg} <- Service.MemberPhoto.place(bytes, turns, square),
          member = Member.find!(team, current.member_id),
          :ok <- SetMemberPhoto.call(team, member, jpeg, user, now) do
