@@ -684,8 +684,6 @@ defmodule Web.MemberPhotoFormLive do
         </p>
       </div>
 
-      <%!-- While a photo reads and cleans up, it shows faded where it will go, under
-        what is happening, and nothing else on the page competes with it. --%>
       <.busy_photo :if={@reading?} id="photo-reading" entry={hd(@upload.entries)}>
         Reading the photo…
       </.busy_photo>

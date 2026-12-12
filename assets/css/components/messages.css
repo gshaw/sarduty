@@ -162,8 +162,6 @@
     animation: spin 0.8s linear infinite;
   }
 
-  /* A photo being read, cleaned up, or uploaded: faded, under the slow thing's name. A
-     square is Change photo's; a thumb keeps the photo's shape, as a picked file's does. */
   .busy-photo { position: relative; overflow: hidden; border-radius: var(--radius); background: var(--surface-alt); }
   .busy-photo > img { opacity: 0.35; }
   .busy-photo:not(.is-thumb) { width: 100%; max-width: 26rem; aspect-ratio: 1; }
