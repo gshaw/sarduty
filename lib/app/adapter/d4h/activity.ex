@@ -21,6 +21,8 @@ defmodule App.Adapter.D4H.Activity do
   end
 
   def build(record, tag_index) do
+    started_at = Parse.datetime(record["startsAt"])
+
     %__MODULE__{
       d4h_activity_id: record["id"],
       d4h_team_id: Parse.team_id(record["owner"]),
@@ -32,8 +34,9 @@ defmodule App.Adapter.D4H.Activity do
       description: record["description"],
       address: Parse.address(record["address"]),
       coordinate: Parse.coordinate(record["location"]),
-      started_at: Parse.datetime(record["startsAt"]),
-      finished_at: Parse.datetime(record["endsAt"]),
+      started_at: started_at,
+      # D4H sends no endsAt for some activities, despite its spec; finished_at is not null.
+      finished_at: Parse.optional_datetime(record["endsAt"]) || started_at,
       activity_kind: Parse.activity_kind(record["resourceType"]),
       tags: Parse.tag_ids(record["tags"], tag_index),
       custom_values: Parse.custom_values(record["customFieldValues"])
