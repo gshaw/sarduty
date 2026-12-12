@@ -1,6 +1,4 @@
 defmodule Web.ActivityCollectionLive.ChangesTest do
-  # An open Activities list follows changes made elsewhere (#1183). This test's process is
-  # the other browser: what it changes, the page hears.
   use Web.ConnCase
 
   import App.DataFixtures

@@ -101,8 +101,7 @@ defmodule Web.ActivityCollectionLive do
     {:noreply, push_patch(socket, to: path, replace: true)}
   end
 
-  # A burst of replies after an Ask is one reload, a second after the first (#1183), with
-  # the filters, search, sort, and page open.
+  # A burst of replies after an Ask is one reload (#1183).
   def handle_info({:activity_changed, _id}, socket), do: {:noreply, reload_soon(socket)}
 
   def handle_info({:synced, lists}, socket) do
