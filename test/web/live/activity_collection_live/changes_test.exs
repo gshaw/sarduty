@@ -46,7 +46,7 @@ defmodule Web.ActivityCollectionLive.ChangesTest do
         })
       end
 
-    activity_fixture(ctx.team, %{title: "Rope social", activity_kind: "event"})
+    activity_fixture(ctx.team, %{title: "Rope drill social", activity_kind: "event"})
     last = List.last(drills)
     query = "when=all&activity=exercise&q=drill&sort=date&page=2"
     {:ok, lv, _html} = open(ctx, query)
@@ -60,8 +60,9 @@ defmodule Web.ActivityCollectionLive.ChangesTest do
     end)
 
     assert has_element?(lv, "#activity-#{last.id}", "Rope drill, night")
+    refute_patched(lv)
     refute has_element?(lv, "#activity-#{hd(drills).id}")
-    refute has_element?(lv, "#activity_collection", "Rope social")
+    refute has_element?(lv, "#activity_collection", "Rope drill social")
     refute has_element?(lv, "#activity_collection", "Rope practice")
   end
 
