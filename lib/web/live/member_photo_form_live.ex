@@ -9,6 +9,7 @@ defmodule Web.MemberPhotoFormLive do
   alias App.Operation.AddOwnPhoto
   alias App.Operation.CheckMemberPhoto
   alias App.Operation.CleanUpPhoto
+  alias App.Operation.LoadImage
   alias App.Operation.SetMemberPhoto
   alias Web.Navigation
   alias Web.PhotoAskLinks
@@ -230,22 +231,25 @@ defmodule Web.MemberPhotoFormLive do
   defp handle_progress(:file, %{done?: true} = entry, socket) do
     bytes = consume_uploaded_entry(socket, entry, fn %{path: path} -> {:ok, File.read!(path)} end)
 
-    case Service.MemberPhoto.prepare(bytes) do
-      {:ok, photo} ->
-        {:noreply,
-         socket
-         |> cancel_async(:clean_up)
-         |> assign_no_clean_up()
-         |> assign(photo: showable(photo))
-         |> update(:photo_count, &(&1 + 1))
-         |> clean_up(photo)}
-
-      {:error, text} ->
-        {:noreply, put_flash(socket, :error, text)}
-    end
+    {:noreply, pick(socket, bytes)}
   end
 
   defp handle_progress(:file, _entry, socket), do: {:noreply, socket}
+
+  defp pick(socket, bytes) do
+    case Service.MemberPhoto.prepare(bytes) do
+      {:ok, photo} ->
+        socket
+        |> cancel_async(:clean_up)
+        |> assign_no_clean_up()
+        |> assign(photo: showable(photo))
+        |> update(:photo_count, &(&1 + 1))
+        |> clean_up(photo)
+
+      {:error, text} ->
+        put_flash(socket, :error, text)
+    end
+  end
 
   defp showable(photo, placed \\ Service.MemberPhoto.middle()) do
     Map.merge(photo, %{
@@ -302,6 +306,16 @@ defmodule Web.MemberPhotoFormLive do
       {:noreply, save(socket, member, photo, placed)}
     else
       {:noreply, put_flash(socket, :error, "Take a photo, or select one.")}
+    end
+  end
+
+  def handle_event("clean-up-photo", _params, %{assigns: %{own?: false}} = socket) do
+    case LoadImage.original_photo(socket.assigns.member) do
+      {:ok, bytes, _content_type} ->
+        {:noreply, pick(socket, bytes)}
+
+      :error ->
+        {:noreply, put_flash(socket, :error, "SAR Duty could not read the photo. Try again.")}
     end
   end
 
@@ -501,12 +515,21 @@ defmodule Web.MemberPhotoFormLive do
                 data-hide-on-error
               />
             </div>
-            <p :if={!@own?} class="mt-2">
+            <div :if={!@own?} class="flex flex-wrap items-center gap-4 mt-2">
               <.a
                 id="download-photo"
                 href={~p"/teams/#{@team}/members/#{@member.id}/image/original"}
               >Download original photo</.a>
-            </p>
+              <.button
+                :if={@clean_up_available?}
+                id="clean-up-photo"
+                type="button"
+                phx-click="clean-up-photo"
+                phx-disable-with="Reading…"
+              >
+                Clean up this photo
+              </.button>
+            </div>
           </section>
           <.guide rules={@rules} bad={@bad} declined={@declined} declined_message={@declined_message} />
           <.form_actions :if={@back}>

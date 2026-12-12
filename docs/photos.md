@@ -6,8 +6,8 @@ the only way to set one. Member photos (#1028) lets a team admin add or change a
 member's photo in SAR Duty, on a D4H team and on a Records team. A member adds their
 own, and a team admin checks it first (#1029). A team admin asks a member for one by
 email (#1030). [Clean up](#clean-up) removes the background, levels the eyes, and
-frames the face (#1031, #1181), through Gerry's headshot service. It is off in
-production for now, and a stand-in runs in dev.
+frames the face (#1031, #1181), through Gerry's headshot service. It is on in
+production since 2026-12-12, and a stand-in runs in dev.
 These are parts 1 to 4 of the photos stack (#1023).
 
 Member photos has no page of its own, and no link in the side navigation. A member's
@@ -55,7 +55,7 @@ The three Change photo pages are one LiveView,
 certificate's layout: the photo on the left, in a 26rem square, with its tools in a
 list under it, and a panel on the right. Before a photo is in, the square is a box that
 takes one dropped, pasted, or picked, and the panel holds the photo on the ID card now
-(Download original photo, Remove photo) and the guide; on a phone the guide comes first
+(Download original photo, Clean up this photo, Remove photo) and the guide; on a phone the guide comes first
 and the box is Take a photo and Select a photo. After, the panel holds the square as
 the card will show it and Save photo. The email's link (#1030) is the same page on the
 narrow layout, one column.
@@ -223,8 +223,8 @@ would never go.
 Clean up turns a photo into a finished ID photo: the background removed, the eyes level,
 and the face framed in a square (#1031, #1181). Gerry's headshot service on Cloudflare
 does all of it and keeps nothing.
-It is **off in production** for now, and with it off no page mentions it: everything
-above is how Member photos works today.
+It is **on in production** since 2026-12-12. With it off, as on a checkout with no
+service, no page mentions it.
 [App.Adapter.CleanUp](../lib/app/adapter/clean_up.ex) is the only module that knows the
 service. Its modes, and the variables that turn it on, are in
 [external-services.md](external-services.md#clean-up). `CleanUpPhoto.available?/0` is
@@ -239,6 +239,11 @@ While Clean up is available:
   person waits for it ([jobs.md](jobs.md#job-or-inline)). The photo shows faded where it will go, under "Cleaning up…" (`<.busy_photo>`), and the tips hide until it is done.
   [CleanUpPhoto](../lib/app/operation/clean_up_photo.ex) asks the adapter, which gives
   up after 30 seconds.
+- **Clean up this photo** cleans up the photo a member already has. A team admin's
+  Change photo has it beside Download original photo, for a member with a photo. It
+  takes the photo as the team's records keep it (`LoadImage.original_photo/1`, which
+  Download original photo serves too) and goes on as with one just picked: Cleaning
+  up…, then the result, and Save photo saves it. A member's own page has neither.
 - **The result is final** (#1181). The square shows the cleaned-up photo as it is, with
   no oval, no Zoom or Rotate, and nothing to drag, and says "Cleaned up and ready."
   Saving sends the whole square. `Service.MemberPhoto.placed_on/2`, pure, is the rule:

@@ -1,7 +1,6 @@
 defmodule Web.MemberController do
   use Web, :controller
 
-  alias App.Adapter.D4H
   alias App.Model.Member
   alias App.Model.MemberQualificationAward
   alias App.Operation.LoadImage
@@ -30,10 +29,9 @@ defmodule Web.MemberController do
   # certificate (Web.CertificateResponse).
   def original_image(conn, params) do
     team = conn.assigns.current_team
-    member = Member.find!(team, params["id"])
-    d4h = D4H.build_context_from_team(team)
+    member = %{Member.find!(team, params["id"]) | team: team}
 
-    case D4H.fetch_member_original(d4h, member.d4h_member_id) do
+    case LoadImage.original_photo(member) do
       {:ok, bytes, content_type} ->
         extension = content_type |> MIME.extensions() |> List.first("jpg")
         filename = String.replace("#{member.name}.#{extension}", ~r/["\\\r\n]/, "")
@@ -46,7 +44,7 @@ defmodule Web.MemberController do
         |> put_resp_header("content-security-policy", "sandbox")
         |> send_resp(200, bytes)
 
-      {:error, _response} ->
+      :error ->
         send_resp(conn, :not_found, "")
     end
   end

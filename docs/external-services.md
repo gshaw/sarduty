@@ -198,8 +198,9 @@ person out, puts them on grey, and frames the finished ID photo, a 1024 px squar
 SAR Duty uses that square as it is. Nothing is kept: the Worker stores and caches no
 photo. The call is made while the person waits, and gives up after 30 seconds.
 
-**Production runs with Clean up off** for now, so no page mentions it. The adapter has
-three modes, set by `config :sarduty, App.Adapter.CleanUp, mode:`:
+**Production runs with Clean up on** since 2026-12-12, with `CLEAN_UP_URL` and
+`CLEAN_UP_KEY` set on Fly. The adapter has three modes, set by
+`config :sarduty, App.Adapter.CleanUp, mode:`:
 
 - `:off`, the default.
 - `:headshot`, the real one, whenever `CLEAN_UP_URL` and `CLEAN_UP_KEY` are both set.

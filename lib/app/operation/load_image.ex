@@ -56,6 +56,20 @@ defmodule App.Operation.LoadImage do
   end
 
   @doc """
+  The member's photo as the team's records keep it, uncropped, for Download original
+  photo and Clean up this photo. `{:ok, bytes, content_type}`, or `:error` when there is
+  none. Expects the member with `:team` preloaded.
+  """
+  def original_photo(%Member{} = member) do
+    d4h = D4H.build_context_from_team(member.team)
+
+    case D4H.fetch_member_original(d4h, member.d4h_member_id) do
+      {:ok, bytes, content_type} -> {:ok, bytes, content_type}
+      {:error, _reason} -> :error
+    end
+  end
+
+  @doc """
   `:round` for Google's circle, padded so the circle clips nothing; `:square` for the
   tax credit letter, the dashboards, and the verify page; `:icon` for the Apple icon; `:logo` for the Apple
   logo, which Wallet fits in a wide strip.

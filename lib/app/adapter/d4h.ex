@@ -309,19 +309,19 @@ defmodule App.Adapter.D4H do
   @doc """
   A member's photo at D4H's ORIGINAL size, as D4H or Records keeps it, uncropped: up to
   2400 px when SAR Duty set it (#1028). `{:ok, bytes, content_type}`, or
-  `{:error, response}` when there is none (D4H answers 204, Records 404).
+  `{:error, reason}` when there is none (D4H answers 204, Records 404) or no answer came.
   """
   def fetch_member_original(context, member_id) do
-    response =
-      Req.get!(context, url: "/members/#{member_id}/image", params: [size: "ORIGINAL"])
-
-    case response do
-      %{status: 200, body: <<_::binary-size(1), _::binary>> = bytes} ->
+    case Req.get(context, url: "/members/#{member_id}/image", params: [size: "ORIGINAL"]) do
+      {:ok, %{status: 200, body: <<_::binary-size(1), _::binary>> = bytes} = response} ->
         content_type = response |> Req.Response.get_header("content-type") |> List.first()
         {:ok, bytes, content_type || "image/jpeg"}
 
-      response ->
+      {:ok, response} ->
         {:error, response}
+
+      {:error, exception} ->
+        {:error, exception}
     end
   end
 
