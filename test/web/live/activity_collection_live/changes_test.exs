@@ -26,9 +26,8 @@ defmodule Web.ActivityCollectionLive.ChangesTest do
     :erlang.trace(lv.pid, true, [:receive])
     change.()
     render(lv)
-    Process.sleep(150)
+    refute_receive {:trace, _pid, :receive, :reload_activities}, 150
     :erlang.trace(lv.pid, false, [:receive])
-    refute_received {:trace, _pid, :receive, :reload_activities}
     true
   end
 
@@ -88,11 +87,14 @@ defmodule Web.ActivityCollectionLive.ChangesTest do
     end)
 
     assert has_element?(lv, "#activity-#{ctx.activity.id}", "Copied from D4H")
+    retitle!(ctx.activity, "Not told yet")
 
     assert quiet?(lv, fn ->
              Team.synced(ctx.team.id, ["members", "whiteboard"])
              Team.refreshed(ctx.team)
              Team.to_do_changed(ctx.team.id)
            end)
+
+    assert has_element?(lv, "#activity-#{ctx.activity.id}", "Copied from D4H")
   end
 end
