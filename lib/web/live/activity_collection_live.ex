@@ -19,32 +19,36 @@ defmodule Web.ActivityCollectionLive do
   alias Web.Components.ReportPage
 
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, page_title: "Activities")}
+    if connected?(socket),
+      do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(socket.assigns.current_team.id))
+
+    {:ok, assign(socket, page_title: "Activities", reload_pending?: false)}
   end
 
   # Members open it too (#406) and get the same list, filters, and default as a team
   # admin. Team admins also get Add activity and Save as report.
-  def handle_params(params, _uri, socket) do
+  def handle_params(params, _uri, socket),
+    do: {:noreply, load(socket, Map.drop(params, ["subdomain"]))}
+
+  defp load(socket, given) do
     team = socket.assigns.current_team
     now = DateTime.utc_now()
-    given = Map.drop(params, ["subdomain"])
 
     case Report.page(Lists.activities().query, team, given, now) do
       {:ok, view} ->
         view = without_chores_tile(view, team)
         activities = activities(view, team, now)
 
-        {:noreply,
-         assign(socket,
-           view: view,
-           activities: activities,
-           counts: need_counts(team, activities),
-           form: ReportPage.controls_form(view),
-           path_fn: &ReportPage.path(view, ~p"/teams/#{team}/activities", &1),
-           save_path:
-             ~p"/teams/#{team}/reports/new?#{Map.put(view.params, "list", "activities")}",
-           csv_path: ~p"/teams/#{team}/reports/activities/csv?#{Map.delete(view.params, "page")}"
-         )}
+        assign(socket,
+          given: given,
+          view: view,
+          activities: activities,
+          counts: need_counts(team, activities),
+          form: ReportPage.controls_form(view),
+          path_fn: &ReportPage.path(view, ~p"/teams/#{team}/activities", &1),
+          save_path: ~p"/teams/#{team}/reports/new?#{Map.put(view.params, "list", "activities")}",
+          csv_path: ~p"/teams/#{team}/reports/activities/csv?#{Map.delete(view.params, "page")}"
+        )
 
       # The list's own text failing is a bug, not a bad URL; a test runs it.
       {:error, error} ->
@@ -95,6 +99,32 @@ defmodule Web.ActivityCollectionLive do
   def handle_event("change", %{"values" => values}, socket) do
     path = socket.assigns.path_fn.([{:page, nil} | Map.to_list(values)])
     {:noreply, push_patch(socket, to: path, replace: true)}
+  end
+
+  # A burst of replies after an Ask is one reload, a second after the first (#1183), with
+  # the filters, search, sort, and page open.
+  def handle_info({:activity_changed, _id}, socket), do: {:noreply, reload_soon(socket)}
+
+  def handle_info({:synced, lists}, socket) do
+    if Activity.synced?(lists),
+      do: {:noreply, reload_soon(socket)},
+      else: {:noreply, socket}
+  end
+
+  # The Dashboard's news, on the same team topic.
+  def handle_info({:team_refreshed, _team}, socket), do: {:noreply, socket}
+  def handle_info(:to_do_changed, socket), do: {:noreply, socket}
+
+  def handle_info(:reload_activities, socket),
+    do: {:noreply, socket |> assign(reload_pending?: false) |> load(socket.assigns.given)}
+
+  @reload_after Application.compile_env(:sarduty, [__MODULE__, :reload_after_ms], 1000)
+
+  defp reload_soon(%{assigns: %{reload_pending?: true}} = socket), do: socket
+
+  defp reload_soon(socket) do
+    Process.send_after(self(), :reload_activities, @reload_after)
+    assign(socket, reload_pending?: true)
   end
 
   # The rows hold the activities' ids; the cells read the activities, with their logged

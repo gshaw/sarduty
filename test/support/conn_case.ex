@@ -62,12 +62,12 @@ defmodule Web.ConnCase do
     |> Plug.Conn.put_session(:user_token, token)
   end
 
-  @reloads [:reload_activity, :reload_dashboard]
+  @reloads [:reload_activity, :reload_activities, :reload_dashboard]
 
   @doc """
-  Runs `change`, a change made elsewhere, and returns once the open activity page or
-  Dashboard `lv` reloaded for it and drew again (#1183). Returns how many times it
-  reloaded, waiting `ms` past the first for more.
+  Runs `change`, a change made elsewhere, and returns once the open activity page,
+  Activities list, or Dashboard `lv` reloaded for it and drew again (#1183). Returns how
+  many times it reloaded, waiting `ms` past the first for more.
   """
   def reloads(lv, change, ms \\ 0) do
     :erlang.trace(lv.pid, true, [:receive])
