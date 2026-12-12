@@ -246,13 +246,15 @@ While Clean up is available:
   up…, then the result, and Save photo saves it. A member's own page has neither.
 - **The result is final** (#1181). The square shows the cleaned-up photo as it is, with
   no oval, no Zoom or Rotate, and nothing to drag, and says "Cleaned up and ready."
+  unless there is a warning.
   Saving sends the whole square. `Service.MemberPhoto.placed_on/2`, pure, is the rule:
   whatever square a form or a row names, a cleaned-up photo goes whole.
 - **The Clean up switch** is on. Off shows the photo as taken, with the oval and step
   3's tools, from the middle square. Saving sends the one the switch shows.
 - **SAR Duty warns, and never blocks** (`CleanUpPhoto.warnings/2`, pure): more than 1
-  face, no face, or a dark photo. With a warning, the buttons that pick another photo
-  lead, and Add photo still works: a team admin decides, not SAR Duty. Sunglasses and hats get
+  face, no face, or a dark photo. They go in one warning banner over the photo, titled
+  "No face found", "2 faces found", or "Too dark", or "Check this photo" for more than
+  one. With a warning, the buttons that pick another photo lead, and Add photo still works: a team admin decides, not SAR Duty. Sunglasses and hats get
   no warning, since SAR Duty cannot tell for sure.
 - **Dark** is `Service.MemberPhoto.dark?/1`, pure, worked out in the app: the photo as
   taken averages under a fifth of full brightness. It measures the whole photo, never

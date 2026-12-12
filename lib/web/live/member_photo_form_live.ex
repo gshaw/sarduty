@@ -717,17 +717,28 @@ defmodule Web.MemberPhotoFormLive do
       <%!-- Hidden, not gone, while another photo reads: one that cannot be read leaves
         this one where it was placed. --%>
       <div :if={@placed?} id="photo-placed" class={@reading? && "hidden"}>
-        <.warning_text
-          :for={warning <- @warnings}
-          id={"photo-warning-#{warning_key(warning)}"}
+        <.banner
+          :if={@warnings != []}
+          id="photo-warnings"
+          kind={:warning}
+          title={warnings_title(@warnings)}
           class="mb-4"
         >
-          {warning_text(warning, @own?)}
-        </.warning_text>
+          <p :for={warning <- @warnings} id={"photo-warning-#{warning_key(warning)}"}>
+            <strong :if={length(@warnings) > 1}>{warning_label(warning)}.</strong>
+            {warning_text(warning, @own?)}
+          </p>
+        </.banner>
         <span id="photo-place-label" class={["label", if(@token, do: "block", else: "sr-only")]}>
           Photo
         </span>
-        <p id="photo-place-hint" class="hint mb-2">{place_hint(@shape, @own?)}</p>
+        <p
+          :if={@shape == :taken or @warnings == []}
+          id="photo-place-hint"
+          class="hint mb-2"
+        >
+          {place_hint(@shape, @own?)}
+        </p>
         <img
           :if={@shape == :cleaned}
           id={@place_id}
@@ -920,14 +931,20 @@ defmodule Web.MemberPhotoFormLive do
   defp warning_key(:no_face), do: "no-face"
   defp warning_key(:dark), do: "dark"
 
-  defp warning_text({:faces, count}, own?) do
-    faces = Service.Format.count(count, one: "%d face", many: "%d faces")
-    "#{faces} in this photo. Take one with only #{if own?, do: "you", else: "the member"} in it."
-  end
+  defp warnings_title([warning]), do: warning_label(warning)
+  defp warnings_title(_warnings), do: "Check this photo"
+
+  defp warning_label({:faces, count}),
+    do: Service.Format.count(count, one: "%d face found", many: "%d faces found")
+
+  defp warning_label(:no_face), do: "No face found"
+  defp warning_label(:dark), do: "Too dark"
+
+  defp warning_text({:faces, _count}, own?),
+    do: "Take one with only #{if own?, do: "you", else: "the member"} in it."
 
   defp warning_text(:no_face, _own?),
-    do: "No face found in this photo. Select another, or turn off Clean up and place it yourself."
+    do: "Select another photo, or turn off Clean up and place it yourself."
 
-  defp warning_text(:dark, _own?),
-    do: "This photo is dark. Take another in daylight or a bright room."
+  defp warning_text(:dark, _own?), do: "Take another in daylight or a bright room."
 end
