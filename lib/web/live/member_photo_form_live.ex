@@ -525,7 +525,7 @@ defmodule Web.MemberPhotoFormLive do
             </:trailing>
           </.form_actions>
         </aside>
-        <aside :if={@placed? and !@busy?} class="cert-layout-panel">
+        <aside :if={@placed?} class={["cert-layout-panel", @busy? && "hidden"]}>
           <section id="photo-preview-section">
             <h2 class="subheading">{new_heading(@team)}</h2>
             <Web.MemberPhoto.preview id={"#{@place_id}-preview"} src={@shown.src} />
@@ -693,7 +693,9 @@ defmodule Web.MemberPhotoFormLive do
         Cleaning up…
       </.busy_photo>
 
-      <div :if={@placed? and !@reading?} id="photo-placed">
+      <%!-- Hidden, not gone, while another photo reads: one that cannot be read leaves
+        this one where it was placed. --%>
+      <div :if={@placed?} id="photo-placed" class={@reading? && "hidden"}>
         <.warning_text
           :for={warning <- @warnings}
           id={"photo-warning-#{warning_key(warning)}"}

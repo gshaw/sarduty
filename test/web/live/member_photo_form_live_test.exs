@@ -300,6 +300,26 @@ defmodule Web.MemberPhotoFormLiveTest do
     refute has_element?(lv, "#photo-reading")
   end
 
+  test "while another photo reads, the first stays placed, out of sight", %{
+    conn: conn,
+    team: team,
+    riley: riley
+  } do
+    {:ok, lv, _html} = live(conn, add_path(team, riley))
+    pick(lv, png_fixture(800, 600))
+    assert has_element?(lv, "#photo-placed #photo-place-1-taken")
+
+    lv
+    |> file_input("#photo-form", :file, [
+      %{name: "next.png", content: png_fixture(600, 600), type: "image/png"}
+    ])
+    |> render_upload("next.png", 50)
+
+    assert has_element?(lv, "#photo-reading", "Reading the photo…")
+    assert has_element?(lv, "#photo-placed.hidden #photo-place-1-taken")
+    assert has_element?(lv, ".cert-layout-panel.hidden #photo-place-1-taken-preview")
+  end
+
   test "a refusal names who refused, and the photo stays to send again", %{
     conn: conn,
     team: team,
