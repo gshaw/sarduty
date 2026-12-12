@@ -686,22 +686,12 @@ defmodule Web.MemberPhotoFormLive do
 
       <%!-- While a photo reads and cleans up, it shows faded where it will go, under
         what is happening, and nothing else on the page competes with it. --%>
-      <div :if={@reading? or @cleaning?} id="photo-working" class="photo-working">
-        <.live_img_preview
-          :for={entry <- @upload.entries}
-          entry={entry}
-          class="photo-working-image"
-          alt=""
-          data-hide-on-error
-        />
-        <img :if={!@reading? and @photo} class="photo-working-image" src={@photo.src} alt="" />
-        <.spinner :if={@reading?} id="photo-reading" class="photo-working-text">
-          Reading the photo…
-        </.spinner>
-        <.spinner :if={!@reading?} id="photo-cleaning" class="photo-working-text">
-          Cleaning up…
-        </.spinner>
-      </div>
+      <.busy_photo :if={@reading?} id="photo-reading" entry={hd(@upload.entries)}>
+        Reading the photo…
+      </.busy_photo>
+      <.busy_photo :if={!@reading? and @cleaning?} id="photo-cleaning" src={@photo && @photo.src}>
+        Cleaning up…
+      </.busy_photo>
 
       <div :if={@placed? and !@reading?} id="photo-placed">
         <.warning_text
