@@ -236,7 +236,7 @@ While Clean up is available:
   Duty removes it.", the Busy background example goes, and a line under the buttons says
   what Clean up does. The email that asks for a photo says any background works.
 - **It runs by itself** on the photo picked, after step 2, in `start_async`, since the
-  person waits for it ([jobs.md](jobs.md#job-or-inline)). The page says "Cleaning up…".
+  person waits for it ([jobs.md](jobs.md#job-or-inline)). The photo shows faded where it will go, under "Cleaning up…" (`<.busy_photo>`), and the tips hide until it is done.
   [CleanUpPhoto](../lib/app/operation/clean_up_photo.ex) asks the adapter, which gives
   up after 30 seconds.
 - **The result is final** (#1181). The square shows the cleaned-up photo as it is, with

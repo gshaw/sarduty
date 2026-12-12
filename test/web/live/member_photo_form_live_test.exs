@@ -1060,7 +1060,8 @@ defmodule Web.MemberPhotoFormLiveTest do
              )
     end
 
-    test "the page says Cleaning up… while it waits", %{conn: conn, team: team, riley: riley} do
+    test "the page says Cleaning up… over the photo, alone, while it waits",
+         %{conn: conn, team: team, riley: riley} do
       test = self()
 
       CleanUpStandIn.turn_on(
@@ -1077,9 +1078,11 @@ defmodule Web.MemberPhotoFormLiveTest do
       pick(lv, png_fixture(800, 600))
 
       assert_receive {:cleaning_up, clean_up}
+      assert has_element?(lv, "#photo-cleaning.busy-photo img[src^='data:image/jpeg']")
       assert has_element?(lv, "#photo-cleaning", "Cleaning up…")
       refute has_element?(lv, "#photo-drop")
       refute has_element?(lv, "#photo-placed")
+      refute has_element?(lv, "#photo-guide")
 
       send(clean_up, :answer)
       render_async(lv)
