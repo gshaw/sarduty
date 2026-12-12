@@ -136,8 +136,8 @@ defmodule Web.MemberCardLive do
     {:noreply, reload_card(socket)}
   end
 
-  # Accept photo (#1029), where the member placed it. Fix the framing opens Change photo
-  # to move it first.
+  # Accept photo (#1029), where the member placed it, or the whole cleaned-up photo
+  # (#1181). Fix the framing opens Change photo to move one as taken first.
   def handle_event("accept-photo", _params, %{assigns: %{waiting: %MemberPhoto{}}} = socket) do
     %{current_team: team, current_user: user, waiting: photo} = socket.assigns
     placed = MemberPhoto.placed(photo)
@@ -387,7 +387,8 @@ defmodule Web.MemberCardLive do
   attr :timezone, :string, required: true
 
   # The photo the member added (#1029), beside the one on their card now. Accept sends
-  # it as they placed it; Fix the framing opens it in Change photo first.
+  # it as they placed it; Fix the framing opens it in Change photo first. A cleaned-up
+  # photo is finished (#1181), so it has no Fix the framing.
   defp waiting_photo(assigns) do
     ~H"""
     <.banner id="photo-waiting" class="mb-6" title="A new photo is waiting">
@@ -427,6 +428,7 @@ defmodule Web.MemberCardLive do
             </.button>
             <.button id="photo-decline" phx-click="decline-photo">Decline photo</.button>
             <.a
+              :if={MemberPhoto.shape(@photo) == :taken}
               id="photo-fix"
               navigate={Web.MemberPhotoLive.waiting_path(@member.team, @member)}
             >Fix the framing</.a>

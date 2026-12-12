@@ -715,6 +715,52 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert Repo.reload!(cam).photo_changed_at
     end
 
+    # A cleaned-up photo is finished (#1181): it shows as it is, and saving accepts it
+    # whole, whatever square the row or the form holds.
+    test "a cleaned-up photo shows as it is, and saving accepts it whole", %{
+      conn: conn,
+      team: team
+    } do
+      App.CleanUpStandIn.turn_on()
+      stub_ok()
+      jo = member_fixture(team, %{name: "Jo Park", has_photo: true})
+
+      photo =
+        member_photo_fixture(jo, %{
+          clean_up: true,
+          cleaned_width: 300,
+          cleaned_height: 300,
+          turns: 1,
+          x: 0.3,
+          y: 0.3,
+          side: 0.5
+        })
+
+      {:ok, lv, _html} = live(conn, Web.MemberPhotoLive.waiting_path(team, jo))
+
+      assert has_element?(lv, ~s|#photo-placed img.photo-cleaned[width="300"][height="300"]|)
+      assert has_element?(lv, "#photo-place-hint", "Cleaned up and ready.")
+      assert has_element?(lv, "#photo-clean-up[checked]")
+      refute has_element?(lv, "#photo-zoom")
+      refute has_element?(lv, ~s|#photo-placed input[name^="photo["]|)
+
+      # Off, the photo as taken is placed by hand, from the middle.
+      lv |> element("#photo-clean-up") |> render_click()
+      assert has_element?(lv, ~s|#photo-placed .photo-place img[width="800"][height="600"]|)
+      assert has_element?(lv, ~s|#photo-form input[name="photo[side]"][value="1.0"]|)
+      lv |> element("#photo-clean-up") |> render_click()
+
+      lv
+      |> form("#photo-form")
+      |> render_submit(%{
+        "photo" => %{"turns" => "1", "x" => "0.3", "y" => "0.3", "side" => "0.5"}
+      })
+      |> follow_redirect(conn, ~p"/teams/#{team}/members/#{jo.id}/card")
+
+      assert %{status: :accepted, clean_up: true, turns: 0, x: 0.5, y: 0.5, side: 1.0} =
+               Repo.reload!(photo)
+    end
+
     test "with nothing waiting, it goes back to the ID card tab and says so", %{
       conn: conn,
       team: team,
@@ -1045,18 +1091,28 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert has_element?(lv, "#photo-placed")
     end
 
-    test "the result arrives placed, with the switch on, and off shows the photo as taken", %{
-      conn: conn,
-      team: team,
-      riley: riley
-    } do
+    test "the cleaned-up photo shows as it is, with the switch on, and off places the photo as taken",
+         %{
+           conn: conn,
+           team: team,
+           riley: riley
+         } do
       CleanUpStandIn.turn_on()
       {:ok, lv, _html} = live(conn, add_path(team, riley))
       pick_and_clean_up(lv)
 
-      # The stand-in's centred square of an 800 × 600 photo, whole in the square.
-      assert has_element?(lv, ~s|#photo-placed .photo-place img[width="600"][height="600"]|)
-      assert has_element?(lv, ~s|#photo-placed input[name="photo[side]"][value="1.0"]|)
+      # The stand-in's centred square of an 800 × 600 photo, as it is: no oval, no
+      # tools, and nothing to drag (#1181).
+      assert has_element?(lv, ~s|#photo-placed img.photo-cleaned[width="600"][height="600"]|)
+      assert has_element?(lv, "#photo-placed img.photo-cleaned[alt='The photo, cleaned up']")
+      refute has_element?(lv, "#photo-placed .photo-place")
+      refute has_element?(lv, "#photo-placed .photo-place-oval")
+      refute has_element?(lv, ~s|#photo-placed input[name^="photo["]|)
+
+      for tool <- ~w(zoom rotate-left rotate-right),
+          do: refute(has_element?(lv, "#photo-#{tool}"))
+
+      assert has_element?(lv, "#photo-place-hint", "Cleaned up and ready.")
       assert has_element?(lv, "#photo-clean-up[role=switch][checked]")
       assert has_element?(lv, "label[for=photo-clean-up]", "Clean up")
 
@@ -1065,15 +1121,6 @@ defmodule Web.MemberPhotoFormLiveTest do
                "#photo-clean-up-hint",
                "Removes the background and centres the face. Turn it off to use the photo as it is."
              )
-
-      assert has_element?(
-               lv,
-               "#photo-place-hint",
-               "Cleaned up. Move or zoom it if the face is not in the oval."
-             )
-
-      for tool <- ~w(zoom rotate-left rotate-right),
-          do: assert(has_element?(lv, "#photo-#{tool}"))
 
       refute has_element?(lv, ".warning-text")
 
@@ -1087,11 +1134,17 @@ defmodule Web.MemberPhotoFormLiveTest do
       lv |> element("#photo-clean-up") |> render_click()
 
       assert has_element?(lv, ~s|#photo-placed .photo-place img[width="800"][height="600"]|)
+      assert has_element?(lv, "#photo-placed .photo-place-oval")
+      refute has_element?(lv, "#photo-placed .photo-cleaned")
       refute has_element?(lv, "#photo-clean-up[checked]")
       assert has_element?(lv, "#photo-place-hint", "Move or zoom it so the face fills the oval.")
 
+      for tool <- ~w(zoom rotate-left rotate-right),
+          do: assert(has_element?(lv, "#photo-#{tool}"))
+
       lv |> element("#photo-clean-up") |> render_click()
-      assert has_element?(lv, ~s|#photo-placed .photo-place img[width="600"][height="600"]|)
+      assert has_element?(lv, ~s|#photo-placed img.photo-cleaned[width="600"][height="600"]|)
+      refute has_element?(lv, "#photo-zoom")
 
       # Another photo starts Clean up again.
       pick(lv, png_fixture(800, 600), "other.png")
@@ -1099,18 +1152,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       refute has_element?(lv, "#photo-clean-up")
     end
 
-    test "a face off the oval starts the square on it", %{conn: conn, team: team, riley: riley} do
-      face = %{x: 0.3, y: 0.3, width: 0.1, height: 0.208}
-      CleanUpStandIn.turn_on(answer: fn _jpeg, :member -> CleanUpStandIn.found(1, face) end)
-
-      {:ok, lv, _html} = live(conn, add_path(team, riley))
-      pick_and_clean_up(lv)
-
-      assert has_element?(lv, ~s|#photo-placed input[name="photo[x]"][value="0.3"]|)
-      assert has_element?(lv, ~s|#photo-placed input[name="photo[side]"][value^="0.4"]|)
-    end
-
-    test "Save photo sends what the switch shows", %{conn: conn} do
+    test "Save photo sends what the switch shows, and the cleaned-up photo whole", %{conn: conn} do
       # A 300 × 300 cleaned-up photo of one 800 × 600 as taken: the size says which went.
       CleanUpStandIn.turn_on(answer: fn _jpeg, :member -> CleanUpStandIn.found(1) end)
       %{conn: conn, team: team, member: member} = records_team(conn)
@@ -1118,7 +1160,13 @@ defmodule Web.MemberPhotoFormLiveTest do
 
       {:ok, lv, _html} = live(conn, add_path(team, member))
       pick_and_clean_up(lv)
-      lv |> form("#photo-form") |> render_submit()
+
+      # A form that names a square is not cropped: the cleaned-up photo is finished.
+      lv
+      |> form("#photo-form")
+      |> render_submit(%{
+        "photo" => %{"turns" => "1", "x" => "0.3", "y" => "0.3", "side" => "0.5"}
+      })
 
       assert_received {:records, "PUT", ^path, {:bytes, cleaned}}
       assert size(cleaned) == {300, 300}
@@ -1167,7 +1215,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert Repo.reload!(member).has_photo
     end
 
-    test "no face warns, and the photo starts on the middle square", %{
+    test "no face warns, with the cleaned-up photo as it is", %{
       conn: conn,
       team: team,
       riley: riley
@@ -1179,10 +1227,10 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert has_element?(
                lv,
                "#photo-warning-no-face",
-               "No face found in this photo. Select another, or place it yourself."
+               "No face found in this photo. Select another, or turn off Clean up and place it yourself."
              )
 
-      assert has_element?(lv, ~s|#photo-placed input[name="photo[side]"][value="1.0"]|)
+      assert has_element?(lv, "#photo-placed img.photo-cleaned")
 
       assert [
                {"photo-take-another", true},
@@ -1210,6 +1258,8 @@ defmodule Web.MemberPhotoFormLiveTest do
                "#photo-warning-dark",
                "This photo is dark. Take another in daylight or a bright room."
              )
+
+      assert has_element?(lv, "#photo-placed img.photo-cleaned")
 
       # The warnings are about the photo, so they stay with the switch off.
       lv |> element("#photo-clean-up") |> render_click()
@@ -1267,7 +1317,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       riley: riley
     } do
       CleanUpStandIn.turn_on(
-        answer: fn _jpeg, :member -> {:ok, %{bytes: "not a photo", faces: 1, face: nil}} end
+        answer: fn _jpeg, :member -> {:ok, %{bytes: "not a photo", faces: 1}} end
       )
 
       {:ok, lv, _html} = live(conn, add_path(team, riley))
@@ -1309,11 +1359,8 @@ defmodule Web.MemberPhotoFormLiveTest do
       pick(lv, png_fixture(800, 600))
       render_async(lv)
 
-      assert has_element?(
-               lv,
-               "#photo-place-hint",
-               "Cleaned up. Move or zoom it if your face is not in the oval."
-             )
+      assert has_element?(lv, "#photo-place-hint", "Cleaned up and ready.")
+      assert has_element?(lv, "#photo-placed img.photo-cleaned[alt='Your photo, cleaned up']")
 
       assert has_element?(
                lv,
@@ -1331,7 +1378,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert has_element?(lv, "#photo-save", "Add photo")
     end
 
-    test "the waiting photo keeps both, and that the switch was on", %{
+    test "the waiting photo keeps both, that the switch was on, and the cleaned-up one whole", %{
       conn: conn,
       team: team,
       cam: cam
@@ -1350,13 +1397,14 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert photo.member_id == cam.id
       assert {photo.width, photo.height} == {800, 600}
       assert {photo.cleaned_width, photo.cleaned_height} == {600, 600}
-      assert {photo.x, photo.y, photo.side} == {0.5, 0.4, 0.5}
+      # The form named a square, but a cleaned-up photo is finished: the whole of it.
+      assert {photo.turns, photo.x, photo.y, photo.side} == {0, 0.5, 0.5, 1.0}
       assert photo |> AddOwnPhoto.bytes(:taken) |> size() == {800, 600}
       assert photo |> AddOwnPhoto.bytes(:cleaned) |> size() == {600, 600}
 
-      # Photos shows the square they placed, cut from the cleaned-up photo.
+      # The square a team admin sees is the whole cleaned-up photo.
       placed = get(conn, ~p"/teams/#{team}/members/#{photo.member_id}/photo/waiting?shape=placed")
-      assert placed |> response(200) |> size() == {300, 300}
+      assert placed |> response(200) |> size() == {600, 600}
 
       cleaned =
         get(conn, ~p"/teams/#{team}/members/#{photo.member_id}/photo/waiting?shape=cleaned")

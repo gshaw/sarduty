@@ -84,10 +84,10 @@ defmodule Web.MemberPhoto do
 
   @doc """
   The square the ID card shows, with the photo under the oval, and under it the tools, a
-  row each: Zoom, a slider, and Rotate, Left and Right. A tool to come, such as Clean up,
-  is a row under them, on the page (#1028). The PhotoPlace hook
-  (assets/js/photo_place.js) owns everything in here, so a change on the page leaves the
-  photo where it was placed. It fills the form's `photo[turns]`, `photo[x]`, `photo[y]`,
+  row each: Zoom, a slider, and Rotate, Left and Right. Clean up's switch is a row under
+  them, on the page (#1028); a cleaned-up photo is never placed here (#1181). The
+  PhotoPlace hook (assets/js/photo_place.js) owns everything in here, so a change on the
+  page leaves the photo where it was placed. It fills the form's `photo[turns]`, `photo[x]`, `photo[y]`,
   and `photo[side]`, which Service.MemberPhoto.placement/1 reads.
   """
   def place(assigns) do

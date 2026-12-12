@@ -1,8 +1,8 @@
 defmodule App.Adapter.CleanUp do
   @moduledoc """
-  Clean up (#1031, #1181): removes a photo's background, levels the eyes,
-  and finds the face. `config :sarduty, App.Adapter.CleanUp, mode:` picks one of three
-  modes:
+  Clean up (#1031, #1181): turns a photo into a finished ID photo, a square with the
+  background removed, and counts its faces. `config :sarduty, App.Adapter.CleanUp,
+  mode:` picks one of three modes:
 
   - `:off`, the default. Clean up is not available, and no page mentions it.
   - `:headshot`, the real one (docs/photos.md#clean-up): Gerry's headshot service, a
@@ -10,8 +10,8 @@ defmodule App.Adapter.CleanUp do
     `url:` and `key:`, which config/runtime.exs reads from `CLEAN_UP_URL` and
     `CLEAN_UP_KEY`.
   - `:stand_in`, for dev and tests, with no service: it cuts the photo to a centred
-    square and reports 1 face, where the oval is. A dev turns it on with
-    `CLEAN_UP=stand-in` (config/runtime.exs).
+    square and reports 1 face. A dev turns it on with `CLEAN_UP=stand-in`
+    (config/runtime.exs).
 
   The person is waiting, so the call is made inline (docs/jobs.md) and gives up after 30
   seconds. A test gives the stand-in its own answer with `answer:`, a function of the
@@ -25,11 +25,9 @@ defmodule App.Adapter.CleanUp do
   def available?, do: mode() != :off
 
   @doc """
-  Cleans up `jpeg`, a photo of `kind`. `{:ok, %{bytes:, faces:, face:}}`: the cleaned-up
-  photo as a JPEG, how many faces it found, and where the face is in the cleaned-up
-  photo, or nil with none: `x` and `y`, its centre, and `width` and `height`, as shares
-  of the photo's width and height. `{:error, :off}` when Clean up is not available,
-  `{:error, :timeout}` after 30 seconds, or `{:error, reason}`.
+  Cleans up `jpeg`, a photo of `kind`. `{:ok, %{bytes:, faces:}}`: the cleaned-up photo
+  as a JPEG, finished, and how many faces the photo has. `{:error, :off}` when Clean up
+  is not available, `{:error, :timeout}` after 30 seconds, or `{:error, reason}`.
   """
   def call(jpeg, kind) when is_binary(jpeg) and kind in @kinds do
     case mode() do
@@ -62,13 +60,8 @@ defmodule App.Adapter.CleanUp do
     end
   end
 
-  defp headshot(%{"jpeg" => jpeg, "faces" => faces, "face" => face}) when is_integer(faces),
-    do: %{bytes: Base.decode64!(jpeg), faces: faces, face: face(face)}
-
-  defp face(%{"x" => x, "y" => y, "width" => width, "height" => height}),
-    do: %{x: x, y: y, width: width, height: height}
-
-  defp face(nil), do: nil
+  defp headshot(%{"jpeg" => jpeg, "faces" => faces}) when is_integer(faces),
+    do: %{bytes: Base.decode64!(jpeg), faces: faces}
 
   defp stand_in(jpeg, :member) do
     with {:ok, image} <- Image.from_binary(jpeg),
@@ -78,8 +71,7 @@ defmodule App.Adapter.CleanUp do
            Image.crop(image, div(width - side, 2), div(height - side, 2), side, side),
          {:ok, bytes} <-
            Image.write(square, :memory, suffix: ".jpg", quality: 85, strip_metadata: true) do
-      # The face is where Add a photo's oval is, so the square starts whole.
-      {:ok, %{bytes: bytes, faces: 1, face: Service.MemberPhoto.oval()}}
+      {:ok, %{bytes: bytes, faces: 1}}
     end
   end
 

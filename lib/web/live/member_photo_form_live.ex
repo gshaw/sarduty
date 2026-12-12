@@ -45,9 +45,10 @@ defmodule Web.MemberPhotoFormLive do
   # moves it, fills in where it was placed, and moves the panel's preview with it.
   #
   # While Clean up is available (#1031, App.Operation.CleanUpPhoto) it runs by itself on
-  # the photo picked, and the page says so while it waits. The cleaned-up photo arrives
-  # placed in the square, under a Clean up switch that is on; off shows the photo as
-  # taken. The page keeps both, and saves the one the switch shows. SAR Duty warns about
+  # the photo picked, and the page says so while it waits. The cleaned-up photo is
+  # finished (#1181): the square shows it as it is, with no oval and nothing to move,
+  # over a Clean up switch that is on. Off shows the photo as taken, to place by hand.
+  # The page keeps both, and saves the one the switch shows. SAR Duty warns about
   # what it can tell for sure, and never blocks: with a warning, picking another leads.
   # When Clean up does not answer, a toast says so and the photo is placed as taken.
   # With Clean up off, nothing here mentions it.
@@ -146,8 +147,8 @@ defmodule Web.MemberPhotoFormLive do
   defp title(%{member: member}), do: "Change #{member.name}'s photo"
 
   # The photo the member added that waits (#1029), in the square where they placed it,
-  # with the cleaned-up one beside it while Clean up is available. Each side of the
-  # switch starts where the member left it, or in the middle.
+  # with the cleaned-up one beside it while Clean up is available. The photo as taken
+  # starts where the member left it, or in the middle when they sent the cleaned-up one.
   defp assign_waiting(socket, nil), do: socket
 
   defp assign_waiting(socket, _waiting) do
@@ -186,9 +187,9 @@ defmodule Web.MemberPhotoFormLive do
     {width, height} = MemberPhoto.size(waiting, shape)
 
     placed =
-      if shape == MemberPhoto.shape(waiting, waiting.clean_up),
+      if shape == MemberPhoto.shape(waiting),
         do: MemberPhoto.placed(waiting),
-        else: Service.MemberPhoto.face_placement({width, height}, nil)
+        else: Service.MemberPhoto.middle()
 
     showable(%{bytes: bytes, width: width, height: height}, placed)
   end
@@ -231,13 +232,11 @@ defmodule Web.MemberPhotoFormLive do
 
     case Service.MemberPhoto.prepare(bytes) do
       {:ok, photo} ->
-        middle = Service.MemberPhoto.face_placement({photo.width, photo.height}, nil)
-
         {:noreply,
          socket
          |> cancel_async(:clean_up)
          |> assign_no_clean_up()
-         |> assign(photo: showable(photo, middle))
+         |> assign(photo: showable(photo))
          |> update(:photo_count, &(&1 + 1))
          |> clean_up(photo)}
 
@@ -248,7 +247,7 @@ defmodule Web.MemberPhotoFormLive do
 
   defp handle_progress(:file, _entry, socket), do: {:noreply, socket}
 
-  defp showable(photo, placed) do
+  defp showable(photo, placed \\ Service.MemberPhoto.middle()) do
     Map.merge(photo, %{
       src: "data:image/jpeg;base64," <> Base.encode64(photo.bytes),
       placed: placed
@@ -268,7 +267,7 @@ defmodule Web.MemberPhotoFormLive do
     {:noreply,
      assign(socket,
        cleaning?: false,
-       cleaned: showable(result.cleaned, result.placed),
+       cleaned: showable(result.cleaned),
        clean_up?: true,
        warnings: result.warnings
      )}
@@ -298,7 +297,8 @@ defmodule Web.MemberPhotoFormLive do
     %{member: member, photo: photo} = socket.assigns
 
     if photo do
-      placed = Service.MemberPhoto.placement(params["photo"] || %{})
+      placement = Service.MemberPhoto.placement(params["photo"] || %{})
+      placed = socket.assigns |> shape() |> Service.MemberPhoto.placed_on(placement)
       {:noreply, save(socket, member, photo, placed)}
     else
       {:noreply, put_flash(socket, :error, "Take a photo, or select one.")}
@@ -397,6 +397,9 @@ defmodule Web.MemberPhotoFormLive do
 
   defp shown(%{cleaned: %{} = cleaned, clean_up?: true}), do: cleaned
   defp shown(%{photo: photo}), do: photo
+
+  defp shape(%{cleaned: %{}, clean_up?: true}), do: :cleaned
+  defp shape(_assigns), do: :taken
 
   # What a waiting photo keeps of Clean up, as AddOwnPhoto takes it: the cleaned-up
   # photo and where the switch is. Nil with Clean up off, or when it did not answer.
@@ -570,8 +573,7 @@ defmodule Web.MemberPhotoFormLive do
     shown = assigns.photo && shown(assigns)
     placed? = assigns.photo != nil and !assigns.cleaning?
 
-    place_id =
-      "photo-place-#{assigns.photo_count}-#{if assigns.clean_up?, do: "cleaned", else: "taken"}"
+    place_id = "photo-place-#{assigns.photo_count}-#{shape(assigns)}"
 
     keys = [
       :photo,
@@ -588,7 +590,7 @@ defmodule Web.MemberPhotoFormLive do
     column =
       assigns
       |> Map.take(keys)
-      |> Map.merge(%{shown: shown, placed?: placed?, place_id: place_id})
+      |> Map.merge(%{shown: shown, shape: shape(assigns), placed?: placed?, place_id: place_id})
 
     assign(assigns,
       shown: shown,
@@ -689,10 +691,20 @@ defmodule Web.MemberPhotoFormLive do
         <span id="photo-place-label" class={["label", if(@token, do: "block", else: "sr-only")]}>
           Photo
         </span>
-        <p id="photo-place-hint" class="hint mb-2">{place_hint(@clean_up?, @own?)}</p>
+        <p id="photo-place-hint" class="hint mb-2">{place_hint(@shape, @own?)}</p>
+        <img
+          :if={@shape == :cleaned}
+          id={@place_id}
+          class="photo-cleaned"
+          src={@shown.src}
+          alt={if @own?, do: "Your photo, cleaned up", else: "The photo, cleaned up"}
+          width={@shown.width}
+          height={@shown.height}
+        />
         <%!-- A new photo is a new element, and so is the other side of the Clean up
           switch, so each starts again from where it is placed. --%>
         <Web.MemberPhoto.place
+          :if={@shape == :taken}
           id={@place_id}
           src={@shown.src}
           width={@shown.width}
@@ -861,10 +873,9 @@ defmodule Web.MemberPhotoFormLive do
   defp camera_hint(true), do: "Face the camera, with your face in the oval."
   defp camera_hint(false), do: "Have them face the camera, with their face in the oval."
 
-  defp place_hint(true, true), do: "Cleaned up. Move or zoom it if your face is not in the oval."
-  defp place_hint(true, false), do: "Cleaned up. Move or zoom it if the face is not in the oval."
-  defp place_hint(false, true), do: "Move or zoom it so your face fills the oval."
-  defp place_hint(false, false), do: "Move or zoom it so the face fills the oval."
+  defp place_hint(:cleaned, _own?), do: "Cleaned up and ready."
+  defp place_hint(:taken, true), do: "Move or zoom it so your face fills the oval."
+  defp place_hint(:taken, false), do: "Move or zoom it so the face fills the oval."
 
   defp clean_up_hint(true),
     do: "Removes the background and centres your face. Turn it off to use your photo as it is."
@@ -882,7 +893,7 @@ defmodule Web.MemberPhotoFormLive do
   end
 
   defp warning_text(:no_face, _own?),
-    do: "No face found in this photo. Select another, or place it yourself."
+    do: "No face found in this photo. Select another, or turn off Clean up and place it yourself."
 
   defp warning_text(:dark, _own?),
     do: "This photo is dark. Take another in daylight or a bright room."

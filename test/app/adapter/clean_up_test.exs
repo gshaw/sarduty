@@ -17,7 +17,7 @@ defmodule App.Adapter.CleanUpTest do
     assert 800 |> png_fixture(600) |> CleanUp.call(:member) == {:error, :off}
   end
 
-  test "the stand-in cuts a centred square and reports 1 face, where the oval is" do
+  test "the stand-in cuts a centred square and reports 1 face" do
     CleanUpStandIn.turn_on()
     assert CleanUp.available?()
 
@@ -26,11 +26,11 @@ defmodule App.Adapter.CleanUpTest do
     {:ok, joined} = Image.join([red, Image.new!(300, 300, color: :white), red], across: 3)
     wide = Image.write!(joined, :memory, suffix: ".jpg")
 
-    assert {:ok, %{bytes: cleaned, faces: 1, face: face}} = CleanUp.call(wide, :member)
+    assert {:ok, %{bytes: cleaned, faces: 1} = answer} = CleanUp.call(wide, :member)
+    assert Map.keys(answer) == [:bytes, :faces]
     assert size(cleaned) == {300, 300}
     assert [red, green, blue] = cleaned |> Image.from_binary!() |> Image.average!()
     assert red > 250 and green > 250 and blue > 250
-    assert face == %{x: 0.5, y: 0.4, width: 0.42, height: 0.52}
 
     assert {:ok, %{bytes: tall}} = 600 |> png_fixture(800) |> CleanUp.call(:member)
     assert size(tall) == {600, 600}
@@ -89,20 +89,15 @@ defmodule App.Adapter.CleanUpTest do
       })
     end
 
-    # headshot.gshaw.ca's box for a generated face, 2026-12-11.
+    # headshot.gshaw.ca's box for a generated face, 2026-12-11. It still sends one.
     @face %{"x" => 0.553, "y" => 0.549, "width" => 0.619, "height" => 1.098}
 
+    # The headshot is finished (#1181), so nothing reads the face's box.
     test "sends the photo with the key, and maps the answer" do
       test = self()
       Req.Test.stub(CleanUp, &answer(&1, test, 1, @face))
 
-      assert CleanUp.call("a photo", :member) ==
-               {:ok,
-                %{
-                  bytes: @headshot,
-                  faces: 1,
-                  face: %{x: 0.553, y: 0.549, width: 0.619, height: 1.098}
-                }}
+      assert CleanUp.call("a photo", :member) == {:ok, %{bytes: @headshot, faces: 1}}
 
       assert_received {:sent, ["Bearer test-key"], "a photo"}
     end
@@ -110,10 +105,10 @@ defmodule App.Adapter.CleanUpTest do
     test "no face and 2 faces pass through, for the warnings" do
       test = self()
       Req.Test.stub(CleanUp, &answer(&1, test, 0, nil))
-      assert {:ok, %{bytes: @headshot, faces: 0, face: nil}} = CleanUp.call("a photo", :member)
+      assert CleanUp.call("a photo", :member) == {:ok, %{bytes: @headshot, faces: 0}}
 
       Req.Test.stub(CleanUp, &answer(&1, test, 2, @face))
-      assert {:ok, %{faces: 2, face: %{x: 0.553}}} = CleanUp.call("a photo", :member)
+      assert CleanUp.call("a photo", :member) == {:ok, %{bytes: @headshot, faces: 2}}
     end
 
     test "a 401 or a 5xx is an error" do

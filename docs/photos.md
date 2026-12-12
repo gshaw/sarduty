@@ -6,7 +6,7 @@ the only way to set one. Member photos (#1028) lets a team admin add or change a
 member's photo in SAR Duty, on a D4H team and on a Records team. A member adds their
 own, and a team admin checks it first (#1029). A team admin asks a member for one by
 email (#1030). [Clean up](#clean-up) removes the background, levels the eyes, and
-centres the face (#1031, #1181), through Gerry's headshot service. It is off in
+frames the face (#1031, #1181), through Gerry's headshot service. It is off in
 production for now, and a stand-in runs in dev.
 These are parts 1 to 4 of the photos stack (#1023).
 
@@ -97,8 +97,8 @@ shows within the hour.
    from the guide.
 3. **Place.** The `PhotoPlace` hook moves the copy under the oval: drag, pinch, the
    wheel, the Zoom slider, Rotate Left and Right in quarter turns, and the arrow keys.
-   Each tool is a row under the square (`Web.MemberPhoto.place/1`); one to come, such as
-   Clean up's switch, is a row under them. No Reset: the slider and the other Rotate
+   Each tool is a row under the square (`Web.MemberPhoto.place/1`), and Clean up's
+   switch is a row under them. A cleaned-up photo skips this step: it is finished. No Reset: the slider and the other Rotate
    button undo a change. The panel's preview follows the square. The oval is
    an ellipse centred 50% across and 40% down the square, 42% wide and 52% tall. The hook
    fills hidden fields with the quarter turns and the square: its centre as shares of the
@@ -133,13 +133,13 @@ photos, so their own waits for nobody.
   report's rows (`Report.ids/4`), so the two agree: only a counted, current member's,
   so a retiring member's does not.
 - **Accept photo** ([AcceptMemberPhoto](../lib/app/operation/accept_member_photo.ex))
-  cuts the square where the member placed it and sends it through SetMemberPhoto, as
-  step 4 does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`). So
+  cuts the square where the member placed it, or takes the whole of a cleaned-up photo,
+  and sends it through SetMemberPhoto, as step 4 does. A refusal leaves the photo waiting and says why (`D4H.error_text/2`). So
   does a store that does not give the file: the team admin is told to try again, here
   and in Fix the framing.
 - **Fix the framing** opens the waiting photo in Change photo (`&waiting=1`), where the
   member placed it, with step 3's tools, so a team admin moves it rather than declining
-  for it. Its button is Accept photo, and saving accepts it as placed now. No other
+  for it. A photo the member sent cleaned up has none: it is finished. Its button is Accept photo, and saving accepts it as placed now. No other
   photo can be picked there.
 - **Decline photo** ([DeclineMemberPhoto](../lib/app/operation/decline_member_photo.ex))
   asks first, in a confirm that takes an optional message, up to 300 characters, and no
@@ -220,8 +220,9 @@ would never go.
 
 ## Clean up
 
-Clean up removes a photo's background, levels the eyes, and centres the face
-(#1031, #1181). Gerry's headshot service on Cloudflare does all of it and keeps nothing.
+Clean up turns a photo into a finished ID photo: the background removed, the eyes level,
+and the face framed in a square (#1031, #1181). Gerry's headshot service on Cloudflare
+does all of it and keeps nothing.
 It is **off in production** for now, and with it off no page mentions it: everything
 above is how Member photos works today.
 [App.Adapter.CleanUp](../lib/app/adapter/clean_up.ex) is the only module that knows the
@@ -238,11 +239,12 @@ While Clean up is available:
   person waits for it ([jobs.md](jobs.md#job-or-inline)). The page says "Cleaning up…".
   [CleanUpPhoto](../lib/app/operation/clean_up_photo.ex) asks the adapter, which gives
   up after 30 seconds.
-- **The result arrives placed.** `Service.MemberPhoto.face_placement/2`, pure, starts the
-  square where it puts the face the function found in the oval. Step 3's tools still
-  work.
-- **The Clean up switch** is on. Off shows the photo as taken, placed by hand. Each side
-  starts from its own place, and saving sends the one the switch shows.
+- **The result is final** (#1181). The square shows the cleaned-up photo as it is, with
+  no oval, no Zoom or Rotate, and nothing to drag, and says "Cleaned up and ready."
+  Saving sends the whole square. `Service.MemberPhoto.placed_on/2`, pure, is the rule:
+  whatever square a form or a row names, a cleaned-up photo goes whole.
+- **The Clean up switch** is on. Off shows the photo as taken, with the oval and step
+  3's tools, from the middle square. Saving sends the one the switch shows.
 - **SAR Duty warns, and never blocks** (`CleanUpPhoto.warnings/2`, pure): more than 1
   face, no face, or a dark photo. With a warning, the buttons that pick another photo
   lead, and Add photo still works: a team admin decides, not SAR Duty. Sunglasses and hats get
@@ -254,13 +256,14 @@ While Clean up is available:
   answer. Place your photo yourself." and the page goes on as with Clean up off.
 - **A waiting photo keeps both**: `cleaned.jpg` in the store beside the photo as
   taken, its size on the row, and `member_photos.clean_up`, whether the switch was on,
-  which says which photo `x`, `y`, and `side` are on. `?shape=cleaned` serves the
+  which says which photo the member sent. `x`, `y`, and `side` are on the photo as
+  taken, and the middle square for a cleaned-up one. `?shape=cleaned` serves the
   cleaned-up photo, and `?shape=placed` cuts the square from the one the switch showed.
   A team admin's own Add a photo waits for nobody, so it keeps neither.
-- **Fix the framing** gets the switch, where the member left it, for a photo with a
-  cleaned-up copy. The photo the member placed starts where they placed it, and the other
-  from the middle square. Saving sends what the switch shows, and Accept photo on the
-  tab what the member's switch showed.
+- **Nothing re-frames a cleaned-up photo.** The ID card tab offers no Fix the framing for
+  one the member sent cleaned up, and Accept photo sends it whole. A member who turned
+  the switch off keeps Fix the framing, which gets the switch too: the photo as taken
+  starts where they placed it, and the cleaned-up one shows as it is.
 
 The stand-in cuts the photo to a centred square and reports 1 face, where the oval is,
 so dev shows every step but removes no background. A test gives it another answer
@@ -282,10 +285,9 @@ largest face is. Its numbers come from tests on 109 real member photos (#1181):
 3. **Cut the person out** with Cloudflare Images.
 4. **Put them on grey,** as taken, `#E0E0E0`, for every team. White loses pale skin and
    light hair; a cool grey prints unevenly.
-5. **Find the face's box** for `face_placement/2`: the sides and the chin from YuNet,
-   and the top at the top of the hair. The box can run past the photo's edge on a close
-   head shot, whose chin the crop cut off; `face_placement/2` then shows the whole
-   photo.
+5. **Frame the ID photo**: a 1024 px square with the eyes about a third of the way
+   down, and no grey bar under the shoulders. It skips the eye-levelling turn when the
+   turn would crop too much. SAR Duty uses the square as it is.
 
 What it still gets wrong is a team admin's to catch: a frame baked into the photo, or
 gear beside the person outdoors. A close head shot stays as big as the photo allows.

@@ -194,7 +194,8 @@ don't collide.
 ([photos.md](photos.md#clean-up), #1031, #1181). It posts the photo to Gerry's headshot
 service, [gshaw/headshot](https://github.com/gshaw/headshot) at headshot.gshaw.ca: a
 Cloudflare Worker that finds the faces, levels the eyes, has Cloudflare Images cut the
-person out, and puts them on grey. Nothing is kept: the Worker stores and caches no
+person out, puts them on grey, and frames the finished ID photo, a 1024 px square.
+SAR Duty uses that square as it is. Nothing is kept: the Worker stores and caches no
 photo. The call is made while the person waits, and gives up after 30 seconds.
 
 **Production runs with Clean up off** for now, so no page mentions it. The adapter has
@@ -216,10 +217,10 @@ Its variables, read by config/runtime.exs in dev and production:
 The mode, in order: both `CLEAN_UP_URL` and `CLEAN_UP_KEY` set is `:headshot`; else, in
 dev, `CLEAN_UP=stand-in` is `:stand_in`; else `:off`.
 
-The service takes the photo's bytes as the body and answers 200 with JSON: `jpeg`, the
-headshot as base64; `faces`, the count in the photo as taken; and `face`, the largest
-face's centre `x` and `y` and its `width` and `height`, as shares of the headshot, or
-null. It answers 401 without the key. Any other answer is an error, and the page says
+The service takes the photo's bytes as the body and answers 200 with JSON. SAR Duty
+reads two fields: `jpeg`, the headshot as base64, and `faces`, the count in the photo as
+taken. The others, such as `face`, the largest face's box, it ignores: the headshot is
+finished, so nothing places it (#1181). It answers 401 without the key. Any other answer is an error, and the page says
 Clean up did not answer. Without the service, nothing else breaks: the person places
 the photo by hand.
 

@@ -20,7 +20,8 @@ defmodule App.Model.MemberPhoto do
   #
   # With Clean up (#1031) the store keeps the cleaned-up photo too, `cleaned_width` ×
   # `cleaned_height`, and `clean_up` is whether the Clean up switch was on: on, the
-  # square is placed on the cleaned-up photo, and off, on the photo as taken.
+  # cleaned-up photo is the ID photo as it is, and off, the square is placed on the photo
+  # as taken.
   schema "member_photos" do
     belongs_to :team, Team
     belongs_to :member, Member
@@ -42,9 +43,12 @@ defmodule App.Model.MemberPhoto do
     timestamps(type: :utc_datetime_usec)
   end
 
-  @doc "Where the photo is placed, as Service.MemberPhoto.placement/1 gives it."
-  def placed(%MemberPhoto{turns: turns, x: x, y: y, side: side}),
-    do: {turns, %{x: x, y: y, side: side}}
+  @doc """
+  Where the photo is placed, as Service.MemberPhoto.placement/1 gives it, on the photo
+  the member's switch showed: the whole of a cleaned-up one (#1181).
+  """
+  def placed(%MemberPhoto{turns: turns, x: x, y: y, side: side} = photo),
+    do: photo |> shape() |> Service.MemberPhoto.placed_on({turns, %{x: x, y: y, side: side}})
 
   @doc "Whether the photo has a cleaned-up copy: Clean up answered when it was added."
   def cleaned?(%MemberPhoto{cleaned_width: width}), do: is_integer(width)
@@ -55,6 +59,12 @@ defmodule App.Model.MemberPhoto do
   """
   def shape(%MemberPhoto{} = photo, clean_up?),
     do: if(clean_up? and cleaned?(photo), do: :cleaned, else: :taken)
+
+  @doc """
+  The file the member's own switch showed. `:cleaned` is finished (#1181): a team admin
+  accepts it whole, and nothing offers to fix its framing.
+  """
+  def shape(%MemberPhoto{clean_up: clean_up?} = photo), do: shape(photo, clean_up?)
 
   @doc "Where one of the photo's files is in the store, `:taken` or `:cleaned`."
   def file_key(%MemberPhoto{team_id: team_id, files_token: token}, shape)
