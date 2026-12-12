@@ -147,7 +147,6 @@ defmodule Service.MemberPhotoTest do
     end
   end
 
-  # Where the square goes (#1181): Clean up finishes a photo, so nothing moves it.
   describe "placed_on/2" do
     test "a photo as taken goes where it was placed" do
       placed = {1, %{x: 0.3, y: 0.6, side: 0.5}}

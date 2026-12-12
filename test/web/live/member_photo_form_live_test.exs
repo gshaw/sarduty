@@ -715,8 +715,6 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert Repo.reload!(cam).photo_changed_at
     end
 
-    # A cleaned-up photo is finished (#1181): it shows as it is, and saving accepts it
-    # whole, whatever square the row or the form holds.
     test "a cleaned-up photo shows as it is, and saving accepts it whole", %{
       conn: conn,
       team: team
@@ -744,7 +742,6 @@ defmodule Web.MemberPhotoFormLiveTest do
       refute has_element?(lv, "#photo-zoom")
       refute has_element?(lv, ~s|#photo-placed input[name^="photo["]|)
 
-      # Off, the photo as taken is placed by hand, from the middle.
       lv |> element("#photo-clean-up") |> render_click()
       assert has_element?(lv, ~s|#photo-placed .photo-place img[width="800"][height="600"]|)
       assert has_element?(lv, ~s|#photo-form input[name="photo[side]"][value="1.0"]|)
@@ -1101,8 +1098,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       {:ok, lv, _html} = live(conn, add_path(team, riley))
       pick_and_clean_up(lv)
 
-      # The stand-in's centred square of an 800 × 600 photo, as it is: no oval, no
-      # tools, and nothing to drag (#1181).
+      # The stand-in's centred square of an 800 × 600 photo.
       assert has_element?(lv, ~s|#photo-placed img.photo-cleaned[width="600"][height="600"]|)
       assert has_element?(lv, "#photo-placed img.photo-cleaned[alt='The photo, cleaned up']")
       refute has_element?(lv, "#photo-placed .photo-place")
@@ -1402,7 +1398,6 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert photo |> AddOwnPhoto.bytes(:taken) |> size() == {800, 600}
       assert photo |> AddOwnPhoto.bytes(:cleaned) |> size() == {600, 600}
 
-      # The square a team admin sees is the whole cleaned-up photo.
       placed = get(conn, ~p"/teams/#{team}/members/#{photo.member_id}/photo/waiting?shape=placed")
       assert placed |> response(200) |> size() == {600, 600}
 

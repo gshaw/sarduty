@@ -265,8 +265,8 @@ While Clean up is available:
   the switch off keeps Fix the framing, which gets the switch too: the photo as taken
   starts where they placed it, and the cleaned-up one shows as it is.
 
-The stand-in cuts the photo to a centred square and reports 1 face, where the oval is,
-so dev shows every step but removes no background. A test gives it another answer
+The stand-in cuts the photo to a centred square and reports 1 face, so dev shows every
+step but removes no background. A test gives it another answer
 through `App.CleanUpStandIn`, to try each warning, an error, and a timeout.
 
 ### How Clean up works

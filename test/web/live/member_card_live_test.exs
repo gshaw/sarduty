@@ -242,8 +242,6 @@ defmodule Web.MemberCardLiveTest do
       assert Repo.reload!(cam).photo_changed_at
     end
 
-    # Clean up finishes a photo (#1181): nothing re-frames it, and Accept sends it whole,
-    # whatever square the row holds.
     test "a cleaned-up photo has no Fix the framing, and Accept photo sends it whole", %{
       conn: conn,
       team: team

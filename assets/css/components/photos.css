@@ -43,7 +43,6 @@
   .photo-place-oval ellipse { fill: none; vector-effect: non-scaling-stroke; }
   .photo-place-oval-edge { stroke: var(--nav); stroke-width: 4.5; opacity: 0.45; }
   .photo-place-oval-line { stroke: var(--paper); stroke-width: 2.5; stroke-dasharray: 7 5; }
-  /* A cleaned-up photo is finished: the same square, shown as it is, with nothing to move. */
   .photo-cleaned { display: block; width: 100%; max-width: 26rem; height: auto; aspect-ratio: 1; object-fit: cover; background: var(--surface-alt); border-radius: var(--radius); }
 
   .photo-tools { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); }
