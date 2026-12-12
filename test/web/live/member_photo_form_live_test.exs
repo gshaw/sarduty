@@ -1020,7 +1020,7 @@ defmodule Web.MemberPhotoFormLiveTest do
     assert has_element?(lv, "#photo-place-hint", "Move or zoom it so the face fills the oval.")
     refute has_element?(lv, "#photo-cleaning")
     refute has_element?(lv, "#photo-clean-up")
-    refute has_element?(lv, ".warning-text")
+    refute has_element?(lv, "#photo-warnings")
     refute has_element?(lv, "#flash-error")
     refute render(lv) =~ "Clean up"
   end
@@ -1141,7 +1141,7 @@ defmodule Web.MemberPhotoFormLiveTest do
                "Removes the background and centres the face. Turn it off to use the photo as it is."
              )
 
-      refute has_element?(lv, ".warning-text")
+      refute has_element?(lv, "#photo-warnings")
 
       assert buttons(lv) == [
                {"photo-take-another", false},
@@ -1210,11 +1210,9 @@ defmodule Web.MemberPhotoFormLiveTest do
       {:ok, lv, _html} = live(conn, add_path(team, member))
       pick_and_clean_up(lv)
 
-      assert has_element?(
-               lv,
-               "#photo-warning-faces.warning-text",
-               "2 faces in this photo. Take one with only the member in it."
-             )
+      assert has_element?(lv, "#photo-warnings.banner-warning", "2 faces found")
+      assert has_element?(lv, "#photo-warning-faces", "Take one with only the member in it.")
+      refute has_element?(lv, "#photo-place-hint")
 
       assert buttons(lv) == [
                {"photo-take-another", true},
@@ -1243,10 +1241,12 @@ defmodule Web.MemberPhotoFormLiveTest do
       {:ok, lv, _html} = live(conn, add_path(team, riley))
       pick_and_clean_up(lv)
 
+      assert has_element?(lv, "#photo-warnings", "No face found")
+
       assert has_element?(
                lv,
                "#photo-warning-no-face",
-               "No face found in this photo. Select another, or turn off Clean up and place it yourself."
+               "Select another photo, or turn off Clean up and place it yourself."
              )
 
       assert has_element?(lv, "#photo-placed img.photo-cleaned")
@@ -1265,17 +1265,18 @@ defmodule Web.MemberPhotoFormLiveTest do
       {:ok, lv, _html} = live(conn, add_path(team, riley))
       pick_and_clean_up(lv, dark)
 
-      warnings = lv |> render() |> Floki.parse_fragment!() |> Floki.find(".warning-text")
+      warnings = lv |> render() |> Floki.parse_fragment!() |> Floki.find("#photo-warnings p")
 
       assert Enum.flat_map(warnings, &Floki.attribute(&1, "id")) ==
                ["photo-warning-faces", "photo-warning-dark"]
 
-      assert has_element?(lv, "#photo-warning-faces", "3 faces in this photo.")
+      assert has_element?(lv, "#photo-warnings .banner-title", "Check this photo")
+      assert has_element?(lv, "#photo-warning-faces", "3 faces found.")
 
       assert has_element?(
                lv,
                "#photo-warning-dark",
-               "This photo is dark. Take another in daylight or a bright room."
+               "Too dark. Take another in daylight or a bright room."
              )
 
       assert has_element?(lv, "#photo-placed img.photo-cleaned")
@@ -1300,7 +1301,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert has_element?(lv, ~s|#photo-placed .photo-place img[width="800"][height="600"]|)
       assert has_element?(lv, "#photo-place-hint", "Move or zoom it so the face fills the oval.")
       refute has_element?(lv, "#photo-clean-up")
-      refute has_element?(lv, ".warning-text")
+      refute has_element?(lv, "#photo-warnings")
 
       assert [_take, {"photo-select-another", false}, {"photo-save", true} | _cancel] =
                buttons(lv)
@@ -1345,6 +1346,101 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert has_element?(lv, "#flash-error", "Clean up did not answer.")
       refute has_element?(lv, "#photo-clean-up")
     end
+
+    defp stub_original(member) do
+      test = self()
+      path = "/members/#{member.d4h_member_id}/image"
+
+      Req.Test.stub(D4H, fn
+        %{method: "GET", request_path: "/v3/team/" <> rest} = conn ->
+          cond do
+            !String.ends_with?(rest, path) ->
+              Req.Test.json(conn, %{"results" => [], "totalSize" => 0, "page" => 0})
+
+            conn.query_string =~ "size=ORIGINAL" ->
+              Plug.Conn.send_resp(conn, 200, png_fixture(640, 480))
+
+            true ->
+              Plug.Conn.send_resp(conn, 200, png_fixture(200, 150))
+          end
+
+        conn ->
+          {:ok, body, conn} = Plug.Conn.read_body(conn)
+          send(test, {:records, conn.method, conn.request_path, body})
+          Req.Test.json(conn, RecordsStub.member_json(77))
+      end)
+    end
+
+    test "Clean up this photo cleans up the photo the member has, and Save photo saves it",
+         %{conn: conn} do
+      test = self()
+
+      CleanUpStandIn.turn_on(
+        answer: fn jpeg, :member ->
+          send(test, {:cleaning_up, self(), size(jpeg)})
+
+          receive do
+            :answer -> CleanUpStandIn.found(1)
+          end
+        end
+      )
+
+      %{conn: conn, team: team, member: member} = records_team(conn)
+      stub_original(member)
+      {:ok, lv, _html} = live(conn, add_path(team, member))
+
+      assert has_element?(lv, "#photo-now #download-photo", "Download original photo")
+      lv |> element("#photo-now #clean-up-photo", "Clean up this photo") |> render_click()
+
+      assert_receive {:cleaning_up, clean_up, {640, 480}}
+      assert has_element?(lv, "#photo-cleaning.busy-photo img[src^='data:image/jpeg']")
+      assert has_element?(lv, "#photo-cleaning", "Cleaning up…")
+      refute has_element?(lv, "#photo-now")
+
+      send(clean_up, :answer)
+      render_async(lv)
+
+      assert has_element?(lv, ~s|#photo-placed img.photo-cleaned[width="300"][height="300"]|)
+      assert has_element?(lv, "#photo-clean-up[role=switch][checked]")
+      assert has_element?(lv, "#photo-save", "Save photo")
+
+      lv
+      |> form("#photo-form")
+      |> render_submit()
+      |> follow_redirect(conn, ~p"/teams/#{team}/members/#{member.id}/card")
+
+      path = "/members/#{member.d4h_member_id}/image"
+      assert_received {:records, "PUT", "/v3/team/" <> put_path, cleaned}
+      assert String.ends_with?(put_path, path)
+      assert size(cleaned) == {300, 300}
+    end
+
+    test "Clean up this photo says to try again when the team's records do not answer",
+         %{conn: conn} do
+      CleanUpStandIn.turn_on()
+      %{conn: conn, team: team, member: member} = records_team(conn)
+      stub_original(member)
+      {:ok, lv, _html} = live(conn, add_path(team, member))
+
+      Req.Test.stub(D4H, &Req.Test.transport_error(&1, :timeout))
+      lv |> element("#clean-up-photo") |> render_click()
+
+      assert has_element?(lv, "#flash-error", "SAR Duty could not read the photo. Try again.")
+      assert has_element?(lv, "#clean-up-photo")
+    end
+
+    test "no Clean up this photo for a member with no photo, or on a member's own page",
+         %{conn: conn, team: team, riley: riley} do
+      CleanUpStandIn.turn_on()
+      {:ok, lv, _html} = live(conn, add_path(team, riley))
+      refute has_element?(lv, "#clean-up-photo")
+
+      %{team: own_team, user: user} = member_with_login_fixture(%{has_photo: true})
+      own_team |> Ecto.Changeset.change(member_photos_enabled: true) |> Repo.update!()
+      {:ok, lv, _html} = live(log_in_user(conn, user), ~p"/teams/#{own_team}/me/photo")
+      assert has_element?(lv, "#photo-now")
+      refute has_element?(lv, "#clean-up-photo")
+    end
   end
 
   describe "a member adding their own, with Clean up available" do
@@ -1378,7 +1474,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       pick(lv, png_fixture(800, 600))
       render_async(lv)
 
-      assert has_element?(lv, "#photo-place-hint", "Cleaned up and ready.")
+      refute has_element?(lv, "#photo-place-hint")
       assert has_element?(lv, "#photo-placed img.photo-cleaned[alt='Your photo, cleaned up']")
 
       assert has_element?(
@@ -1387,11 +1483,8 @@ defmodule Web.MemberPhotoFormLiveTest do
                "Removes the background and centres your face. Turn it off to use your photo as it is."
              )
 
-      assert has_element?(
-               lv,
-               "#photo-warning-faces",
-               "2 faces in this photo. Take one with only you in it."
-             )
+      assert has_element?(lv, "#photo-warnings", "2 faces found")
+      assert has_element?(lv, "#photo-warning-faces", "Take one with only you in it.")
 
       assert has_element?(lv, "#photo-select-another.btn-success", "Select another photo")
       assert has_element?(lv, "#photo-save", "Add photo")
@@ -1559,6 +1652,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       assert has_element?(lv, "#photo-now", "On the ID card now")
       assert has_element?(lv, ~s|#photo-now-image[src^="#{photo}"]|)
       assert has_element?(lv, ~s|#download-photo[href="#{original}"]|)
+      refute has_element?(lv, "#clean-up-photo")
       # Red: it deletes the photo from the team's records.
       assert has_element?(lv, "#remove-photo.btn-danger")
     end
