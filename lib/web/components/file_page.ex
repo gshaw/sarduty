@@ -206,17 +206,22 @@ defmodule Web.Components.FilePage do
     """
   end
 
-  # Any other type only downloads, so the page shows its plain tile.
   defp file_view(assigns) do
     ~H"""
     <div id="file-view" class="file-view is-other">
-      <.picture
-        id="file-plain"
-        file={%{@file | admins_only: false}}
-        team={@team}
-        on={@on}
-        class="is-page"
-      />
+      <a
+        id="file-plain-download"
+        href={file_path(@team, @on, @file, :original, download: true)}
+        aria-label={"Download #{@file.name}"}
+      >
+        <.picture
+          id="file-plain"
+          file={%{@file | admins_only: false}}
+          team={@team}
+          on={@on}
+          class="is-page"
+        />
+      </a>
     </div>
     """
   end

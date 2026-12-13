@@ -721,7 +721,7 @@ defmodule Web.ActivityFilesLiveTest do
       assert has_element?(lv, "#files-list-#{file.id}-picture", "XLSX")
 
       {:ok, lv, _html} = live(ctx.as_noor, page(ctx.team, file))
-      assert has_element?(lv, "#file-plain", "XLSX")
+      assert has_element?(lv, "#file-plain-download[href*='download=1'] #file-plain", "XLSX")
       refute has_element?(lv, "#file-frame")
       refute has_element?(lv, "#file-photo")
       assert has_element?(lv, "#file-download")
