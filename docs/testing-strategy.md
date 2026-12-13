@@ -13,7 +13,7 @@ data?
   under test could have produced, proves nothing.
 - **Pure functions first.** Logic worth testing lives in a function that takes values and
   returns values, with `now` passed in. Test it with `use ExUnit.Case, async: true`, no
-  database. [BuildGroupRulePreview.plan/4](../lib/app/operation/build_group_rule_preview.ex)
+  database. [BuildGroupRulePreview.plan/3](../lib/app/operation/build_group_rule_preview.ex)
   is the reference.
 - **Edges over happy paths.** Year boundaries, expired awards, empty inputs, a member from
   another team.
@@ -68,7 +68,7 @@ data?
   replying from an activity's page and the Dashboard against a stubbed D4H
   (`App.AttendanceStub`). The Members table's order, counts, and New
   (`activity_members_test.exs`, pure).
-- Records edits: `SaveMember.plan/3` and `SaveActivity.plan/4` name only what changed,
+- Records edits: `SaveMember.plan/4` and `SaveActivity.plan/4` name only what changed,
   pure, and the form LiveView tests run each edit against a stubbed Records.
 - Mileage round trips: `test/app/operation/build_mileage_report_test.exs`, pure, with
   distances worked out by hand. `activity_mileage_live_test.exs` checks against a stubbed

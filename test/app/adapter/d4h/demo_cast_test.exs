@@ -1,8 +1,8 @@
-defmodule App.DemoCastTest do
+defmodule App.Adapter.D4H.DemoCastTest do
   use ExUnit.Case, async: true
 
+  alias App.Adapter.D4H.DemoCast
   alias App.CoastRange
-  alias App.DemoCast
   alias App.Model.CustomField
   alias App.Operation.BuildDemoTeam
 

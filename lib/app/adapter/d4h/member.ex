@@ -33,7 +33,7 @@ defmodule App.Adapter.D4H.Member do
       name: record["name"],
       position: record["position"],
       ref_id: record["ref"],
-      email: String.downcase(record["email"]["value"] || ""),
+      email: Service.Email.normalize(record["email"]["value"]),
       phone: record["mobile"]["phone"],
       address: record["deprecatedAddress"],
       primary_emergency_contact: contact(record["primaryEmergencyContact"]),

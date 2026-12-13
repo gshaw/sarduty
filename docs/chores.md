@@ -47,7 +47,7 @@ what they did, a date, and a time ([Chore](../lib/app/model/chore.ex),
 - **The label follows who's listed**: What you did, or What they did once anyone else is.
 
 - **The time is typed as people say it**: 45m, 2h, 2.5h, 1h 30m, or 1:30, read by
-  `Chore.parse_time/1` and stored as minutes. A bare number is hours up to 24, since most
+  `Service.Convert.parse_duration/1` and stored as minutes. A bare number is hours up to 24, since most
   chores take an hour or more, and minutes over 24 (2026-10-29). The form shows what it
   read. It used to be a Minutes box, and members worked out 4.5 × 60 to log 270
   (2026-10-28).

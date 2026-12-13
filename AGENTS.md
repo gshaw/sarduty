@@ -149,6 +149,8 @@ fi
   then compiles with warnings as errors. `mise run lint` checks the same without changing
   files. `mise run test` runs the suite; `mise run ci` runs both. `mix precommit` is an
   alias for `mise run ci`.
+- In an agent shell, run Mix as `mise exec -- mix …`. A bare `mix` can be an older
+  Elixir, which `mix.exs` refuses (`~> 1.20`).
 - **Read the counts, not just the exit code.** Credo prints `N source files`, stet
   prints `files read: cspell N, markdownlint N`, and ExUnit prints `Result: N passed`. A
   green run over a handful of files checked nothing; if a count looks small, the checker
@@ -209,7 +211,7 @@ fi
   function — values in, value out, no `Repo`, no HTTP, and `now` passed in rather than
   read. `call` loads the data, delegates, and writes back. Tests call only the pure
   function, with `use ExUnit.Case, async: true`. Reference:
-  [BuildGroupRulePreview.plan/4](lib/app/operation/build_group_rule_preview.ex) and
+  [BuildGroupRulePreview.plan/3](lib/app/operation/build_group_rule_preview.ex) and
   [its test](test/app/operation/build_group_rule_preview_test.exs).
 - **Never call D4H or Mapbox from a test.** In tests every D4H request goes to
   `Req.Test` (`config/test.exs`), so stub it with `Req.Test.stub(App.Adapter.D4H, …)`; a call

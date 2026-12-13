@@ -13,7 +13,7 @@
       # "default" is used.
       name: "default",
       files: %{
-        included: ["lib/", "test/"],
+        included: ["lib/", "test/", "credo/"],
         excluded: [~r"/_build/", ~r"/deps/"]
       },
 
@@ -22,12 +22,16 @@
 
       # If you create your own checks, you must specify the source files for
       # them here, so they can be loaded by Credo before running the analysis.
-      requires: [],
+      # SAR Duty's own sit in credo/, not lib/: Credo is a dev and test dependency, so
+      # `use Credo.Check` wouldn't compile in the release.
+      requires: ["credo/check/*.ex"],
       strict: false,
       parse_timeout: 5000,
       color: true,
       checks: %{
         enabled: [
+          {Credo.Check.RuntimeDirPath, []},
+
           # Consistency Checks
           {Credo.Check.Consistency.ExceptionNames, []},
           {Credo.Check.Consistency.LineEndings, []},

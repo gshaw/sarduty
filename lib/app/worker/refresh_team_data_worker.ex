@@ -10,6 +10,7 @@ defmodule App.Worker.RefreshTeamDataWorker do
   alias App.Model.Event
   alias App.Model.Team
   alias App.Operation.CheckMemberPhoto
+  alias App.Operation.CheckRefreshMisses
   alias App.Operation.CopyD4HFiles
   alias App.Operation.IssueEveryMemberCard
   alias App.Operation.RefreshD4HData
@@ -46,6 +47,7 @@ defmodule App.Worker.RefreshTeamDataWorker do
   end
 
   defp finish({:ok, team, missed}, _team, started_at) do
+    CheckRefreshMisses.call(team.id, missed, DateTime.utc_now())
     record(team, started_at, %{outcome: "ok", missed: missed})
     {:ok, team} = Team.update(team, %{d4h_refresh_result: "OK"})
     Team.refreshed(team)

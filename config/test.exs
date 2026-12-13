@@ -58,7 +58,11 @@ config :phoenix, :plug_init_mode, :runtime
 
 # Every D4H request goes to Req.Test. A test that doesn't stub D4H fails instead of
 # calling the real API.
-config :sarduty, App.Adapter.D4H, plug: {Req.Test, App.Adapter.D4H}
+config :sarduty, App.Adapter.D4H,
+  plug: {Req.Test, App.Adapter.D4H},
+  # Retries stay on, so the retry paths are tested, without Req's 1 + 2 + 4 s backoff.
+  retry_delay: fn _attempt -> 0 end
+
 config :sarduty, :records_sarduty_key, "sarduty-test-key"
 
 # Mapbox too: map images and the mileage report's lookups. "dummy" counts as configured
@@ -102,6 +106,8 @@ config :sarduty, App.Adapter.Claude,
   plug: {Req.Test, App.Adapter.Claude},
   api_key: "test-key",
   retry: false
+
+config :sarduty, Web.Components.AIWriting, test_delay_ms: 0
 
 # Tests wait for the activity page's and the Dashboard's reload, a second in production.
 config :sarduty, Web.ActivityLive, reload_after_ms: 50

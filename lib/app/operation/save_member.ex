@@ -93,7 +93,7 @@ defmodule App.Operation.SaveMember do
       "name" => values.name,
       "ref_id" => blank_to_nil(values.ref_id),
       "position" => blank_to_nil(values.position),
-      "email" => values.email |> blank_to_nil() |> downcase(),
+      "email" => values.email |> Service.Email.normalize() |> blank_to_nil(),
       "phone" => blank_to_nil(values.phone),
       "address" => blank_to_nil(values.address),
       "status" => values.status,
@@ -126,9 +126,6 @@ defmodule App.Operation.SaveMember do
     {date, _time} = Service.Convert.utc_to_local(datetime, timezone)
     date |> Service.Convert.local_to_utc(~T[00:00:00], timezone) |> DateTime.to_iso8601()
   end
-
-  defp downcase(nil), do: nil
-  defp downcase(email), do: String.downcase(email)
 
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value

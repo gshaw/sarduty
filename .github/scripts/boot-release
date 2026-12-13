@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# CI deletes the source first, so a path into it (#931) fails here, not on the deploy.
+# A new database runs every migration first, so the wait is long.
+set -euo pipefail
+
+release=_build/prod/rel/sarduty/bin/sarduty
+port=4111
+dir=$(mktemp -d)
+
+export DATABASE_PATH="$dir/sarduty.db"
+export PHX_SERVER=true
+export PHX_HOST=localhost
+export PORT=$port
+export SECRET_KEY_BASE=$(openssl rand -base64 48)
+export CLOAK_KEY=$(openssl rand -base64 32)
+export RELEASE_COOKIE=$(openssl rand -hex 16)
+export CLOUDFLARE_ACCOUNT_ID=ci
+export CLOUDFLARE_EMAIL_TOKEN=ci
+export MAPBOX_ACCESS_TOKEN=ci
+
+"$release" start > "$dir/release.log" 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+
+for _ in $(seq 1 240); do
+  if curl -fsS "http://localhost:$port/health" > /dev/null 2>&1; then
+    echo "GET /health answered."
+    break
+  fi
+
+  if ! kill -0 "$pid" 2>/dev/null; then
+    echo "The release stopped before it answered:" >&2
+    cat "$dir/release.log" >&2
+    exit 1
+  fi
+
+  sleep 1
+done
+
+if ! curl -fsS "http://localhost:$port/health" > /dev/null; then
+  echo "GET /health didn't answer in 4 minutes:" >&2
+  cat "$dir/release.log" >&2
+  exit 1
+fi
+
+check=$("$release" rpc '
+  case App.Operation.CheckTypst.call() do
+    {:ok, message, _pdf} -> IO.puts("CheckTypst ok: " <> message)
+    {:error, message} -> IO.puts("CheckTypst failed: " <> message)
+  end
+' 2>&1) || true
+
+echo "$check"
+
+if ! grep -q "^CheckTypst ok: " <<< "$check"; then
+  echo "CheckTypst didn't make its letter in the release." >&2
+  cat "$dir/release.log" >&2
+  exit 1
+fi

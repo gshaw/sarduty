@@ -14,7 +14,7 @@ pages (#784): the text is `App.Report.Lists.members/0`, and
 
 - **Last attended** is the start of the latest activity the member attended, any kind
   (incidents, exercises, events), not deleted. Showing up to anything is the sign it is
-  for. It comes from a join on `Member.last_attended_query/1`, so it sorts, and never
+  for. It comes from a join on `Member.last_attended_query/2`, so it sorts, and never
   attended sorts first going up. The member's page shows the same date.
 - **Period** sets what Activities and Duration count, and limits the list to members on
   the team at some point in it: All, the last 30, 60, 90, 180, or 365 days (`when=90d`),
@@ -102,8 +102,8 @@ the member's page with the toast; a refusal stays on the page.
   records keep it, full size and uncropped, as a download named for the member. Neither
   keeps a copy.
 - **A new photo shows at once.** A browser keeps the everyday photo for an hour, so
-  pages add `?v=` from `Member.photo_version/1`, the member's `updated_at`, which
-  SetMemberPhoto moves.
+  pages add `?v=` from the member's `photo_changed_at` (`Web.MemberPhoto.path/2`),
+  which SetMemberPhoto moves.
 
 ## Standing
 
@@ -132,7 +132,7 @@ or **Retired**. Decided 2026-10-18; the issue has the reasons. Retired was added
   don't offer it: they only ever add or count current members.
 - **Dates, not jobs.** [MemberAwayPeriod](../lib/app/model/member_away_period.ex) stores
   a first and last day on the team's clock and a short reason the team admin writes,
-  such as "Parental leave", and `MemberAwayPeriod.standing/4` works out standing when
+  such as "Parental leave", and `Standing.of/5` works out standing when
   read. No job flips a member back.
 - **The reason is free text, not a list** (decided 2026-10-18). A fixed list of
   categories guessed at teams' cases and nothing read it. The hint asks for no medical
@@ -716,7 +716,7 @@ someone or their welfare. A value members can already see needs no guard.
    forgets shows the member's view. [MemberPage](../lib/web/components/member_page.ex)
    takes it once for the header, tabs, and sidebar of every member tab.
 5. **One home for a rule pages share**: another member's standing as the viewer sees it
-   is `MemberAwayPeriod.visible_standing/2`, which the header and search both use.
+   is `Standing.visible/2`, which the header and search both use.
 
 An equipment item's page (#1184 Part 3) follows this test: D4H shows members an item's
 notes and why it was retired, so they stay, while History, Templates, Actions, and a

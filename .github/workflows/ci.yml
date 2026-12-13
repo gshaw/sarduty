@@ -128,3 +128,62 @@ jobs:
         with:
           path: ${{ runner.temp }}/ci-passed
           key: ci-passed-${{ steps.tree.outputs.sha }}
+
+  # A path into the checkout (#931) reads fine while the source is there (#1182, T5).
+  # Never skip it: main's ruleset requires it.
+  release:
+    name: Release boots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    env:
+      MIX_ENV: prod
+      MISE_ERLANG_COMPILE: "false"
+      VIX_COMPILATION_MODE: PLATFORM_PROVIDED_LIBVIPS
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Make apt retry and time out
+        run: |
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-ci
+          echo 'Acquire::http::Timeout "20";' | sudo tee -a /etc/apt/apt.conf.d/80-ci
+
+      # libvips for vix, as the Dockerfile's builder and runner have it. The release's
+      # Typst is mise's, at the version .mise.toml pins. Plain apt: on this PR's first
+      # run cache-apt-pkgs installed nothing, passed, and cached the nothing.
+      - name: Install libvips
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvips-dev
+          pkg-config --modversion vips
+
+      - name: Install mise
+        uses: jdx/mise-action@v4
+
+      - name: Cache deps and _build
+        uses: actions/cache@v6
+        with:
+          path: |
+            deps
+            _build
+          key: mix-prod-${{ runner.os }}-${{ hashFiles('.mise.toml', 'mix.lock') }}
+          restore-keys: mix-prod-${{ runner.os }}-
+
+      - name: Build the release
+        run: |
+          mix local.hex --force
+          mix local.rebar --force
+          mix deps.get --only prod
+          mix compile
+          mix assets.setup
+          mix assets.deploy
+          mix release --overwrite
+
+      - name: Delete the source the release was built from
+        run: rm -rf lib priv assets docs
+
+      - name: Boot it, and check /health and CheckTypst
+        run: .github/scripts/boot-release

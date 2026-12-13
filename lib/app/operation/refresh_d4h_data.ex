@@ -4,12 +4,19 @@ defmodule App.Operation.RefreshD4HData do
   alias App.Adapter.D4H
   alias App.Model.Activity
   alias App.Model.Attendance
+  alias App.Model.CustomField
+  alias App.Model.EquipmentItem
+  alias App.Model.EquipmentUsage
   alias App.Model.Group
   alias App.Model.GroupMember
+  alias App.Model.LocationBookmark
   alias App.Model.Member
   alias App.Model.MemberQualificationAward
   alias App.Model.Qualification
+  alias App.Model.SafetyReport
+  alias App.Model.Tag
   alias App.Model.Team
+  alias App.Model.WhiteboardNote
   alias App.Operation.CheckTeamKey
   alias App.Operation.RecordD4HChanges
   alias App.Operation.RefreshD4HData
@@ -75,6 +82,8 @@ defmodule App.Operation.RefreshD4HData do
     heads =
       SyncD4HChanges.fetch_heads(d4h, safety_reports?: team.safety_reports_enabled)
 
+    before = count_rows(team.id)
+
     RecordD4HChanges.recording(team, started_at, fn ->
       progress = refresh_team_data(d4h, team, progress)
       progress = refresh_custom_fields(d4h, team, progress)
@@ -89,35 +98,81 @@ defmodule App.Operation.RefreshD4HData do
       RefreshD4HData.Progress.complete(progress)
     end)
 
-    missed = count_corrections(team.id, started_at)
+    missed = count_corrections(team.id, started_at, before)
     team = team.id |> Team.get!() |> SyncD4HChanges.save_heads(heads, started_at)
     {:ok, update_team_refreshed_at(team), missed}
   end
 
-  # What this refresh changed that the syncs every 10 minutes missed: rows written since
-  # it started. If it stays at zero for a month, run it weekly (#163). Deletes are logged
-  # by each stage. Returns the counts, by name.
-  defp count_corrections(team_id, started_at) do
-    member_ids = from(m in Member, where: m.team_id == ^team_id, select: m.id)
-
-    counts = [
-      members: where(Member, team_id: ^team_id),
-      activities: where(Activity, team_id: ^team_id),
-      attendance: where(Attendance, [a], a.member_id in subquery(member_ids)),
-      qualifications: where(Qualification, team_id: ^team_id),
-      awards: where(MemberQualificationAward, [a], a.member_id in subquery(member_ids)),
-      groups: where(Group, team_id: ^team_id),
-      group_members: where(GroupMember, [g], g.member_id in subquery(member_ids))
-    ]
+  # If these stay at zero for a month, the refresh can run weekly (#163). A stage that
+  # rewrites every row each night can only show what it added, so it counts by inserted_at.
+  defp count_corrections(team_id, started_at, before) do
+    tables = tables(team_id)
 
     missed =
-      Map.new(counts, fn {name, query} ->
-        {name, query |> where([r], r.updated_at >= ^started_at) |> Repo.aggregate(:count)}
+      for {name, deleted, query, stamp} <- tables,
+          written = query |> where([r], field(r, ^stamp) >= ^started_at),
+          kept = query |> where([r], r.inserted_at < ^started_at),
+          pair <- [
+            {name, Repo.aggregate(written, :count)},
+            {deleted, before[name] - Repo.aggregate(kept, :count)}
+          ],
+          into: %{},
+          do: pair
+
+    missed = Map.update!(missed, :activities_deleted, &(&1 + soft_deleted(team_id, started_at)))
+
+    summary =
+      Enum.map_join(tables, ", ", fn {name, deleted, _query, _stamp} ->
+        "#{name} #{missed[name]} (#{missed[deleted]} deleted)"
       end)
 
-    summary = Enum.map_join(counts, ", ", fn {name, _query} -> "#{name} #{missed[name]}" end)
-    Logger.info("Full refresh of team #{team_id} wrote rows the syncs missed: #{summary}")
+    Logger.info("Full refresh of team #{team_id} changed rows the syncs missed: #{summary}")
     missed
+  end
+
+  # An activity D4H deleted keeps its row, marked, so it counts as written and deleted.
+  defp soft_deleted(team_id, started_at) do
+    since = DateTime.truncate(started_at, :second)
+
+    Activity
+    |> where([a], a.team_id == ^team_id and a.deleted_at >= ^since)
+    |> Repo.aggregate(:count)
+  end
+
+  defp count_rows(team_id) do
+    team_id
+    |> tables()
+    |> Map.new(fn {name, _deleted, query, _stamp} -> {name, Repo.aggregate(query, :count)} end)
+  end
+
+  defp tables(team_id) do
+    member_ids = from(m in Member, where: m.team_id == ^team_id, select: m.id)
+    attendance = where(Attendance, [a], a.member_id in subquery(member_ids))
+    awards = where(MemberQualificationAward, [a], a.member_id in subquery(member_ids))
+    group_members = where(GroupMember, [g], g.member_id in subquery(member_ids))
+
+    [
+      {:members, :members_deleted, where(Member, team_id: ^team_id), :updated_at},
+      {:activities, :activities_deleted, where(Activity, team_id: ^team_id), :updated_at},
+      {:attendance, :attendance_deleted, attendance, :updated_at},
+      {:qualifications, :qualifications_deleted, where(Qualification, team_id: ^team_id),
+       :updated_at},
+      {:awards, :awards_deleted, awards, :updated_at},
+      {:groups, :groups_deleted, where(Group, team_id: ^team_id), :updated_at},
+      {:group_members, :group_members_deleted, group_members, :updated_at},
+      {:equipment, :equipment_deleted, where(EquipmentItem, team_id: ^team_id), :updated_at},
+      {:equipment_usages, :equipment_usages_deleted, where(EquipmentUsage, team_id: ^team_id),
+       :updated_at},
+      {:tags, :tags_deleted, where(Tag, team_id: ^team_id), :inserted_at},
+      {:custom_fields, :custom_fields_deleted, where(CustomField, team_id: ^team_id),
+       :inserted_at},
+      {:safety_reports, :safety_reports_deleted, where(SafetyReport, team_id: ^team_id),
+       :inserted_at},
+      {:whiteboard_notes, :whiteboard_notes_deleted, where(WhiteboardNote, team_id: ^team_id),
+       :inserted_at},
+      {:location_bookmarks, :location_bookmarks_deleted,
+       where(LocationBookmark, team_id: ^team_id), :inserted_at}
+    ]
   end
 
   defp refresh_team_data(d4h, team, progress) do

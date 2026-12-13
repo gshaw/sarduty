@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Refuses a git command that skips the pre-commit hook: --no-verify, or commit's -n
+# (AGENTS.md: never --no-verify). Claude Code runs it before every Bash command, with
+# the call as JSON on stdin. Gerry's own machine has a user-level hook that does more;
+# this one goes with the repo, to a cloud session or anyone else's Claude Code.
+#
+# A commit message or heredoc may name the flags, so their text is dropped first. It
+# stops habits, not a determined person: CI runs the same checks.
+# cspell:ignore anm
+
+command=$(jq -r '.tool_input.command // empty' 2> /dev/null) || exit 0
+[ -n "$command" ] || exit 0
+
+command=$(printf '%s' "$command" | perl -0777 -pe '
+  s/<<-?\s*([\x27"]?)(\w+)\1([^\n]*)\n.*?\n[ \t]*\2[ \t]*(?=\n|$)/<<$2$3\n/sg;
+  s/(?<=\s)(-[a-zA-Z]*[mF]|--message|--file)(?:=|\s+)(?:"(?:\\.|[^"\\])*"|\x27[^\x27]*\x27|\S+)/$1 MSG/g')
+
+deny() {
+  jq -cn --arg reason "$1 skips the pre-commit hook. Fix what it reports (mise run check), stage the fix, and commit again." \
+    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny",
+      permissionDecisionReason: $reason}}'
+  exit 0
+}
+
+git='(^|[;&|([:space:]]|\$\()([^[:space:];&|()]*/)?git[[:space:]]([^;&|]*[[:space:]])?'
+end='([[:space:];&|)]|$)'
+matches() { printf '%s' "$command" | grep -Eq -- "$1"; }
+
+# The commands that run a hook; git log --grep=--no-verify only searches.
+if matches "${git}(commit|push|merge|am|rebase|cherry-pick|revert|pull)([[:space:]][^;&|]*)?[[:space:]]--no-verify${end}"; then
+  deny "--no-verify"
+fi
+
+# commit's -n, alone or in a group such as -anm. push -n is a dry run.
+if matches "${git}commit([[:space:]][^;&|]*)?[[:space:]]-[[:alpha:]]*n[[:alpha:]]*${end}"; then
+  deny "git commit -n"
+fi
+
+exit 0

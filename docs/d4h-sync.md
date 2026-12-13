@@ -84,9 +84,15 @@ refresh once a night as the safety net (#163).
   retries after 15 minutes, then 30 (`max_attempts: 3`). If all three fail, the next
   run queues it again, so a failing team is tried about once an hour until it works.
 - It records the list heads it saw before its first stage, so the next sync picks up
-  whatever changed while it ran. At the end it counts the rows it wrote that the syncs
-  missed, in its `d4h_team_refresh` event. If that stays at zero for a month, run it
-  weekly.
+  whatever changed while it ran. At the end it counts what the syncs missed, by table,
+  in its `d4h_team_refresh` event: the rows it wrote, or for tags, custom fields, safety
+  reports, whiteboard notes, and location bookmarks, whose stages write every row, the
+  rows it added; and each table's deletes, as `<table>_deleted`. If that stays at zero
+  for a month, run it weekly.
+- [CheckRefreshMisses](../lib/app/operation/check_refresh_misses.ex) sends a Honeybadger
+  notice when a night's count is over the table's normal: its highest over the team's
+  last 30 nights, once it has 7. A few teams' refreshes rewrite thousands of rows every
+  night (2026-12-13), so the normal is each team's own.
 - Each run pings `HEALTHCHECKS_URL`: see [Monitoring](#monitoring). A failed team
   writes `Error: …` to `teams.d4h_refresh_result`, which both dashboards show. When the last attempt fails, the
   error goes to Honeybadger.

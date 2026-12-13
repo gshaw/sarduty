@@ -65,7 +65,7 @@ and a team is a demo when one points at it (`DemoTeam.demo?/1`).
    person's account.
 3. **The build.** `/demo/building` (`Web.DemoBuildLive`) runs
    `App.Operation.BuildDemoTeam` once, behind a spinner, in about two seconds. Records
-   makes both teams from their casts (`App.DemoCast`, a `POST /v3/sarduty/demo-teams`
+   makes both teams from their casts (`App.Adapter.D4H.DemoCast`, a `POST /v3/sarduty/demo-teams`
    each) and picks their ids. Coast Range's cast makes WESARA in Records too, owning
    the 27 incident fields, and Silver Basin's joins it (#1003). SAR Duty adds each team,
    marked as the demo's in the same transaction, refreshes it like any team, and adds what only it keeps on Coast Range

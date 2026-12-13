@@ -13,7 +13,7 @@ defmodule Web.DemoFlowTest do
   alias App.Accounts
   alias App.Accounts.User
   alias App.Adapter.D4H
-  alias App.DemoCast
+  alias App.Adapter.D4H.DemoCast
   alias App.Model.DemoTeam
   alias App.Model.Organization
   alias App.Model.OrganizationAdmin
