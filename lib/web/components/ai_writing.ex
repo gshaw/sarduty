@@ -324,13 +324,15 @@ defmodule Web.Components.AIWriting do
     {assign(socket, ai_tests: n + 1), n}
   end
 
+  @test_delay Application.compile_env(:sarduty, [__MODULE__, :test_delay_ms], 1_500)
+
   @doc """
   A made-up answer for Test, after 1.5 seconds so Thinking… and Stop show. `n` counts the
   visit's Test presses from 0: every fourth fails with too many steps, and the rest change nothing and
   reply at a length that varies, with Try next. Never on production (`test?/0`).
   """
   def test_ask(ask, n) do
-    Process.sleep(1_500)
+    Process.sleep(@test_delay)
 
     if rem(n, 4) == 3 do
       {:error, :too_many_steps}
