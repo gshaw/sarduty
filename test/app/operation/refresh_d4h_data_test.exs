@@ -103,17 +103,21 @@ defmodule App.Operation.RefreshD4HDataTest do
       group_fixture(team)
       safety_report_fixture(team)
       location_bookmark_fixture(team)
+      activity = activity_fixture(team)
       item = equipment_item_fixture(team, %{d4h_equipment_id: 100, title: "GPS 1"})
 
       stub_refresh(%{
         "health-safety-reports" => [App.SafetyReportStub.report(5)],
-        "equipment" => [%{"id" => 100, "ref" => "GPS 2", "type" => "EQUIPMENT"}]
+        "equipment" => [%{"id" => 100, "ref" => "GPS 2", "type" => "EQUIPMENT"}],
+        "exercises" => [App.RecordsStub.activity_json(900_001)]
       })
 
       assert {:ok, _team, missed} = RefreshD4HData.call(team)
       assert Repo.reload!(item).title == "GPS 2"
       assert %{groups_deleted: 1, safety_reports: 1, safety_reports_deleted: 1} = missed
       assert %{equipment: 1, equipment_deleted: 0, location_bookmarks_deleted: 1} = missed
+      assert Repo.reload!(activity).deleted_at
+      assert %{activities: 2, activities_deleted: 1} = missed
       assert %{members: 0, groups: 0, members_deleted: 0, tags: 0} = missed
     end
 

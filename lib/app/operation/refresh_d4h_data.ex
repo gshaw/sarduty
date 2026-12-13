@@ -109,16 +109,17 @@ defmodule App.Operation.RefreshD4HData do
     tables = tables(team_id)
 
     missed =
-      Map.new(
-        for {name, deleted, query, stamp} <- tables,
-            written = query |> where([r], field(r, ^stamp) >= ^started_at),
-            kept = query |> where([r], r.inserted_at < ^started_at),
-            pair <- [
-              {name, Repo.aggregate(written, :count)},
-              {deleted, before[name] - Repo.aggregate(kept, :count)}
-            ],
-            do: pair
-      )
+      for {name, deleted, query, stamp} <- tables,
+          written = query |> where([r], field(r, ^stamp) >= ^started_at),
+          kept = query |> where([r], r.inserted_at < ^started_at),
+          pair <- [
+            {name, Repo.aggregate(written, :count)},
+            {deleted, before[name] - Repo.aggregate(kept, :count)}
+          ],
+          into: %{},
+          do: pair
+
+    missed = Map.update!(missed, :activities_deleted, &(&1 + soft_deleted(team_id, started_at)))
 
     summary =
       Enum.map_join(tables, ", ", fn {name, deleted, _query, _stamp} ->
@@ -127,6 +128,15 @@ defmodule App.Operation.RefreshD4HData do
 
     Logger.info("Full refresh of team #{team_id} changed rows the syncs missed: #{summary}")
     missed
+  end
+
+  # An activity D4H deleted keeps its row, marked, so it counts as written and deleted.
+  defp soft_deleted(team_id, started_at) do
+    since = DateTime.truncate(started_at, :second)
+
+    Activity
+    |> where([a], a.team_id == ^team_id and a.deleted_at >= ^since)
+    |> Repo.aggregate(:count)
   end
 
   defp count_rows(team_id) do
