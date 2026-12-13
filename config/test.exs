@@ -107,7 +107,6 @@ config :sarduty, App.Adapter.Claude,
   api_key: "test-key",
   retry: false
 
-# AI writing's Test button answers at once, not after 1.5 seconds.
 config :sarduty, Web.Components.AIWriting, test_delay_ms: 0
 
 # Tests wait for the activity page's and the Dashboard's reload, a second in production.

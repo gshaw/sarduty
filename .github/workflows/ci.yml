@@ -129,10 +129,8 @@ jobs:
           path: ${{ runner.temp }}/ci-passed
           key: ci-passed-${{ steps.tree.outputs.sha }}
 
-  # Builds the release as the Dockerfile does, deletes the source it was built from, and
-  # boots it (#1182, T5). A path into the checkout (#931) reads fine while the source is
-  # there, so only this finds it before a deploy. Its own job, so it adds no wall time
-  # to Checks and tests, and it always runs: main's ruleset requires it.
+  # A path into the checkout (#931) reads fine while the source is there (#1182, T5).
+  # Never skip it: main's ruleset requires it.
   release:
     name: Release boots
     runs-on: ubuntu-24.04

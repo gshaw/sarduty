@@ -78,7 +78,6 @@ defmodule App.Report.TeamIsolationTest do
     {Report.run(text, team, %{}, @now), Report.page_in(context, text)}
   end
 
-  # Every row of every subject, by its first field.
   defp every_subject(team) do
     context = Context.new(team, @now)
 
@@ -87,7 +86,6 @@ defmodule App.Report.TeamIsolationTest do
         do: "select #{field.name} from #{subject.name}"
   end
 
-  # What each field offers to pick, as the report editor lists it.
   defp choices(team) do
     context = Context.new(team, @now)
 

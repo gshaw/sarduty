@@ -22,8 +22,6 @@ defmodule App.Worker.RefreshTeamDataWorkerTest do
     end)
   end
 
-  # The normal comes from the team's own ok refreshes in the last 30 days, as their
-  # events read back (#1182, R3).
   test "a night's missed rows are weighed against the team's last 30 nights" do
     team = team_fixture()
     other = team_fixture()

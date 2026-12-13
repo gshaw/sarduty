@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-# Boots the release in _build/prod/rel/sarduty against a new SQLite file, with dummy
-# settings, and checks what only a release can get wrong (#1182, T5): GET /health
-# answers, and CheckTypst makes and locks its test letter from the release's own files.
-# CI deletes the checkout's lib, priv, assets and docs first, so a path into the source
-# (#931) fails here and not on the deploy. A new database runs every migration first,
-# so the wait is long.
+# CI deletes the source first, so a path into it (#931) fails here, not on the deploy.
+# A new database runs every migration first, so the wait is long.
 set -euo pipefail
 
 release=_build/prod/rel/sarduty/bin/sarduty

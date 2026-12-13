@@ -1,5 +1,4 @@
 defmodule Claude.Hooks.NoVerifyGuardTest do
-  # The hook in .claude/settings.json that refuses a commit skipping the pre-commit hook.
   use ExUnit.Case, async: true
 
   @hook Path.expand("../../../.claude/hooks/no-verify-guard", __DIR__)

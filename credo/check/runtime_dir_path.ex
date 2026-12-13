@@ -43,7 +43,6 @@ defmodule Credo.Check.RuntimeDirPath do
 
   def run(%SourceFile{}, _params), do: []
 
-  # Module attributes whose value is built from __DIR__.
   defp dir_attributes(ast) do
     {_ast, names} =
       Macro.prewalk(ast, MapSet.new(), fn

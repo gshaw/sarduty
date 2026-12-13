@@ -1,8 +1,6 @@
 name: Docker
 
-# The image from scratch, with no layer cache (#1182, T5). Fly's builder caches layers,
-# so a from-scratch build that broke hid for weeks (#497). Weekly, and on a PR that
-# changes what the build depends on.
+# Fly's builder caches layers, so a from-scratch build that broke hid for weeks (#497).
 on:
   schedule:
     - cron: "17 9 * * 1"

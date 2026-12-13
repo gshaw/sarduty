@@ -30,7 +30,6 @@
       color: true,
       checks: %{
         enabled: [
-          # SAR Duty's own, from credo/check/
           {Credo.Check.RuntimeDirPath, []},
 
           # Consistency Checks
