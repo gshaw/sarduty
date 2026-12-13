@@ -371,6 +371,7 @@ defmodule Web.ActivityFilesLiveTest do
       {:ok, lv, _html} = live(ctx.admin, page(ctx.team, hidden))
       assert has_element?(lv, "#file-admins-only-badge", "Team admins only")
       assert has_element?(lv, "#file-photo[src*=\"size=show\"]")
+      assert has_element?(lv, "#file-bar-download[href*='download=1']", hidden.name)
       assert get(ctx.admin, route(ctx.team, hidden)).status == 200
 
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?view=list"))
@@ -721,7 +722,9 @@ defmodule Web.ActivityFilesLiveTest do
       assert has_element?(lv, "#files-list-#{file.id}-picture", "XLSX")
 
       {:ok, lv, _html} = live(ctx.as_noor, page(ctx.team, file))
-      assert has_element?(lv, "#file-plain-download[href*='download=1'] #file-plain", "XLSX")
+      assert has_element?(lv, "#file-plain-download[href*='download=1']", "XLSX")
+      assert has_element?(lv, "#file-plain-download", "Sign-in sheet.xlsx")
+      refute has_element?(lv, "#file-bar-download")
       refute has_element?(lv, "#file-frame")
       refute has_element?(lv, "#file-photo")
       assert has_element?(lv, "#file-download")

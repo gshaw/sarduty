@@ -63,12 +63,20 @@
   .file-view > img { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; }
   .file-view.is-document { padding: 0; background: var(--nav); }
   .file-view.is-other { padding: var(--sp-8); }
-  .file-view.is-other .file-picture { width: 12rem; height: auto; border: var(--border-width) solid var(--border); }
   .file-view-frame { display: block; width: 100%; height: 75vh; border: 0; background: var(--paper); }
   .file-view-phone { display: none; }
+  .file-download { display: flex; align-items: center; gap: var(--sp-3); max-width: 100%; padding: var(--sp-3) var(--sp-4); background: var(--bg); border: var(--border-width) solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; }
+  .file-download:hover { border-color: var(--link); }
+  .file-download-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-alt); color: var(--link); }
+  .file-download-type { font-weight: 600; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-muted); }
+  .file-download-name { font-weight: 600; overflow-wrap: anywhere; }
+  .file-download.is-bar { width: fit-content; margin-top: var(--sp-3); }
+  .file-download.is-card { flex-direction: column; gap: var(--sp-2); width: 16rem; padding: var(--sp-6) var(--sp-4); text-align: center; }
+  .file-download.is-card .file-download-icon { width: 48px; height: 48px; }
   @media (width < 48rem) {
     .file-view.is-document { background: none; place-items: start; }
     .file-view-frame { display: none; }
+    .file-download.is-card { width: 100%; }
     .file-view-phone { display: grid; justify-items: start; gap: var(--sp-3); width: 100%; }
     .file-view-phone .file-picture { width: 100%; height: auto; border: var(--border-width) solid var(--border); }
     .file-view-phone .file-picture img { width: 100%; height: auto; }
