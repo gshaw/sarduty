@@ -287,10 +287,9 @@ Files, on the same record here (#1184 Part 4). The sync every 10 minutes never c
   both comes once. The copy never asks for an item's or a model's image.
 - **What stays in D4H.** A file on a member, an award, a safety report, a repair, a
   folder, or the team; on a record SAR Duty doesn't have, an activity with logged time,
-  or a deleted activity; and one over 100 MB, by D4H's listed size. Only photos and PDFs
-  come until SAR Duty keeps every type (#1184 Part 2): another type is left uncopied and
-  unrecorded, so the copy takes it then. A photo or PDF SAR Duty can't read is recorded
-  and never tried again.
+  or a deleted activity; and one over 100 MB, by D4H's listed size. Every type comes, and
+  each is checked for viruses as a new file is (#1184 Part 2). A file SAR Duty can't read
+  is recorded and never tried again.
 - **In the background.** The job runs on the `files` queue, one file in memory at a
   time, and the refresh neither waits for it nor fails with it. A file that didn't
   download is tried again at the next full refresh. A team with Files off, or on SAR

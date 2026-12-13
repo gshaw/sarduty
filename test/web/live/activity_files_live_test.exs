@@ -114,23 +114,24 @@ defmodule Web.ActivityFilesLiveTest do
              |> Floki.text()
              |> String.trim() == "Files"
 
-      assert has_element?(lv, "#files-kind-all", "14")
+      assert count(lv, "#files-grid > li") == 14
+      refute has_element?(lv, "#files-kinds")
     end
 
     test "follows a file added or deleted elsewhere (#1183)", ctx do
       file = photo(ctx, 1)
       {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
-      assert has_element?(lv, "#files-kind-all", "1")
+      assert count(lv, "#files-grid > li") == 1
 
       reloads(lv, fn ->
         photo(ctx, 2)
         Activity.changed(ctx.activity)
       end)
 
-      assert has_element?(lv, "#files-kind-all", "2")
+      assert count(lv, "#files-grid > li") == 2
 
       reloads(lv, fn -> :ok = DeleteFile.call(ctx.team, file, %{team_admin?: true}) end)
-      assert has_element?(lv, "#files-kind-all", "1")
+      assert count(lv, "#files-grid > li") == 1
 
       reloads(lv, fn ->
         {:ok, _file} = SetFileAccess.call(ctx.team, Repo.one!(RecordFile), true)
@@ -146,71 +147,39 @@ defmodule Web.ActivityFilesLiveTest do
       assert_raise Web.Status.NotFound, fn -> live(ctx.admin, tab(ctx.team, chores)) end
     end
 
-    test "on a phone, Actions show under the files", ctx do
-      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.activity))
-      assert has_element?(lv, ".activity-columns.is-files #activity-actions #activity-add-files")
-    end
-
-    test "counts photos and documents, and Photos and Documents filter", ctx do
-      for n <- 1..10, do: photo(ctx, n)
-      for n <- 11..14, do: pdf(ctx, n)
-      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
-
-      assert has_element?(lv, "#files-kind-all[aria-current=page]", "14")
-      assert has_element?(lv, "#files-kind-photos", "10")
-      assert has_element?(lv, "#files-kind-documents", "4")
-      assert count(lv, "#files-grid > li") == 14
-
-      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity, "?kind=documents"))
-      assert count(lv, "#files-grid > li") == 4
-      assert has_element?(lv, "#files-kind-documents[aria-current=page]")
-
-      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity, "?kind=photos"))
-      assert count(lv, "#files-grid > li") == 10
-    end
-
-    test "Access filters by who may see a file, and the counts follow it", ctx do
+    test "Access filters by who may see a file", ctx do
       for n <- 1..10, do: photo(ctx, n, %{admins_only: n <= 2})
       for n <- 11..14, do: pdf(ctx, n)
 
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?access=members"))
-      assert has_element?(lv, "#files-kind-all", "12")
-      assert has_element?(lv, "#files-kind-photos", "8")
+      assert count(lv, "#files-grid > li") == 12
 
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?access=admins"))
-      assert has_element?(lv, "#files-kind-all", "2")
       assert count(lv, "#files-grid > li") == 2
 
       # A member's tab reads as a team admin's Every member, and access changes nothing.
       {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity, "?access=admins"))
-      assert has_element?(lv, "#files-kind-all", "12")
       refute has_element?(lv, "#files-access")
       assert count(lv, "#files-grid > li") == 12
     end
 
     test "a choice that leaves none says so", ctx do
       photo(ctx, 1)
-      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?kind=documents"))
-      assert has_element?(lv, "#files-no-match", "Select All to see every file.")
-
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?access=admins"))
       assert has_element?(lv, "#files-no-match", "Select All under Access to see every file.")
     end
 
     test "every choice rides in the address, and changing one keeps the others", ctx do
       photo(ctx, 1)
-      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?kind=photos&view=list"))
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?view=list"))
 
       lv |> form("#files-choices", %{files: %{access: "members"}}) |> render_change()
-      assert_patch(lv, tab(ctx.team, ctx.activity, "?kind=photos&access=members&view=list"))
+      assert_patch(lv, tab(ctx.team, ctx.activity, "?access=members&view=list"))
 
       lv |> element("#files-view-grid") |> render_click()
-      assert_patch(lv, tab(ctx.team, ctx.activity, "?kind=photos&access=members"))
+      assert_patch(lv, tab(ctx.team, ctx.activity, "?access=members"))
 
       lv |> form("#files-choices", %{files: %{sort: "name"}}) |> render_change()
-      assert_patch(lv, tab(ctx.team, ctx.activity, "?kind=photos&sort=name&access=members"))
-
-      lv |> element("#files-kind-all") |> render_click()
       assert_patch(lv, tab(ctx.team, ctx.activity, "?sort=name&access=members"))
     end
 
@@ -225,7 +194,6 @@ defmodule Web.ActivityFilesLiveTest do
       lv |> element("#files-view-list") |> render_click()
 
       assert ids(lv, "#files-list tr[id]") == ["files-list-#{kept.id}"]
-      assert has_element?(lv, "#files-kind-all", "1")
       assert page_title(lv) =~ "Swiftwater training"
     end
 
@@ -244,9 +212,8 @@ defmodule Web.ActivityFilesLiveTest do
       photo(ctx, 1)
 
       {:ok, lv, _html} =
-        live(ctx.admin, tab(ctx.team, ctx.activity, "?kind=x&sort=y&access=z&view=w"))
+        live(ctx.admin, tab(ctx.team, ctx.activity, "?sort=y&access=z&view=w"))
 
-      assert has_element?(lv, "#files-kind-all[aria-current=page]")
       assert has_element?(lv, "#files-grid")
       assert has_element?(lv, "#files-sort option[selected][value=added-]")
       assert has_element?(lv, "#files-access option[selected][value='']")
@@ -272,7 +239,7 @@ defmodule Web.ActivityFilesLiveTest do
       refute has_element?(lv, "#files-sort")
     end
 
-    test "the grid shows a photo with no name, a PDF with its name, and an undrawn PDF as a plain tile",
+    test "the grid shows every file with its name under it, and an undrawn PDF as a plain tile",
          ctx do
       p = photo(ctx, 1)
       d = pdf(ctx, 2, %{name: "Throw bag drill.pdf"})
@@ -286,7 +253,11 @@ defmodule Web.ActivityFilesLiveTest do
 
       {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
 
-      refute has_element?(lv, "#files-grid-#{p.id} .file-grid-name")
+      assert has_element?(
+               lv,
+               ~s|#files-grid-#{p.id} .file-grid-name[title="IMG_1.jpeg"]|,
+               "IMG_1.jpeg"
+             )
 
       assert has_element?(
                lv,
@@ -334,14 +305,14 @@ defmodule Web.ActivityFilesLiveTest do
   end
 
   describe "Team admins only" do
-    test "a member never gets one: tab, counts, Overview, Previous and Next, page, and route",
+    test "a member never gets one: tab, Overview, Previous and Next, page, and route",
          ctx do
       shown = photo(ctx, 1)
       hidden = photo(ctx, 2, %{admins_only: true})
 
       for conn <- [ctx.as_noor, ctx.as_cam] do
         {:ok, lv, _html} = live(conn, tab(ctx.team, ctx.activity))
-        assert has_element?(lv, "#files-kind-all", "1")
+        assert count(lv, "#files-grid > li") == 1
         refute has_element?(lv, "#files-grid-#{hidden.id}")
 
         {:ok, lv, _html} = live(conn, overview(ctx.team, ctx.activity))
@@ -357,7 +328,7 @@ defmodule Web.ActivityFilesLiveTest do
 
       # The member who added it gets nothing of it either; a team admin gets it all.
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
-      assert has_element?(lv, "#files-kind-all", "2")
+      assert count(lv, "#files-grid > li") == 2
 
       assert has_element?(
                lv,
@@ -423,7 +394,11 @@ defmodule Web.ActivityFilesLiveTest do
       assert has_element?(lv, "#file-added-by", "Cameron Ruiz")
       assert has_element?(lv, "#file-added", "Tue Dec 1, 2026, 20:13")
       assert has_element?(lv, "#file-size", "· 1 page")
-      assert has_element?(lv, ~s|#file-frame[src*="size=original"]|)
+      frame = "#file-frame-#{second.id}[phx-hook=PdfFrame][phx-update=ignore]"
+      assert has_element?(lv, ~s|#{frame}[data-src*="size=original"]|)
+      assert has_element?(lv, ~s|#{frame} .file-frame-loading img[src*="size=tile"]|)
+      assert has_element?(lv, "#{frame} .file-frame-loading", "Loading the PDF…")
+      refute has_element?(lv, "#{frame} iframe")
       assert has_element?(lv, "#file-first-page img")
       assert has_element?(lv, ~s|#file-next[href="#{page(ctx.team, Enum.at(files, 11))}"]|)
       assert has_element?(lv, ~s|#file-previous[href="#{page(ctx.team, List.last(files))}"]|)
@@ -605,22 +580,16 @@ defmodule Web.ActivityFilesLiveTest do
   end
 
   describe "Files off" do
-    test "hides the tab, Add files, and Overview's photos, and every address is not found", ctx do
+    test "hides the tab and Overview's photos, and every address is not found", ctx do
       file = photo(ctx, 1)
       team = ctx.team |> Ecto.Changeset.change(files_enabled: false) |> Repo.update!()
 
       {:ok, lv, _html} = live(ctx.admin, overview(team, ctx.activity))
       refute has_element?(lv, "nav.tabs a", "Files")
-      refute has_element?(lv, "#activity-add-files")
       refute has_element?(lv, "#activity-files")
 
       assert_raise Web.Status.NotFound, fn -> live(ctx.admin, tab(team, ctx.activity)) end
       assert_raise Web.Status.NotFound, fn -> live(ctx.admin, page(team, file)) end
-
-      assert_raise Web.Status.NotFound, fn ->
-        live(ctx.admin, ~p"/teams/#{team}/activities/#{ctx.activity.id}/files/new")
-      end
-
       assert_error_sent 404, fn -> get(ctx.admin, route(team, file)) end
 
       # The rows and stored files are still there, and show again once it's on.
@@ -632,46 +601,81 @@ defmodule Web.ActivityFilesLiveTest do
     end
   end
 
-  describe "Add files in Actions" do
-    test "for a team admin and a member who attended, and nobody else",
+  describe "Add files" do
+    test "is green over the files, for a team admin and a member who attended, and not in Actions",
          ctx do
-      add = ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}/files/new"
-
       for conn <- [ctx.admin, ctx.as_cam] do
-        {:ok, lv, _html} = live(conn, overview(ctx.team, ctx.activity))
+        {:ok, lv, html} = live(conn, tab(ctx.team, ctx.activity))
+        assert has_element?(lv, "#files-actions #files-add.btn-success", "Add files")
+        refute has_element?(lv, "#files-add[href]")
+        assert Web.MainButtons.problems(html) == []
+        refute has_element?(lv, "#activity-actions a", "Add files")
 
+        # The whole tab takes a drop, and the hint says so where a drop works.
         assert has_element?(
                  lv,
-                 ~s|#activity-actions #activity-add-files[href="#{add}"]|,
-                 "Add files"
+                 "#activity-files-tab[phx-drop-target][phx-hook=FileDrop][data-many]"
                )
-      end
 
-      {:ok, lv, _html} = live(ctx.as_noor, overview(ctx.team, ctx.activity))
-      refute has_element?(lv, "#activity-add-files")
-    end
-
-    test "the tab has it too, over the files from the first, for whoever may add", ctx do
-      add = ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}/files/new"
-
-      {:ok, lv, html} = live(ctx.admin, tab(ctx.team, ctx.activity))
-      assert has_element?(lv, ~s|#files-actions #files-add[href="#{add}"]|, "Add files")
-      assert has_element?(lv, "#files-add.btn-secondary")
-      assert Web.MainButtons.problems(html) == []
-      refute has_element?(lv, "#files-none-add")
-
-      photo(ctx, 1)
-
-      for conn <- [ctx.admin, ctx.as_cam] do
-        {:ok, lv, _html} = live(conn, tab(ctx.team, ctx.activity))
-        assert has_element?(lv, ~s|#activity-files-tab #files-add[href="#{add}"]|, "Add files")
+        assert has_element?(lv, "#files-hint .drop-words", "Or drop them on this tab.")
+        assert has_element?(lv, "#files-hint", "Up to 20 at a time, 25 MB each.")
+        assert has_element?(lv, "#files-none .drop-words", "Drop photos and documents here")
+        assert has_element?(lv, "#files-add-form input[type=file][name=files][multiple]")
+        refute has_element?(lv, "#files-add-form input[capture]")
       end
 
       {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
       refute has_element?(lv, "#files-add")
+      refute has_element?(lv, "#files-add-form")
+      refute has_element?(lv, "#activity-files-tab[phx-drop-target]")
+
+      assert has_element?(
+               lv,
+               "#files-none",
+               "Photos and documents added to this activity show here."
+             )
+
+      refute has_element?(lv, "#files-none .drop-words")
     end
 
-    test "is blue for a member whose panel shows only published travel, which has no buttons",
+    test "a team admin has Only team admins see the files I add, and its hint says so", ctx do
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
+      assert has_element?(lv, "#files-actions #files-admins-only[type=checkbox]")
+
+      assert has_element?(
+               lv,
+               ~s|label[for="files-admins-only"]|,
+               "Only team admins see the files I add"
+             )
+
+      assert has_element?(
+               lv,
+               "#files-hint",
+               "Nothing that shows or names someone the team came to help, unless only team admins see it."
+             )
+
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.activity))
+      refute has_element?(lv, "#files-admins-only")
+
+      assert has_element?(
+               lv,
+               "#files-hint",
+               "Nothing that shows or names someone the team came to help."
+             )
+
+      refute has_element?(lv, "#files-hint", "unless")
+    end
+
+    test "nobody adds to an activity D4H deleted, a team admin either", ctx do
+      ctx.activity
+      |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
+      refute has_element?(lv, "#files-add")
+    end
+
+    test "is green for a member whose panel shows only published travel, which has no buttons",
          ctx do
       ctx.team |> Ecto.Changeset.change(travel_enabled: true) |> Repo.update!()
       started_at = DateTime.utc_now() |> DateTime.add(-3, :day) |> DateTime.truncate(:second)
@@ -697,8 +701,196 @@ defmodule Web.ActivityFilesLiveTest do
 
       {:ok, lv, html} = live(ctx.as_cam, tab(ctx.team, activity))
       assert has_element?(lv, "#activity-your-travel")
-      assert has_element?(lv, "#files-actions #files-add.btn-primary", "Add files")
+      assert has_element?(lv, "#files-actions #files-add.btn-success", "Add files")
       assert Web.MainButtons.problems(html) == []
+    end
+  end
+
+  describe "adding" do
+    defp pick(lv, files) do
+      file_input(
+        lv,
+        "#files-add-form",
+        :files,
+        for(
+          {name, bytes, type} <- files,
+          do: %{name: name, content: bytes, type: type, size: byte_size(bytes)}
+        )
+      )
+    end
+
+    defp upload(lv, files) do
+      input = pick(lv, files)
+      for {name, _bytes, _type} <- files, do: render_upload(input, name)
+      settle(lv)
+    end
+
+    # Each file goes in under App.TaskSupervisor, and the page hears once it's in.
+    defp settle(lv) do
+      for pid <- Task.Supervisor.children(App.TaskSupervisor) do
+        ref = Process.monitor(pid)
+        assert_receive {:DOWN, ^ref, :process, ^pid, _reason}, 5000
+      end
+
+      render(lv)
+      lv
+    end
+
+    # The browser sends the form's change as files are picked.
+    defp picked(lv), do: lv |> form("#files-add-form") |> render_change(%{"_target" => ["files"]})
+
+    test "a member's photo and PDF show on the tab at once, for every member", ctx do
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.activity))
+      # Forged: a member's files are for every member.
+      lv |> element("#files-add-form") |> render_change(%{"admins_only" => "true"})
+
+      upload(lv, [
+        {"IMG_0412.jpeg", located_jpeg_fixture(80, 60), "image/jpeg"},
+        {"Throw bags.pdf", pdf_fixture(2), "application/pdf"}
+      ])
+
+      files = Repo.all(RecordFile)
+      assert files |> Enum.map(& &1.name) |> Enum.sort() == ["IMG_0412.jpeg", "Throw bags.pdf"]
+      assert Enum.all?(files, &(&1.member_id == ctx.cam.id and not &1.admins_only))
+      assert Enum.find(files, &(&1.kind == :document)).pages == 2
+
+      for file <- files, do: assert(has_element?(lv, "#files-grid-#{file.id}", file.name))
+      refute has_element?(lv, ".is-uploading")
+      refute has_element?(lv, "#files-none")
+      refute has_element?(lv, "#flash-error")
+    end
+
+    test "each file shows as it uploads, with how far it has got and Cancel", ctx do
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.activity))
+      input = pick(lv, [{"Throw bags.pdf", pdf_fixture(2), "application/pdf"}])
+      render_upload(input, "Throw bags.pdf", 62)
+
+      assert has_element?(lv, "#files-grid .is-uploading", "62%")
+      assert has_element?(lv, "#files-grid .is-uploading .file-grid-name", "Throw bags.pdf")
+      refute has_element?(lv, "#files-none")
+
+      lv |> element("#files-grid .is-uploading a", "Cancel") |> render_click()
+      refute has_element?(lv, ".is-uploading")
+      assert Repo.all(RecordFile) == []
+    end
+
+    test "a team admin's check box sets Team admins only on each", ctx do
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
+      lv |> form("#files-add-form", %{"admins_only" => "true"}) |> render_change()
+      upload(lv, [{"Subject.png", png_fixture(40, 30), "image/png"}])
+
+      assert [%RecordFile{admins_only: true}] = Repo.all(RecordFile)
+    end
+
+    test "a file keeps the check box as it was when it was picked", ctx do
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
+      lv |> form("#files-add-form", %{"admins_only" => "true"}) |> render_change()
+      input = pick(lv, [{"Subject.png", png_fixture(40, 30), "image/png"}])
+      render_upload(input, "Subject.png", 50)
+      picked(lv)
+
+      lv |> form("#files-add-form", %{"admins_only" => "false"}) |> render_change()
+      render_upload(input, "Subject.png", 50)
+      settle(lv)
+
+      assert [%RecordFile{admins_only: true}] = Repo.all(RecordFile)
+    end
+
+    test "any type is taken, a photo it can't read is refused by name, the rest go on", ctx do
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.activity))
+
+      upload(lv, [
+        {"Roster.xlsx", "PK\x03\x04 not a photo", "application/vnd.ms-excel"},
+        {"Notes.pdf", "Just some words, not a PDF.", "application/pdf"},
+        {"Broken.png", <<0x89, "PNG", "not really">>, "image/png"},
+        {"Map.png", png_fixture(40, 30), "image/png"}
+      ])
+
+      assert has_element?(lv, "#flash-error", "Broken.png: SAR Duty cannot read this photo.")
+      refute render(lv) =~ "Roster.xlsx:"
+
+      assert RecordFile |> Repo.all() |> Enum.map(& &1.name) |> Enum.sort() ==
+               ["Map.jpeg", "Notes.pdf", "Roster.xlsx"]
+    end
+
+    test "a file over 25 MB is refused by name, and the rest still add", ctx do
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.activity))
+      big = :binary.copy("a", 25_000_001)
+
+      input =
+        file_input(lv, "#files-add-form", :files, [
+          %{name: "Huge.pdf", content: big, type: "application/pdf", size: byte_size(big)},
+          %{name: "Map.png", content: png_fixture(40, 30), type: "image/png"}
+        ])
+
+      assert {:error, [[_ref, :too_large]]} = render_upload(input, "Huge.pdf")
+      picked(lv)
+      assert has_element?(lv, "#flash-error", "Huge.pdf: Select files under 25 MB each.")
+      refute has_element?(lv, ".is-uploading", "Huge.pdf")
+
+      render_upload(input, "Map.png")
+      settle(lv)
+      assert [%RecordFile{name: "Map.jpeg"}] = Repo.all(RecordFile)
+    end
+
+    test "past 20 at once, the rest are left out", ctx do
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.activity))
+      bytes = png_fixture(4, 4)
+
+      input =
+        file_input(
+          lv,
+          "#files-add-form",
+          :files,
+          for(n <- 1..21, do: %{name: "#{n}.png", content: bytes, type: "image/png"})
+        )
+
+      render_upload(input, "1.png")
+      picked(lv)
+      assert has_element?(lv, "#flash-error", "Add up to 20 files at a time.")
+      assert has_element?(lv, "#flash-error", "The rest were left out.")
+      settle(lv)
+      assert count(lv, "#files-grid > li") == 20
+    end
+
+    test "leaving the page while it adds still adds every file and clears the upload", ctx do
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.activity))
+      staging = Path.join(System.tmp_dir!(), "sarduty-add-files-*")
+      staged = Path.wildcard(staging)
+
+      input =
+        pick(lv, [
+          {"Throw bags.pdf", pdf_fixture(2), "application/pdf"},
+          {"Map.png", png_fixture(40, 30), "image/png"}
+        ])
+
+      Process.flag(:trap_exit, true)
+      render_upload(input, "Throw bags.pdf")
+      render_upload(input, "Map.png")
+      tasks = Task.Supervisor.children(App.TaskSupervisor)
+      Process.exit(lv.pid, :kill)
+
+      for task <- tasks do
+        ref = Process.monitor(task)
+        assert_receive {:DOWN, ^ref, :process, ^task, _reason}, 5000
+      end
+
+      assert RecordFile |> Repo.all() |> Enum.map(& &1.name) |> Enum.sort() ==
+               ["Map.jpeg", "Throw bags.pdf"]
+
+      assert Path.wildcard(staging) == staged
+    end
+
+    test "a team admin viewing as a member who attended adds nothing", ctx do
+      conn = ctx.admin |> post(~p"/teams/#{ctx.team}/members/#{ctx.cam.id}/view-as") |> recycle()
+      {:ok, lv, _html} = live(conn, tab(ctx.team, ctx.activity))
+
+      input = pick(lv, [{"Map.png", png_fixture(40, 30), "image/png"}])
+      render_upload(input, "Map.png")
+      settle(lv)
+
+      assert has_element?(lv, "#flash-error")
+      assert Repo.all(RecordFile) == []
     end
   end
 
@@ -725,7 +917,7 @@ defmodule Web.ActivityFilesLiveTest do
       assert has_element?(lv, "#file-plain-download[href*='download=1']", "XLSX")
       assert has_element?(lv, "#file-plain-download", "Sign-in sheet.xlsx")
       refute has_element?(lv, "#file-bar-download")
-      refute has_element?(lv, "#file-frame")
+      refute has_element?(lv, ".file-view-frame")
       refute has_element?(lv, "#file-photo")
       assert has_element?(lv, "#file-download")
 
@@ -736,32 +928,6 @@ defmodule Web.ActivityFilesLiveTest do
       assert get_resp_header(conn, "content-disposition") == [
                ~s(attachment; filename="Sign-in sheet.xlsx")
              ]
-    end
-
-    test "an .xlsx counts under Documents and a .zip under Other, which shows only then",
-         ctx do
-      photo(ctx, 1)
-      sheet(ctx, 2)
-      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
-      assert has_element?(lv, "#files-kind-documents", "1")
-      refute has_element?(lv, "#files-kind-other")
-
-      record_file_fixture(ctx.activity, %{
-        bytes: "PK\x03\x04 a zip",
-        name: "Track.zip",
-        admins_only: true,
-        inserted_at: at(3)
-      })
-
-      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
-      assert has_element?(lv, "#files-kind-other", "1")
-
-      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?kind=other"))
-      assert count(lv, "#files-grid > li") == 1
-
-      # Access leaves none of them: Other stays, at 0.
-      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?access=members"))
-      assert has_element?(lv, "#files-kind-other", "0")
     end
   end
 end

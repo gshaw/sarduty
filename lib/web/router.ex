@@ -354,10 +354,9 @@ defmodule Web.Router do
       # The task leader signs it there when a team admin asked (#993); members reach it.
       live "/teams/:subdomain/activities/:id/forms/:form_id/sign", SignFormLive
 
-      # An activity's files (#1184): the tab, Add files, and each file's own page, which
-      # members open too. /files/new goes first, so "new" is never a file's id.
+      # An activity's files (#1184): the tab, where they're added, and each file's own
+      # page, which members open too.
       live "/teams/:subdomain/activities/:id/files", ActivityLive, :files
-      live "/teams/:subdomain/activities/:id/files/new", FileFormLive, :activity
       live "/teams/:subdomain/activities/:id/files/:file_id", ActivityFileLive
 
       live "/teams/:subdomain/templates", TemplateCollectionLive
@@ -384,10 +383,9 @@ defmodule Web.Router do
       live "/teams/:subdomain/equipment/:id", EquipmentItemLive, :activities
       live "/teams/:subdomain/equipment/:id/fields", EquipmentItemLive, :fields
       live "/teams/:subdomain/equipment/:id/fields/edit", CustomFieldsFormLive, :equipment
-      # An item's files (#1184 Part 3), its own and its model's: the tab, Add files, and
-      # each file's page, which members open too. /files/new goes first.
+      # An item's files (#1184 Part 3), its own and its model's: the tab, where they're
+      # added, and each file's page, which members open too.
       live "/teams/:subdomain/equipment/:id/files", EquipmentItemLive, :files
-      live "/teams/:subdomain/equipment/:id/files/new", FileFormLive, :item
       live "/teams/:subdomain/equipment/:id/files/:file_id", EquipmentFileLive
       live "/teams/:subdomain/equipment/:id/edit", EquipmentItemFormLive, :edit
       live "/teams/:subdomain/equipment/:id/retire", EquipmentRetireLive

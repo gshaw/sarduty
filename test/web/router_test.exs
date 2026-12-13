@@ -65,21 +65,19 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/activities/:id/equipment",
     "/teams/:subdomain/activities/:id/fields",
     # An activity's files (#1184): the tab and a file's page show only what a member
-    # sees, and adding is for members who attended.
+    # sees, and adding, on the tab, is for members who attended.
     "/teams/:subdomain/activities/:id/files",
     "/teams/:subdomain/activities/:id/files/:file_id",
     "/teams/:subdomain/activities/:id/files/:file_id/file",
-    "/teams/:subdomain/activities/:id/files/new",
     "/teams/:subdomain/activities/:id/members",
     # An equipment item's page and its tabs (#1184 Part 3): members see what
     # a team admin sees, minus Actions and what's kept from them. Its files' pages and
-    # the files themselves as on an activity. History and Add files 404 for a member.
+    # the files themselves as on an activity. History 404s for a member.
     "/teams/:subdomain/equipment/:id",
     "/teams/:subdomain/equipment/:id/fields",
     "/teams/:subdomain/equipment/:id/files",
     "/teams/:subdomain/equipment/:id/files/:file_id",
     "/teams/:subdomain/equipment/:id/files/:file_id/file",
-    "/teams/:subdomain/equipment/:id/files/new",
     "/teams/:subdomain/equipment/:id/history",
     # The Members tab's steps (#895): its LiveView, so a member opening one lands on the
     # tab, as nothing on it is offered to them.

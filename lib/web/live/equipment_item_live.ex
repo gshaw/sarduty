@@ -14,6 +14,7 @@ defmodule Web.EquipmentItemLive do
   alias App.Model.EquipmentRetiredReason
   alias App.Model.EquipmentUsage
   alias App.Model.RecordFile
+  alias App.Model.Team
   alias App.Operation.AddFiles
   alias App.Operation.RetireEquipmentItem
   alias App.Operation.SaveEquipmentItem
@@ -21,6 +22,7 @@ defmodule Web.EquipmentItemLive do
   alias App.ViewData.ChangeHistory
   alias App.ViewData.EquipmentList
   alias App.ViewData.FilesTab
+  alias Web.Components.Reply
 
   # An equipment item (#271), for team admins and, since Files (#1184 Part 3), members
   # too. A member sees what a team admin sees, its notes and why it was retired too (D4H
@@ -29,13 +31,18 @@ defmodule Web.EquipmentItemLive do
   # for a member those links are plain text. See docs/members.md.
   #
   # Files holds the item's own files and its model's, while the team has Files, with the
-  # item's first photo at the top of the sidebar.
+  # item's first photo at the top of the sidebar. A team admin adds them in place there
+  # (Web.Components.FilesTab), and the tab follows a file added, checked, or deleted
+  # elsewhere.
   def mount(%{"id" => id}, _session, socket) do
     %{current_team: team, team_admin?: team_admin?} = socket.assigns
     item = team |> EquipmentItem.find!(id) |> Repo.preload(:member)
     tab = socket.assigns.live_action
     if tab == :history and !team_admin?, do: raise(Web.Status.NotFound)
     if tab == :files and !RecordFile.on?(team), do: raise(Web.Status.NotFound)
+
+    if tab == :files and connected?(socket),
+      do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(team.id))
 
     socket =
       socket
@@ -88,6 +95,11 @@ defmodule Web.EquipmentItemLive do
       files?: files?,
       photo: files? && RecordFile.item_photo(item, model),
       may_add_files?: AddFiles.may_add?(team, item, %{team_admin?: team_admin?}, now),
+      who: %{
+        user: socket.assigns.current_user,
+        member: Reply.replier(socket.assigns, now),
+        team_admin?: team_admin?
+      },
       now: now
     )
   end
@@ -97,27 +109,29 @@ defmodule Web.EquipmentItemLive do
   defp page_title(item, :files), do: "#{item.title} · Files"
   defp page_title(item, :history), do: "#{item.title} · History"
 
-  def handle_params(params, _uri, %{assigns: %{tab: :files}} = socket) do
+  def handle_params(params, _uri, %{assigns: %{tab: :files}} = socket),
+    do: {:noreply, socket |> assign(page_params: params) |> load_files()}
+
+  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+
+  defp load_files(socket) do
     %{current_team: team, item: item, model: model, team_admin?: team_admin?, now: now} =
       socket.assigns
 
     files = tab_files(item, model, socket.assigns)
     added_by = added_by(files, team, now)
     for = for_labels(files, item)
-    options = FilesTab.options(params, team_admin?, RecordFile.item_sorts())
+    options = FilesTab.options(socket.assigns.page_params, team_admin?, RecordFile.item_sorts())
 
-    {:noreply,
-     assign(socket,
-       files: files,
-       files_added_by: added_by,
-       files_for: for,
-       files_options: options,
-       files_shown: FilesTab.shown(files, options, %{by: &added_by[&1.id], for: &for[&1.id]}),
-       files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts(files)
-     )}
+    assign(socket,
+      photo: RecordFile.item_photo(item, model),
+      files: files,
+      files_added_by: added_by,
+      files_for: for,
+      files_options: options,
+      files_shown: FilesTab.shown(files, options, %{by: &added_by[&1.id], for: &for[&1.id]})
+    )
   end
-
-  def handle_params(_params, _uri, socket), do: {:noreply, socket}
 
   defp tab_files(item, model, %{team_admin?: team_admin?, current_user: user}),
     do:
@@ -160,6 +174,26 @@ defmodule Web.EquipmentItemLive do
         {:noreply, put_flash(socket, :error, text)}
     end
   end
+
+  # Web.Components.FilesTab's: what it refused or left out, and a batch it added.
+  def handle_info({:files_flash, kind, text}, socket),
+    do: {:noreply, put_flash(socket, kind, text)}
+
+  def handle_info(:files_added, socket), do: {:noreply, load_files(socket)}
+
+  # The team's topic, which the Files tab follows: a file of the item's, or its model's.
+  def handle_info({:item_files_changed, item_id, model_id}, socket) do
+    %{item: item, model: model} = socket.assigns
+
+    if item_id == item.id or (model != nil and model_id == model.id),
+      do: {:noreply, load_files(socket)},
+      else: {:noreply, socket}
+  end
+
+  def handle_info({:activity_changed, _id}, socket), do: {:noreply, socket}
+  def handle_info({:synced, _lists}, socket), do: {:noreply, socket}
+  def handle_info({:team_refreshed, _team}, socket), do: {:noreply, socket}
+  def handle_info(:to_do_changed, socket), do: {:noreply, socket}
 
   defp templates_with(item) do
     App.Model.Template
@@ -274,9 +308,6 @@ defmodule Web.EquipmentItemLive do
                   navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/fields/edit"}
                 >Change fields</.a>
               </li>
-              <li :if={@may_add_files?}>
-                <.a id="item-add-files" navigate={add_path(@current_team, on(@item))}>Add files</.a>
-              </li>
               <li :if={@item.status != "retired"}>
                 <.a
                   id="item-retire"
@@ -356,21 +387,22 @@ defmodule Web.EquipmentItemLive do
           rows={@field_rows}
           fields_path={@team_admin? && ~p"/teams/#{@current_team}/settings/fields"}
         />
-        <.files_tab
+        <.live_component
           :if={@tab == :files}
+          module={Web.Components.FilesTab}
           id="item-files-tab"
           team={@current_team}
-          on={on(@item)}
-          noun="item"
-          team_admin?={@team_admin?}
+          record={@item}
+          model={@model}
+          who={@who}
+          viewing_as={@viewing_as}
           may_add?={@may_add_files?}
+          noun="item"
           files={@files}
           shown={@files_shown}
-          counts={@files_counts}
           options={@files_options}
           added_by={@files_added_by}
-          for={@files_for}
-          primary
+          for_labels={@files_for}
         />
         <p :if={@tab == :fields and @fields? and @team_admin?} class="action">
           <.a

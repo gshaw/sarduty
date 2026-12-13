@@ -94,7 +94,7 @@ defmodule App.Operation.AddFilesTest do
       assert {:ok, %{added: 1, unread: [], unsaved: []} = result} =
                AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now)
 
-      assert AddFiles.result_text(result) == {:info, "1 file added."}
+      assert AddFiles.left_out_text(result) == nil
 
       file = Repo.one!(RecordFile)
       assert file.name == "IMG_4127.jpeg"
@@ -316,19 +316,18 @@ defmodule App.Operation.AddFilesTest do
     end
   end
 
-  describe "result_text/1" do
-    test "says what was added, and what was left out" do
-      assert AddFiles.result_text(%{added: 4, unread: [], unsaved: []}) ==
-               {:info, "4 files added."}
+  describe "left_out_text/1" do
+    test "says nothing when every file was added, and names each one left out" do
+      assert AddFiles.left_out_text(%{added: 4, unread: [], unsaved: []}) == nil
 
-      assert AddFiles.result_text(%{added: 2, unread: [], unsaved: ["Map.png"]}) ==
-               {:error, "2 files added. Map.png did not save. Add it again."}
+      assert AddFiles.left_out_text(%{added: 2, unread: [], unsaved: ["Map.png"]}) ==
+               "Map.png did not save. Add it again."
 
-      assert AddFiles.result_text(%{added: 1, unread: [], unsaved: ["a.png", "b.pdf"]}) ==
-               {:error, "1 file added. a.png and b.pdf did not save. Add them again."}
+      assert AddFiles.left_out_text(%{added: 1, unread: [], unsaved: ["a.png", "b.pdf"]}) ==
+               "a.png and b.pdf did not save. Add them again."
 
-      assert AddFiles.result_text(%{added: 0, unread: ["Scan.heic"], unsaved: []}) ==
-               {:error, "No files added. SAR Duty cannot read Scan.heic."}
+      assert AddFiles.left_out_text(%{added: 0, unread: ["Scan.heic"], unsaved: []}) ==
+               "SAR Duty cannot read Scan.heic."
     end
   end
 end

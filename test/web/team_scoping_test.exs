@@ -32,7 +32,6 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/activities/:id/tags",
     # Files (#1184): this team has them on, so the 404 is the scoping's.
     "/teams/:subdomain/activities/:id/files",
-    "/teams/:subdomain/activities/:id/files/new",
     "/teams/:subdomain/activities/:id/files/:file_id",
     "/teams/:subdomain/activities/:id/files/:file_id/file",
     # An organization's form on an activity (#950): the activity is found through the
@@ -51,7 +50,6 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/equipment/:id/fields",
     "/teams/:subdomain/equipment/:id/fields/edit",
     "/teams/:subdomain/equipment/:id/files",
-    "/teams/:subdomain/equipment/:id/files/new",
     "/teams/:subdomain/equipment/:id/files/:file_id",
     "/teams/:subdomain/equipment/:id/files/:file_id/file",
     "/teams/:subdomain/equipment/:id/edit",
@@ -311,9 +309,6 @@ defmodule Web.TeamScopingTest do
   defp path_for("/teams/:subdomain/activities/:id/files", s, o),
     do: ~p"/teams/#{s}/activities/#{o.activity.id}/files"
 
-  defp path_for("/teams/:subdomain/activities/:id/files/new", s, o),
-    do: ~p"/teams/#{s}/activities/#{o.activity.id}/files/new"
-
   defp path_for("/teams/:subdomain/activities/:id/files/:file_id", s, o),
     do: ~p"/teams/#{s}/activities/#{o.activity.id}/files/#{o.record_file.id}"
 
@@ -373,9 +368,6 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/equipment/:id/files", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}/files"
-
-  defp path_for("/teams/:subdomain/equipment/:id/files/new", s, o),
-    do: ~p"/teams/#{s}/equipment/#{o.item.id}/files/new"
 
   defp path_for("/teams/:subdomain/equipment/:id/files/:file_id", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}/files/#{o.item_file.id}"

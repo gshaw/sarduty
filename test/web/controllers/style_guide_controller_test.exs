@@ -145,6 +145,13 @@ defmodule Web.StyleGuideControllerTest do
     end
   end
 
+  test "File drop's list renders the Files tab's own Add row", %{conn: conn} do
+    html = html_response(get(conn, ~p"/styles/file-drop"), 200)
+    assert count(html, "#list-drop-demo-actions #list-drop-demo-add.btn-success") == 1
+    assert count(html, "#list-drop-demo-actions #list-drop-demo-admins-only[type=checkbox]") == 1
+    assert html =~ ~s(&lt;.list_drop id="files")
+  end
+
   test "page paths use dashes", %{conn: conn} do
     assert html_response(get(conn, ~p"/styles/side-nav"), 200) =~ "<h1>Side navigation</h1>"
     assert_error_sent 404, fn -> get(conn, "/styles/side_nav") end

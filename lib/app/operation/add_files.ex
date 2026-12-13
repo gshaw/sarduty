@@ -96,8 +96,7 @@ defmodule App.Operation.AddFiles do
     with :ok <- check_send(team, files),
          :ok <- check(item, who),
          {:ok, record} <- item_record(item, for) do
-      row = row(record, who, admins_only? and who.team_admin?)
-      {:ok, files |> Enum.map(&add(row, &1)) |> count()}
+      {:ok, add_all(record, who, files, admins_only?)}
     end
   end
 
@@ -118,11 +117,15 @@ defmodule App.Operation.AddFiles do
 
     with :ok <- check_send(team, files),
          :ok <- check(activity, attendance(activity, who, now)) do
-      row = row(activity, who, admins_only? and who.team_admin?)
-      counts = files |> Enum.map(&add(row, &1)) |> count()
-      if counts.added > 0, do: Activity.changed(activity)
-      {:ok, counts}
+      {:ok, add_all(activity, who, files, admins_only?)}
     end
+  end
+
+  defp add_all(record, who, files, admins_only?) do
+    row = row(record, who, admins_only? and who.team_admin?)
+    counts = files |> Enum.map(&add(row, &1)) |> count()
+    if counts.added > 0, do: RecordFile.changed(row)
+    counts
   end
 
   defp item_record(item, :item), do: {:ok, item}
@@ -203,12 +206,12 @@ defmodule App.Operation.AddFiles do
   end
 
   @doc """
-  What the page says after `call/6`, as `{kind, text}`: "4 files added.", and what was
-  left out when some were not.
+  What `call/6` left out, for the page to say, or nil when it added every file: the
+  files SAR Duty could not read, and those that did not save.
   """
-  def result_text(%{added: added, unread: [], unsaved: []}), do: {:info, added_text(added)}
+  def left_out_text(%{unread: [], unsaved: []}), do: nil
 
-  def result_text(%{added: added, unread: unread, unsaved: unsaved}) do
+  def left_out_text(%{unread: unread, unsaved: unsaved}) do
     read = if unread != [], do: ["SAR Duty cannot read #{Format.and_list(unread)}."], else: []
 
     saved =
@@ -218,11 +221,8 @@ defmodule App.Operation.AddFiles do
         names -> ["#{Format.and_list(names)} did not save. Add them again."]
       end
 
-    {:error, Enum.join([added_text(added)] ++ read ++ saved, " ")}
+    Enum.join(read ++ saved, " ")
   end
-
-  defp added_text(0), do: "No files added."
-  defp added_text(added), do: Format.count(added, one: "%d file added.", many: "%d files added.")
 
   def error_text(:none), do: "Select a file to add"
   def error_text(:too_many), do: "Add up to #{Service.RecordFile.max_files()} files at a time."

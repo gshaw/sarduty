@@ -178,6 +178,43 @@ defmodule Web.StyleGuideHTML.SampleData do
     end
   end
 
+  @doc """
+  An upload like the Files tab's, for the file drop on a list: a PDF on its way up and a
+  document being added. The guide has no LiveView, so it is built on a bare socket.
+  """
+  def sample_list_upload do
+    upload =
+      %Phoenix.LiveView.Socket{}
+      |> Phoenix.LiveView.allow_upload(:files,
+        accept: :any,
+        max_entries: Service.RecordFile.max_files(),
+        max_file_size: Service.RecordFile.max_bytes()
+      )
+      |> then(& &1.assigns.uploads.files)
+
+    entry = fn ref, name, type, progress ->
+      %Phoenix.LiveView.UploadEntry{
+        ref: ref,
+        upload_ref: upload.ref,
+        upload_config: :files,
+        client_name: name,
+        client_size: 1_800_000,
+        client_type: type,
+        progress: progress,
+        done?: progress == 100,
+        valid?: true
+      }
+    end
+
+    %{
+      upload
+      | entries: [
+          entry.("0", "Ridge search map.pdf", "application/pdf", 62),
+          entry.("1", "Debrief notes.docx", "application/msword", 100)
+        ]
+    }
+  end
+
   def letters do
     Enum.map(
       [

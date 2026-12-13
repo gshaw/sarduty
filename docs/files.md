@@ -80,6 +80,28 @@ deploys: production sets `FILES_VIRUS_CHECK = "on"` in `fly.toml`, and without t
 check every new file is refused after an hour. Dev and tests have none, so a file is
 clean at once. Files added before the check aren't checked.
 
+## Adding files
+
+An activity's or an equipment item's files are added on its Files tab
+([Web.Components.FilesTab](../lib/web/components/files_tab.ex)), in place: Add files
+opens the file picker, and files dropped on the tab or pasted on the page are added the
+same way (/styles/file-drop). Each uploads into the grid with Cancel, is checked on
+arrival (`Service.RecordFile.check/1`) so one SAR Duty can't keep is refused by name,
+and goes in with `App.Operation.AddFiles` the moment it's up, one file at a time,
+under `App.TaskSupervisor`, so leaving the page never loses one. Then the
+virus check above; the tab shows the file once it's clean, with no reload, since every
+change to a file tells the team's open pages (`RecordFile.changed/1`). Up to 20 at a
+time, 25 MB each.
+
+A PDF's page shows it in a frame, the browser's own viewer, with the PDF's faded first
+page over it until the viewer has the file (the PdfFrame hook). Chrome's frame fires
+load as soon as its viewer starts, then sits dark while the file comes. So the page
+reads the file first and gives the frame a `blob:` address for what it read: the frame
+starts with the whole file, the file comes once, and the cover fades as the viewer draws.
+Chrome's viewer then names a PDF with no title of its own by that address, not its file
+name; the Download bar under the frame has the name. A phone shows no frame and
+downloads none.
+
 ## Rules
 
 - A file's bytes never go in a SQLite column. The row keeps the token, and a time such

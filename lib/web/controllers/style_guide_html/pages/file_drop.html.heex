@@ -1,6 +1,6 @@
 <.shell current={:file_drop} theme={@theme}>
   <h1>File drop</h1>
-  <p class="lead">Drop, paste, or select a file to upload.</p>
+  <p class="lead">Drop, paste, or select files to upload.</p>
 
   <div class="demo">
     <div class="measure">
@@ -57,11 +57,18 @@
   </div>
 
   <h2>When to use</h2>
-  <p>
-    Every upload: a certificate, a member's photo, or a logo. One file at a time.
-  </p>
+  <ul>
+    <li>
+      <strong>The box:</strong>
+      a field on a form that takes one file, such as a certificate, a member's photo, or a logo.
+    </li>
+    <li>
+      <strong>On a list:</strong>
+      a list people add files to right where they see it, many at a time, such as an activity's Files tab.
+    </li>
+  </ul>
 
-  <h2>How it works</h2>
+  <h2>How the box works</h2>
   <ul>
     <li>
       Drop a file on the box, or select its Add button, which names the thing: "Add certificate".
@@ -81,5 +88,44 @@
     <code>&lt;.file_drop upload=&#123;@uploads.x&#125; label="…" kinds="a photo or a PDF" button="Add certificate"&gt;hint&lt;/.file_drop&gt;</code>
     for an upload from <code>allow_upload/3</code>. Its Remove sends <code>cancel-upload</code>
     with the entry's ref.
+  </p>
+
+  <h2 id="list">On a list</h2>
+  <div class="demo drop-demo">
+    <.list_drop_demo id="list-drop-demo" upload={SampleData.sample_list_upload()} />
+  </div>
+
+  <h3>Files over it</h3>
+  <div class="demo drop-demo">
+    <.list_drop_demo
+      id="list-drop-demo-over"
+      upload={%{SampleData.sample_list_upload() | entries: []}}
+      class="phx-drop-target-active"
+    />
+  </div>
+
+  <h3>How it works</h3>
+  <ul>
+    <li>
+      The list's green Add files opens the file picker. What you pick is added at once, with no Save.
+    </li>
+    <li>
+      Drop files anywhere on the list, or paste them. While files are over it, the list shows a dashed edge and Drop to add files, in the middle of the screen.
+    </li>
+    <li>
+      Each file shows in the list as it uploads, with how far it has got and Cancel. One SAR Duty can't keep is refused by name, and the rest go on.
+    </li>
+    <li>
+      A choice the files need first, such as who sees them, sits beside Add files, so it's set before they go up.
+    </li>
+    <li>
+      On a phone, an iPad, or a narrow window it is the button alone, which offers the camera and the photo library. Words about dropping, in <code>.drop-words</code>, show only where a drop works.
+    </li>
+  </ul>
+  <p>
+    <code>&lt;.list_drop id="files" upload=&#123;@uploads.files&#125;&gt;the list&lt;/.list_drop&gt;</code>
+    around the list, with <code>&lt;.add_files&gt;</code>
+    at its top and <code>upload_tile/1</code>
+    for each file on its way up.
   </p>
 </.shell>

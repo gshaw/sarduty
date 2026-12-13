@@ -1,7 +1,7 @@
-/* Files (#1184): a record's Files tab, a file's page, Overview's photos, and Add files.
-   Nothing crops a photo: each shows at its own shape. A file only team admins see is
-   blurred, with a lock on it, wherever a small picture of it shows. See
-   /styles/grid-or-list. */
+/* Files (#1184): a record's Files tab and what it adds, a file's page, and Overview's
+   photos. Nothing crops a photo: each shows at its own shape. A file only team admins see
+   is blurred, with a lock on it, wherever a small picture of it shows. See
+   /styles/grid-or-list and /styles/file-drop. */
 @layer components {
   .grid-or-list { display: inline-flex; border: var(--border-width) solid var(--border); border-radius: var(--radius); }
   .grid-or-list a { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 34px; padding: 0 var(--sp-3); color: var(--text); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 600; text-decoration: none; }
@@ -30,13 +30,23 @@
   .file-grid-item:not(.is-photo) .file-picture { display: flex; justify-content: center; border: var(--border-width) solid var(--border); }
   .file-grid-item:not(.is-photo) .file-picture img { width: 100%; height: auto; object-fit: cover; object-position: top; }
   .file-grid-item:not(.is-photo) .file-picture.is-plain { display: grid; aspect-ratio: auto; }
-  .file-grid-name { display: block; margin-top: var(--sp-1); color: var(--link); text-decoration: underline; overflow-wrap: anywhere; }
-  /* A file still being checked for viruses opens nothing, so its name is plain. */
-  .file-grid-checking .file-grid-name { color: var(--text); text-decoration: none; }
+  /* One line, cut short. A photo's name takes the photo's width and never widens it. */
+  .file-grid-name { display: block; margin-top: var(--sp-1); color: var(--link); text-decoration: underline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-grid-item.is-photo .file-grid-name { width: 0; min-width: 100%; }
+  /* A file still being checked for viruses, or still uploading, opens nothing, so its
+     name is plain. */
+  :is(.file-grid-checking, .file-grid-item.is-uploading) .file-grid-name { color: var(--text); text-decoration: none; }
+  .file-grid-checking .badge { margin-top: var(--sp-1); }
+  .file-grid-item .busy-photo { height: 9rem; min-width: 6rem; }
+  .file-grid-item:not(.is-photo) .busy-photo { width: 100%; border: var(--border-width) solid var(--border); border-radius: var(--radius); }
   @media (width < 40rem) {
-    .file-grid-item .file-picture { height: 6rem; }
+    .file-grid-item :is(.file-picture, .busy-photo) { height: 6rem; }
     .file-grid-item:not(.is-photo) { width: 8rem; }
   }
+
+  .files-admins-only { display: inline-flex; align-items: center; gap: var(--sp-3); }
+  .files-admins-only label { cursor: pointer; }
+  .files-for > fieldset { margin-bottom: 0; }
 
   .file-list-file { display: flex; align-items: center; gap: var(--sp-3); }
   .file-list-file .file-picture { width: 3rem; height: 3rem; }
@@ -61,9 +71,15 @@
   .file-steps { display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: baseline; margin-bottom: var(--sp-3); }
   .file-view { display: grid; place-items: center; background: var(--surface-alt); border-radius: var(--radius); }
   .file-view > img { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; }
-  .file-view.is-document { padding: 0; background: var(--nav); }
+  .file-view.is-document { padding: 0; }
   .file-view.is-other { padding: var(--sp-8); }
-  .file-view-frame { display: block; width: 100%; height: 75vh; border: 0; background: var(--paper); }
+  .file-view-frame { position: relative; width: 100%; height: 75vh; }
+  .file-view-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+  /* Over the frame until the browser's viewer has the PDF: its first page, faded. */
+  .file-frame-loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--surface-alt); border-radius: var(--radius); }
+  .file-frame-loading.is-gone { opacity: 0; visibility: hidden; transition: opacity 300ms ease-in, visibility 0s 300ms; }
+  .file-frame-loading img { height: 90%; width: auto; opacity: 0.35; }
+  .file-frame-loading.is-failed .busy-photo-status { display: none; }
   .file-view-phone { display: none; }
   .file-download { display: flex; align-items: center; gap: var(--sp-3); max-width: 100%; padding: var(--sp-3) var(--sp-4); background: var(--bg); border: var(--border-width) solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; }
   .file-download:hover { border-color: var(--link); }
@@ -80,23 +96,5 @@
     .file-view-phone { display: grid; justify-items: start; gap: var(--sp-3); width: 100%; }
     .file-view-phone .file-picture { width: 100%; height: auto; border: var(--border-width) solid var(--border); }
     .file-view-phone .file-picture img { width: 100%; height: auto; }
-  }
-
-  /* Add files: a wide, short box that takes many files, the rules, and each file picked
-     as a thumb over its name, its size, and Remove. A computer has no camera to open. */
-  @media (pointer: fine) {
-    .photo-drop.is-many { max-width: none; aspect-ratio: auto; place-items: center; padding: var(--sp-12) var(--sp-4); }
-    .file-take { display: none; }
-  }
-  .file-rules { margin: 0 0 var(--sp-6); padding-left: var(--sp-4); list-style: disc; }
-  .file-rules li + li { margin-top: var(--sp-1); }
-  .file-picked { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin: var(--sp-6) 0 0; padding: 0; list-style: none; }
-  .file-picked > li { max-width: 12rem; font-size: var(--fs-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; }
-  .file-picked-thumb { display: block; width: fit-content; min-width: 3rem; height: 4.5rem; margin-bottom: var(--sp-2); overflow: hidden; background: var(--surface-alt); border-radius: var(--radius); }
-  .file-picked-thumb img { display: block; width: auto; height: 100%; }
-  .file-picked-thumb.is-plain { display: grid; place-items: center; width: 4.5rem; color: var(--text-muted); }
-  @media (width >= 40rem) {
-    .file-picked-thumb { height: 7.5rem; }
-    .file-picked-thumb.is-plain { width: 7.5rem; }
   }
 }

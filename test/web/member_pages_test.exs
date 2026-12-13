@@ -114,7 +114,6 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/activities/#{past.id}/equipment",
       "/teams/#{s}/activities/#{past.id}/fields",
       "/teams/#{s}/activities/#{past.id}/files",
-      "/teams/#{s}/activities/#{past.id}/files/new",
       "/teams/#{s}/activities/#{past.id}/files/#{file.id}",
       "/teams/#{s}/activities/#{past.id}/forms/#{form.id}/sign",
       "/teams/#{s}/equipment/#{item.id}",
@@ -162,11 +161,10 @@ defmodule Web.MemberPagesTest do
 
   # The Members tab's steps (#895) are its own LiveView's routes, but offer a member
   # nothing: they land on the tab. Web.ActivityMembersLiveTest opens one as a member.
-  # An item's History and Add files are its LiveViews' routes, but 404 for a member
-  # (#1184 Part 3); Web.EquipmentFilesLiveTest opens them as one.
+  # An item's History is its LiveView's route, but 404s for a member (#1184 Part 3);
+  # Web.EquipmentFilesLiveTest opens it as one.
   @not_swept [
     "/teams/:subdomain/equipment/:id/history",
-    "/teams/:subdomain/equipment/:id/files/new",
     "/teams/:subdomain/activities/:id/members/ask",
     "/teams/:subdomain/activities/:id/members/remove",
     "/teams/:subdomain/activities/:id/members/update"

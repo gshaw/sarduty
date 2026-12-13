@@ -6,9 +6,11 @@ defmodule Web.Components.FilePage do
   RecordFile's scope, draws its breadcrumbs, and handles the two events with
   `access/1` and `delete/3`.
 
-  The file shows whole: a photo, or a PDF in a frame, with a download bar under it. A
-  phone draws no PDF inside a page, so it gets the first page's picture and Open. Any
-  other type has nothing to show, so it gets a download card in its place.
+  The file shows whole: a photo, or a PDF in a frame, with a download bar under it. The
+  frame is the browser's own PDF viewer, an empty dark box until it has the file, so the
+  PDF's first page shows faded over it with Loading the PDF… until then (the PdfFrame
+  hook). A phone draws no PDF inside a page, so it gets the first page's picture and
+  Open. Any other type has nothing to show, so it gets a download card in its place.
   """
 
   use Phoenix.Component
@@ -193,13 +195,20 @@ defmodule Web.Components.FilePage do
   defp file_view(%{file: %{content_type: "application/pdf"}} = assigns) do
     ~H"""
     <div id="file-view" class="file-view is-document">
-      <iframe
-        id="file-frame"
+      <%!-- Previous and Next patch, so the id names the file: a new file is a new frame. --%>
+      <div
+        id={"file-frame-#{@file.id}"}
         class="file-view-frame"
-        src={file_path(@team, @on, @file, :original)}
-        title={@file.name}
-        loading="lazy"
-      ></iframe>
+        phx-hook="PdfFrame"
+        phx-update="ignore"
+        data-src={file_path(@team, @on, @file, :original)}
+        data-title={@file.name}
+      >
+        <div class="file-frame-loading">
+          <img :if={picture?(@file)} src={file_path(@team, @on, @file, :tile)} alt="" />
+          <.spinner class="busy-photo-status">Loading the PDF…</.spinner>
+        </div>
+      </div>
       <div class="file-view-phone">
         <.picture
           id="file-first-page"

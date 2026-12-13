@@ -21,7 +21,6 @@ defmodule App.Operation.CheckFile do
   import Ecto.Query
 
   alias App.Adapter.FileStore
-  alias App.Model.Activity
   alias App.Model.D4HFileCopy
   alias App.Model.RecordFile
   alias App.Repo
@@ -84,7 +83,7 @@ defmodule App.Operation.CheckFile do
       |> where([f], f.id == ^file.id and f.checking)
       |> Repo.update_all(set: [checking: false])
 
-    if count > 0, do: changed(file)
+    if count > 0, do: RecordFile.changed(file)
     :ok
   end
 
@@ -116,7 +115,7 @@ defmodule App.Operation.CheckFile do
         end
       end)
 
-    changed(file)
+    RecordFile.changed(file)
     :ok
   end
 
@@ -128,9 +127,6 @@ defmodule App.Operation.CheckFile do
     do: D4HFileCopy.forget(file.team_id, id)
 
   defp tell(_file, _reason, _again?), do: :ok
-
-  defp changed(%RecordFile{activity_id: nil}), do: :ok
-  defp changed(%RecordFile{} = file), do: Activity.changed(file.team_id, file.activity_id)
 
   @doc "Queues the check of a file just inserted checking, in the insert's transaction."
   def start(%RecordFile{checking: true} = file, now), do: CheckFileWorker.enqueue(file, now)

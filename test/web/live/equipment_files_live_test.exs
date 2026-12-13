@@ -96,7 +96,7 @@ defmodule Web.EquipmentFilesLiveTest do
       [tabs] = html |> Floki.parse_document!() |> Floki.find("nav[aria-label='Item']")
       labels = tabs |> Floki.find("a") |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
       assert labels == ["Activities", "Files", "History"]
-      assert has_element?(lv, "#item-add-files")
+      refute has_element?(lv, "a", "Add files")
 
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.truck1, "?view=list&sort=for"))
 
@@ -112,7 +112,7 @@ defmodule Web.EquipmentFilesLiveTest do
       ctx.team |> Ecto.Changeset.change(files_enabled: false) |> Repo.update!()
       assert_raise Web.Status.NotFound, fn -> live(ctx.admin, tab(ctx.team, ctx.truck1)) end
       {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
-      refute has_element?(lv, "#item-add-files")
+      refute has_element?(lv, "nav[aria-label='Item'] a", "Files")
     end
   end
 
@@ -219,62 +219,71 @@ defmodule Web.EquipmentFilesLiveTest do
   end
 
   describe "Add files on an item" do
-    defp add_path(team, item), do: ~p"/teams/#{team}/equipment/#{item.id}/files/new"
+    defp upload(lv, name, bytes, type) do
+      input =
+        file_input(lv, "#files-add-form", :files, [%{name: name, content: bytes, type: type}])
 
-    test "asks who the files are for only on an item with a model, starting on the item",
+      render_upload(input, name)
+      settle(lv)
+    end
+
+    # Each file goes in under App.TaskSupervisor, and the page hears once it's in.
+    defp settle(lv) do
+      for pid <- Task.Supervisor.children(App.TaskSupervisor) do
+        ref = Process.monitor(pid)
+        assert_receive {:DOWN, ^ref, :process, ^pid, _reason}, 5000
+      end
+
+      render(lv)
+      lv
+    end
+
+    test "is green on the tab, and asks who the files are for only on an item with a model",
          ctx do
       truck3 = item(ctx.team, "Truck 4", %{brand: "Ford", model: "F-550", d4h_model_id: 55})
-      {:ok, lv, _html} = live(ctx.admin, add_path(ctx.team, ctx.truck1))
+      {:ok, lv, html} = live(ctx.admin, tab(ctx.team, ctx.truck1))
 
-      assert text(lv, "#files-lead") ==
-               "For Truck 1. The team sees them once they pass a virus check."
-
-      assert has_element?(lv, "#files-for-choices legend", "These files are for")
+      assert has_element?(lv, "#files-actions #files-add.btn-success", "Add files")
+      assert Web.MainButtons.problems(html) == []
+      assert has_element?(lv, "#files-admins-only")
+      assert has_element?(lv, "#files-actions #files-for-choices legend", "These files are for")
       assert has_element?(lv, "#files-for[value=item][checked]")
       assert render(lv) =~ "This item only, such as its programming sheet or a photo of damage."
       assert render(lv) =~ "Every Ford F-550"
       assert render(lv) =~ "3 items: Truck 1, Truck 2, and Truck 4. For a manual."
-      assert render(lv) =~ "For an invoice or a warranty, say."
-      assert has_element?(lv, "#files-rules li", "Everyone on Coast Range SAR sees these files.")
-
-      assert lv
-             |> element("#files-rules")
-             |> render()
-             |> Floki.parse_fragment!()
-             |> Floki.find("li")
-             |> length() == 1
-
+      assert has_element?(lv, "#files-hint", "Up to 20 at a time, 25 MB each.")
+      refute has_element?(lv, "#files-hint", "someone the team came to help")
       assert truck3
 
-      {:ok, lv, _html} = live(ctx.admin, add_path(ctx.team, ctx.radio))
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.radio))
+      assert has_element?(lv, "#files-add")
       refute has_element?(lv, "#files-for-choices")
     end
 
-    test "for the model keeps one file, which shows on every item of it", ctx do
-      {:ok, lv, _html} = live(ctx.admin, add_path(ctx.team, ctx.truck1))
-
-      input =
-        file_input(lv, "#files-form", :files, [
-          %{
-            name: "Manual.pdf",
-            content: pdf_fixture(),
-            type: "application/pdf",
-            size: byte_size(pdf_fixture())
-          }
-        ])
-
-      render_upload(input, "Manual.pdf")
-      lv |> form("#files-form") |> render_submit(%{"for" => "model"})
-      assert_redirect(lv, tab(ctx.team, ctx.truck1), 5000)
+    test "for the model keeps one file, which shows on every item of it, open ones too", ctx do
+      {:ok, other, _html} = live(ctx.admin, tab(ctx.team, ctx.truck2))
+      {:ok, radio, _html} = live(ctx.admin, tab(ctx.team, ctx.radio))
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.truck1))
+      lv |> form("#files-add-form", %{"for" => "model"}) |> render_change()
+      upload(lv, "Manual.pdf", pdf_fixture(), "application/pdf")
 
       [file] = Repo.all(RecordFile)
       assert file.equipment_model_id == ctx.f550.id
       assert file.equipment_item_id == nil
+      assert has_element?(lv, "#files-grid-#{file.id}", "Manual.pdf")
 
-      for truck <- [ctx.truck1, ctx.truck2] do
-        {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, truck))
-        assert has_element?(lv, "#files-grid-#{file.id}")
-      end
+      render(other)
+      assert has_element?(other, "#files-grid-#{file.id}")
+      refute has_element?(radio, "#files-grid-#{file.id}")
+    end
+
+    test "for the item keeps it on the item alone", ctx do
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.truck1))
+      upload(lv, "Damage.png", png_fixture(40, 30), "image/png")
+
+      [file] = Repo.all(RecordFile)
+      assert file.equipment_item_id == ctx.truck1.id
+      assert file.equipment_model_id == nil
     end
 
     test "a forged model on an item with none adds nothing, and a member adds nothing", ctx do
@@ -293,7 +302,10 @@ defmodule Web.EquipmentFilesLiveTest do
                {:error, :not_team_admin}
 
       assert Repo.all(RecordFile) == []
-      assert_raise Web.Status.NotFound, fn -> live(ctx.as_cam, add_path(ctx.team, ctx.truck1)) end
+
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.truck1))
+      refute has_element?(lv, "#files-add")
+      refute has_element?(lv, "#files-add-form")
     end
   end
 

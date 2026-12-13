@@ -110,6 +110,7 @@ defmodule Web.ActivityCollectionLive do
 
   # The Dashboard's news, on the same team topic.
   def handle_info({:team_refreshed, _team}, socket), do: {:noreply, socket}
+  def handle_info({:item_files_changed, _item, _model}, socket), do: {:noreply, socket}
   def handle_info(:to_do_changed, socket), do: {:noreply, socket}
 
   def handle_info(:reload_activities, socket),

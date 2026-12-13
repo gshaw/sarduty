@@ -1,6 +1,5 @@
 // A phone opens its camera app for capture="user" on the file input; a computer ignores
 // it and opens the file picker, so a computer's camera opens in the page instead.
-// Add files (#1184) asks for the camera its button names (data-photo-capture).
 // LiveView takes a dropped photo itself (phx-drop-target); this adds paste.
 const onComputer = () => !matchMedia("(pointer: coarse)").matches
 
@@ -21,13 +20,8 @@ export const PhotoPick = {
         this.opener = button
         return navigator.mediaDevices?.getUserMedia ? this.openCamera() : this.cameraFailed()
       }
-      // A phone offers its camera only to an input that takes images, and Add files'
-      // takes any file so it can name the ones it refuses.
-      this.anyFile ??= !input.hasAttribute("accept")
-      if (camera) input.setAttribute("capture", button.dataset.photoCapture || "user")
+      if (camera) input.setAttribute("capture", "user")
       else input.removeAttribute("capture")
-      if (this.anyFile && camera) input.setAttribute("accept", "image/*")
-      else if (this.anyFile) input.removeAttribute("accept")
       input.click()
     })
 

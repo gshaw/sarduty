@@ -4,6 +4,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
 ## Dec 7–13
 
+- Add files works right on the Files tab now: pick files or drop them anywhere on the
+  tab, and each shows in the list as it uploads, with no page to fill in. Every file
+  shows its name, and one being checked for viruses turns into the file by itself.
 - Files take any file now, not only photos and PDFs: a spreadsheet, a GPX track, a
   zip. Each is checked for viruses before the team sees it, and whoever added it gets an
   email if SAR Duty had to delete it.

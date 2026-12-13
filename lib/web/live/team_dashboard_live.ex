@@ -1060,6 +1060,7 @@ defmodule Web.TeamDashboardLive do
 
   # The sync's {:team_refreshed, team} reloads the whole page.
   def handle_info({:synced, _lists}, socket), do: {:noreply, socket}
+  def handle_info({:item_files_changed, _item, _model}, socket), do: {:noreply, socket}
 
   def handle_info(:reload_dashboard, socket) do
     socket = assign(socket, reload_pending?: false)

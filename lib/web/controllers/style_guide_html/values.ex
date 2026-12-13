@@ -159,7 +159,8 @@ defmodule Web.StyleGuideHTML.Values do
        [
          {"file_size(64_200)", Format.file_size(64_200)},
          {"file_size(2_400_000)", Format.file_size(2_400_000)}
-       ]}
+       ]},
+      {:percent, "How far an upload has got", [{"percent(62)", Format.percent(62)}]}
     ]
   end
 
