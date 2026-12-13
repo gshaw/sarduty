@@ -1,4 +1,4 @@
-defmodule App.DemoCast do
+defmodule App.Adapter.D4H.DemoCast do
   @moduledoc """
   Try a demo's cast (#857): Coast Range SAR (App.CoastRange) as the JSON SAR Duty
   Records loads into a new demo team (`D4H.create_demo_team/1`), with the visitor as a

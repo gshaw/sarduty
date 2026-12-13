@@ -2,7 +2,7 @@ defmodule App.Operation.BuildDemoTeam do
   @moduledoc """
   Builds a visitor's demo the first time they open its link (#857), the way a team signs
   up: Coast Range SAR, Silver Basin SAR beside it, and WESARA's copy with both in it and
-  its made-up Task report on (#963, App.Operation.AddDemoForms). Records makes each team from its cast and picks its ids (App.DemoCast). SAR
+  its made-up Task report on (#963, App.Operation.AddDemoForms). Records makes each team from its cast and picks its ids (App.Adapter.D4H.DemoCast). SAR
   Duty then adds each team, marked as the demo's before anything can send, refreshes it
   like any team, and adds what only SAR Duty
   keeps on Coast Range (endorsements, ID cards, away periods, chores, templates with their
@@ -19,9 +19,9 @@ defmodule App.Operation.BuildDemoTeam do
   import Ecto.Query, only: [where: 2, where: 3]
 
   alias App.Adapter.D4H
+  alias App.Adapter.D4H.DemoCast
   alias App.Adapter.FileStore
   alias App.CoastRange
-  alias App.DemoCast
   alias App.Model.Activity
   alias App.Model.DemoTeam
   alias App.Model.EquipmentItem

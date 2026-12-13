@@ -21,7 +21,7 @@ defmodule App.CoastRange do
   mileage never asks Mapbox.
 
   Pure: build/2 is rows, and App.Operation.SeedCoastRange inserts them. Try a demo
-  (App.DemoCast) passes a visitor, who joins as a team leader with a history of their own.
+  (App.Adapter.D4H.DemoCast) passes a visitor, who joins as a team leader with a history of their own.
 
   ## Who to use
 
@@ -547,7 +547,7 @@ defmodule App.CoastRange do
 
   # Jordan Lee added a new photo two days ago, and it waits for a team admin (#1029). Its
   # file is not in the cast, so a report's sample reads the row and demos leave it out
-  # (App.DemoCast).
+  # (App.Adapter.D4H.DemoCast).
   defp member_photos(now) do
     added_at = now |> DateTime.add(-2, :day) |> usec()
     photo = %MemberPhoto{width: 1200, height: 1600, inserted_at: added_at, updated_at: added_at}

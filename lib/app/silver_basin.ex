@@ -18,7 +18,7 @@ defmodule App.SilverBasin do
   one on Coast Range, so a sweep for one team's names never finds the other's.
 
   Pure: build/1 is rows in App.CoastRange.build/2's shape, for App.SampleRepo, a demo
-  (App.DemoCast), and the dev teams (tools/dev-teams.exs).
+  (App.Adapter.D4H.DemoCast), and the dev teams (tools/dev-teams.exs).
   """
 
   alias App.CoastRange
