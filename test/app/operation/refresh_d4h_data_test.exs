@@ -97,6 +97,19 @@ defmodule App.Operation.RefreshD4HDataTest do
       team |> Ecto.Changeset.change(attrs) |> Repo.update!()
     end
 
+    # What a refresh finds the syncs missed (#1182, R3): rows it wrote, rows it added for
+    # the stages that write every row, and rows it deleted.
+    test "counts what it adds and deletes that the syncs missed" do
+      team = reports_team(safety_reports_enabled: true)
+      group_fixture(team)
+      safety_report_fixture(team)
+      stub_refresh(%{"health-safety-reports" => [App.SafetyReportStub.report(5)]})
+
+      assert {:ok, _team, missed} = RefreshD4HData.call(team)
+      assert %{groups_deleted: 1, safety_reports: 1, safety_reports_deleted: 1} = missed
+      assert %{members: 0, groups: 0, members_deleted: 0, tags: 0} = missed
+    end
+
     test "a team with them off is never asked" do
       team = reports_team(safety_reports_enabled: false)
       stub_refresh(%{})
