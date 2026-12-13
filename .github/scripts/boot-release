@@ -3,7 +3,8 @@
 # settings, and checks what only a release can get wrong (#1182, T5): GET /health
 # answers, and CheckTypst makes and locks its test letter from the release's own files.
 # CI deletes the checkout's lib, priv, assets and docs first, so a path into the source
-# (#931) fails here and not on the deploy.
+# (#931) fails here and not on the deploy. A new database runs every migration first,
+# so the wait is long.
 set -euo pipefail
 
 release=_build/prod/rel/sarduty/bin/sarduty
@@ -25,7 +26,7 @@ export MAPBOX_ACCESS_TOKEN=ci
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 
-for _ in $(seq 1 60); do
+for _ in $(seq 1 240); do
   if curl -fsS "http://localhost:$port/health" > /dev/null 2>&1; then
     echo "GET /health answered."
     break
@@ -41,7 +42,7 @@ for _ in $(seq 1 60); do
 done
 
 if ! curl -fsS "http://localhost:$port/health" > /dev/null; then
-  echo "GET /health didn't answer in 60 seconds:" >&2
+  echo "GET /health didn't answer in 4 minutes:" >&2
   cat "$dir/release.log" >&2
   exit 1
 fi
