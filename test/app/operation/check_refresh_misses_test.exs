@@ -51,4 +51,14 @@ defmodule App.Operation.CheckRefreshMissesTest do
     assert refreshes |> CheckRefreshMisses.nights(~U[2026-12-12 19:00:00Z]) |> Enum.sort() ==
              [%{"attendance" => 0}, %{"attendance" => 4, "members" => 1}]
   end
+
+  test "only the 30 nights before tonight count, cut by night" do
+    refreshes = [
+      {~U[2026-11-12 05:00:00Z], %{"attendance" => 7}},
+      {~U[2026-11-13 05:00:00Z], %{"attendance" => 3}}
+    ]
+
+    assert CheckRefreshMisses.nights(refreshes, ~U[2026-12-12 19:00:00Z]) ==
+             [%{"attendance" => 3}]
+  end
 end

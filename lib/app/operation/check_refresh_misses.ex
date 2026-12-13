@@ -59,15 +59,16 @@ defmodule App.Operation.CheckRefreshMisses do
   @doc """
   Pure. Refreshes, as `{occurred_at, counts}`, by night: each table's highest count of
   the refreshes in it. A night runs from 06:00 UTC, when the nightly refreshes start, so
-  a refresh a team admin starts by hand adds no night of its own. The night of `now` is
-  left out: it isn't over, and it's the one being weighed.
+  a refresh a team admin starts by hand adds no night of its own. Only the #{@days}
+  nights before the night of `now` count: tonight isn't over, and it's the one being
+  weighed.
   """
   def nights(refreshes, now) do
-    tonight = night(now)
+    counted = counted_nights(now)
 
     refreshes
     |> Enum.group_by(fn {at, _counts} -> night(at) end)
-    |> Enum.reject(fn {night, _runs} -> night == tonight end)
+    |> Enum.filter(fn {night, _runs} -> night in counted end)
     |> Enum.map(fn {_night, runs} ->
       runs
       |> Enum.map(&elem(&1, 1))
@@ -75,14 +76,20 @@ defmodule App.Operation.CheckRefreshMisses do
     end)
   end
 
+  defp counted_nights(now) do
+    tonight = night(now)
+    tonight |> Date.add(-@days) |> Date.range(Date.add(tonight, -1))
+  end
+
   defp night(at), do: at |> DateTime.add(-6, :hour) |> DateTime.to_date()
 
   defp history(team_id, now) do
-    since = DateTime.add(now, -@days, :day)
+    # A day more than the nights, so the oldest night's early runs are in; nights/2 cuts.
+    since = DateTime.add(now, -(@days + 1), :day)
 
     Event
     |> where([e], e.kind == :d4h_team_refresh and e.team_id == ^team_id)
-    |> where([e], e.occurred_at >= ^since and e.occurred_at < ^now)
+    |> where([e], e.occurred_at >= ^since)
     |> select([e], {e.occurred_at, e.data})
     |> Repo.all()
     |> Enum.filter(fn {_at, data} -> data["outcome"] == "ok" and is_map(data["missed"]) end)
