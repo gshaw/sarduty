@@ -9,12 +9,14 @@ defmodule App.Operation.RefreshD4HData do
   alias App.Model.EquipmentUsage
   alias App.Model.Group
   alias App.Model.GroupMember
+  alias App.Model.LocationBookmark
   alias App.Model.Member
   alias App.Model.MemberQualificationAward
   alias App.Model.Qualification
   alias App.Model.SafetyReport
   alias App.Model.Tag
   alias App.Model.Team
+  alias App.Model.WhiteboardNote
   alias App.Operation.CheckTeamKey
   alias App.Operation.RecordD4HChanges
   alias App.Operation.RefreshD4HData
@@ -101,13 +103,8 @@ defmodule App.Operation.RefreshD4HData do
     {:ok, update_team_refreshed_at(team), missed}
   end
 
-  # What this refresh changed that the syncs every 10 minutes missed, by table. If it
-  # stays at zero for a month, run it weekly (#163). A table whose stage changes only the
-  # rows D4H changed counts each row written since the refresh started. Equipment, tags,
-  # custom fields, and safety reports write every row each night, so they count the rows
-  # added. Every table counts its deletes, as `<table>_deleted`: the rows there before the
-  # refresh started, less the ones still there. App.Operation.CheckRefreshMisses watches
-  # the counts.
+  # If these stay at zero for a month, the refresh can run weekly (#163). A stage that
+  # rewrites every row each night can only show what it added, so it counts by inserted_at.
   defp count_corrections(team_id, started_at, before) do
     tables = tables(team_id)
 
@@ -153,14 +150,18 @@ defmodule App.Operation.RefreshD4HData do
       {:awards, :awards_deleted, awards, :updated_at},
       {:groups, :groups_deleted, where(Group, team_id: ^team_id), :updated_at},
       {:group_members, :group_members_deleted, group_members, :updated_at},
-      {:equipment, :equipment_deleted, where(EquipmentItem, team_id: ^team_id), :inserted_at},
+      {:equipment, :equipment_deleted, where(EquipmentItem, team_id: ^team_id), :updated_at},
       {:equipment_usages, :equipment_usages_deleted, where(EquipmentUsage, team_id: ^team_id),
-       :inserted_at},
+       :updated_at},
       {:tags, :tags_deleted, where(Tag, team_id: ^team_id), :inserted_at},
       {:custom_fields, :custom_fields_deleted, where(CustomField, team_id: ^team_id),
        :inserted_at},
       {:safety_reports, :safety_reports_deleted, where(SafetyReport, team_id: ^team_id),
-       :inserted_at}
+       :inserted_at},
+      {:whiteboard_notes, :whiteboard_notes_deleted, where(WhiteboardNote, team_id: ^team_id),
+       :inserted_at},
+      {:location_bookmarks, :location_bookmarks_deleted,
+       where(LocationBookmark, team_id: ^team_id), :inserted_at}
     ]
   end
 

@@ -86,7 +86,8 @@ defmodule App.Operation.RefreshD4HDataTest do
           send(test, {:safety, List.last(conn.path_info)})
           App.SafetyReportStub.answer(conn, lists)
         else
-          Req.Test.json(conn, %{"results" => [], "totalSize" => 0, "page" => 0})
+          rows = Map.get(lists, List.last(conn.path_info), [])
+          Req.Test.json(conn, %{"results" => rows, "totalSize" => length(rows), "page" => 0})
         end
       end)
     end
@@ -103,10 +104,18 @@ defmodule App.Operation.RefreshD4HDataTest do
       team = reports_team(safety_reports_enabled: true)
       group_fixture(team)
       safety_report_fixture(team)
-      stub_refresh(%{"health-safety-reports" => [App.SafetyReportStub.report(5)]})
+      location_bookmark_fixture(team)
+      item = equipment_item_fixture(team, %{d4h_equipment_id: 100, title: "GPS 1"})
+
+      stub_refresh(%{
+        "health-safety-reports" => [App.SafetyReportStub.report(5)],
+        "equipment" => [%{"id" => 100, "ref" => "GPS 2", "type" => "EQUIPMENT"}]
+      })
 
       assert {:ok, _team, missed} = RefreshD4HData.call(team)
+      assert Repo.reload!(item).title == "GPS 2"
       assert %{groups_deleted: 1, safety_reports: 1, safety_reports_deleted: 1} = missed
+      assert %{equipment: 1, equipment_deleted: 0, location_bookmarks_deleted: 1} = missed
       assert %{members: 0, groups: 0, members_deleted: 0, tags: 0} = missed
     end
 

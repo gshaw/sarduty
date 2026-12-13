@@ -85,10 +85,10 @@ refresh once a night as the safety net (#163).
   run queues it again, so a failing team is tried about once an hour until it works.
 - It records the list heads it saw before its first stage, so the next sync picks up
   whatever changed while it ran. At the end it counts what the syncs missed, by table,
-  in its `d4h_team_refresh` event: the rows it wrote, or for equipment, tags, custom
-  fields, and safety reports, whose stages write every row, the rows it added; and each
-  table's deletes, as `<table>_deleted`. If that stays at zero for a month, run it
-  weekly.
+  in its `d4h_team_refresh` event: the rows it wrote, or for tags, custom fields, safety
+  reports, whiteboard notes, and location bookmarks, whose stages write every row, the
+  rows it added; and each table's deletes, as `<table>_deleted`. If that stays at zero
+  for a month, run it weekly.
 - [CheckRefreshMisses](../lib/app/operation/check_refresh_misses.ex) sends a Honeybadger
   notice when a night's count is over the table's normal: its highest over the team's
   last 30 nights, once it has 7. A few teams' refreshes rewrite thousands of rows every
