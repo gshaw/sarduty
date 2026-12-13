@@ -39,15 +39,16 @@ defmodule App.Operation.CheckRefreshMissesTest do
     assert CheckRefreshMisses.over_normal(%{attendance: 0, tags: 50}, history) == []
   end
 
-  test "refreshes by hand on one night count as that night, at their highest" do
+  test "refreshes by hand count as their night, at their highest, and tonight not at all" do
     refreshes = [
       {~U[2026-12-10 06:20:00Z], %{"attendance" => 1}},
       {~U[2026-12-10 19:00:00Z], %{"attendance" => 4}},
       {~U[2026-12-11 05:50:00Z], %{"attendance" => 2, "members" => 1}},
-      {~U[2026-12-11 06:10:00Z], %{"attendance" => 0}}
+      {~U[2026-12-11 06:10:00Z], %{"attendance" => 0}},
+      {~U[2026-12-12 06:10:00Z], %{"attendance" => 9}}
     ]
 
-    assert refreshes |> CheckRefreshMisses.nights() |> Enum.sort() ==
+    assert refreshes |> CheckRefreshMisses.nights(~U[2026-12-12 19:00:00Z]) |> Enum.sort() ==
              [%{"attendance" => 0}, %{"attendance" => 4, "members" => 1}]
   end
 end

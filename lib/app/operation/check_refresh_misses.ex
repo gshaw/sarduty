@@ -21,7 +21,7 @@ defmodule App.Operation.CheckRefreshMisses do
   refreshes before `now`. Returns what was over, `[]` when nothing was.
   """
   def call(team_id, missed, now) do
-    case over_normal(missed, team_id |> history(now) |> nights()) do
+    case over_normal(missed, team_id |> history(now) |> nights(now)) do
       [] ->
         []
 
@@ -59,17 +59,23 @@ defmodule App.Operation.CheckRefreshMisses do
   @doc """
   Pure. Refreshes, as `{occurred_at, counts}`, by night: each table's highest count of
   the refreshes in it. A night runs from 06:00 UTC, when the nightly refreshes start, so
-  a refresh a team admin starts by hand adds no night of its own.
+  a refresh a team admin starts by hand adds no night of its own. The night of `now` is
+  left out: it isn't over, and it's the one being weighed.
   """
-  def nights(refreshes) do
+  def nights(refreshes, now) do
+    tonight = night(now)
+
     refreshes
-    |> Enum.group_by(fn {at, _counts} -> at |> DateTime.add(-6, :hour) |> DateTime.to_date() end)
+    |> Enum.group_by(fn {at, _counts} -> night(at) end)
+    |> Enum.reject(fn {night, _runs} -> night == tonight end)
     |> Enum.map(fn {_night, runs} ->
       runs
       |> Enum.map(&elem(&1, 1))
       |> Enum.reduce(&Map.merge(&1, &2, fn _k, a, b -> max(a, b) end))
     end)
   end
+
+  defp night(at), do: at |> DateTime.add(-6, :hour) |> DateTime.to_date()
 
   defp history(team_id, now) do
     since = DateTime.add(now, -@days, :day)
