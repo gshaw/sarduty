@@ -2,13 +2,13 @@ defmodule App.Operation.AddFiles do
   @moduledoc """
   Someone adds files to an activity (#1184): a member who attended it, or a team admin.
   Only a team admin adds to an equipment item, for the item alone or for every item of
-  its model (Part 3). The team sees each one as soon as it's added, unless a team admin
-  added it Team admins only.
+  its model (Part 3). The team sees each one once it passes the virus check
+  (App.Operation.CheckFile, Part 2), unless a team admin added it Team admins only.
 
   Each file is read on arrival (Service.RecordFile.prepare/2): a photo loses its
-  location and camera data and becomes three JPEGs, and a PDF is kept as it came with a
-  picture of its first page. The files go in the file store first, then the row, so a
-  row always has its files. Nothing reaches D4H.
+  location and camera data and becomes three JPEGs, a PDF is kept as it came with a
+  picture of its first page, and any other file is kept as it came. The files go in the
+  file store first, then the row, so a row always has its files. Nothing reaches D4H.
 
   `check/2` is the one rule for who may add, and `may_add?/4` asks it for a person on a
   page. Pages ask it, and `call/6` asks again.
@@ -25,6 +25,7 @@ defmodule App.Operation.AddFiles do
   alias App.Model.Member
   alias App.Model.RecordFile
   alias App.Model.Team
+  alias App.Operation.CheckFile
   alias App.Repo
   alias Service.Format
 
@@ -170,7 +171,7 @@ defmodule App.Operation.AddFiles do
 
   defp keep(file, bytes, name) do
     with :ok <- RecordFile.put_variants(file, bytes),
-         {:ok, _file} <- Repo.insert(file) do
+         {:ok, _file} <- insert(file) do
       :added
     else
       error ->
@@ -178,6 +179,19 @@ defmodule App.Operation.AddFiles do
         RecordFile.delete_variants_later(file)
         {:unsaved, name}
     end
+  end
+
+  defp insert(file) do
+    Repo.transaction(fn ->
+      case Repo.insert(file) do
+        {:ok, file} ->
+          CheckFile.start(file, DateTime.utc_now())
+          file
+
+        {:error, reason} ->
+          Repo.rollback(reason)
+      end
+    end)
   end
 
   defp count(results) do

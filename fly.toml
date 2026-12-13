@@ -15,6 +15,8 @@ kill_timeout = 20
 DATABASE_PATH = "/mnt/sarduty/sarduty.db"
 PHX_HOST = "sarduty.com"
 PORT = "8080"
+# GuardDuty Malware Protection tags every new file in sarduty-files (docs/files.md).
+FILES_VIRUS_CHECK = "on"
 TEAM_LOGO_PATH = "/mnt/sarduty/team-logos"
 
 [http_service]

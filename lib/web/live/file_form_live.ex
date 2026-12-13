@@ -13,7 +13,7 @@ defmodule Web.FileFormLive do
   alias Web.Components.Messages
   alias Web.Components.Reply
 
-  # Add files (#1184): photos and PDFs, on an activity at
+  # Add files (#1184): any file, on an activity at
   # /teams/:subdomain/activities/:id/files/new (:activity), or on an equipment item at
   # /teams/:subdomain/equipment/:id/files/new (:item). It opens only for whoever may add
   # now (AddFiles.may_add?/4): on an activity a member who attended or a team admin, on
@@ -27,7 +27,8 @@ defmodule Web.FileFormLive do
   # panel comes first. A computer gets a box that takes files dropped on it, and a phone
   # Take a photo, which opens its camera, and Select files. Each file uploads the moment
   # it is picked and is checked on arrival (Service.RecordFile.check/1), so one SAR Duty
-  # cannot keep is refused at once, by name, and the rest go on.
+  # cannot keep, too large or a photo it cannot read, is refused at once, by name, and
+  # the rest go on. The team sees each once it passes the virus check (Part 2).
   #
   # A team admin's check box sets Team admins only on every file of the send; a member's
   # files are for every member. Add reads each file, which can take a while for 20, so it
@@ -57,8 +58,6 @@ defmodule Web.FileFormLive do
         adding_ref: nil
       )
       |> allow_upload(:files,
-        # Any file, so one that isn't a photo or a PDF is named and refused by its
-        # contents (Service.RecordFile.check/1), not left out by the picker.
         accept: :any,
         max_entries: Service.RecordFile.max_files(),
         max_file_size: Service.RecordFile.max_bytes(),
@@ -273,7 +272,7 @@ defmodule Web.FileFormLive do
     <.crumbs team={@team} record={@record} />
     <h1 class="title">Add files</h1>
     <p id="files-lead" class="lead">
-      For {for_text(@record, @team)}. The team sees them as soon as you add them.
+      For {for_text(@record, @team)}. The team sees them once they pass a virus check.
     </p>
 
     <form id="files-form" phx-change="validate" phx-submit="save">
@@ -304,7 +303,7 @@ defmodule Web.FileFormLive do
             </.error>
             <div id="files-drop" class="photo-drop is-many">
               <div class="photo-drop-body">
-                <span class="photo-drop-text">Drop photos and PDFs here.</span>
+                <span class="photo-drop-text">Drop files here.</span>
                 <div class="flex flex-wrap gap-2">
                   <%!-- The camera on the back of the phone: the photo is of the record. --%>
                   <.button

@@ -7,7 +7,8 @@ defmodule Web.Components.FilePage do
   `access/1` and `delete/3`.
 
   The file shows whole: a photo, or a PDF in a frame. A phone draws no PDF inside a
-  page, so it gets the first page's picture and Open.
+  page, so it gets the first page's picture and Open. Any other type has nothing to
+  show but its plain tile, and Download.
   """
 
   use Phoenix.Component
@@ -181,7 +182,7 @@ defmodule Web.Components.FilePage do
     """
   end
 
-  defp file_view(assigns) do
+  defp file_view(%{file: %{content_type: "application/pdf"}} = assigns) do
     ~H"""
     <div id="file-view" class="file-view is-document">
       <iframe
@@ -201,6 +202,21 @@ defmodule Web.Components.FilePage do
         />
         <.button id="file-open" href={file_path(@team, @on, @file, :original)}>Open</.button>
       </div>
+    </div>
+    """
+  end
+
+  # Any other type only downloads, so the page shows its plain tile.
+  defp file_view(assigns) do
+    ~H"""
+    <div id="file-view" class="file-view is-other">
+      <.picture
+        id="file-plain"
+        file={%{@file | admins_only: false}}
+        team={@team}
+        on={@on}
+        class="is-page"
+      />
     </div>
     """
   end

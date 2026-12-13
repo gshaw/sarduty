@@ -37,4 +37,16 @@ defmodule App.Model.D4HFileCopy do
       {:error, _changeset} -> {:error, :copied}
     end
   end
+
+  @doc """
+  Forgets the copy, so the next full refresh copies it again: for a file the virus
+  check never answered for (#1184 R51).
+  """
+  def forget(team_id, d4h_document_id) do
+    D4HFileCopy
+    |> where([c], c.team_id == ^team_id and c.d4h_document_id == ^d4h_document_id)
+    |> Repo.delete_all()
+
+    :ok
+  end
 end

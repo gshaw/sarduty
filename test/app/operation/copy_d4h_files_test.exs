@@ -68,10 +68,12 @@ defmodule App.Operation.CopyD4HFilesTest do
             )
     end
 
-    test "leaves out a file over 100 MB, and a type SAR Duty doesn't keep yet" do
+    test "leaves out a file over 100 MB, and takes any type" do
       big = document(%{file_size: CopyD4HFiles.max_bytes() + 1})
       sheet = document(%{file_type: "application/vnd.ms-excel", file_extension: "xlsx"})
-      assert CopyD4HFiles.plan([big, sheet], @records, MapSet.new()) == []
+
+      assert CopyD4HFiles.plan([big, sheet], @records, MapSet.new()) ==
+               [{sheet, @records[{:event, 10}]}]
     end
 
     test "copies to an item and a model" do
@@ -270,28 +272,43 @@ defmodule App.Operation.CopyD4HFilesTest do
       assert id == second.id
     end
 
-    test "copies nothing from other records, nor a type SAR Duty doesn't keep yet", ctx do
+    test "copies nothing from other records, nor a file over 100 MB", ctx do
       chores = chore_activity_fixture(ctx.team, [30])
 
       docs = [
         d4h_doc(1, "Member", ctx.member.d4h_member_id, %{}),
         d4h_doc(2, "Event", chores.d4h_activity_id, %{}),
         d4h_doc(3, "Event", 123_456_789, %{}),
-        d4h_doc(4, "Event", ctx.activities["event"].d4h_activity_id, %{"fileSize" => 100_000_001}),
-        d4h_doc(5, "Event", ctx.activities["event"].d4h_activity_id, %{
+        d4h_doc(4, "Event", ctx.activities["event"].d4h_activity_id, %{"fileSize" => 100_000_001})
+      ]
+
+      stub_d4h(docs, %{})
+
+      assert {:ok, %{copied: 0}} = CopyD4HFiles.call(ctx.team.id)
+      assert files() == []
+      assert D4HFileCopy.copied_ids(ctx.team.id) == MapSet.new()
+    end
+
+    test "copies any type: a spreadsheet, and a file listed as a PDF that isn't one", ctx do
+      event = ctx.activities["event"].d4h_activity_id
+
+      docs = [
+        d4h_doc(5, "Event", event, %{
+          "title" => "Roster",
           "fileExt" => "xlsx",
           "fileType" => "application/vnd.ms-excel"
         }),
-        # Listed as a PDF, but isn't one.
-        d4h_doc(6, "Event", ctx.activities["event"].d4h_activity_id, %{})
+        d4h_doc(6, "Event", event, %{"title" => "Notes"})
       ]
 
-      stub_d4h(docs, %{6 => "PK\x03\x04 a spreadsheet"})
+      stub_d4h(docs, %{5 => "PK\x03\x04 a spreadsheet", 6 => "plain text"})
 
-      assert {:ok, %{copied: 0, left: 1}} = CopyD4HFiles.call(ctx.team.id)
-      assert files() == []
-      # Left to try again once SAR Duty keeps every type.
-      assert D4HFileCopy.copied_ids(ctx.team.id) == MapSet.new()
+      assert {:ok, %{copied: 2}} = CopyD4HFiles.call(ctx.team.id)
+
+      assert [
+               %{name: "Roster.xlsx", kind: :document, content_type: "application/octet-stream"},
+               %{name: "Notes.pdf", kind: :other, content_type: "application/octet-stream"}
+             ] = files()
     end
 
     test "a team with Files off, or on Records, copies nothing and asks nothing", ctx do

@@ -1,14 +1,16 @@
 defmodule Service.RecordFile do
   @moduledoc """
-  A file on its way to a record (#1184): a photo or a PDF, told apart by its contents,
-  never its name. `check/2` says whether a file that just uploaded is one SAR Duty keeps.
-  `prepare/2` makes what it keeps.
+  A file on its way to a record (#1184): any file. A photo and a PDF are told by their
+  contents, never their name, and the rest by the name's ending (`kind/2`). `check/1`
+  says whether a file that just uploaded is one SAR Duty keeps. `prepare/2` makes what
+  it keeps.
 
   A photo becomes three JPEGs with no location or camera data: the original at its full
   size, a copy up to 2048 px to show, and one up to 600 px for tiles. HEIC is read where
   the server can, and a photo that wasn't a JPEG is named `.jpeg`. A PDF is kept as it
   came, with a picture of its first page and its page count when SAR Duty can work them
-  out. Nothing here keeps a file: App.Operation.AddFiles does.
+  out. Any other file is kept as it came, to download only. Nothing here keeps a file:
+  App.Operation.AddFiles does.
   """
 
   alias Service.Format
@@ -29,6 +31,22 @@ defmodule Service.RecordFile do
   @doc "The most files in one send."
   def max_files, do: @max_files
 
+  # A document is a PDF, or a file with one of these endings (#1184 R38); the rest are
+  # other. cspell:ignore odt ods odp
+  @document_endings ~w(doc docx xls xlsx ppt pptx odt ods odp rtf txt csv pages numbers key)
+
+  @doc """
+  Pure. A file's kind from what its contents are (Service.MemberFile.type/1) and its
+  name: `:photo`, `:document` for a PDF or a name with an office ending, or `:other`.
+  """
+  def kind(:pdf, _name), do: :document
+  def kind(type, _name) when type in [:image, :heic], do: :photo
+
+  def kind(_unknown, name) do
+    ending = name |> Path.extname() |> String.trim_leading(".") |> String.downcase()
+    if ending in @document_endings, do: :document, else: :other
+  end
+
   @doc """
   Whether `bytes` is a file SAR Duty keeps, from its first bytes and, for a photo, its
   header, with nothing decoded: `:ok`, or `{:error, text}` saying what to do instead.
@@ -37,7 +55,6 @@ defmodule Service.RecordFile do
     type = Service.MemberFile.type(bytes)
 
     with :ok <- check_size(bytes),
-         :ok <- check_type(type),
          :ok <- check_photo(type, bytes) do
       :ok
     else
@@ -56,7 +73,6 @@ defmodule Service.RecordFile do
     type = Service.MemberFile.type(bytes)
 
     with :ok <- check_size(bytes, max_bytes),
-         :ok <- check_type(type),
          {:ok, prepared} <- prepare_type(type, bytes, name) do
       {:ok, prepared}
     else
@@ -100,6 +116,20 @@ defmodule Service.RecordFile do
      }}
   end
 
+  defp prepare_type(:unknown, bytes, name) do
+    {:ok,
+     %{
+       kind: kind(:unknown, name),
+       name: name,
+       content_type: "application/octet-stream",
+       size: byte_size(bytes),
+       pages: nil,
+       width: nil,
+       height: nil,
+       files: %{original: bytes}
+     }}
+  end
+
   defp prepare_type(_photo, bytes, name) do
     with {:ok, original} <- Service.Image.full_jpeg(bytes),
          {:ok, show} <- Service.Image.jpeg(bytes, @show_side),
@@ -138,18 +168,12 @@ defmodule Service.RecordFile do
   defp check_size(bytes, max_bytes \\ @max_bytes),
     do: if(byte_size(bytes) > max_bytes, do: {:error, :too_large}, else: :ok)
 
-  defp check_type(:unknown), do: {:error, :type}
-  defp check_type(_type), do: :ok
-
-  defp check_photo(:pdf, _bytes), do: :ok
-  defp check_photo(_photo, bytes), do: Service.Image.check(bytes)
+  defp check_photo(type, bytes) when type in [:image, :heic], do: Service.Image.check(bytes)
+  defp check_photo(_type, _bytes), do: :ok
 
   # What to do instead. The image library's own words never reach the page.
   defp error_text(_type, {:error, :too_large}),
     do: "Select files under #{Format.file_size(@max_bytes)} each."
-
-  defp error_text(_type, {:error, :type}),
-    do: "Select photos or PDFs. SAR Duty cannot read this file."
 
   defp error_text(_type, {:error, :too_many_pixels}),
     do: "SAR Duty cannot read a photo this large. Select a smaller photo."

@@ -10,7 +10,9 @@ defmodule Web.RecordFileController do
   # who sees it (RecordFile.find_visible!/4, find_visible_on_item!/4), checked on every
   # request, so a browser never shows a
   # file from its own copy alone. `?size=` picks the variant: `tile`, `show`, or
-  # `original`, the default. `?download=1` sends the original under its name, to save.
+  # `original`, the default. `?download=1` sends the original under its name, to save,
+  # as every file that is neither a photo nor a PDF always is. A file still being checked
+  # for viruses is not found for everyone (RecordFile.visible/2).
   #
   # A file every member sees goes out `private, no-cache` with an ETag, so a browser
   # asks again each time and gets 304 with nothing read from the store; a grid doesn't
@@ -56,7 +58,7 @@ defmodule Web.RecordFileController do
             body: bytes,
             content_type: RecordFile.content_type(file, variant),
             filename: file.name,
-            inline?: not download?
+            inline?: not download? and shows?(file)
           },
           cache_control(file)
         )
@@ -65,6 +67,11 @@ defmodule Web.RecordFileController do
         send_resp(conn, :not_found, "")
     end
   end
+
+  # A photo or a PDF shows in the page. Any other type only downloads, so a file someone
+  # added never runs as a page (#1184 AS19).
+  defp shows?(%RecordFile{kind: :photo}), do: true
+  defp shows?(%RecordFile{} = file), do: RecordFile.pdf?(file)
 
   # A variant the file doesn't keep, such as a PDF's `show`, is its original; a PDF
   # SAR Duty couldn't draw has no tile.

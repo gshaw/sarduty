@@ -101,7 +101,7 @@ defmodule Web.EquipmentItemLive do
     %{current_team: team, item: item, model: model, team_admin?: team_admin?, now: now} =
       socket.assigns
 
-    files = RecordFile.for_item(item, model, %{team_admin?: team_admin?})
+    files = tab_files(item, model, socket.assigns)
     added_by = added_by(files, team, now)
     for = for_labels(files, item)
     options = FilesTab.options(params, team_admin?, RecordFile.item_sorts())
@@ -113,11 +113,16 @@ defmodule Web.EquipmentItemLive do
        files_for: for,
        files_options: options,
        files_shown: FilesTab.shown(files, options, %{by: &added_by[&1.id], for: &for[&1.id]}),
-       files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts()
+       files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts(files)
      )}
   end
 
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
+
+  defp tab_files(item, model, %{team_admin?: team_admin?, current_user: user}),
+    do:
+      RecordFile.checking_on(item, model, user) ++
+        RecordFile.for_item(item, model, %{team_admin?: team_admin?})
 
   def handle_event("files-choices", %{"files" => choices} = params, socket) do
     %{current_team: team, item: item, files_options: options} = socket.assigns

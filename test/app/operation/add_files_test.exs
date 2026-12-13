@@ -154,20 +154,31 @@ defmodule App.Operation.AddFilesTest do
     end
 
     @tag :tmp_dir
-    test "a file that isn't a photo or a PDF is left out, and the rest are added", ctx do
+    test "any type is added, kept as it came, a document or other by its name", ctx do
       files = [
-        upload(ctx.tmp_dir, "a.png", png_fixture(60, 40)),
         upload(ctx.tmp_dir, "Sign-in sheet.xlsx", "PK\x03\x04 a spreadsheet"),
-        upload(ctx.tmp_dir, "notes.pdf", "a text file named .pdf")
+        upload(ctx.tmp_dir, "notes.pdf", "a text file named .pdf"),
+        upload(ctx.tmp_dir, "Track.zip", "PK\x03\x04 a zip")
       ]
 
-      assert {:ok, %{added: 1, unread: ["Sign-in sheet.xlsx", "notes.pdf"], unsaved: []} = result} =
+      assert {:ok, %{added: 3, unread: [], unsaved: []}} =
                AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now)
 
-      assert [_file] = Repo.all(RecordFile)
+      files = RecordFile |> Repo.all() |> Map.new(&{&1.name, &1})
+      assert files["Sign-in sheet.xlsx"].kind == :document
+      assert files["notes.pdf"].kind == :other
+      assert files["Track.zip"].kind == :other
 
-      assert AddFiles.result_text(result) ==
-               {:error, "1 file added. SAR Duty cannot read Sign-in sheet.xlsx and notes.pdf."}
+      for {_name, file} <- files do
+        assert file.content_type == "application/octet-stream"
+        refute file.preview
+        assert RecordFile.variants(file) == [:original]
+        assert {:ok, _bytes} = file |> RecordFile.key(:original) |> FileStore.get()
+        assert RecordFile.key(file, :original) =~ ~r{/original\.bin$}
+      end
+
+      assert files["Track.zip"] |> RecordFile.key(:original) |> FileStore.get() ==
+               {:ok, "PK\x03\x04 a zip"}
     end
 
     @tag :tmp_dir

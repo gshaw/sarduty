@@ -9,11 +9,11 @@ defmodule App.Operation.CopyD4HFiles do
 
   A copy is kept as Add files keeps a file (Service.RecordFile.prepare/3), with D4H's
   title as its name, when D4H got it as Added, and the member D4H names as who added it.
-  Restricted in D4H, or not said to be unrestricted, is Team admins only. Only photos
-  and PDFs come for now: any other type is left uncopied, so the copy takes it once SAR
-  Duty keeps every type. A file SAR Duty can't read is recorded and never tried again,
-  and one that didn't download is tried again at the next full refresh. A file over
-  100 MB stays in D4H.
+  Restricted in D4H, or not said to be unrestricted, is Team admins only. Any type
+  comes, and each is checked for viruses as a new file is (App.Operation.CheckFile), so
+  nobody sees it until it's clean. A file SAR Duty can't read is recorded and never
+  tried again, and one that didn't download is tried again at the next full refresh. A
+  file over 100 MB stays in D4H.
 
   `plan/3` and `row/3` are the rules, pure; `call/1` fetches, keeps, and records.
   """
@@ -28,6 +28,7 @@ defmodule App.Operation.CopyD4HFiles do
   alias App.Model.Member
   alias App.Model.RecordFile
   alias App.Model.Team
+  alias App.Operation.CheckFile
   alias App.Repo
 
   require Logger
@@ -35,11 +36,6 @@ defmodule App.Operation.CopyD4HFiles do
   # Add files' 25 MB guards a browser upload. This guards the server's 1 GB of memory
   # (fly.toml), and still takes a large manual (#1184 AS28).
   @max_bytes 100_000_000
-
-  # The photo types Add files reads (Service.Image.kind/1), by D4H's MIME type or extension.
-  # cspell:ignore webp heif
-  @photo_types ~w(image/jpeg image/png image/gif image/webp image/heic image/heif)
-  @photo_extensions ~w(jpg jpeg png gif webp heic heif)
 
   @activity_kinds %{event: "event", exercise: "exercise", incident: "incident"}
 
@@ -51,7 +47,7 @@ defmodule App.Operation.CopyD4HFiles do
 
   @doc """
   Copies what D4H has that the team hasn't copied. `{:ok, counts}` with how many were
-  `copied`, `unread`, `left` for a type SAR Duty doesn't keep yet, and `failed` to
+  `copied`, `unread`, `left` for a file larger than D4H listed it, and `failed` to
   download, or `{:ok, :off}` for a team that doesn't copy, or is gone.
   """
   def call(team_id) do
@@ -80,8 +76,8 @@ defmodule App.Operation.CopyD4HFiles do
   Pure. The documents to copy now, each with its record here, in D4H's order. `records`
   maps `{target_kind, d4h_id}` to the team's Activity (with logged minutes),
   EquipmentItem, or EquipmentModel. Left out: one copied before (`copied`, a MapSet of
-  D4H ids), one on a record the team doesn't have or that takes no files, one over
-  100 MB, and one that isn't a photo or a PDF.
+  D4H ids), one on a record the team doesn't have or that takes no files, and one over
+  100 MB.
   """
   def plan(documents, records, copied) do
     for document <- documents,
@@ -89,7 +85,6 @@ defmodule App.Operation.CopyD4HFiles do
         record = Map.get(records, {document.target_kind, document.d4h_target_id}),
         record != nil and takes_files?(record),
         small_enough?(document),
-        kept_type?(document),
         do: {document, record}
   end
 
@@ -100,12 +95,6 @@ defmodule App.Operation.CopyD4HFiles do
 
   defp small_enough?(%D4H.Document{file_size: size}),
     do: not is_integer(size) or size <= @max_bytes
-
-  defp kept_type?(%D4H.Document{file_type: type, file_extension: ext}) do
-    type = String.downcase(type || "")
-    ext = String.downcase(ext || "")
-    type == "application/pdf" or ext == "pdf" or type in @photo_types or ext in @photo_extensions
-  end
 
   @doc """
   Pure. The row a copy makes, before Service.RecordFile.prepare/3 fills in the file:
@@ -160,9 +149,8 @@ defmodule App.Operation.CopyD4HFiles do
   end
 
   defp keep(document, record, members, bytes) do
-    # Left for later, not recorded: a type SAR Duty doesn't keep yet, and a file larger
-    # than D4H listed it.
-    if Service.MemberFile.type(bytes) == :unknown or byte_size(bytes) > @max_bytes do
+    # Left for later, not recorded: a file larger than D4H listed it.
+    if byte_size(bytes) > @max_bytes do
       :left
     else
       case Service.RecordFile.prepare(bytes, name(document), @max_bytes) do
@@ -192,6 +180,7 @@ defmodule App.Operation.CopyD4HFiles do
     Repo.transaction(fn ->
       with {:ok, _copy} <- D4HFileCopy.record(file.team_id, file.d4h_document_id),
            {:ok, file} <- Repo.insert(file) do
+        CheckFile.start(file, DateTime.utc_now())
         file
       else
         {:error, reason} -> Repo.rollback(reason)

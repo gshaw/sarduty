@@ -40,14 +40,14 @@ Only `FileStore.key/5` makes a key. A string that starts a key anywhere else fai
 
 ## Kinds
 
-| Kind               | Owner           | What                                                                                                                                   | Lifecycle                                            |
-| ------------------ | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `logo`             | `orgs`          | An organization's logo, `logo.png`                                                                                                     | Kept; replaced by a new upload                       |
-| `integration-test` | `site`          | Adminland's Files test                                                                                                                 | `expires=2d`; the test deletes it                    |
-| `form-draft`       | `teams`, `orgs` | A form draft's new PDFs, `{sha256}.pdf`                                                                                                | Go with the draft, saved or discarded                |
-| `safety-report`    | `teams`         | A waiting safety report's photos and PDFs, `{token}.jpg` or `.pdf`                                                                     | Go when it's accepted, declined, or deleted          |
-| `member-photo`     | `teams`         | A waiting member photo, `taken.jpg` and `cleaned.jpg`                                                                                  | Go when it's accepted, declined, or replaced         |
-| `files`            | `teams`         | An activity's, an equipment item's, or a model's photos and PDFs: `original`, then `show` and `tile` for a photo, `tile.png` for a PDF | Go when the file, its record, or its team is deleted |
+| Kind               | Owner           | What                                                                                                                         | Lifecycle                                            |
+| ------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `logo`             | `orgs`          | An organization's logo, `logo.png`                                                                                           | Kept; replaced by a new upload                       |
+| `integration-test` | `site`          | Adminland's Files test                                                                                                       | `expires=2d`; the test deletes it                    |
+| `form-draft`       | `teams`, `orgs` | A form draft's new PDFs, `{sha256}.pdf`                                                                                      | Go with the draft, saved or discarded                |
+| `safety-report`    | `teams`         | A waiting safety report's photos and PDFs, `{token}.jpg` or `.pdf`                                                           | Go when it's accepted, declined, or deleted          |
+| `member-photo`     | `teams`         | A waiting member photo, `taken.jpg` and `cleaned.jpg`                                                                        | Go when it's accepted, declined, or replaced         |
+| `files`            | `teams`         | An activity's, an equipment item's, or a model's files: `original`, then `show` and `tile` for a photo, `tile.png` for a PDF | Go when the file, its record, or its team is deleted |
 
 Coming, each in its own PR: certificates, letters, forms,
 imports and exports (`expires=7d`). The layout a year out is in #1067. Certificates,
@@ -65,6 +65,20 @@ versioning. A replaced or deleted file's old version is gone for good after 30 d
 which is the 30-day promise. Short-lived files are tagged, not put in a folder:
 `expires=2d`, `7d`, or `14d` deletes the file that many days after it was put.
 `FileStore.put/3` tags a file from its kind.
+
+## The virus check
+
+Every new file in `files` is checked for viruses before the team sees it (#1184).
+GuardDuty Malware Protection for S3 scans each object put in `sarduty-files` and tags
+it `GuardDutyMalwareScanStatus` with its answer; `FileStore.virus_check/1` reads it.
+`App.Operation.CheckFile` waits for every variant of a file: clean shows it, a virus or
+a file the check can't read deletes it and emails whoever added it, and no answer after
+an hour refuses it and reaches Honeybadger.
+
+The check must be on for the bucket, with tagging, before a release that reads it
+deploys: production sets `FILES_VIRUS_CHECK = "on"` in `fly.toml`, and without the
+check every new file is refused after an hour. Dev and tests have none, so a file is
+clean at once. Files added before the check aren't checked.
 
 ## Rules
 

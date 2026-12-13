@@ -3,14 +3,14 @@ defmodule App.ViewData.FilesTab do
   A record's Files tab (#1184): the choices in its address, the counts, and the files
   it shows. Every function is pure.
 
-  The address holds `kind` (`photos` or `documents`), `sort` (RecordFile.sorts/0),
+  The address holds `kind` (`photos`, `documents`, or `other`), `sort` (RecordFile.sorts/0),
   `access` (`members` or `admins`, a team admin's alone), and `view` (`list`), each left
   out at its start. A value the tab doesn't know is its start.
   """
 
   alias App.Model.RecordFile
 
-  @kinds %{"photos" => :photo, "documents" => :document}
+  @kinds %{"photos" => :photo, "documents" => :document, "other" => :other}
   @accesses ~w(members admins)
   # Grid's Sort by. List sorts by its headers, which take every sort.
   @grid_sorts ~w(added- added name size-)
@@ -69,10 +69,21 @@ defmodule App.ViewData.FilesTab do
   def by_access(files, %{access: "admins"}), do: Enum.filter(files, & &1.admins_only)
   def by_access(files, _options), do: files
 
-  @doc "The counts over the tab: `%{all:, photos:, documents:}`, of the files Access leaves."
-  def counts(files) do
-    photos = Enum.count(files, &(&1.kind == :photo))
-    %{all: length(files), photos: photos, documents: length(files) - photos}
+  @doc """
+  The counts over the tab, `%{all:, photos:, documents:, other:, other?:}`, of the files
+  Access leaves, `shown`. `other?` says whether Other shows at all: when any of `files`,
+  every file the viewer sees, is neither a photo nor a document, whatever Access leaves.
+  """
+  def counts(shown, files) do
+    by_kind = Enum.frequencies_by(shown, & &1.kind)
+
+    %{
+      all: length(shown),
+      photos: Map.get(by_kind, :photo, 0),
+      documents: Map.get(by_kind, :document, 0),
+      other: Map.get(by_kind, :other, 0),
+      other?: Enum.any?(files, &(&1.kind == :other))
+    }
   end
 
   @doc """

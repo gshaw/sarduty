@@ -700,4 +700,65 @@ defmodule Web.ActivityFilesLiveTest do
       assert Web.MainButtons.problems(html) == []
     end
   end
+
+  describe "every type (Part 2)" do
+    defp sheet(ctx, minutes),
+      do:
+        record_file_fixture(ctx.activity, %{
+          bytes: "PK\x03\x04 a spreadsheet",
+          name: "Sign-in sheet.xlsx",
+          member_id: ctx.cam.id,
+          inserted_at: at(minutes)
+        })
+
+    test "an .xlsx shows as the plain tile XLSX, and its page only downloads", ctx do
+      file = sheet(ctx, 1)
+      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
+      assert has_element?(lv, "#files-grid-#{file.id}-picture .file-picture-type", "XLSX")
+      assert has_element?(lv, "#files-grid-#{file.id}", "Sign-in sheet.xlsx")
+
+      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity, "?view=list"))
+      assert has_element?(lv, "#files-list-#{file.id}-picture", "XLSX")
+
+      {:ok, lv, _html} = live(ctx.as_noor, page(ctx.team, file))
+      assert has_element?(lv, "#file-plain", "XLSX")
+      refute has_element?(lv, "#file-frame")
+      refute has_element?(lv, "#file-photo")
+      assert has_element?(lv, "#file-download")
+
+      # Never sent to show in the page, even without ?download=1.
+      conn = get(ctx.as_noor, route(ctx.team, file))
+      assert conn.resp_body == "PK\x03\x04 a spreadsheet"
+
+      assert get_resp_header(conn, "content-disposition") == [
+               ~s(attachment; filename="Sign-in sheet.xlsx")
+             ]
+    end
+
+    test "an .xlsx counts under Documents and a .zip under Other, which shows only then",
+         ctx do
+      photo(ctx, 1)
+      sheet(ctx, 2)
+      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
+      assert has_element?(lv, "#files-kind-documents", "1")
+      refute has_element?(lv, "#files-kind-other")
+
+      record_file_fixture(ctx.activity, %{
+        bytes: "PK\x03\x04 a zip",
+        name: "Track.zip",
+        admins_only: true,
+        inserted_at: at(3)
+      })
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
+      assert has_element?(lv, "#files-kind-other", "1")
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?kind=other"))
+      assert count(lv, "#files-grid > li") == 1
+
+      # Access leaves none of them: Other stays, at 0.
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?access=members"))
+      assert has_element?(lv, "#files-kind-other", "0")
+    end
+  end
 end

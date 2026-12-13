@@ -13,6 +13,10 @@ defmodule App.Adapter.FileStore do
   - `dir:`, a folder on disk, for dev without a key and for tests. A key is the file's
     path under it.
   - Neither: no store. `store/0` is nil and every call answers `{:error, :off}`.
+
+  `virus_check: true` says the bucket has GuardDuty Malware Protection for S3 on, which
+  tags each new object with its answer (`virus_check/1`). Production's does
+  (FILES_VIRUS_CHECK in fly.toml); dev and tests have none, so a file is clean at once.
   """
 
   alias App.Worker.DeleteFilesWorker
@@ -87,6 +91,17 @@ defmodule App.Adapter.FileStore do
 
   @doc "Whether this server has a store at all."
   def available?, do: store() != nil
+
+  def checks_viruses?, do: available?() and config()[:virus_check] == true
+
+  @doc """
+  The virus check's answer for the file at `key`, from the tag GuardDuty puts on it:
+  `{:ok, "NO_THREATS_FOUND"}`, `"THREATS_FOUND"`, `"UNSUPPORTED"`, `"ACCESS_DENIED"`, or
+  `"FAILED"`, `{:ok, nil}` before it answers, or `{:error, reason}`.
+  """
+  def virus_check(key) when is_binary(key) do
+    with {:ok, tags} <- tags(key), do: {:ok, tags["GuardDutyMalwareScanStatus"]}
+  end
 
   @doc """
   Keeps `bytes` at `key`, in place of what was there, tagged with its kind's `expires`.

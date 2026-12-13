@@ -31,6 +31,8 @@
   .file-grid-item:not(.is-photo) .file-picture img { width: 100%; height: auto; object-fit: cover; object-position: top; }
   .file-grid-item:not(.is-photo) .file-picture.is-plain { display: grid; aspect-ratio: auto; }
   .file-grid-name { display: block; margin-top: var(--sp-1); color: var(--link); text-decoration: underline; overflow-wrap: anywhere; }
+  /* A file still being checked for viruses opens nothing, so its name is plain. */
+  .file-grid-checking .file-grid-name { color: var(--text); text-decoration: none; }
   @media (width < 40rem) {
     .file-grid-item .file-picture { height: 6rem; }
     .file-grid-item:not(.is-photo) { width: 8rem; }
@@ -60,6 +62,8 @@
   .file-view { display: grid; place-items: center; background: var(--surface-alt); border-radius: var(--radius); }
   .file-view > img { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; }
   .file-view.is-document { padding: 0; background: var(--nav); }
+  .file-view.is-other { padding: var(--sp-8); }
+  .file-view.is-other .file-picture { width: 12rem; height: auto; border: var(--border-width) solid var(--border); }
   .file-view-frame { display: block; width: 100%; height: 75vh; border: 0; background: var(--paper); }
   .file-view-phone { display: none; }
   @media (width < 48rem) {
