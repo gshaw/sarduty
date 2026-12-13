@@ -23,7 +23,9 @@ defmodule Claude.Hooks.NoVerifyGuardTest do
           ~s|git commit -anm "Fix"|,
           ~s|cd x && git -C . commit -n|,
           "git push --no-verify",
-          ~s|git commit -F msg.txt --no-verify|
+          ~s|git commit -F msg.txt --no-verify|,
+          "git commit -n; git push",
+          "git commit -an&& git push"
         ] do
       assert decision(command) == "deny", command
     end
@@ -36,7 +38,9 @@ defmodule Claude.Hooks.NoVerifyGuardTest do
           "git commit -F msg.txt",
           "git commit -m \"$(cat <<'EOF'\nNo --no-verify here\nEOF\n)\"",
           "git push -n origin HEAD",
-          ~s|grep -rn "no-verify" AGENTS.md|
+          ~s|grep -rn "no-verify" AGENTS.md|,
+          "git log --grep=--no-verify",
+          "git log -S --no-verify --oneline"
         ] do
       assert decision(command) == "allow", command
     end

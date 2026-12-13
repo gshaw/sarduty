@@ -22,15 +22,17 @@ deny() {
   exit 0
 }
 
-git='(^|[;&|([:space:]]|\$\()([^[:space:];&|()]*/)?git[[:space:]]'
+git='(^|[;&|([:space:]]|\$\()([^[:space:];&|()]*/)?git[[:space:]]([^;&|]*[[:space:]])?'
+end='([[:space:];&|)]|$)'
 matches() { printf '%s' "$command" | grep -Eq -- "$1"; }
 
-if matches "${git}[^;&|]*--no-verify"; then
+# The commands that run a hook; git log --grep=--no-verify only searches.
+if matches "${git}(commit|push|merge|am|rebase|cherry-pick|revert|pull)([[:space:]][^;&|]*)?[[:space:]]--no-verify${end}"; then
   deny "--no-verify"
 fi
 
 # commit's -n, alone or in a group such as -anm. push -n is a dry run.
-if matches "${git}[^;&|]*commit[^;&|]*[[:space:]]-[[:alpha:]]*n[[:alpha:]]*([[:space:]]|$)"; then
+if matches "${git}commit([[:space:]][^;&|]*)?[[:space:]]-[[:alpha:]]*n[[:alpha:]]*${end}"; then
   deny "git commit -n"
 fi
 
