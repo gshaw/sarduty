@@ -153,14 +153,14 @@ jobs:
           echo 'Acquire::http::Timeout "20";' | sudo tee -a /etc/apt/apt.conf.d/80-ci
 
       # libvips for vix, as the Dockerfile's builder and runner have it. The release's
-      # Typst is mise's, at the version .mise.toml pins.
+      # Typst is mise's, at the version .mise.toml pins. Plain apt: on this PR's first
+      # run cache-apt-pkgs installed nothing, passed, and cached the nothing.
       - name: Install libvips
         timeout-minutes: 15
-        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
-        with:
-          packages: libvips-dev
-          version: "1"
-          execute_install_scripts: true
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvips-dev
+          pkg-config --modversion vips
 
       - name: Install mise
         uses: jdx/mise-action@v4
