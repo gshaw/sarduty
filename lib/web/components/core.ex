@@ -17,7 +17,9 @@ defmodule Web.Components.Core do
   @icon_names Enum.map(@icon_files, &Path.basename(&1, ".svg"))
 
   # An icon bin/icons adds is no @external_resource yet, so ask mix to recompile when the
-  # files change, or a running dev server keeps the old set.
+  # files change, or a running dev server keeps the old set. Only Mix calls it, never a
+  # release.
+  # credo:disable-for-next-line Credo.Check.RuntimeDirPath
   def __mix_recompile__?, do: @icon_glob |> Path.wildcard() |> Enum.sort() != @icon_files
 
   @doc """

@@ -27,13 +27,13 @@ local repo_steps = new Mapping<String, Step> {
   ["mix_fmt"] = (Builtins.mix_fmt) {
     glob = List(
       "{mix,.formatter,.credo,.iex}.exs",
-      "{config,lib,test}/**/*.{ex,exs,heex}",
+      "{config,credo,lib,test}/**/*.{ex,exs,heex}",
       "priv/*/seeds.exs",
       "priv/*/migrations/*.exs"
     )
   }
   ["credo"] {
-    glob = List("{lib,test}/**/*.{ex,exs}")
+    glob = List("{credo,lib,test}/**/*.{ex,exs}")
     check = "mix credo --strict {{files}}"
     // Both run Mix in the same _build; one at a time.
     depends = List("mix_fmt")
