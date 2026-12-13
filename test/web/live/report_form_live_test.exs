@@ -760,9 +760,9 @@ defmodule Web.ReportFormLiveTest do
 
       {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports/new")
       lv |> form("#report-ai-form", ai: %{ask: ""}) |> render_submit(%{"test" => "1"})
-      assert has_element?(lv, "#report-ai-ask-running", "Test ask 1")
-
       render_async(lv, 5_000)
+
+      assert has_element?(lv, ".ai-you", "Test ask 1")
       assert has_element?(lv, ".ai-reply", "This is a test reply, with no call to AI.")
       assert has_element?(lv, "#report-ai-next-0", "Group by month")
       assert AIAsk.count_today(team, DateTime.utc_now()) == 0
