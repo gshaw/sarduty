@@ -226,7 +226,9 @@ defmodule Web.EquipmentFilesLiveTest do
       truck3 = item(ctx.team, "Truck 4", %{brand: "Ford", model: "F-550", d4h_model_id: 55})
       {:ok, lv, _html} = live(ctx.admin, add_path(ctx.team, ctx.truck1))
 
-      assert text(lv, "#files-lead") == "For Truck 1. The team sees them as soon as you add them."
+      assert text(lv, "#files-lead") ==
+               "For Truck 1. The team sees them once they pass a virus check."
+
       assert has_element?(lv, "#files-for-choices legend", "These files are for")
       assert has_element?(lv, "#files-for[value=item][checked]")
       assert render(lv) =~ "This item only, such as its programming sheet or a photo of damage."

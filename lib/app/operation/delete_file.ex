@@ -3,7 +3,8 @@ defmodule App.Operation.DeleteFile do
   Deletes one file for good (#1184): its row, and its stored variants queued to go in
   the same transaction (FileStore.delete_later/1). A team admin deletes any file, which
   is how one comes down when someone in it asks, and anyone else only a file they added,
-  while they can see it. `may?/2` is that rule.
+  while they can see it. A file still being checked for viruses can't be deleted until
+  it's clean. `may?/2` is that rule.
   """
 
   alias App.Adapter.FileStore
@@ -13,9 +14,10 @@ defmodule App.Operation.DeleteFile do
   alias App.Repo
 
   @doc """
-  Pure. Whether `who` may delete the file: a team admin, or whoever added it while it's
-  one every member sees. `who` is `%{team_admin?:, member:, user:}`.
+  Pure. Whether `who` may delete the file, once it's clean: a team admin, or whoever
+  added it while it's one every member sees. `who` is `%{team_admin?:, member:, user:}`.
   """
+  def may?(%RecordFile{checking: true}, _who), do: false
   def may?(%RecordFile{}, %{team_admin?: true}), do: true
   def may?(%RecordFile{admins_only: true}, _who), do: false
   def may?(%RecordFile{} = file, who), do: RecordFile.own?(file, who)

@@ -85,7 +85,8 @@ defmodule Web.FileFormLiveTest do
     test "says what it's for, and Before you add differs for a team admin", ctx do
       {:ok, lv, _html} = live(ctx.as_cam, add_path(ctx))
       assert has_element?(lv, "#files-lead", "For Swiftwater training,")
-      assert has_element?(lv, "#files-lead", "The team sees them as soon as you add them.")
+      assert has_element?(lv, "#files-lead", "The team sees them once they pass a virus check.")
+      assert has_element?(lv, "#files-drop", "Drop files here.")
       assert has_element?(lv, "#files-rules li", "Everyone on Coast Range SAR sees these files.")
 
       assert has_element?(
@@ -159,29 +160,25 @@ defmodule Web.FileFormLiveTest do
       assert [%RecordFile{admins_only: true}] = Repo.all(RecordFile)
     end
 
-    test "a file it can't read is refused by name as it arrives, and the rest go on", ctx do
-      for {name, bytes, type} <- [
-            {"Roster.xlsx", "PK\x03\x04 not a photo", "application/vnd.ms-excel"},
-            {"Notes.pdf", "Just some words, not a PDF.", "application/pdf"}
-          ] do
-        {:ok, lv, _html} = live(ctx.as_cam, add_path(ctx))
-        pick(lv, [{name, bytes, type}, {"Map.png", png_fixture(40, 30), "image/png"}])
-
-        assert has_element?(lv, "#flash-error", "#{name}: Select photos or PDFs.")
-        assert has_element?(lv, "#flash-error", "SAR Duty cannot read this file.")
-        assert has_element?(lv, "#files-save", "Add 1 file")
-      end
-
+    test "any type is taken, a photo it can't read is refused by name, the rest go on", ctx do
       {:ok, lv, _html} = live(ctx.as_cam, add_path(ctx))
 
       pick(lv, [
         {"Roster.xlsx", "PK\x03\x04 not a photo", "application/vnd.ms-excel"},
+        {"Notes.pdf", "Just some words, not a PDF.", "application/pdf"},
+        {"Broken.png", <<0x89, "PNG", "not really">>, "image/png"},
         {"Map.png", png_fixture(40, 30), "image/png"}
       ])
 
+      assert has_element?(lv, "#flash-error", "Broken.png: SAR Duty cannot read this photo.")
+      refute render(lv) =~ "Roster.xlsx:"
+      assert has_element?(lv, "#files-save", "Add 3 files")
+
       add(lv)
       added(lv, ctx)
-      assert [%RecordFile{name: "Map.jpeg"}] = Repo.all(RecordFile)
+
+      assert RecordFile |> Repo.all() |> Enum.map(& &1.name) |> Enum.sort() ==
+               ["Map.jpeg", "Notes.pdf", "Roster.xlsx"]
     end
 
     test "a file over 25 MB is refused by name", ctx do
@@ -199,7 +196,7 @@ defmodule Web.FileFormLiveTest do
       refute has_element?(lv, "#files-picked")
     end
 
-    test "each file refused in one pick keeps its own text, and the rest still add", ctx do
+    test "a file refused in a pick says why, and the rest still add", ctx do
       {:ok, lv, _html} = live(ctx.as_cam, add_path(ctx))
       big = :binary.copy("a", 25_000_001)
 
@@ -219,12 +216,10 @@ defmodule Web.FileFormLiveTest do
       picked(lv)
 
       assert has_element?(lv, "#flash-error", "Huge.pdf: Select files under 25 MB each.")
-      assert has_element?(lv, "#flash-error", "Roster.xlsx: Select photos or PDFs.")
-      assert has_element?(lv, "#flash-error", "Notes.pdf: Select photos or PDFs.")
 
       add(lv)
       added(lv, ctx)
-      assert [%RecordFile{name: "Map.jpeg"}] = Repo.all(RecordFile)
+      assert RecordFile |> Repo.all() |> length() == 3
     end
 
     test "past 20 at once, the rest are left out", ctx do

@@ -473,14 +473,17 @@ defmodule Web.StyleGuideHTML.SampleData do
   end
 
   @doc """
-  An activity's files (#1184), newest first: two photos, a PDF SAR Duty drew, one it
-  couldn't, and a photo only team admins see.
+  An activity's files (#1184), newest first: a photo still being checked for viruses,
+  two photos, a PDF SAR Duty drew, one it couldn't, a spreadsheet, and a photo only team
+  admins see.
   """
   def sample_files do
     at = fn days -> DateTime.add(~U[2026-12-03 03:02:00Z], -days, :day) end
 
     [
+      sample_file(6, "IMG_4133.jpeg", :photo, 2_900_000, at.(0), checking: true),
       sample_file(1, "Near miss notes.pdf", :document, 96_000, at.(0),
+        content_type: "application/pdf",
         admins_only: true,
         preview: true,
         width: 816,
@@ -488,7 +491,10 @@ defmodule Web.StyleGuideHTML.SampleData do
         pages: 2
       ),
       sample_file(2, "IMG_4127.jpeg", :photo, 3_400_000, at.(1), width: 4032, height: 3024),
-      sample_file(3, "Swiftwater site plan.pdf", :document, 1_200_000, at.(1)),
+      sample_file(3, "Swiftwater site plan.pdf", :document, 1_200_000, at.(1),
+        content_type: "application/pdf"
+      ),
+      sample_file(7, "Sign-in sheet.xlsx", :document, 24_000, at.(1)),
       sample_file(4, "IMG_4130.jpeg", :photo, 2_800_000, at.(2), width: 3024, height: 4032),
       sample_file(5, "IMG_4131.jpeg", :photo, 3_100_000, at.(2),
         admins_only: true,
@@ -508,7 +514,7 @@ defmodule Web.StyleGuideHTML.SampleData do
 
   @doc "Who added each of sample_files/0, by its id."
   def sample_file_names,
-    do: Map.new(1..5, &{&1, if(&1 == 1, do: "Alex Chen", else: "Drew Patel")})
+    do: Map.new(1..7, &{&1, if(&1 == 1, do: "Alex Chen", else: "Drew Patel")})
 
   @doc "An image for each of sample_files/0, in place of its file."
   def sample_file_src(%{kind: :photo, height: height, width: width}) when height > width,

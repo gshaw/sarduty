@@ -112,7 +112,7 @@ defmodule Web.ActivityLive do
   # Files (#1184): Overview's photos, and the Files tab's choices, counts, and files.
   # Each viewer gets only the files they see (RecordFile.visible/2).
   defp assign_files(%{assigns: %{files?: false}} = socket, _params),
-    do: assign(socket, files: [], may_add_files?: false)
+    do: assign(socket, files: [], files_checking: [], may_add_files?: false)
 
   defp assign_files(socket, params) do
     %{current_team: team, activity: activity, team_admin?: team_admin?, now: now} = socket.assigns
@@ -124,22 +124,28 @@ defmodule Web.ActivityLive do
   end
 
   defp load_files(socket, :overview, _params) do
-    %{activity: activity, team_admin?: team_admin?} = socket.assigns
-    assign(socket, files: RecordFile.for_activity(activity, %{team_admin?: team_admin?}))
+    %{activity: activity, team_admin?: team_admin?, current_user: user} = socket.assigns
+
+    assign(socket,
+      files: RecordFile.for_activity(activity, %{team_admin?: team_admin?}),
+      files_checking: RecordFile.checking_on(activity, user)
+    )
   end
 
   defp load_files(socket, :files, params) do
     %{activity: activity, team_admin?: team_admin?, current_team: team, now: now} =
       socket.assigns
 
-    files = RecordFile.for_activity(activity, %{team_admin?: team_admin?})
+    files =
+      RecordFile.checking_on(activity, socket.assigns.current_user) ++
+        RecordFile.for_activity(activity, %{team_admin?: team_admin?})
 
     socket
-    |> assign(files: files, files_added_by: added_by(files, team, now))
+    |> assign(files: files, files_checking: [], files_added_by: added_by(files, team, now))
     |> show_files(params)
   end
 
-  defp load_files(socket, _tab, _params), do: assign(socket, files: [])
+  defp load_files(socket, _tab, _params), do: assign(socket, files: [], files_checking: [])
 
   defp show_files(socket, params) do
     %{files: files, files_added_by: added_by, team_admin?: team_admin?} = socket.assigns
@@ -148,7 +154,7 @@ defmodule Web.ActivityLive do
     assign(socket,
       files_options: options,
       files_shown: FilesTab.shown(files, options, %{by: &added_by[&1.id]}),
-      files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts()
+      files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts(files)
     )
   end
 
@@ -593,6 +599,7 @@ defmodule Web.ActivityLive do
           hours_tags={@hours_tags}
           map={@map}
           files={@files}
+          files_checking={length(@files_checking)}
         />
         <.files_tab
           :if={@tab == :files}
@@ -914,6 +921,7 @@ defmodule Web.ActivityLive do
   attr :hours_tags, :map, required: true
   attr :map, :map, default: nil
   attr :files, :list, default: [], doc: "the files the viewer sees, newest first (#1184)"
+  attr :files_checking, :integer, default: 0, doc: "the viewer's own still being checked"
 
   # Overview: the tags, the map, the activity's photos under it (#1184), and the
   # description.
@@ -929,6 +937,7 @@ defmodule Web.ActivityLive do
       <.overview_files
         id="activity-files"
         files={@files}
+        checking={@files_checking}
         team={@activity.team}
         on={on(@activity)}
       />

@@ -49,7 +49,8 @@ if config_env() != :test do
       bucket: System.fetch_env!("FILES_BUCKET"),
       region: System.get_env("FILES_REGION", "ca-west-1"),
       access_key_id: System.fetch_env!("FILES_ACCESS_KEY_ID"),
-      secret_access_key: System.fetch_env!("FILES_SECRET_ACCESS_KEY")
+      secret_access_key: System.fetch_env!("FILES_SECRET_ACCESS_KEY"),
+      virus_check: System.get_env("FILES_VIRUS_CHECK") == "on"
   end
 
   # Clean up's modes, in order: docs/external-services.md#clean-up.

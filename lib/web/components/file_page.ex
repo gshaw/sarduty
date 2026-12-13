@@ -6,8 +6,9 @@ defmodule Web.Components.FilePage do
   RecordFile's scope, draws its breadcrumbs, and handles the two events with
   `access/1` and `delete/3`.
 
-  The file shows whole: a photo, or a PDF in a frame. A phone draws no PDF inside a
-  page, so it gets the first page's picture and Open.
+  The file shows whole: a photo, or a PDF in a frame, with a download bar under it. A
+  phone draws no PDF inside a page, so it gets the first page's picture and Open. Any
+  other type has nothing to show, so it gets a download card in its place.
   """
 
   use Phoenix.Component
@@ -108,6 +109,14 @@ defmodule Web.Components.FilePage do
           <span :if={!@next} class="hint">Next</span>
         </p>
         <.file_view file={@file} team={@team} on={@on} />
+        <.download
+          :if={shown?(@file)}
+          id="file-bar-download"
+          class="is-bar"
+          file={@file}
+          team={@team}
+          on={@on}
+        />
       </main>
       <aside class="file-page-side">
         <dl id="file-facts">
@@ -181,7 +190,7 @@ defmodule Web.Components.FilePage do
     """
   end
 
-  defp file_view(assigns) do
+  defp file_view(%{file: %{content_type: "application/pdf"}} = assigns) do
     ~H"""
     <div id="file-view" class="file-view is-document">
       <iframe
@@ -202,6 +211,40 @@ defmodule Web.Components.FilePage do
         <.button id="file-open" href={file_path(@team, @on, @file, :original)}>Open</.button>
       </div>
     </div>
+    """
+  end
+
+  defp file_view(assigns) do
+    ~H"""
+    <div id="file-view" class="file-view is-other">
+      <.download id="file-plain-download" class="is-card" file={@file} team={@team} on={@on} />
+    </div>
+    """
+  end
+
+  defp shown?(%RecordFile{kind: :photo}), do: true
+  defp shown?(%RecordFile{content_type: "application/pdf"}), do: true
+  defp shown?(%RecordFile{}), do: false
+
+  attr :id, :string, required: true
+  attr :class, :string, required: true
+  attr :file, RecordFile, required: true
+  attr :team, :any, required: true
+  attr :on, :any, required: true
+
+  defp download(assigns) do
+    ~H"""
+    <a
+      id={@id}
+      class={["file-download", @class]}
+      href={file_path(@team, @on, @file, :original, download: true)}
+      aria-label={"Download #{@file.name}"}
+    >
+      <span class="file-download-icon"><.icon name="download" /></span>
+      <span class="file-download-type">{type_text(@file)}</span>
+      <span class="file-download-name">{@file.name}</span>
+      <span class="hint">{Format.file_size(@file.size)}</span>
+    </a>
     """
   end
 end

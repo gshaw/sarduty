@@ -4,6 +4,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
 ## Dec 7–13
 
+- Files take any file now, not only photos and PDFs: a spreadsheet, a GPX track, a
+  zip. Each is checked for viruses before the team sees it, and whoever added it gets an
+  email if SAR Duty had to delete it.
 - Files from D4H: with Files on, the photos and PDFs a D4H team keeps on its activities
   and equipment come into Files each night, once, with D4H's restricted ones kept to
   team admins.

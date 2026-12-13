@@ -21,9 +21,14 @@ defmodule App.Model.RecordFile do
   # variant under `file_token`. A photo is kept as three JPEGs, `original`, `show`, and
   # `tile`; a PDF as it came, `original`, and when SAR Duty could draw it, a picture of
   # its first page, `tile` (`preview`). `name` is what it was picked as, with `.jpeg` for
-  # a photo that wasn't a JPEG. `member` is who added it, or nil for a team admin with
-  # no member row, and `added_by_user` their login. `d4h_document_id` is the D4H
-  # document a file was copied from, whose Added is when D4H got it.
+  # a photo that wasn't a JPEG. Any other type is kept as it came, `original`, and is
+  # only ever downloaded. `member` is who added it, or nil for a team admin with no
+  # member row, and `added_by_user` their login. `d4h_document_id` is the D4H document a
+  # file was copied from, whose Added is when D4H got it.
+  #
+  # `checking` is on until the store's virus check finds every variant clean
+  # (App.Operation.CheckFile, Part 2). Until then nobody sees the file but whoever added
+  # it, and only by its name on the Files tab (`checking_on/3`).
   schema "record_files" do
     belongs_to :team, Team
     belongs_to :activity, Activity
@@ -32,7 +37,7 @@ defmodule App.Model.RecordFile do
     belongs_to :member, Member
     belongs_to :added_by_user, User
     field :name, :string
-    field :kind, Ecto.Enum, values: [:photo, :document]
+    field :kind, Ecto.Enum, values: [:photo, :document, :other]
     field :content_type, :string
     field :size, :integer
     field :pages, :integer
@@ -42,6 +47,7 @@ defmodule App.Model.RecordFile do
     field :file_token, :string, redact: true
     field :admins_only, :boolean, default: false
     field :d4h_document_id, :integer
+    field :checking, :boolean, default: false
     timestamps(type: :utc_datetime_usec)
   end
 
@@ -65,10 +71,14 @@ defmodule App.Model.RecordFile do
         pages: prepared.pages,
         width: prepared.width,
         height: prepared.height,
-        preview: prepared.kind == :document and Map.has_key?(prepared.files, :tile),
-        file_token: FileStore.new_token()
+        preview: Map.has_key?(prepared.files, :tile) and prepared.kind != :photo,
+        file_token: FileStore.new_token(),
+        checking: FileStore.checks_viruses?()
     }
   end
+
+  @doc "Whether the file is a PDF, which shows in the page and has a first page to draw."
+  def pdf?(%RecordFile{content_type: type}), do: type == "application/pdf"
 
   @doc "The variants a file keeps: a photo's three, or a PDF and, when drawn, its first page."
   def variants(%RecordFile{kind: :photo}), do: [:original, :show, :tile]
@@ -102,18 +112,44 @@ defmodule App.Model.RecordFile do
 
   defp file_name(%RecordFile{kind: :photo}, variant), do: "#{variant}.jpg"
   defp file_name(%RecordFile{}, :tile), do: "tile.png"
-  defp file_name(%RecordFile{}, :original), do: "original.pdf"
 
-  def content_type(%RecordFile{kind: :document}, :tile), do: "image/png"
+  defp file_name(%RecordFile{} = file, :original),
+    do: if(pdf?(file), do: "original.pdf", else: "original.bin")
+
+  def content_type(%RecordFile{kind: kind}, :tile) when kind != :photo, do: "image/png"
   def content_type(%RecordFile{content_type: type}, _variant), do: type
 
   @doc """
   The files `viewer` sees. `viewer` is `%{team_admin?: boolean}`: a team admin sees
   every file, and anyone else only those every member sees. A team admin viewing as a
-  member is a member here.
+  member is a member here. Nobody sees a file still being checked: whoever added it
+  gets only its name on the Files tab, through checking_on/3.
   """
-  def visible(query, %{team_admin?: true}), do: query
-  def visible(query, _viewer), do: where(query, [f], not f.admins_only)
+  def visible(query, %{team_admin?: true}), do: where(query, [f], not f.checking)
+  def visible(query, _viewer), do: where(query, [f], not f.checking and not f.admins_only)
+
+  @doc """
+  The files on the record that `user` added and the virus check hasn't passed yet,
+  newest first (#1184 R33): an activity's, or with the item's `model`, an item's and
+  its model's. A copy from D4H is nobody's until it's clean.
+  """
+  def checking_on(record, model \\ nil, user)
+
+  def checking_on(_record, _model, nil), do: []
+
+  def checking_on(record, model, %User{id: user_id}) do
+    record
+    |> record_query(model)
+    |> where([f], f.checking and f.added_by_user_id == ^user_id and is_nil(f.d4h_document_id))
+    |> order_by([f], desc: f.inserted_at, desc: f.id)
+    |> preload([:member, :added_by_user, :equipment_model])
+    |> Repo.all()
+  end
+
+  defp record_query(%Activity{id: activity_id, team_id: team_id}, _model),
+    do: where(RecordFile, [f], f.team_id == ^team_id and f.activity_id == ^activity_id)
+
+  defp record_query(%EquipmentItem{} = item, model), do: item_query(item, model)
 
   @doc """
   Pure. Whether the file is `who`'s own: the member who added it, or for a team admin
@@ -130,9 +166,9 @@ defmodule App.Model.RecordFile do
   The activity's files `viewer` sees, newest first, each with who added it. Pages sort
   them again as they show them (`sort/2`).
   """
-  def for_activity(%Activity{id: activity_id, team_id: team_id}, viewer) do
-    RecordFile
-    |> where([f], f.team_id == ^team_id and f.activity_id == ^activity_id)
+  def for_activity(%Activity{} = activity, viewer) do
+    activity
+    |> record_query(nil)
     |> visible(viewer)
     |> order_by([f], desc: f.inserted_at, desc: f.id)
     |> preload([:member, :added_by_user])
@@ -207,7 +243,8 @@ defmodule App.Model.RecordFile do
 
   defp first_photo(query, team_id) do
     query
-    |> where([f], f.team_id == ^team_id and f.kind == :photo and not f.admins_only)
+    |> where([f], f.team_id == ^team_id and f.kind == :photo)
+    |> where([f], not f.admins_only and not f.checking)
     |> order_by([f], asc: f.inserted_at, asc: f.id)
     |> limit(1)
     |> Repo.one()

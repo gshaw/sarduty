@@ -261,6 +261,12 @@ lifecycle are in [files.md](files.md); the bucket and user are in the private
   them production has no file store: organization logos don't show, a new one isn't
   saved, and Integrations says Files is not set up here. Dev uses `sarduty-files-dev`
   when they're set, and `db/files/` when not.
+- `FILES_VIRUS_CHECK = "on"` — in `fly.toml`: GuardDuty Malware Protection for S3 scans
+  every new object in `sarduty-files` and tags it with its answer, which the app reads
+  before the team sees a file (#1184). It must be on, with tagging, before a release
+  with it deploys: without it every new file is refused after an hour, with an email to
+  whoever added it and a Honeybadger report. Its setup is in `sarduty-ops`. Dev and tests
+  have no check, so a file is clean at once.
 
 ## Healthchecks
 

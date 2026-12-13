@@ -3,7 +3,9 @@ defmodule Web.Components.Files do
   What the pages that show a record's files share (#1184): where a file is, who added
   it, its small picture, the grid, the list, and Overview's photos. A file only team
   admins see is blurred wherever a small picture of it shows, with a lock on it, so it
-  can't be read off a shared screen; its page shows it sharp. See /styles/grid-or-list.
+  can't be read off a shared screen; its page shows it sharp. A file still being checked
+  for viruses shows only to whoever added it, by its name with "Checking", and opens
+  nothing. See /styles/grid-or-list.
   """
 
   use Phoenix.Component
@@ -122,9 +124,25 @@ defmodule Web.Components.Files do
 
   def size_text(%RecordFile{size: size}), do: Format.file_size(size)
 
-  @doc "Whether the file has a picture to show: a photo, or a PDF SAR Duty could draw."
+  @doc """
+  Whether the file has a picture to show: a photo, or a PDF SAR Duty could draw, once
+  the virus check passes it.
+  """
+  def picture?(%RecordFile{checking: true}), do: false
   def picture?(%RecordFile{kind: :photo}), do: true
   def picture?(%RecordFile{preview: preview}), do: preview
+
+  @doc ~s(A plain tile's type: "PDF", or the name's ending in capitals, "XLSX", or "FILE".)
+  def type_text(%RecordFile{} = file) do
+    if RecordFile.pdf?(file) do
+      "PDF"
+    else
+      case file.name |> Path.extname() |> String.trim_leading(".") do
+        "" -> "FILE"
+        ending -> String.upcase(ending)
+      end
+    end
+  end
 
   attr :id, :string, required: true
   attr :file, RecordFile, required: true
@@ -134,9 +152,9 @@ defmodule Web.Components.Files do
   attr :src, :string, default: nil, doc: "the image in place of the file's, for /styles"
 
   @doc """
-  The file's small picture: a photo's tile, a PDF's first page, or a plain tile reading
-  "PDF" for one SAR Duty couldn't draw. Blurred with a lock when only team admins see
-  it.
+  The file's small picture: a photo's tile, a PDF's first page, or a plain tile with its
+  type, "PDF" for one SAR Duty couldn't draw and "XLSX" for a spreadsheet. Blurred with a
+  lock when only team admins see it.
   """
   def picture(assigns) do
     ~H"""
@@ -159,7 +177,7 @@ defmodule Web.Components.Files do
         decoding="async"
       />
       <span :if={!picture?(@file)} class="file-picture-type">
-        <.icon name="file" />PDF
+        <.icon name="file" />{type_text(@file)}
       </span>
       <span :if={@file.admins_only} class="file-picture-lock">
         <.icon name="lock" size={:sm} /><span class="sr-only">Team admins only</span>
@@ -176,7 +194,8 @@ defmodule Web.Components.Files do
 
   @doc """
   The grid: a photo at its own shape with no name, and any other file as its first
-  page with its name under it. Each opens the file's page.
+  page with its name under it. Each opens the file's page, but for one still being
+  checked, which shows its name and "Checking".
   """
   def file_grid(assigns) do
     ~H"""
@@ -184,9 +203,16 @@ defmodule Web.Components.Files do
       <li
         :for={file <- @files}
         id={"#{@id}-#{file.id}"}
-        class={["file-grid-item", file.kind == :photo && "is-photo"]}
+        class={["file-grid-item", file.kind == :photo && !file.checking && "is-photo"]}
       >
-        <.link navigate={page_path(@team, @on, file)} aria-label={file.name}>
+        <div :if={file.checking} class="file-grid-checking">
+          <.picture id={"#{@id}-#{file.id}-picture"} file={file} team={@team} on={@on} />
+          <span class="file-grid-name">
+            {file.name}
+            <.badge id={"#{@id}-#{file.id}-checking"}>Checking</.badge>
+          </span>
+        </div>
+        <.link :if={!file.checking} navigate={page_path(@team, @on, file)} aria-label={file.name}>
           <.picture
             id={"#{@id}-#{file.id}-picture"}
             file={file}
@@ -226,7 +252,20 @@ defmodule Web.Components.Files do
     ~H"""
     <.table id={@id} rows={@files} row_id={&"#{@id}-#{&1.id}"} sort={@sort} path_fn={@path_fn}>
       <:col :let={file} label="File" sorts={[{"↑", "name"}, {"↓", "name-"}]}>
-        <span class="file-list-file">
+        <span :if={file.checking} class="file-list-file">
+          <.picture
+            id={"#{@id}-#{file.id}-picture"}
+            file={file}
+            team={@team}
+            on={@on}
+            class="is-small"
+          />
+          <span>
+            <span id={"#{@id}-#{file.id}-name"}>{file.name}</span>
+            <.badge id={"#{@id}-#{file.id}-checking"}>Checking</.badge>
+          </span>
+        </span>
+        <span :if={!file.checking} class="file-list-file">
           <.link navigate={page_path(@team, @on, file)} tabindex="-1" aria-hidden="true">
             <.picture
               id={"#{@id}-#{file.id}-picture"}
@@ -272,24 +311,28 @@ defmodule Web.Components.Files do
 
   attr :id, :string, required: true
   attr :files, :list, required: true, doc: "every file the viewer sees, newest first"
+  attr :checking, :integer, default: 0, doc: "how many of the viewer's own are being checked"
   attr :team, Team, required: true
   attr :on, :any, required: true, doc: "on/1's, where the files show"
 
   @doc """
   Overview's photos: up to 8 of the newest the viewer sees, each opening its page, then
-  a link to every file on the tab. Nothing when the viewer sees no file.
+  a link to every file on the tab, which counts the viewer's own still being checked.
+  Nothing when there is no file to count.
   """
   def overview_files(assigns) do
-    %{files: files} = assigns
+    %{files: files, checking: checking} = assigns
+    total = length(files) + checking
 
     assigns =
       assign(assigns,
         photos: files |> Enum.filter(&(&1.kind == :photo)) |> Enum.take(8),
-        all: files |> length() |> Format.count(one: "%d file", many: "All %d files")
+        total: total,
+        all: Format.count(total, one: "%d file", many: "All %d files")
       )
 
     ~H"""
-    <div :if={@files != []} id={@id} class="mb-4">
+    <div :if={@total > 0} id={@id} class="mb-4">
       <ul :if={@photos != []} class="file-strip">
         <li :for={file <- @photos} id={"#{@id}-#{file.id}"}>
           <.link navigate={page_path(@team, @on, file)} aria-label={file.name}>
@@ -308,7 +351,11 @@ defmodule Web.Components.Files do
   attr :noun, :string, default: "activity", doc: "the record, for No files yet"
   attr :team_admin?, :boolean, required: true
   attr :may_add?, :boolean, required: true, doc: "AddFiles.may_add?/4"
-  attr :files, :list, required: true, doc: "every file the viewer sees"
+
+  attr :files, :list,
+    required: true,
+    doc: "every file the viewer sees, and their own being checked"
+
   attr :shown, :list, required: true, doc: "what the tab's choices leave, in order"
   attr :counts, :map, required: true
   attr :options, :map, required: true, doc: "FilesTab.options/2's"
@@ -361,6 +408,15 @@ defmodule Web.Components.Files do
           count={@counts.documents}
         >
           Documents
+        </:view>
+        <:view
+          :if={@counts.other?}
+          id="files-kind-other"
+          patch={@path.(kind: "other")}
+          current={@options.kind == "other"}
+          count={@counts.other}
+        >
+          Other
         </:view>
       </.stat_switch>
       <div class="files-bar">
