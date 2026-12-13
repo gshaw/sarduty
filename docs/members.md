@@ -554,7 +554,7 @@ activity starts.
 - **Add members** (#564,
   [ActivityAddMembersLive](../lib/web/live/activity_add_members_live.ex)): before the
   start, a team admin adds members by name or by group from
-  `/teams/:subdomain/activities/:id/members/add`, an arrow link on the Members tab. Find a
+  `/teams/:subdomain/activities/:id/members/add`, a button on the Members tab. Find a
   member or Find a group lists them at once, checked, under Not added yet (#905); only
   the checked rows are added, and only by the Add button. They show as
   No reply, and adding emails nobody. A group leaves out members away on the activity's

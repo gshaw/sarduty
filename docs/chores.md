@@ -41,7 +41,7 @@ what they did, a date, and a time ([Chore](../lib/app/model/chore.ex),
   logger, `logged_by_member_id`. Not "group id", which reads as a D4H group here. Chores
   logged before #1102 have neither, so nobody is recorded as their logger. There is no
   table of who was on a claim: what's left of it is the chores that still exist.
-- **A team admin's Log a chore opens from a member's Chores tab** with `?member=`,
+- **A team admin's Log chore opens from a member's Chores tab** with `?member=`,
   starting with that member alone, and goes back there. A member's `?member=` is
   ignored.
 - **The label follows who's listed**: What you did, or What they did once anyone else is.
@@ -100,10 +100,10 @@ what they did, a date, and a time ([Chore](../lib/app/model/chore.ex),
   (#627, 2026-10-26). The chores stay; their proposals were deleted (2026-10-28). MCP
   went in #1087.
 - **Chores is one page for everyone** (#645), as [Where a feature goes](navigation.md#where-a-feature-goes)
-  says. Anyone who is a member gets Log a chore and Yours, their own chores by month with
+  says. Anyone who is a member gets Log chore and Yours, their own chores by month with
   what a team admin decided. A member opens on Yours and gets nothing else. Before this,
   a member's chores were at `/me/chores`, and a team admin who is also a member looked
-  for Log a chore on Chores and didn't find it. Your membership keeps one line: the
+  for Log chore on Chores and didn't find it. Your membership keeps one line: the
   year's accepted time, what waits, and a link to Yours.
 - **The form is one page**, `/chores/new` and `/chores/:id/edit`. A team admin changes
   any chore there; a member changes their own while it waits, and deletes it.
@@ -212,7 +212,7 @@ send, so a team admin who accepted chores every day got an activity a day (2026-
   and "Logged by Alex Chen" under the category.
 - **A member's Chores tab** (#1102), `/teams/:subdomain/members/:id/chores`, on a team
   with chores on: the year's accepted time and what waits, and every chore for a team
-  admin, with Log a chore. A member sees only the accepted ones, as they count.
+  admin, with Log chore. A member sees only the accepted ones, as they count.
 
 - **Team home**: for team admins, "N chores to accept" under Needs attention, and a
   warning when a chore activity is out of date in D4H. The count leaves out the reader's

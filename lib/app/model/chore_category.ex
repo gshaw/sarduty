@@ -15,7 +15,7 @@ defmodule App.Model.ChoreCategory do
     belongs_to :team, Team
     has_many :chore_category_tags, ChoreCategoryTag, on_replace: :delete
     field :title, TrimmedString
-    # What it covers, under its name on Log a chore. Optional.
+    # What it covers, under its name on Log chore. Optional.
     field :description, TrimmedString
     field :hours, Ecto.Enum, values: [:primary, :secondary]
     field :archived_at, :utc_datetime_usec

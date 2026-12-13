@@ -122,7 +122,7 @@ defmodule Web.FormChangeLiveTest do
     }
   end
 
-  test "New form with AI writing: What it's for is the first ask, already running", ctx do
+  test "Add form with AI writing: What it's for is the first ask, already running", ctx do
     %{conn: conn, team: team, alex: alex, incident: incident} = ctx
 
     stub_claude([
@@ -201,7 +201,7 @@ defmodule Web.FormChangeLiveTest do
     assert text == written(& &1, "Debrief")
   end
 
-  test "a form with no text asks to write it, as New form does, until it has text", ctx do
+  test "a form with no text asks to write it, as Add form does, until it has text", ctx do
     %{conn: conn, team: team, alex: alex, started: started} = ctx
     stub_claude([%{"text" => written(), "note" => "Wrote it.", "next" => ["A", "B", "C"]}])
 
@@ -578,7 +578,7 @@ defmodule Web.FormChangeLiveTest do
     assert has_element?(lv, ".ai-you", "Write this form.")
   end
 
-  test "without AI writing, New form adds the form, and Change form writes it by hand", ctx do
+  test "without AI writing, Add form adds the form, and Change form writes it by hand", ctx do
     %{conn: conn, team: team, alex: alex, started: started} = ctx
     admin = make_admin(user_fixture())
 

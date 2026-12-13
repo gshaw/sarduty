@@ -1,13 +1,12 @@
 defmodule Web.TabActionsTest do
   @moduledoc """
-  A record page's tab action that opens a page is an arrow link, listed in the record's
-  Actions too (/styles/tabs). A button that opens a page from a record page is a
-  mistake unless it's listed here with why.
+  A record page's tab action that opens a page is in the tab's `<.page_actions>`, which
+  draws its button, and in the record's Actions too (/styles/tabs). Any other button that
+  opens a page from a record page is a mistake unless it's listed here with why.
   """
   use ExUnit.Case, async: true
 
   @allowed %{
-    "open-team" => "Adminland's team page leaves for the team's own space, beside its title",
     "review-changes" =>
       "a group's next step once its rules would change members, shown only then, beside the preview",
     "add-photo" =>
@@ -28,8 +27,8 @@ defmodule Web.TabActionsTest do
           do: "#{path}: #{id}"
 
     assert found == [], """
-    These buttons open a page from a record page. Make each an arrow link over or under
-    what it changes, and add it to the record's Actions (/styles/tabs):
+    These buttons open a page from a record page. Make each an <:action> in the tab's
+    <.page_actions>, and add it to the record's Actions (/styles/tabs):
 
     #{Enum.join(found, "\n")}
     """

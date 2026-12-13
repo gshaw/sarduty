@@ -89,7 +89,7 @@ defmodule Web.MemberChoresLiveTest do
 
     assert has_element?(
              lv,
-             ~s{.action #member-chore-log[href="/teams/#{team.subdomain}/chores/new?member=#{cameron.id}"]}
+             ~s{.page-actions #member-chore-log[href="/teams/#{team.subdomain}/chores/new?member=#{cameron.id}"]}
            )
 
     assert has_element?(
@@ -98,7 +98,7 @@ defmodule Web.MemberChoresLiveTest do
            )
   end
 
-  test "a member sees only accepted chores, not linked, and no Log a chore", ctx do
+  test "a member sees only accepted chores, not linked, and no Log chore", ctx do
     %{team: team, cameron: cameron, today: today} = ctx
     c = chores(ctx)
 

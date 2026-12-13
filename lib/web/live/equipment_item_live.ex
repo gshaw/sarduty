@@ -365,6 +365,7 @@ defmodule Web.EquipmentItemLive do
           options={@files_options}
           added_by={@files_added_by}
           for={@files_for}
+          primary
         />
         <p :if={@tab == :fields and @fields? and @team_admin?} class="action">
           <.a

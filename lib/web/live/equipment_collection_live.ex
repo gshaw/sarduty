@@ -184,21 +184,15 @@ defmodule Web.EquipmentCollectionLive do
 
   def render(assigns) do
     ~H"""
-    <.heading_row>
-      <h1 class="title">{@page_title}</h1>
-      <:action>
-        <.button id="equipment-settings" navigate={~p"/teams/#{@current_team}/equipment/settings"}>
-          Equipment settings
-        </.button>
-        <.button
-          id="equipment-add"
-          variant={:success}
-          navigate={~p"/teams/#{@current_team}/equipment/new"}
-        >
-          Add item
-        </.button>
+    <h1 class="title">{@page_title}</h1>
+    <.page_actions id="equipment-actions" primary>
+      <:action id="equipment-add" navigate={~p"/teams/#{@current_team}/equipment/new"}>
+        Add item
       </:action>
-    </.heading_row>
+      <:action id="equipment-settings" navigate={~p"/teams/#{@current_team}/equipment/settings"}>
+        Equipment settings
+      </:action>
+    </.page_actions>
 
     <.stat_switch :if={@rows != []} id="equipment-switch" label="Show">
       <:view
@@ -211,6 +205,16 @@ defmodule Web.EquipmentCollectionLive do
         {label}
       </:view>
     </.stat_switch>
+
+    <div :if={@rows != []} class="hidden pointer-coarse:block measure mb-6">
+      <.qr_scanner
+        id="equipment-scanner"
+        label="Scan a barcode"
+        reader={:barcode}
+        variant={:secondary}
+      />
+      <.scan_message message={@scan_message} scan_failed={@scan_failed} />
+    </div>
 
     <.filter_bar
       for={@form}
@@ -240,11 +244,6 @@ defmodule Web.EquipmentCollectionLive do
         <.collapse_all table={if @by_holder?, do: "equipment-holders", else: "equipment-items"} />
       </:summary_end>
     </.filter_bar>
-
-    <div :if={@rows != []} class="hidden pointer-coarse:block measure mb-6">
-      <.qr_scanner id="equipment-scanner" label="Scan a barcode" reader={:barcode} />
-      <.scan_message message={@scan_message} scan_failed={@scan_failed} />
-    </div>
 
     <div
       :if={@browsing and @rows != []}
@@ -352,15 +351,17 @@ defmodule Web.EquipmentCollectionLive do
 
   defp count_table(assigns) do
     ~H"""
-    <.row_count count={length(@counts)} noun={@noun} id={"#{@id}-count"} />
-    <.table id={@id} rows={@counts} row_id={&"#{@id}-#{slug(elem(&1, 0))}"} class="table-striped">
-      <:col :let={{name, _count}} label={@label}>
-        <.a patch={@path.(name)}>{name}</.a>
-      </:col>
-      <:col :let={{_name, count}} label="Items" align="right" class="w-px whitespace-nowrap">
-        {count}
-      </:col>
-    </.table>
+    <div>
+      <.row_count count={length(@counts)} noun={@noun} id={"#{@id}-count"} />
+      <.table id={@id} rows={@counts} row_id={&"#{@id}-#{slug(elem(&1, 0))}"} class="table-striped">
+        <:col :let={{name, _count}} label={@label}>
+          <.a patch={@path.(name)}>{name}</.a>
+        </:col>
+        <:col :let={{_name, count}} label="Items" align="right" class="w-px whitespace-nowrap">
+          {count}
+        </:col>
+      </.table>
+    </div>
     """
   end
 

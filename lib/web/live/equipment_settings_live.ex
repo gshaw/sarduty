@@ -57,9 +57,19 @@ defmodule Web.EquipmentSettingsLive do
       <p class="lead measure">
         The names on your team's items. Rename one to fix every item that has it.
       </p>
-      <p :if={!@records?} id="brands-elsewhere" class="measure mb-6">
+      <p :if={!@records?} id="brands-elsewhere" class="measure">
         Set an item's brand and model in {@service}.
       </p>
+      <.page_actions id="brands-actions">
+        <:action
+          :if={!@records?}
+          id="brands-open-service"
+          kind={:external}
+          href={D4H.build_url(@current_team)}
+        >
+          Open {@service}
+        </:action>
+      </.page_actions>
       <.row_count count={length(@brand_rows)} noun="brands" id="brands-count" />
       <.table
         :if={@brand_rows != []}
@@ -109,23 +119,29 @@ defmodule Web.EquipmentSettingsLive do
       </.empty_state>
     </section>
     <section :if={@live_action == :categories} id="categories-tab">
-      <.heading_row>
-        <p class="lead measure">
-          How your team groups its items, such as Radio. Every item needs one.
-        </p>
-        <:action :if={@records?}>
-          <.button
-            id="category-add"
-            variant={:success}
-            navigate={~p"/teams/#{@current_team}/equipment/categories/new"}
-          >
-            Add category
-          </.button>
-        </:action>
-      </.heading_row>
-      <p :if={!@records?} id="categories-elsewhere" class="measure mb-6">
+      <p class="lead measure">
+        How your team groups its items, such as Radio. Every item needs one.
+      </p>
+      <p :if={!@records?} id="categories-elsewhere" class="measure">
         Add a category in {@service}.
       </p>
+      <.page_actions id="categories-actions" primary={@records?}>
+        <:action
+          :if={@records?}
+          id="category-add"
+          navigate={~p"/teams/#{@current_team}/equipment/categories/new"}
+        >
+          Add category
+        </:action>
+        <:action
+          :if={!@records?}
+          id="categories-open-service"
+          kind={:external}
+          href={D4H.build_url(@current_team)}
+        >
+          Open {@service}
+        </:action>
+      </.page_actions>
       <.row_count count={length(@category_rows)} noun="categories" id="categories-count" />
       <.table
         :if={@category_rows != []}

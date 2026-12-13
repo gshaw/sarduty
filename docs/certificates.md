@@ -7,7 +7,7 @@ certificates turned on, in team settings' Features tab; every team starts with b
 
 ## Sending
 
-A member sends one from Your membership, Add a certificate:
+A member sends one from Your membership, Add certificate:
 `/teams/:subdomain/certificates/new`
 ([CertificateFormLive](../lib/web/live/certificate_form_live.ex),
 [SaveCertificate](../lib/app/operation/save_certificate.ex)). A team admin who is a member

@@ -7,7 +7,7 @@ defmodule Web.WhiteboardNoteFormLive do
   alias App.Operation.SaveWhiteboardNote
   alias App.ViewModel.WhiteboardNoteFormViewModel
 
-  # Post a note and Change note (#515), for team admins. /whiteboard/new?from=<id> is Post
+  # Post note and Change note (#515), for team admins. /whiteboard/new?from=<id> is Post
   # again: an old note's text, link, and Important, with a new Show until. The form is the
   # app layout's, not narrow: it isn't done with a device in hand.
   def mount(params, _session, socket) do
@@ -30,7 +30,7 @@ defmodule Web.WhiteboardNoteFormLive do
 
     socket
     |> assign(
-      page_title: if(note, do: "Change note", else: "Post a note"),
+      page_title: if(note, do: "Change note", else: "Post note"),
       note: note,
       form_data: form,
       today: today

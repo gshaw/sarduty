@@ -74,17 +74,19 @@ defmodule Web.WhiteboardLive do
     assigns = assign(assigns, views: @views)
 
     ~H"""
-    <.heading_row>
-      <h1 class="title">Whiteboard</h1>
-      <:action :if={@team_admin?}>
-        <.button id="whiteboard-post" navigate={~p"/teams/#{@current_team}/whiteboard/new"}>
-          Post a note
-        </.button>
-      </:action>
-    </.heading_row>
+    <h1 class="title">Whiteboard</h1>
     <p class="lead measure">
       Short notes for everyone on the team. A note leaves the whiteboard after its last day, and stays here under Archived.
     </p>
+    <.page_actions id="whiteboard-actions" primary>
+      <:action
+        :if={@team_admin?}
+        id="whiteboard-post"
+        navigate={~p"/teams/#{@current_team}/whiteboard/new"}
+      >
+        Post note
+      </:action>
+    </.page_actions>
 
     <.stat_switch id="whiteboard-switch" label="Notes">
       <:view

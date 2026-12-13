@@ -128,18 +128,30 @@ defmodule Web.MemberCollectionLive do
       assign(assigns, standing: assigns.view.switch.picked, change: change(assigns))
 
     ~H"""
-    <.heading_row>
-      <h1 class="title">{@page_title}</h1>
-      <:action>
-        <.button
-          :if={@team_admin? and D4H.records?(@current_team)}
-          id="member-add"
-          navigate={~p"/teams/#{@current_team}/members/new"}
-        >
-          Add member
-        </.button>
+    <h1 class="title">{@page_title}</h1>
+    <.page_actions id="members-actions" primary>
+      <:action
+        :if={@team_admin? and D4H.records?(@current_team)}
+        id="member-add"
+        navigate={~p"/teams/#{@current_team}/members/new"}
+      >
+        Add member
       </:action>
-    </.heading_row>
+    </.page_actions>
+
+    <.banner
+      :if={@not_changed}
+      kind={:danger}
+      title={@not_changed.title}
+      id="group-not-changed"
+      class="mb-4"
+    >
+      <ul>
+        <li :for={{member, text} <- @not_changed.failed} id={"not-changed-#{member.id}"}>
+          {member.name}: {text}
+        </li>
+      </ul>
+    </.banner>
 
     <.report_page
       id="member"
@@ -154,25 +166,6 @@ defmodule Web.MemberCollectionLive do
       combobox={["group"]}
     >
       <:table>
-        <p :if={@attended not in [nil, "all"]} id="attended-hint" class="hint">
-          Attended counts from the latest of a member's last activity, the day they joined,
-          the end of an away period, and a check-in.
-        </p>
-
-        <.banner
-          :if={@not_changed}
-          kind={:danger}
-          title={@not_changed.title}
-          id="group-not-changed"
-          class="mb-4"
-        >
-          <ul>
-            <li :for={{member, text} <- @not_changed.failed} id={"not-changed-#{member.id}"}>
-              {member.name}: {text}
-            </li>
-          </ul>
-        </.banner>
-
         <%!-- Team admins only: the table, the choices, and the bar in one form, so the bar
         sticks while the table scrolls. The filter bar's form sits outside this slot. --%>
         <.form
@@ -237,6 +230,11 @@ defmodule Web.MemberCollectionLive do
             <.a patch={@path_fn.(standing: "all", page: nil)}>Search all members</.a>
           </:action>
         </.empty_state>
+
+        <p :if={@attended not in [nil, "all"]} id="attended-hint" class="hint mt-4">
+          Attended counts from the latest of a member's last activity, the day they joined,
+          the end of an away period, and a check-in.
+        </p>
       </:table>
     </.report_page>
     """

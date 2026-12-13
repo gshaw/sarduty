@@ -7,7 +7,9 @@ defmodule Web.ActivityFilesLiveTest do
 
   alias App.Adapter.FileStore
   alias App.Model.Activity
+  alias App.Model.Attendance
   alias App.Model.RecordFile
+  alias App.Model.Trip
   alias App.Operation.DeleteFile
   alias App.Operation.SetFileAccess
   alias App.Repo
@@ -648,13 +650,14 @@ defmodule Web.ActivityFilesLiveTest do
       refute has_element?(lv, "#activity-add-files")
     end
 
-    test "the tab has it too: in No files yet, then over the files, for whoever may add",
-         ctx do
+    test "the tab has it too, over the files from the first, for whoever may add", ctx do
       add = ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}/files/new"
 
-      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
-      assert has_element?(lv, ~s|#files-none #files-none-add[href="#{add}"]|, "Add files")
-      refute has_element?(lv, "#files-add")
+      {:ok, lv, html} = live(ctx.admin, tab(ctx.team, ctx.activity))
+      assert has_element?(lv, ~s|#files-actions #files-add[href="#{add}"]|, "Add files")
+      assert has_element?(lv, "#files-add.btn-secondary")
+      assert Web.MainButtons.problems(html) == []
+      refute has_element?(lv, "#files-none-add")
 
       photo(ctx, 1)
 
@@ -665,6 +668,36 @@ defmodule Web.ActivityFilesLiveTest do
 
       {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
       refute has_element?(lv, "#files-add")
+    end
+
+    test "is blue for a member whose panel shows only published travel, which has no buttons",
+         ctx do
+      ctx.team |> Ecto.Changeset.change(travel_enabled: true) |> Repo.update!()
+      started_at = DateTime.utc_now() |> DateTime.add(-3, :day) |> DateTime.truncate(:second)
+
+      activity =
+        ctx.activity
+        |> Ecto.Changeset.change(
+          activity_kind: "incident",
+          started_at: started_at,
+          finished_at: DateTime.add(started_at, 5, :hour),
+          is_published: true
+        )
+        |> Repo.update!()
+
+      Repo.insert!(%Trip{
+        team_id: ctx.team.id,
+        activity_id: activity.id,
+        member_id: ctx.cam.id,
+        d4h_attendance_id: Repo.get_by!(Attendance, member_id: ctx.cam.id).d4h_attendance_id,
+        travel: "icp",
+        km: 25
+      })
+
+      {:ok, lv, html} = live(ctx.as_cam, tab(ctx.team, activity))
+      assert has_element?(lv, "#activity-your-travel")
+      assert has_element?(lv, "#files-actions #files-add.btn-primary", "Add files")
+      assert Web.MainButtons.problems(html) == []
     end
   end
 end

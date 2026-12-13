@@ -9,7 +9,7 @@ defmodule Web.Admin.OrganizationNewLive do
   def mount(_params, _session, socket) do
     socket =
       socket
-      |> assign(page_title: "New organization")
+      |> assign(page_title: "Add organization")
       |> assign_form(Organization.build_new_changeset())
 
     {:ok, socket}
@@ -19,9 +19,9 @@ defmodule Web.Admin.OrganizationNewLive do
     ~H"""
     <.breadcrumbs>
       <:item label="Organizations" path={~p"/admin/orgs"} />
-      <:item label="New organization" />
+      <:item label="Add organization" />
     </.breadcrumbs>
-    <h1 class="title">New organization</h1>
+    <h1 class="title">Add organization</h1>
 
     <.form for={@form} id="organization-form" phx-change="validate" phx-submit="save" class="measure">
       <.error_summary form={@form} />

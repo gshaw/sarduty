@@ -118,7 +118,7 @@ defmodule Web.MeLive do
   end
 
   # The member's waiting and declined certificates (#493), on a team with certificates
-  # on. Nil hides Add a certificate.
+  # on. Nil hides Add certificate.
   defp sent_certificates(member),
     do: if(Team.certificates?(member.team), do: Certificate.get_open_for_member(member))
 
@@ -162,6 +162,7 @@ defmodule Web.MeLive do
           now={@now}
           qualifications={@qualifications}
           certificates={@certificates}
+          primary={!@chores}
         />
         <.equipment :if={@equipment != []} team={@team} rows={@equipment} />
       </div>
@@ -209,10 +210,8 @@ defmodule Web.MeLive do
   defp activities(assigns) do
     ~H"""
     <section id="activities">
-      <.heading_row>
-        <h2 class="heading">Activities</h2>
-        <:action><.year_menu years={@years} year={@year} class={nil} /></:action>
-      </.heading_row>
+      <h2 class="heading">Activities</h2>
+      <.year_menu years={@years} year={@year} />
       <div :if={@activities != []} id="year-stats" class="chart-stats">
         <.stat id="stat-total" value={Format.hours(@hours.total_minutes)} label="Total hours" />
         <.stat
@@ -279,19 +278,21 @@ defmodule Web.MeLive do
   defp chores(assigns) do
     ~H"""
     <section id="chores" class="mt-8">
-      <.heading_row>
-        <h2 class="heading">Chores</h2>
-        <:action>
-          <.a id="chore-log" navigate={~p"/teams/#{@team}/chores/new"}>Log a chore</.a>
-        </:action>
-      </.heading_row>
+      <h2 class="heading">Chores</h2>
       <p :if={!@chores.any?} id="no-chores">
         Log a chore after you do one, such as fixing equipment or admin. It counts once a team admin accepts it.
       </p>
       <p :if={@chores.any?} id="chores-summary">{chores_summary(@chores)}</p>
-      <p :if={@chores.any?} class="action mt-2">
-        <.a id="all-chores" navigate={Web.ChoreCollectionLive.view_path(@team, :yours)}>Your chores</.a>
-      </p>
+      <.page_actions id="chores-actions" primary>
+        <:action id="chore-log" navigate={~p"/teams/#{@team}/chores/new"}>Log chore</:action>
+        <:action
+          :if={@chores.any?}
+          id="all-chores"
+          navigate={Web.ChoreCollectionLive.view_path(@team, :yours)}
+        >
+          Your chores
+        </:action>
+      </.page_actions>
     </section>
     """
   end
@@ -309,6 +310,7 @@ defmodule Web.MeLive do
   attr :qualifications, :list, required: true
   attr :certificates, :list, default: nil
   attr :organization_name, :string, required: true
+  attr :primary, :boolean, required: true, doc: "with no chores above, Add certificate is blue"
 
   # Certificates the member sent (#493) sit at the top of the one table, so it reads the
   # same on a team on SAR Duty Records.
@@ -322,12 +324,16 @@ defmodule Web.MeLive do
 
     ~H"""
     <section id="qualifications" class="mt-8">
-      <.heading_row>
-        <h2 class="heading">Qualifications</h2>
-        <:action :if={@certificates}>
-          <.a id="certificate-add" navigate={~p"/teams/#{@team}/certificates/new"}>Add a certificate</.a>
+      <h2 class="heading">Qualifications</h2>
+      <.page_actions id="qualifications-actions" primary={@primary}>
+        <:action
+          :if={@certificates}
+          id="certificate-add"
+          navigate={~p"/teams/#{@team}/certificates/new"}
+        >
+          Add certificate
         </:action>
-      </.heading_row>
+      </.page_actions>
       <.empty_state :if={@rows == []} id="no-qualifications" title="No qualifications yet">
         Qualifications your team records show here.
       </.empty_state>

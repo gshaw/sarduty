@@ -120,7 +120,6 @@ defmodule Web do
       import Web.Components.Columns
       import Web.Components.D4H
       import Web.Components.Email
-      import Web.Components.HeadingRow
       import Web.Components.Markdown
       import Web.Components.PageActions
       import Web.Components.Pagination

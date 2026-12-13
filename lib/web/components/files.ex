@@ -19,6 +19,7 @@ defmodule Web.Components.Files do
   import Web.Components.FilterBar, only: [filter_menu: 1]
   import Web.Components.GridOrList
   import Web.Components.Messages, only: [empty_state: 1]
+  import Web.Components.PageActions
   import Web.Components.StatSwitch
   import Web.Components.Table
 
@@ -314,6 +315,10 @@ defmodule Web.Components.Files do
   attr :added_by, :map, required: true
   attr :for, :map, default: nil, doc: "file_list/1's, on an item"
 
+  attr :primary, :boolean,
+    required: true,
+    doc: "whether the page has no blue or green button of its own, so Add files is blue"
+
   @doc """
   A record's Files tab: counts that filter by kind, then Sort by (Grid only), Access
   (team admins), and Grid or List, then the files. Every choice rides in the address,
@@ -327,6 +332,11 @@ defmodule Web.Components.Files do
 
     ~H"""
     <section id={@id}>
+      <.page_actions id="files-actions" primary={@primary}>
+        <:action :if={@may_add?} id="files-add" navigate={add_path(@team, @on)}>
+          Add files
+        </:action>
+      </.page_actions>
       <.stat_switch id="files-kinds" label="Kind">
         <:view
           id="files-kind-all"
@@ -387,16 +397,8 @@ defmodule Web.Components.Files do
           current={@options.view}
         />
       </div>
-      <p :if={@may_add? and @files != []} class="action">
-        <.a id="files-add" navigate={add_path(@team, @on)}>Add files</.a>
-      </p>
       <.empty_state :if={@files == []} id="files-none" title="No files yet">
         Photos and documents added to this {@noun} show here.
-        <:action :if={@may_add?}>
-          <p class="action">
-            <.a id="files-none-add" navigate={add_path(@team, @on)}>Add files</.a>
-          </p>
-        </:action>
       </.empty_state>
       <.empty_state :if={@files != [] and @shown == []} id="files-no-match" title="No files match">
         {if @counts.all == 0,

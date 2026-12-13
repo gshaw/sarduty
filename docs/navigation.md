@@ -129,7 +129,7 @@ is left out, and so is its divider.
 ## Where a feature goes
 
 Decided 2026-10-27 (#645). A feature members use had two homes: a team admin's page and a
-section on Your membership. A team admin who is also a member looked for Log a chore under
+section on Your membership. A team admin who is also a member looked for Log chore under
 Chores, and it was on Your membership. Every feature on the roadmap would have added
 another pair. So a feature gets one home, picked by these rules in order.
 
@@ -149,7 +149,7 @@ another pair. So a feature gets one home, picked by these rules in order.
    home in progress (#261). Off call lasts days, so it stays on the Dashboard and in your
    header.
 5. **No wrong door.** Where someone looks for an action, it is there. A team admin's queue
-   has the member's button too: Log a chore on Chores, Add a certificate on Certificates.
+   has the member's Add too: Log chore on Chores, Add certificate on Certificates.
    A team admin on their own member page gets the team admin's view, with a banner that
    sends them to Your membership.
 

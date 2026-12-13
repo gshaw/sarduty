@@ -421,12 +421,15 @@ defmodule Web.ActivityMembersLive do
       <p :if={@members == [] and @adding != :published} id="members-empty" class="hint">
         {if @started?, do: "Nobody attended.", else: "Nobody has signed up yet."}
       </p>
-      <p :if={@adding == :open} class="action">
-        <.a
+      <.page_actions id="members-actions">
+        <:action
+          :if={@adding == :open}
           id="members-add"
           navigate={~p"/teams/#{@team}/activities/#{@activity.id}/members/add"}
-        >Add members</.a>
-      </p>
+        >
+          Add members
+        </:action>
+      </.page_actions>
       <.stat_switch
         :if={@members != []}
         id="members-switch"

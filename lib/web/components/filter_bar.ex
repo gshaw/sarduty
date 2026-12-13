@@ -9,7 +9,9 @@ defmodule Web.Components.FilterBar do
   alias Phoenix.LiveView.JS
 
   @doc """
-  Renders a search box and menus above a list, then a line with the count.
+  Renders a search box and menus above a list, then a line with the count. The line
+  starts at the table's leading edge and reads as one phrase, "212 activities" or
+  "1–50 of 212 activities" when the list pages, then Clear filters.
 
   On a wide screen the menus sit in one row, each with its label inside, and a menu not
   at its default turns blue. A page with many menus marks the less common ones `more`:
@@ -18,7 +20,8 @@ defmodule Web.Components.FilterBar do
   no sort menu: put the sort in `hidden` so a change keeps it.
 
   Under a stat switch, set `repeats`: the current tile counts the search and filters too
-  (#935), so the line leaves out the number and keeps any total, Clear, and page range.
+  (#935), so the line leaves out the count and keeps any total, Clear, and the rows a
+  page shows, "1–50 of 212".
 
   A menu of periods can have From and To date boxes after it (`dates`), and the line can
   say which days the list covers after the count (`dates` on the bar), as a report's
@@ -63,7 +66,7 @@ defmodule Web.Components.FilterBar do
   attr :rest, :global, doc: "more attributes for the form"
 
   slot :summary_end,
-    doc: "at the right end of the line under the bar, such as a grouped table's Collapse all"
+    doc: "last on the line under the bar, such as a grouped table's Collapse all"
 
   slot :search do
     attr :field, Phoenix.HTML.FormField, required: true
@@ -100,6 +103,7 @@ defmodule Web.Components.FilterBar do
         on: on,
         clear?: assigns.clear != nil and (on != [] or searching?),
         clear_label: if(on == [], do: "Clear search", else: "Clear filters"),
+        shown: shown(assigns.count, assigns.page, assigns.repeats),
         toggle: JS.toggle_class("is-open", to: "##{assigns.id}"),
         more?: Enum.any?(filters, & &1.more?)
       )
@@ -197,27 +201,33 @@ defmodule Web.Components.FilterBar do
     </div>
 
     <div
-      :if={!@repeats || @dates || @total || @clear? || paged?(@page) || @summary_end != []}
+      :if={@shown || @dates || @total || @clear? || @summary_end != []}
       class="table-summary"
       id={"#{@id}-summary"}
     >
-      <span>
-        <strong :if={!@repeats} class="text-text">{@count}</strong><span
+      <span :if={@shown || @dates || @total}>
+        <span :if={@shown} class={if !@repeats, do: "table-summary-count"}>{@shown}</span><span
           :if={@dates}
           id={"#{@id}-dates"}
-        >{!@repeats && ", "}{@dates}</span>
-        <span :if={@total}>{(!@repeats || @dates) && "· "}{@total}</span>
-        <span :if={@clear?}>
-          {(!@repeats || @dates || @total) && "· "}<.link patch={@clear} class="link">{@clear_label}</.link>
-        </span>
+        >{@shown && ", "}{@dates}</span>
+        <span :if={@total}>{(@shown || @dates) && "· "}{@total}</span>
       </span>
-      <span :if={paged?(@page)}>{range(@page)}</span>
+      <.link :if={@clear?} patch={@clear} class="link">{@clear_label}</.link>
       {render_slot(@summary_end)}
     </div>
     """
   end
 
   defp paged?(page), do: page != nil and page.total_pages > 1
+
+  defp shown(count, page, repeats) do
+    cond do
+      paged?(page) and repeats -> range(page)
+      paged?(page) -> "#{rows(page)} of #{count}"
+      repeats -> nil
+      true -> count
+    end
+  end
 
   @doc """
   One menu with its label inside it, as the bar draws each filter. A page uses it for a
@@ -304,10 +314,12 @@ defmodule Web.Components.FilterBar do
   end
 
   @doc "The rows a page shows, out of them all: \"51–100 of 1,912\"."
-  def range(%App.Page{} = page) do
+  def range(%App.Page{} = page),
+    do: "#{rows(page)} of #{Service.Format.number(page.total_entries)}"
+
+  defp rows(%App.Page{} = page) do
     first = (page.page_number - 1) * page.page_size + 1
     last = min(page.page_number * page.page_size, page.total_entries)
-    format = &Service.Format.number/1
-    "#{format.(first)}–#{format.(last)} of #{format.(page.total_entries)}"
+    "#{Service.Format.number(first)}–#{Service.Format.number(last)}"
   end
 end

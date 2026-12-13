@@ -328,7 +328,11 @@ defmodule Web.EquipmentLiveTest do
 
   test "a scanned barcode opens its item, and an unknown one says so", ctx do
     item = equipment_item_fixture(ctx.team, %{title: "Thermal camera 2", barcode: "SF0119"})
-    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment")
+    {:ok, lv, html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment")
+    assert html =~ ~r/id="equipment-scanner".*id="equipment-filter"/s
+    assert has_element?(lv, "#equipment-scanner [data-scan-start].btn-secondary")
+    assert has_element?(lv, "#equipment-add.btn-primary")
+    assert Web.MainButtons.problems(html) == []
 
     lv |> element("#equipment-scanner") |> render_hook("scanned", %{"code" => "SF9999"})
     assert has_element?(lv, "#scan-message", "No item has the barcode SF9999.")
@@ -1155,7 +1159,7 @@ defmodule Web.EquipmentLiveTest do
 
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/activities/#{activity.id}/equipment")
     assert has_element?(lv, "#activity-equipment-table", "Radio 7")
-    assert has_element?(lv, "#activity-equipment .action #activity-equipment-add")
+    assert has_element?(lv, "#activity-equipment .page-actions #activity-equipment-add")
 
     assert has_element?(
              lv,

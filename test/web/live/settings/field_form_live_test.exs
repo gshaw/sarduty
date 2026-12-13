@@ -288,6 +288,7 @@ defmodule Web.Settings.FieldFormLiveTest do
     refute has_element?(page, "#field-delete")
 
     assert has_element?(page, "#field-archive[data-confirm*='Its answers stay']")
+    assert has_element?(page, "#field-archive[data-confirm-danger]")
     page |> element("#field-archive") |> render_click()
     assert_received {:records, "PATCH", "/custom-fields/93", %{"archived" => true}}
     assert has_element?(page, "#field-archived button#field-restore")

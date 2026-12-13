@@ -17,7 +17,7 @@ defmodule Web.GroupCollectionLiveTest do
     refute has_element?(lv, "#group-#{drivers.id}")
     # The tiles count the search (#935), so the line keeps only Clear search.
     assert has_element?(lv, "#groups-all-link", "1")
-    refute has_element?(lv, "#group_filter_form-summary strong")
+    refute has_element?(lv, "#group_filter_form-summary .table-summary-count")
 
     lv |> form("#group_filter_form", form: %{q: "nothing"}) |> render_change()
     assert has_element?(lv, "#no-matching-groups")

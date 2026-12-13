@@ -116,7 +116,7 @@ new kind of write is a new row action there, not a new call from a page or an op
   and skips an award D4H has from the same qualification and day: D4H's API can't remove
   an award, so a second would stay. A failed upload is sent again on the same award.
 - **A whiteboard note is a set of one row** (source `whiteboard`, #515): a team admin's
-  Post a note (`create_whiteboard_note`), Change or Archive (`update_whiteboard_note`;
+  Post note (`create_whiteboard_note`), Change or Archive (`update_whiteboard_note`;
   Archive sends `archivedAt` alone), or Delete (`delete_whiteboard_note`), from
   [SaveWhiteboardNote](../lib/app/operation/save_whiteboard_note.ex). Nothing is read
   first. The rows hold the note's fields, so a deleted note's text stays in its set. The
