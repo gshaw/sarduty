@@ -128,3 +128,64 @@ jobs:
         with:
           path: ${{ runner.temp }}/ci-passed
           key: ci-passed-${{ steps.tree.outputs.sha }}
+
+  # Builds the release as the Dockerfile does, deletes the source it was built from, and
+  # boots it (#1182, T5). A path into the checkout (#931) reads fine while the source is
+  # there, so only this finds it before a deploy. Its own job, so it adds no wall time
+  # to Checks and tests, and it always runs: main's ruleset requires it.
+  release:
+    name: Release boots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    env:
+      MIX_ENV: prod
+      MISE_ERLANG_COMPILE: "false"
+      VIX_COMPILATION_MODE: PLATFORM_PROVIDED_LIBVIPS
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Make apt retry and time out
+        run: |
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-ci
+          echo 'Acquire::http::Timeout "20";' | sudo tee -a /etc/apt/apt.conf.d/80-ci
+
+      # libvips for vix, as the Dockerfile's builder and runner have it. The release's
+      # Typst is mise's, at the version .mise.toml pins.
+      - name: Install libvips
+        timeout-minutes: 15
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        with:
+          packages: libvips-dev
+          version: "1"
+          execute_install_scripts: true
+
+      - name: Install mise
+        uses: jdx/mise-action@v4
+
+      - name: Cache deps and _build
+        uses: actions/cache@v6
+        with:
+          path: |
+            deps
+            _build
+          key: mix-prod-${{ runner.os }}-${{ hashFiles('.mise.toml', 'mix.lock') }}
+          restore-keys: mix-prod-${{ runner.os }}-
+
+      - name: Build the release
+        run: |
+          mix local.hex --force
+          mix local.rebar --force
+          mix deps.get --only prod
+          mix compile
+          mix assets.setup
+          mix assets.deploy
+          mix release --overwrite
+
+      - name: Delete the source the release was built from
+        run: rm -rf lib priv assets docs
+
+      - name: Boot it, and check /health and CheckTypst
+        run: .github/scripts/boot-release

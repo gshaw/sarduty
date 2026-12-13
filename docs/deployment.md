@@ -40,6 +40,14 @@ the newest one as what's live. A failed record only warns.
 The [Dockerfile](../Dockerfile) builds a release;
 [rel/overlays/bin/server](../rel/overlays/bin/server) starts it.
 
+CI checks the build before a deploy does (#1182). **Release boots**, a required check,
+builds the release, deletes the source it came from, boots it, and checks `/health` and
+CheckTypst ([.github/scripts/boot-release](../.github/scripts/boot-release)), so a path
+into the checkout (#931) fails there. `App.ReleaseFilesTest` checks that every file a
+module embeds reaches the Docker build (#138). The **Docker** workflow builds the image
+with no cache each Monday, and on a PR that changes the Dockerfile, `.dockerignore`,
+`mix.lock`, or `config/` (#497).
+
 Each app has its own Fly tokens in fnox, so a script or an agent never needs the full
 login: `FLY_ACCESS_TOKEN=$(fnox get FLY_SARDUTY_DEPLOY_TOKEN) fly deploy`, and
 `FLY_SARDUTY_SSH_TOKEN` for `fly ssh`, which is all it can do. They expire 2027-04-22;
