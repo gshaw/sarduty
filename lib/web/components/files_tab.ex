@@ -33,6 +33,7 @@ defmodule Web.Components.FilesTab do
   import Web.Components.Files
   import Web.Components.FilterBar, only: [filter_menu: 1]
   import Web.Components.GridOrList
+  import Web.Components.Table, only: [row_count: 1]
 
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentModel
@@ -369,6 +370,20 @@ defmodule Web.Components.FilesTab do
         <.empty_state :if={@files != [] and @shown == []} id="files-no-match" title="No files match">
           Select All under Access to see every file.
         </.empty_state>
+        <ul
+          :if={@entries != [] and @options.view == :list}
+          id="files-uploading"
+          class="file-grid mb-4"
+        >
+          <.upload_tile
+            :for={entry <- @entries}
+            id={"files-upload-#{entry.ref}"}
+            entry={entry}
+            adding={entry.done?}
+            target={@myself}
+          />
+        </ul>
+        <.row_count id="files-count" count={length(@shown)} noun="files" />
         <.file_grid
           :if={(@shown != [] or @entries != []) and @options.view == :grid}
           id="files-grid"
@@ -386,19 +401,6 @@ defmodule Web.Components.FilesTab do
             />
           </:uploading>
         </.file_grid>
-        <ul
-          :if={@entries != [] and @options.view == :list}
-          id="files-uploading"
-          class="file-grid mb-4"
-        >
-          <.upload_tile
-            :for={entry <- @entries}
-            id={"files-upload-#{entry.ref}"}
-            entry={entry}
-            adding={entry.done?}
-            target={@myself}
-          />
-        </ul>
         <.file_list
           :if={@shown != [] and @options.view == :list}
           id="files-list"

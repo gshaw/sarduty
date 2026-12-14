@@ -774,6 +774,16 @@ defmodule Web.ActivityFilesLiveTest do
       assert Repo.all(RecordFile) == []
     end
 
+    test "in the list, the count sits over the table, under the uploads", ctx do
+      for n <- 1..6, do: pdf(ctx, n)
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?view=list"))
+      input = pick(lv, [{"Throw bags.pdf", pdf_fixture(2), "application/pdf"}])
+      render_upload(input, "Throw bags.pdf", 62)
+
+      assert has_element?(lv, "#files-count", "6 files")
+      assert has_element?(lv, "#files-uploading + #files-count")
+    end
+
     test "a team admin's check box sets Team admins only on each", ctx do
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
       lv |> form("#files-add-form", %{"admins_only" => "true"}) |> render_change()
