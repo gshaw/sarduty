@@ -145,13 +145,13 @@ fi
 ## Developer workflow (repo-specific)
 
 - Tooling is managed by `mise` (see `.mise.toml`). `mise run check` runs `hk fix --all`
-  (formats and lints the Elixir, and spell-checks and lints the Markdown through stet),
+  (formats and lints the Elixir, and formats and lints the Markdown through stet),
   then compiles with warnings as errors. `mise run lint` checks the same without changing
   files. `mise run test` runs the suite; `mise run ci` runs both. `mix precommit` is an
   alias for `mise run ci`.
 - In an agent shell, Mix is `mise exec -- mix …`: `mix.exs` refuses an older Elixir.
 - **Read the counts, not just the exit code.** Credo prints `N source files`, stet
-  prints `files read: cspell N, markdownlint N`, and ExUnit prints `Result: N passed`. A
+  prints `files read: rumdl N`, and ExUnit prints `Result: N passed`. A
   green run over a handful of files checked nothing; if a count looks small, the checker
   is misconfigured rather than satisfied.
 - CI runs `mise run -c ci-static-analysis` and `mise run test` on every PR
@@ -354,8 +354,7 @@ fi
 Every checker has an inline escape hatch. Use it rather than the central config.
 
 - **Suppress at the narrowest scope that works, and say why there.** The suppression goes
-  in the file that provoked it, with a short reason — not into `.credo.exs` or
-  `.cspell.yaml`. A suppression in a config file is a decision nobody reading the code will
+  in the file that provoked it, with a short reason — not into `.credo.exs`. A suppression in a config file is a decision nobody reading the code will
   see.
 - **Central config is only for what recurs across files.** When you are about to write the
   same suppression into a second file, move it to the config and delete the first one.
@@ -367,8 +366,7 @@ Every checker has an inline escape hatch. Use it rather than the central config.
 | Checker      | Inline form                                                                    |
 | ------------ | ------------------------------------------------------------------------------ |
 | Credo        | `# credo:disable-for-next-line Credo.Check.<Name>`, or `disable-for-this-file` |
-| cspell       | `# cspell:ignore …` in Elixir, `<!-- cspell:ignore … -->` in Markdown          |
-| markdownlint | `<!-- markdownlint-disable-next-line MD0xx -->`                                |
+| rumdl        | `<!-- rumdl-disable-next-line MD0xx -->`                                       |
 
 ## Guidance & standards
 
