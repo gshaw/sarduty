@@ -58,6 +58,7 @@ defmodule App.MixProject do
       {:phoenix_live_view, "~> 1.1"},
       {:phoenix, "~> 1.8"},
       {:req, "~> 0.5"},
+      {:stream_data, "~> 1.0", only: :test},
       {:swoosh, "~> 1.20"},
       {:tailwind, "~> 0.4", runtime: Mix.env() == :dev},
       {:tzdata, "~> 1.1"},
