@@ -185,4 +185,4 @@ Recurring maintenance prompts for AI agents live in
   genuinely needs several files.
 - Prefer linking to source files over describing them.
 - Keep docs short. A doc that outgrows ~1.5 screens is probably narrating code.
-- Docs are spell-checked and linted: run `mise run check`.
+- Docs are linted: run `mise run check`.

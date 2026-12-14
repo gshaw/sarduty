@@ -69,7 +69,6 @@ defmodule App.Model.Coordinate do
     end
   end
 
-  # cspell:ignore NSEW -- the four hemisphere letters, as a regex class
   # Degrees, then minutes and seconds if given.
   @numbers ~S"(-?\d+(?:\.\d+)?)(?:\s+(\d+(?:\.\d+)?))?(?:\s+(\d+(?:\.\d+)?))?"
   # "N 49 01.04 W 122 39.38", or "49 01.04 N 122 39.38 W" and "49.0173, -122.6563".

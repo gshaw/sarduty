@@ -15,7 +15,6 @@ defmodule Web.Settings.TeamLogoLive do
       socket
       |> assign(page_title: "Change logo")
       |> assign(has_logo: Team.logo_file(socket.assigns.current_team.subdomain) != nil)
-      # cspell:ignore webp -- the WebP file extension
       |> allow_upload(:logo,
         accept: ~w(.jpg .jpeg .png .webp),
         max_entries: 1,

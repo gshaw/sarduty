@@ -7,8 +7,6 @@ defmodule Web.DesignSystemTest do
   """
   use ExUnit.Case, async: true
 
-  # cspell:ignore trblxyse trblxy
-
   @root "../.." |> Path.expand(__DIR__)
   @theme @root |> Path.join("assets/css/theme.css") |> File.read!()
 

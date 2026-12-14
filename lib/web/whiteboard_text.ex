@@ -51,7 +51,6 @@ defmodule Web.WhiteboardText do
     """
   end
 
-  # cspell:ignore sfsar (South Fraser SAR's web address, in the example below)
   # A web address in a note's text: one with http(s):// or www., or a bare host with a
   # path, like sfsar.ca/d4h. A bare host alone, like bcsara.com, stays text, so an email
   # address or "e.g." never turns into a link.

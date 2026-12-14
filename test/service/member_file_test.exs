@@ -6,8 +6,6 @@ defmodule Service.MemberFileTest do
   alias Service.MemberFile
   alias Vix.Vips.MutableImage
 
-  # cspell:ignore gchararray ftypheic -- libvips's string type, and a HEIC file's first bytes
-
   # A JPEG with the photographer's name in its EXIF, as a phone adds GPS and the camera.
   defp jpeg_with_exif(width, height) do
     {:ok, image} = Image.new(width, height, color: :steelblue)

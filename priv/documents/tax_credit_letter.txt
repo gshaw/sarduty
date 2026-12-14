@@ -1,6 +1,5 @@
 -- The tax credit letter (#918): what it reads, what it says, and where each part sits.
 -- It says what CreateTaxCreditLetter's letter says, word for word.
--- cspell:ignore Łukasz Dvořák Nguyễn
 
 document 'Tax credit letter'
 about 'A member''s volunteer hours for a year, for the search and rescue volunteer tax credit.'

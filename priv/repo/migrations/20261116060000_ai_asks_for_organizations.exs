@@ -1,8 +1,6 @@
 defmodule App.Repo.Migrations.AiAsksForOrganizations do
   use Ecto.Migration
 
-  # cspell:ignore fkey (ecto_sqlite3's suffix for a foreign key's constraint name)
-
   # An organization's admins write its forms with AI writing too (#1089), and its asks
   # count toward its own daily limit. So an ask belongs to a team or an organization,
   # exactly one. SQLite can't drop NOT NULL, so ai_asks is rebuilt; nothing points at it.

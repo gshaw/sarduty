@@ -393,7 +393,6 @@ defmodule App.Report.Expr do
   end
 
   @doc "The name in `names` closest to `name`, or nil when none is close."
-  # cspell:ignore jaro
   def closest(name, names) do
     lower = String.downcase(name)
 

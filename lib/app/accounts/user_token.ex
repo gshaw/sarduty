@@ -89,7 +89,6 @@ defmodule App.Accounts.UserToken do
   A code's hash, keyed with the app's secret: a hundred million codes are quick to try
   against a plain hash, so a copy of the database alone mustn't be enough.
   """
-  # cspell:ignore hmac -- the :crypto.mac/4 algorithm name
   def hash_code(user, code) do
     secret = Application.fetch_env!(:sarduty, Web.Endpoint)[:secret_key_base]
     :crypto.mac(:hmac, @hash_algorithm, secret, "#{user.id}:#{code}")

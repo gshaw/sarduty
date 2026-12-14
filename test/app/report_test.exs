@@ -441,7 +441,6 @@ defmodule App.ReportTest do
              [[short.id]]
   end
 
-  # cspell:ignore Atended
   test "equipment has brand and model, which sort and search like serial (#1142)" do
     team = team_fixture()
     radio = equipment_item_fixture(team, %{brand: "Motorola", model: "APX 900"})
@@ -921,7 +920,6 @@ defmodule App.ReportTest do
     end
   end
 
-  # cspell:ignore Łukasz Tomáš Dvořák
   test "team is the team's one row, and organization its organization's" do
     team =
       %{legal_name: "Łukasz Valley Search and Rescue Society"}

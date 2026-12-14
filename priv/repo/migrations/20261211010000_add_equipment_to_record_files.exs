@@ -4,7 +4,6 @@ defmodule App.Repo.Migrations.AddEquipmentToRecordFiles do
   # Files on equipment (#1184 Part 3): a file is on exactly one record, an activity, an
   # equipment item, or an equipment model. SQLite changes no column's NOT NULL in place,
   # so the table is rebuilt, as ecto_sqlite3 would make it, with the rule as a CHECK.
-  # cspell:ignore fkey
   def up do
     execute """
     CREATE TABLE record_files_next (

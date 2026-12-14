@@ -14,7 +14,6 @@
 #
 # Written for macOS's bash 3.2: no associative arrays, and an empty array needs
 # ${a[@]+"${a[@]}"} under set -u.
-# cspell:ignore esac ESOCK libsctp ESSIO: bash's case, and the Erlang VM's startup noise
 
 set -uo pipefail
 
@@ -24,7 +23,6 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SNAPSHOT=tmp/backup.db
 # The public half of the backup age key: it can only encrypt, so it lives here. The
 # private half is in the password manager and fnox (SARDUTY_BACKUP_AGE_IDENTITY).
-# cspell:disable-next-line
 BACKUP_RECIPIENT=age197jas6vrlj6m79mrpjzp63faa8m3rdz2uvsu0xukgsxkpw2dk4rq5u5scf
 
 usage() {

@@ -1,8 +1,6 @@
 defmodule Service.TypstTest do
   use ExUnit.Case, async: true
 
-  # cspell:ignore Łukasz Nowak -- a name past WinAnsi (#917)
-
   test "the version is pinned the same in .mise.toml, the Dockerfile, and Service.Typst" do
     version = Service.Typst.version()
     assert File.read!(".mise.toml") =~ ~s(typst = "#{version}")

@@ -3,8 +3,6 @@
    guide parses the palette: keep each colour on one line, as a light-dark() pair with its
    use in a trailing comment, under a "group:" comment. */
 
-/* cspell:ignore Plex Segoe Menlo */
-
 @font-face {
   font-family: "IBM Plex Sans";
   font-style: normal;

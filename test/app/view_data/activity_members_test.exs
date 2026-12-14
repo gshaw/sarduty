@@ -59,8 +59,6 @@ defmodule App.ViewData.ActivityMembersTest do
     refute ActivityMembers.same_day?(~U[2026-10-30 08:00:00Z], activity_start, @tz)
   end
 
-  # The cast's names (App.CoastRange).
-  # cspell:ignore Kowal Noor
   describe "shown/4 (#920)" do
     defp member_row(id, name, status),
       do: %Attendance{status: status, member: %Member{id: id, name: name}}

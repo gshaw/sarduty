@@ -1,8 +1,6 @@
 defmodule App.Repo.Migrations.AddTeamForms do
   use Ecto.Migration
 
-  # cspell:ignore fkey (ecto_sqlite3's suffix for a foreign key's constraint name)
-
   # A form belongs to a team or an organization (#1083), so `forms` gains `team_id` and
   # `organization_id` may be empty, with exactly one of them set. Teams gain
   # `forms_enabled`, the switch SAR Duty turns on per team.

@@ -78,7 +78,6 @@ defmodule Web.TeamController do
     end
   end
 
-  # cspell:ignore webp -- the WebP image format, by its file signature
   # D4H keeps the file as it was sent, so a logo saved in D4H's web app may be a JPEG.
   defp image_type(<<0x89, "PNG", _rest::binary>>), do: {"image/png", "png"}
   defp image_type(<<0xFF, 0xD8, _rest::binary>>), do: {"image/jpeg", "jpg"}

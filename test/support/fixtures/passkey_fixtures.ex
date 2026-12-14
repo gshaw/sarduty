@@ -12,7 +12,6 @@ defmodule App.PasskeyFixtures do
   # iCloud Keychain's AAGUID, so a new passkey gets its name.
   @aaguid Base.decode16!("FBFC3007154E4ECC8C0B6E020557D7BD")
 
-  # cspell:ignore ecdh -- :crypto's name for an elliptic-curve key pair
   def authenticator(attrs \\ %{}) do
     {public, private} = :crypto.generate_key(:ecdh, :prime256v1)
 

@@ -7,8 +7,6 @@ defmodule Service.PDFLock do
   The lock is honour-system: Acrobat and most readers respect it, but unlock tools strip it.
   """
 
-  # cspell:ignore AESV3 endobj endstream startxref xref -- PDF syntax names
-
   # Print (bit 3) and high-quality print (bit 12). Bits 7, 8, and 13-32 are reserved and
   # must be 1. Bit 10 (accessibility) is deprecated in PDF 2.0, and writers must set it.
   @permissions Bitwise.bor(0xFFFFF000, 0b1010_1100_0100)

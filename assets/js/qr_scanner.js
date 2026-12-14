@@ -30,7 +30,6 @@ const AIM_MARGIN = 1.3
 
 // Each reader is its own chunk, so a page downloads only the one it uses. A reader takes
 // the camera's picture and answers the text it found, or nothing.
-// cspell:ignore jsqr -- the vendored jsQR library file
 const READERS = {
   qr: () =>
     import("../vendor/jsqr").then(({default: jsQR}) => ({data, width, height}) => jsQR(data, width, height)?.data),

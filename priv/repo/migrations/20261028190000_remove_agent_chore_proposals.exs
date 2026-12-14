@@ -1,8 +1,6 @@
 defmodule App.Repo.Migrations.RemoveAgentChoreProposals do
   use Ecto.Migration
 
-  # cspell:ignore fkey (ecto_sqlite3's suffix for a foreign key's constraint name)
-
   # AI agents proposed chores through the MCP until it became read-only (#627). Their
   # change sets go, as does the chore's link to its proposal: nothing makes either now,
   # and a member's history crashed on one. The chores stay. SQLite can't drop

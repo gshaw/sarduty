@@ -34,7 +34,6 @@ defmodule App.GoogleWalletCredentials do
     end)
   end
 
-  # cspell:ignore secp -- secp256r1 is OTP's name for the P-256 curve
   @doc "A P-256 key pair as `{private, public}`, the public one as Google's base64 DER."
   def callback_key do
     {:ECPrivateKey, _version, _private, {:namedCurve, curve}, point, _attrs} =

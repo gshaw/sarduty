@@ -10,7 +10,6 @@
 # It matches a command where one starts: at the start, or after a space, ; & | ( or $(.
 # So `grep "fly ssh" docs` passes and `FLY_ACCESS_TOKEN=… fly ssh …` doesn't. It stops
 # habits, not a determined person: the ssh token is the boundary.
-# cspell:ignore flyctl
 
 command=$(jq -r '.tool_input.command // empty' 2> /dev/null) || exit 0
 [ -n "$command" ] || exit 0

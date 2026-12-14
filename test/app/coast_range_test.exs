@@ -7,8 +7,6 @@ defmodule App.CoastRangeTest do
   alias App.Model.Member
   alias App.Operation.BuildMileageReport
 
-  # cspell:ignore Kowal Noor Priya
-
   @now ~U[2026-11-02 19:00:00Z]
 
   defp rows(kind, now \\ @now),

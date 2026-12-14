@@ -1,8 +1,6 @@
 defmodule Service.PDFPagesTest do
   use ExUnit.Case, async: true
 
-  # cspell:ignore ObjStm FlateDecode endobj endstream -- PDF syntax names
-
   alias Service.PDFPages
 
   test "counts a Typst PDF's pages" do

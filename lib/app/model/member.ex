@@ -154,7 +154,6 @@ defmodule App.Model.Member do
   (#784), which names what's missing and never a detail itself. A blocked email says
   why, as a hint at the fix: "Email (does not exist)".
   """
-  # cspell:ignore rtrim
   def missing_details_sql(table) do
     [
       "(SELECT rtrim(",

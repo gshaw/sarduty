@@ -1,6 +1,6 @@
 defmodule Web.MemberCollectionLive.GroupChoiceTest do
   # Add to group and Remove from group under the Members table: the hints, the button,
-  # and the confirm (round 5's G). cspell:ignore Okafor
+  # and the confirm (round 5's G).
   use ExUnit.Case, async: true
 
   alias App.Model.Member

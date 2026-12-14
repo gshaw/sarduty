@@ -1,8 +1,6 @@
 defmodule App.Repo.Migrations.TakeAttendanceWithALogin do
   use Ecto.Migration
 
-  # cspell:ignore fkey (ecto_sqlite3's suffix for a foreign key's constraint name)
-
   # Taking attendance needs a login (#475), so attendance links and their short links go,
   # and each scan records who took it. SQLite can't drop `attendance_link_id`, a foreign
   # key, so the table is rebuilt, as #421 rebuilt members. Nothing points at

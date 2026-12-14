@@ -1,7 +1,5 @@
 # Organizations
 
-<!-- cspell:ignore OSARVA SRVTC -->
-
 A team can belong to one parent organization, like BCSARA (bcsara.com). Its cards and
 check pages then carry the organization's name and logo instead of SAR Duty's. Issue #87
 has the design of its own verify host.

@@ -1,7 +1,5 @@
 # Templates
 
-<!-- cspell:ignore SFSAR -->
-
 A template is SAR Duty's own: a named set of items with default hours, tags, and groups
 whose members it adds, applied to an activity in one step (#271, #162). D4H never sees templates.
 They started as equipment "kits" (#271) and became templates on 2026-10-13, once they

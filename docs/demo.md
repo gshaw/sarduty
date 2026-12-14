@@ -1,7 +1,5 @@
 # Try a demo
 
-<!-- cspell:ignore Priya -->
-
 Anyone can try SAR Duty without signing up (#857): a person, an agent showing someone
 SAR Duty, or a script checking a live server. Each demo is a copy of Coast Range SAR,
 the made-up team (`App.CoastRange`), opened by a link. Its visitor is a team admin

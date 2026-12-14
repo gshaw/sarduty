@@ -1,7 +1,5 @@
 # Mockups
 
-<!-- cspell:ignore CRSAR Kowal Priya VSAR -->
-
 A design proposal on an issue is shown with mockups, and a finished feature on its PR with
 marked screenshots. Both are made with [redline](https://github.com/gshaw/redline), Gerry's
 mockup kit for every project, in `~/Developer/redline`. Every round looks the same and

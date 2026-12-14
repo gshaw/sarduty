@@ -252,5 +252,3 @@ A side project for South Fraser SAR, built on top of D4H. Small bursts of work.
   tax year.
 - **Nov–Dec 2023:** the first version. Connect a team's D4H key, copy members, activities
   and attendance, hours by year for each member, and a mileage report.
-
-<!-- cspell:ignore OSARVA -->

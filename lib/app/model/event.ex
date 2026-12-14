@@ -264,7 +264,6 @@ defmodule App.Model.Event do
   defp shown({:phone, e164}), do: e164
   defp shown(email), do: email |> String.trim() |> String.slice(0, 254)
 
-  # cspell:ignore hmac -- Erlang's :crypto.mac/4 name for a keyed hash.
   defp hash(value) do
     :hmac
     |> :crypto.mac(:sha256, key(), value)

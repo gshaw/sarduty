@@ -84,8 +84,6 @@ defmodule App.Model.PublishedPDF do
 
   def parse_code(_input), do: nil
 
-  # cspell:ignore HJKMNP -- the ID card alphabet, MemberCard's: no 0/O, 1/I/L, or U
-
   @doc """
   The PDF's page on the verify site, which its verify code opens:
   `https://verify.sarduty.com/K7Q4M-2XA9H-VB3TN`.

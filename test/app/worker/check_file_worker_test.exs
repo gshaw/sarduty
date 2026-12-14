@@ -17,7 +17,6 @@ defmodule App.Worker.CheckFileWorkerTest do
   alias App.Repo
   alias App.Worker.CheckFileWorker
 
-  # cspell:ignore Noor -- Noor Aziz, of the Coast Range SAR cast
   # The virus check (#1184 Part 2): a file being checked shows only to whoever added it,
   # by its name, and each of the check's answers settles it.
   setup %{conn: conn} do

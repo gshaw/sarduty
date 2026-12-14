@@ -12,7 +12,6 @@
 # set. Every run keeps Fly's full output in a log, named at the end.
 #
 # Written for macOS's bash 3.2: no associative arrays, no ${var,,}.
-# cspell:ignore esac elif — bash's own keywords, closing case and chaining if
 
 set -uo pipefail
 

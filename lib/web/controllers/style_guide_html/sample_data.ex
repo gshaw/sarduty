@@ -9,7 +9,6 @@ defmodule Web.StyleGuideHTML.SampleData do
   alias Web.Components.ActivityMap
   alias Web.Components.ReportTable
 
-  # cspell:ignore Tremblay exsss
   # Made-up rows for the style guide, shaped like the app's pages.
 
   @doc """

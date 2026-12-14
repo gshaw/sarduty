@@ -7,7 +7,6 @@ defmodule Web.Endpoint do
   @session_options [
     store: :cookie,
     key: "_sarduty_session",
-    # cspell:disable-next-line
     signing_salt: "o5BANF2H",
     same_site: "Lax"
   ]

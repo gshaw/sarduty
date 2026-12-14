@@ -5,8 +5,6 @@ defmodule Web.MockupSeedTest do
   # which every async test's sandbox waits on.
   use Web.ConnCase, async: false
 
-  # cspell:ignore Priya
-
   import Ecto.Query, only: [where: 3]
 
   alias Web.MockupSeed

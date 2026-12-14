@@ -14,7 +14,6 @@ defmodule Web.ActivityFilesLiveTest do
   alias App.Operation.SetFileAccess
   alias App.Repo
 
-  # cspell:ignore Noor -- Noor Aziz, of the Coast Range SAR cast
   # An activity's files (#1184): the Files tab, a file's page, the file route, and
   # Overview's photos, for a team admin, a member who added files, and one who didn't.
   setup %{conn: conn} do

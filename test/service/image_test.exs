@@ -58,7 +58,6 @@ defmodule Service.ImageTest do
     assert {:error, _} = Service.Image.jpeg("not an image", 1200)
   end
 
-  # cspell:ignore scrgb uhdrsave -- libvips names
   # An iPhone HDR photo: a JPEG with an ISO 21496-1 gain map whose colour space isn't the
   # photo's (gainmap-use-base-cg 0), as Apple's are. libvips failed to write it once resized.
   defp hdr_photo_fixture(width, height) do
@@ -96,7 +95,6 @@ defmodule Service.ImageTest do
   end
 
   describe "jpeg/2" do
-    # cspell:ignore gint -- libvips's integer type
     test "turns a photo the way the camera held it, then shrinks it" do
       # 3000 × 1500 as stored, with EXIF orientation 6: the camera was turned a quarter.
       {:ok, sideways} =

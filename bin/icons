@@ -10,7 +10,6 @@
 # a second line, <!-- sd: what changed -->, so check flags it rather than suggesting a copy
 # that would undo the change. One we drew ourselves starts with <!-- sd: what it is -->
 # and no release, and check leaves it alone.
-# cspell:ignore esac
 set -euo pipefail
 
 dir="$(cd "$(dirname "$0")/.." && pwd)/assets/icons"

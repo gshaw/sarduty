@@ -131,7 +131,6 @@ defmodule App.Model.EquipmentItem do
   member place all read this, so they always agree.
   """
   def held_by(%Team{} = team, %Member{} = member) do
-    # cspell:ignore ctes -- Ecto's recursive_ctes/2, for SQLite's WITH RECURSIVE.
     EquipmentItem
     |> recursive_ctes(true)
     |> with_cte("held", as: ^union(held_directly(team, member), ^held_inside(team)))

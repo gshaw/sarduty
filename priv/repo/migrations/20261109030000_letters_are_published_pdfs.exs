@@ -1,8 +1,6 @@
 defmodule App.Repo.Migrations.LettersArePublishedPdfs do
   use Ecto.Migration
 
-  # cspell:ignore fkey (ecto_sqlite3's suffix for a foreign key's constraint name)
-
   # A tax credit letter is its published PDF (#970, part 3): its ID, hours, and date are
   # already there, and its email status moves over, onto its current PDF. Its first
   # download goes: it only took the letter off the member's For you to do, which is gone.

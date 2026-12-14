@@ -43,7 +43,6 @@ defmodule Service.ApplePass do
 
   defp sha1(data), do: :sha |> :crypto.hash(data) |> Base.encode16(case: :lower)
 
-  # cspell:ignore inkey -- an openssl flag
   # Erlang has no PKCS #7 signing, so this uses the openssl CLI, which the Fly image
   # installs.
   defp sign(manifest, %{certificate: certificate, private_key: private_key}) do

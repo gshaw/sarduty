@@ -1,8 +1,6 @@
 # The example round (docs/mockups.md): text reminders. A switch under Account settings, the
 # text on a phone, and two diagrams. Copy this folder to start a round, then:
 #   tools/mockups/dump.sh tmp/mockups/<topic>/dump_test.exs && redline all tmp/mockups/<topic>
-# The cast (Web.MockupSeed) and its team's abbreviated name:
-# cspell:ignore CRSAR Priya Noor
 import pathlib
 import sys
 
