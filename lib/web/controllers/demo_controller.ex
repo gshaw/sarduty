@@ -1,6 +1,7 @@
 defmodule Web.DemoController do
   use Web, :controller
 
+  alias App.Accounts.User
   alias App.Model.DemoTeam
   alias App.Operation.DeleteDemo
   alias App.Repo
@@ -13,7 +14,7 @@ defmodule Web.DemoController do
   def open(conn, %{"token" => token}) do
     case DemoTeam.from_link_token(token, DateTime.utc_now(:second)) do
       %DemoTeam{} = demo ->
-        user = Repo.get!(App.Accounts.User, demo.user_id)
+        %DemoTeam{user: %User{} = user} = Repo.preload(demo, :user)
 
         conn
         |> put_session(:user_return_to, ~p"/demo/building")

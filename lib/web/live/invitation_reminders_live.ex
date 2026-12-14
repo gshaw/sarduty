@@ -13,11 +13,7 @@ defmodule Web.InvitationRemindersLive do
   # (InvitationRemindersController). The setting is the member's, in account settings.
   # Logged in to the link's team, the bar names it.
   def mount(%{"token" => token}, _session, socket) do
-    member =
-      case ReplyLinks.verify_reminders(token) do
-        {:ok, member_id} -> Member |> Repo.get(member_id) |> Repo.preload(:team)
-        :error -> nil
-      end
+    member = token |> ReplyLinks.find_reminders() |> Repo.preload(:team)
 
     {:ok, socket |> assign(member: member, page_title: title(member)) |> assign_bar_team()}
   end
