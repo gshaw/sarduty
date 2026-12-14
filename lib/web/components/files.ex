@@ -335,9 +335,17 @@ defmodule Web.Components.Files do
   attr :path_fn, :any, required: true, doc: "the tab's address with the sort changed"
   attr :src, :any, default: nil, doc: "a function from a file to its image, for /styles"
 
+  attr :checkable, :any,
+    default: nil,
+    doc:
+      "the ids of the files the viewer may check, to delete together, or nil for no check boxes"
+
+  attr :checked, :any, default: MapSet.new(), doc: "the ids checked"
+
   @doc """
   The list: a row for each file, its small picture and name, on an item who it's for,
-  its size, who added it, and when. Every header sorts it.
+  its size, who added it, and when. Every header sorts it. With `checkable`, a first
+  column checks the files the viewer may delete, `file_ids[]`, with Select all over it.
   """
   def file_list(assigns) do
     assigns =
@@ -349,6 +357,17 @@ defmodule Web.Components.Files do
 
     ~H"""
     <.table id={@id} rows={@files} row_id={&"#{@id}-#{&1.id}"} sort={@sort} path_fn={@path_fn}>
+      <:col :let={file} :if={@checkable} label="" class="w-px" select_all>
+        <input
+          :if={MapSet.member?(@checkable, file.id)}
+          type="checkbox"
+          id={"#{@id}-#{file.id}-check"}
+          name="file_ids[]"
+          value={file.id}
+          checked={MapSet.member?(@checked, file.id)}
+          aria-label={"Check #{file.name}"}
+        />
+      </:col>
       <:col :let={file} label="File" sorts={[{"↑", "name"}, {"↓", "name-"}]}>
         <span :if={file.checking} class="file-list-file">
           <.picture

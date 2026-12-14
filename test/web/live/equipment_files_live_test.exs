@@ -188,6 +188,35 @@ defmodule Web.EquipmentFilesLiveTest do
     end
   end
 
+  describe "deleting many on an item" do
+    test "the confirm says every item of the model loses its files, and both go", ctx do
+      own = file(ctx.truck1, 1)
+      shared = file(ctx.f550, 2)
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.truck1, "?view=list"))
+      ids = Enum.map([own, shared], &"#{&1.id}")
+
+      lv |> element("#files-list-form") |> render_change(%{"file_ids" => ids})
+
+      assert has_element?(
+               lv,
+               ~s|#files-delete-checked[data-confirm-warning="Every Ford F-550 item loses 1 of them."]|,
+               "Delete 2 files"
+             )
+
+      lv |> element("#files-list-form") |> render_change(%{"file_ids" => ["#{shared.id}"]})
+
+      assert has_element?(
+               lv,
+               ~s|#files-delete-checked[data-confirm-warning="Every Ford F-550 item loses it."]|
+             )
+
+      lv |> element("#files-list-form") |> render_submit(%{"file_ids" => ids})
+      assert has_element?(lv, "#flash-info", "Deleted 2 files.")
+      refute Repo.get(RecordFile, own.id)
+      refute Repo.get(RecordFile, shared.id)
+    end
+  end
+
   describe "the item's photo" do
     test "is its first-added photo every member sees, then its model's, then none", ctx do
       {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")

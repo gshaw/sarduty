@@ -13,6 +13,11 @@ defmodule Web.Components.FilesTab do
   (Part 3). A file goes in with both as they were when it was picked, whatever changes
   while it comes. The team sees each once it passes the virus check (Part 2).
 
+  In List view, a check box on each file the viewer may delete (DeleteFile.may?/2) and
+  the action bar under the list delete many at once, after one confirm
+  (Web.DeleteConfirm.files/2). A file `may?/2` refuses is left and named in the toast.
+  Grid has no check boxes.
+
   Each file goes in the moment it's up, under App.TaskSupervisor, not the page, so
   leaving the page never loses one, and after the one before it, so 20 photos never
   decode at once on a small server. Its events skip the team pages' hook (#440), so it
@@ -29,6 +34,7 @@ defmodule Web.Components.FilesTab do
   """
   use Web, :live_component
 
+  import Web.Components.ActionBar, only: [action_bar: 1]
   import Web.Components.FileDrop, only: [list_drop: 1]
   import Web.Components.Files
   import Web.Components.FilterBar, only: [filter_menu: 1]
@@ -39,6 +45,7 @@ defmodule Web.Components.FilesTab do
   alias App.Model.EquipmentModel
   alias App.Model.Member
   alias App.Operation.AddFiles
+  alias App.Operation.DeleteFile
   alias App.ViewData.FilesTab
   alias Service.Format
   alias Web.UserAuth
@@ -59,6 +66,7 @@ defmodule Web.Components.FilesTab do
      |> assign_new(:picked_with, fn -> %{} end)
      |> assign_new(:last, fn -> nil end)
      |> assign_new(:refused, fn -> [] end)
+     |> assign_new(:checked, fn -> MapSet.new() end)
      |> assign_new(:model, fn -> nil end)
      |> assign_new(:viewing_as, fn -> nil end)
      |> assign_new(:model_items, fn ->
@@ -134,6 +142,39 @@ defmodule Web.Components.FilesTab do
     if known?,
       do: {:noreply, cancel_upload(socket, :files, ref)},
       else: {:noreply, socket}
+  end
+
+  # The checked rows, kept so a patch never unchecks them and the bar can count them.
+  def handle_event("check", params, socket),
+    do: {:noreply, assign(socket, checked: params |> file_ids() |> MapSet.new())}
+
+  def handle_event("delete_checked", _params, %{assigns: %{viewing_as: %Member{}}} = socket),
+    do: {:noreply, flash(socket, :error, UserAuth.view_as_refusal(socket.assigns.viewing_as))}
+
+  # Only the record's files the page has; DeleteFile asks may?/2 again of each.
+  def handle_event("delete_checked", params, socket) do
+    %{team: team, files: files, who: who} = socket.assigns
+    ids = params |> file_ids() |> MapSet.new()
+    result = DeleteFile.call_each(team, Enum.filter(files, &MapSet.member?(ids, &1.id)), who)
+    kind = if result.refused == [], do: :info, else: :error
+    send(self(), :files_added)
+
+    {:noreply,
+     socket
+     |> assign(checked: MapSet.new())
+     |> flash(kind, DeleteFile.result_text(result))}
+  end
+
+  defp file_ids(params) do
+    params
+    |> Map.get("file_ids", [])
+    |> List.wrap()
+    |> Enum.flat_map(fn id ->
+      case Integer.parse(id) do
+        {id, ""} -> [id]
+        _other -> []
+      end
+    end)
   end
 
   # The browser sends the form as files are picked, so a new file takes its choices.
@@ -278,10 +319,14 @@ defmodule Web.Components.FilesTab do
     %{team: team, record: record, options: options} = assigns
     on = on(record)
     upload = if assigns.may_add? and uploads?(assigns), do: assigns.uploads.files
+    checkable = checkable(assigns)
+    checked = if checkable, do: MapSet.intersection(assigns.checked, checkable)
 
     assigns =
       assign(assigns,
         on: on,
+        checkable: checkable,
+        checked_files: Enum.filter(assigns.shown, &(checked && MapSet.member?(checked, &1.id))),
         upload: upload,
         entries: if(upload, do: picked(upload), else: []),
         path: fn changes -> tab_path(team, on, FilesTab.query(options, changes)) end,
@@ -401,23 +446,62 @@ defmodule Web.Components.FilesTab do
             />
           </:uploading>
         </.file_grid>
-        <.file_list
+        <.form
           :if={@shown != [] and @options.view == :list}
-          id="files-list"
-          files={@shown}
-          team={@team}
-          on={@on}
-          added_by={@added_by}
-          for={@for_labels}
-          sort={@options.sort}
-          path_fn={fn changes -> @path.(Keyword.take(changes, [:sort])) end}
-        />
+          for={%{}}
+          id="files-list-form"
+          phx-change="check"
+          phx-submit="delete_checked"
+          phx-target={@myself}
+        >
+          <.file_list
+            id="files-list"
+            files={@shown}
+            team={@team}
+            on={@on}
+            added_by={@added_by}
+            for={@for_labels}
+            sort={@options.sort}
+            path_fn={fn changes -> @path.(Keyword.take(changes, [:sort])) end}
+            checkable={@checkable}
+            checked={MapSet.new(@checked_files, & &1.id)}
+          />
+          <.action_bar
+            :if={@checkable}
+            id="files-bar"
+            hint={if @checked_files == [], do: "Check files, then delete them together."}
+          >
+            <.button
+              id="files-delete-checked"
+              variant={:danger}
+              disabled={@checked_files == []}
+              phx-disable-with="Deleting…"
+              {if @checked_files == [], do: %{}, else: Web.DeleteConfirm.files(@checked_files, model_title(@record, @model))}
+            >
+              {delete_text(length(@checked_files))}
+            </.button>
+          </.action_bar>
+        </.form>
       </.list_drop>
     </div>
     """
   end
 
   defp item?(record), do: match?(%EquipmentItem{}, record)
+
+  # The shown files the viewer may delete, in List view; nil when there are none.
+  defp checkable(%{options: %{view: :list}, shown: shown, who: who}) do
+    ids = for file <- shown, DeleteFile.may?(file, who), into: MapSet.new(), do: file.id
+    if MapSet.size(ids) > 0, do: ids
+  end
+
+  defp checkable(_assigns), do: nil
+
+  defp delete_text(0), do: "Delete files"
+  defp delete_text(count), do: Format.count(count, one: "Delete %d file", many: "Delete %d files")
+
+  defp model_title(_record, nil), do: nil
+  defp model_title(record, model), do: model_name(record, model)
 
   defp model_name(%EquipmentItem{brand: brand}, model) when is_binary(brand),
     do: "#{brand} #{model.title}"

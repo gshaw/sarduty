@@ -11,6 +11,7 @@ defmodule App.Operation.DeleteFile do
   alias App.Model.RecordFile
   alias App.Model.Team
   alias App.Repo
+  alias Service.Format
 
   @doc """
   Pure. Whether `who` may delete the file, once it's clean: a team admin, or whoever
@@ -31,6 +32,31 @@ defmodule App.Operation.DeleteFile do
       nil -> :ok
       file -> if may?(file, who), do: delete(file), else: {:error, :not_yours}
     end
+  end
+
+  @doc """
+  Deletes each of `files` with call/3, for a Files tab's checked rows: `%{deleted:,
+  refused:}`, the files deleted, one already gone among them, and those `may?/2` refused.
+  """
+  def call_each(%Team{} = team, files, who) do
+    {deleted, refused} = Enum.split_with(files, &(call(team, &1, who) == :ok))
+    %{deleted: deleted, refused: refused}
+  end
+
+  @doc ~s{What call_each/3 did, for a toast: "Deleted 3 files." and any it left, by name.}
+  def result_text(%{deleted: deleted, refused: refused}) do
+    done =
+      if deleted == [],
+        do: nil,
+        else:
+          deleted |> length() |> Format.count(one: "Deleted %d file.", many: "Deleted %d files.")
+
+    left =
+      if refused == [],
+        do: nil,
+        else: "You can't delete #{refused |> Enum.map(& &1.name) |> Format.and_list()}."
+
+    [done, left] |> Enum.reject(&is_nil/1) |> Enum.join(" ")
   end
 
   defp delete(file) do
