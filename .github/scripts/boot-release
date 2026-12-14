@@ -57,3 +57,29 @@ if ! grep -q "^CheckTypst ok: " <<< "$check"; then
   cat "$dir/release.log" >&2
   exit 1
 fi
+
+fetch() {
+  local status
+  status=$(curl -sS -o "$dir/page" -w '%{http_code}' "http://localhost:$port$1") || status=000
+
+  if [[ $status != 2* ]]; then
+    echo "GET $1 answered $status:" >&2
+    cat "$dir/release.log" >&2
+    exit 1
+  fi
+
+  echo "GET $1 answered $status."
+}
+
+fetch /
+fetch /login
+
+asset=$(grep -o '/assets/[^"]*\.css[^"]*' "$dir/page" | head -n 1 || true)
+
+if [[ -z $asset ]]; then
+  echo "/login links no stylesheet under /assets." >&2
+  cat "$dir/release.log" >&2
+  exit 1
+fi
+
+fetch "$asset"
