@@ -483,6 +483,19 @@ defmodule Web.ActivityFilesLiveTest do
         |> element("#files-list-form")
         |> render_change(%{"file_ids" => Enum.map(files, &to_string(&1.id))})
 
+    defp confirm(lv), do: lv |> element("#files-list-form") |> render_submit()
+
+    defp delete(lv),
+      do:
+        lv
+        |> element("dialog[data-confirm-event=delete_checked]")
+        |> render_hook("delete_checked")
+
+    defp question(lv), do: text(lv, ".confirm-dialog-question")
+
+    defp text(lv, selector),
+      do: lv |> render() |> Floki.parse_fragment!() |> Floki.find(selector) |> Floki.text()
+
     test "a team admin checks files and deletes them with one button and one confirm", ctx do
       a = photo(ctx, 1)
       b = photo(ctx, 2, %{member_id: ctx.noor.id})
@@ -496,16 +509,14 @@ defmodule Web.ActivityFilesLiveTest do
 
       check(lv, [a, b])
       refute has_element?(lv, "#files-bar-hint")
+      assert has_element?(lv, "#files-delete-checked", "Delete 2 files")
 
-      assert has_element?(
-               lv,
-               ~s|#files-delete-checked[data-confirm="Delete IMG_2.jpeg and IMG_1.jpeg? They are gone for good."][data-confirm-danger]|,
-               "Delete 2 files"
-             )
+      confirm(lv)
+      assert question(lv) == "Delete IMG_2.jpeg and IMG_1.jpeg? They are gone for good."
+      assert has_element?(lv, "dialog .btn-danger", "Delete 2 files")
+      refute has_element?(lv, "dialog [data-part=check]:not([hidden])")
 
-      refute has_element?(lv, "#files-delete-checked[data-confirm-check]")
-
-      lv |> element("#files-list-form") |> render_submit(%{"file_ids" => ["#{a.id}", "#{b.id}"]})
+      delete(lv)
 
       assert has_element?(lv, "#flash-info", "Deleted 2 files.")
       refute Repo.get(RecordFile, a.id)
@@ -520,19 +531,35 @@ defmodule Web.ActivityFilesLiveTest do
       lv = list(ctx.admin, ctx)
 
       check(lv, Enum.take(files, 4))
+      confirm(lv)
+      assert question(lv) == "Delete 4 files? They are gone for good."
 
-      assert has_element?(
-               lv,
-               ~s|#files-delete-checked[data-confirm="Delete 4 files? They are gone for good."]|
-             )
+      lv |> element("dialog[data-confirm-event=delete_checked]") |> render_hook("cancel_delete")
+      refute has_element?(lv, "dialog[data-confirm-event=delete_checked]")
 
       check(lv, files)
+      confirm(lv)
 
-      assert has_element?(
-               lv,
-               ~s|#files-delete-checked[data-confirm-check="I understand 10 files are gone for good."]|,
-               "Delete 10 files"
-             )
+      assert text(lv, "dialog [data-part=check] span") ==
+               "I understand 10 files are gone for good."
+    end
+
+    test "deletes the files the dialog named: not one checked since, and one gone counts", ctx do
+      a = photo(ctx, 1)
+      b = photo(ctx, 2)
+      c = photo(ctx, 3)
+      lv = list(ctx.admin, ctx)
+
+      check(lv, [a, b])
+      confirm(lv)
+      check(lv, [a, b, c])
+      :ok = DeleteFile.call(ctx.team, b, %{team_admin?: true})
+      send(lv.pid, :files_added)
+      delete(lv)
+
+      assert has_element?(lv, "#flash-info", "Deleted 2 files.")
+      refute Repo.get(RecordFile, a.id)
+      assert Repo.get(RecordFile, c.id)
     end
 
     test "Grid has no check boxes and no bar", ctx do
@@ -559,11 +586,9 @@ defmodule Web.ActivityFilesLiveTest do
 
       other = record_file_fixture(activity_fixture(ctx.team), %{member_id: ctx.cam.id})
 
-      lv
-      |> element("#files-list-form")
-      |> render_submit(%{
-        "file_ids" => Enum.map([mine, theirs, locked, checking, other], &"#{&1.id}")
-      })
+      check(lv, [mine, theirs, locked, checking, other])
+      confirm(lv)
+      delete(lv)
 
       assert has_element?(lv, "#flash-error .toast-title", "Deleted 1 file.")
       assert has_element?(lv, "#flash-error", "You can't delete IMG_4.jpeg and IMG_3.jpeg.")
@@ -583,7 +608,9 @@ defmodule Web.ActivityFilesLiveTest do
       conn = ctx.admin |> post(~p"/teams/#{ctx.team}/members/#{ctx.cam.id}/view-as") |> recycle()
       lv = list(conn, ctx)
 
-      lv |> element("#files-list-form") |> render_submit(%{"file_ids" => ["#{mine.id}"]})
+      check(lv, [mine])
+      confirm(lv)
+      delete(lv)
 
       assert has_element?(lv, "#flash-error")
       assert Repo.get(RecordFile, mine.id)

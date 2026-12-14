@@ -193,24 +193,20 @@ defmodule Web.EquipmentFilesLiveTest do
       own = file(ctx.truck1, 1)
       shared = file(ctx.f550, 2)
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.truck1, "?view=list"))
-      ids = Enum.map([own, shared], &"#{&1.id}")
+      form = element(lv, "#files-list-form")
+      dialog = "dialog[data-confirm-event=delete_checked]"
 
-      lv |> element("#files-list-form") |> render_change(%{"file_ids" => ids})
+      render_change(form, %{"file_ids" => ["#{shared.id}"]})
+      render_submit(form)
+      assert text(lv, "#{dialog} [data-part=warning]") == "Every Ford F-550 item loses it."
+      lv |> element(dialog) |> render_hook("cancel_delete")
 
-      assert has_element?(
-               lv,
-               ~s|#files-delete-checked[data-confirm-warning="Every Ford F-550 item loses 1 of them."]|,
-               "Delete 2 files"
-             )
+      render_change(form, %{"file_ids" => ["#{own.id}", "#{shared.id}"]})
+      render_submit(form)
+      assert text(lv, "#{dialog} [data-part=warning]") == "Every Ford F-550 item loses 1 of them."
+      assert has_element?(lv, "#{dialog} .btn-danger", "Delete 2 files")
 
-      lv |> element("#files-list-form") |> render_change(%{"file_ids" => ["#{shared.id}"]})
-
-      assert has_element?(
-               lv,
-               ~s|#files-delete-checked[data-confirm-warning="Every Ford F-550 item loses it."]|
-             )
-
-      lv |> element("#files-list-form") |> render_submit(%{"file_ids" => ids})
+      lv |> element(dialog) |> render_hook("delete_checked")
       assert has_element?(lv, "#flash-info", "Deleted 2 files.")
       refute Repo.get(RecordFile, own.id)
       refute Repo.get(RecordFile, shared.id)

@@ -67,6 +67,7 @@ defmodule Web.Components.FilesTab do
      |> assign_new(:last, fn -> nil end)
      |> assign_new(:refused, fn -> [] end)
      |> assign_new(:checked, fn -> MapSet.new() end)
+     |> assign_new(:confirming, fn -> nil end)
      |> assign_new(:model, fn -> nil end)
      |> assign_new(:viewing_as, fn -> nil end)
      |> assign_new(:model_items, fn ->
@@ -144,26 +145,39 @@ defmodule Web.Components.FilesTab do
       else: {:noreply, socket}
   end
 
-  # The checked rows, kept so a patch never unchecks them and the bar can count them.
   def handle_event("check", params, socket),
     do: {:noreply, assign(socket, checked: params |> file_ids() |> MapSet.new())}
 
-  def handle_event("delete_checked", _params, %{assigns: %{viewing_as: %Member{}}} = socket),
-    do: {:noreply, flash(socket, :error, UserAuth.view_as_refusal(socket.assigns.viewing_as))}
+  def handle_event("confirm_delete", _params, socket) do
+    %{files: files, checked: checked} = socket.assigns
 
-  # Only the record's files the page has; DeleteFile asks may?/2 again of each.
-  def handle_event("delete_checked", params, socket) do
-    %{team: team, files: files, who: who} = socket.assigns
-    ids = params |> file_ids() |> MapSet.new()
-    result = DeleteFile.call_each(team, Enum.filter(files, &MapSet.member?(ids, &1.id)), who)
+    case Enum.filter(files, &MapSet.member?(checked, &1.id)) do
+      [] -> {:noreply, socket}
+      confirming -> {:noreply, assign(socket, confirming: confirming)}
+    end
+  end
+
+  def handle_event("cancel_delete", _params, socket),
+    do: {:noreply, assign(socket, confirming: nil)}
+
+  def handle_event("delete_checked", _params, %{assigns: %{viewing_as: %Member{}}} = socket) do
+    text = UserAuth.view_as_refusal(socket.assigns.viewing_as)
+    {:noreply, socket |> assign(confirming: nil) |> flash(:error, text)}
+  end
+
+  def handle_event("delete_checked", _params, %{assigns: %{confirming: [_ | _]}} = socket) do
+    %{team: team, confirming: confirming, who: who} = socket.assigns
+    result = DeleteFile.call_each(team, confirming, who)
     kind = if result.refused == [], do: :info, else: :error
     send(self(), :files_added)
 
     {:noreply,
      socket
-     |> assign(checked: MapSet.new())
+     |> assign(checked: MapSet.new(), confirming: nil)
      |> flash(kind, DeleteFile.result_text(result))}
   end
+
+  def handle_event("delete_checked", _params, socket), do: {:noreply, socket}
 
   defp file_ids(params) do
     params
@@ -451,7 +465,7 @@ defmodule Web.Components.FilesTab do
           for={%{}}
           id="files-list-form"
           phx-change="check"
-          phx-submit="delete_checked"
+          phx-submit="confirm_delete"
           phx-target={@myself}
         >
           <.file_list
@@ -475,13 +489,17 @@ defmodule Web.Components.FilesTab do
               id="files-delete-checked"
               variant={:danger}
               disabled={@checked_files == []}
-              phx-disable-with="Deleting…"
-              {if @checked_files == [], do: %{}, else: Web.DeleteConfirm.files(@checked_files, model_title(@record, @model))}
             >
               {delete_text(length(@checked_files))}
             </.button>
           </.action_bar>
         </.form>
+        <.delete_dialog
+          :if={@confirming}
+          files={@confirming}
+          model={model_title(@record, @model)}
+          myself={@myself}
+        />
       </.list_drop>
     </div>
     """
@@ -489,13 +507,37 @@ defmodule Web.Components.FilesTab do
 
   defp item?(record), do: match?(%EquipmentItem{}, record)
 
-  # The shown files the viewer may delete, in List view; nil when there are none.
   defp checkable(%{options: %{view: :list}, shown: shown, who: who}) do
     ids = for file <- shown, DeleteFile.may?(file, who), into: MapSet.new(), do: file.id
     if MapSet.size(ids) > 0, do: ids
   end
 
   defp checkable(_assigns), do: nil
+
+  attr :files, :list, required: true
+  attr :model, :string, default: nil
+  attr :myself, :any, required: true
+
+  # Its id names the files, so the next confirm opens a new dialog.
+  defp delete_dialog(assigns) do
+    assigns = assign(assigns, confirm: Web.DeleteConfirm.files(assigns.files, assigns.model))
+
+    ~H"""
+    <.confirm_dialog
+      id={"files-delete-dialog-#{:erlang.phash2(Enum.map(@files, & &1.id))}"}
+      phx-hook="AskDialog"
+      phx-target={@myself}
+      phx-mounted={JS.ignore_attributes(["open"])}
+      data-confirm-event="delete_checked"
+      data-cancel-event="cancel_delete"
+      question={@confirm["data-confirm"]}
+      warning={@confirm["data-confirm-warning"]}
+      check={@confirm["data-confirm-check"]}
+      action={@confirm["data-confirm-button"]}
+      variant={:danger}
+    />
+    """
+  end
 
   defp delete_text(0), do: "Delete files"
   defp delete_text(count), do: Format.count(count, one: "Delete %d file", many: "Delete %d files")
