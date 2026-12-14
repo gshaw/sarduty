@@ -412,7 +412,7 @@ defmodule Web.UserAuth do
   # link, and Delete there. Its Outbox count is as of the page's load.
   defp org_demo_banner(organization) do
     with %DemoTeam{} = demo <- DemoTeam.for_organization(organization),
-         %Team{} = team <- demo.team_id && Repo.get(Team, demo.team_id) do
+         %DemoTeam{team: %Team{} = team} <- Repo.preload(demo, :team) do
       demo_assign(demo, team, true)
     else
       _real -> nil

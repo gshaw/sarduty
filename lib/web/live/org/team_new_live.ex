@@ -5,7 +5,6 @@ defmodule Web.Org.TeamNewLive do
 
   alias App.Mailer.TeamAdminMailer
   alias App.Model.Activity
-  alias App.Model.Organization
   alias App.Model.Team
   alias App.Operation.SetTeamOrganization
   alias App.Repo
@@ -101,7 +100,7 @@ defmodule Web.Org.TeamNewLive do
   end
 
   def handle_event("add", %{"team" => %{"team_id" => team_id}}, socket) do
-    organization = Repo.get!(Organization, socket.assigns.current_organization.id)
+    organization = Repo.reload!(socket.assigns.current_organization)
     team = find_addable(team_id)
 
     clash = team && SetTeamOrganization.hours_tag_clash(team, organization)
@@ -137,7 +136,7 @@ defmodule Web.Org.TeamNewLive do
     %{current_organization: organization, current_user: user, pending: pending} = socket.assigns
     team_id = Integer.to_string(pending.team_id)
     socket = assign(socket, pending: nil)
-    organization = Repo.get!(Organization, organization.id)
+    organization = Repo.reload!(organization)
 
     result =
       case find_addable(team_id) do

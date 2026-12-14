@@ -48,13 +48,26 @@ defmodule Web.ReplyLinks do
   """
   def find_reply(token) do
     with {:ok, {member_id, activity_id}} <- verify_reply(token),
-         %Member{} = member <- Repo.get(Member, member_id),
+         %Member{} = member <- token_member(member_id),
          %Activity{} = activity <- Activity.get_by(id: activity_id, team_id: member.team_id) do
       {member, Repo.preload(activity, :team)}
     else
       _missing -> nil
     end
   end
+
+  @doc "The member a reminders token names, or nil for a token that is bad or too old."
+  def find_reminders(token) do
+    case verify_reminders(token) do
+      {:ok, member_id} -> token_member(member_id)
+      :error -> nil
+    end
+  end
+
+  # The id is from a token only SAR Duty can sign, and the token names its own member:
+  # the link works with no login, so there is no current team to look through.
+  # credo:disable-for-next-line Credo.Check.WebRepoGet
+  defp token_member(member_id), do: Repo.get(Member, member_id)
 
   @doc "`{:ok, member_id}`, or `:error` for a token that is bad or too old."
   def verify_reminders(token) when is_binary(token) do

@@ -118,6 +118,19 @@ the lexer, parser, compiler, or catalog. A failure saves its input to
 is seeded from a fixed date in tests (`App.SampleRepo.now/0`), so a failure that depends
 on `THIS_MONTH` or `LAST_N_DAYS` replays on the same rows.
 
+## Random-case tests
+
+Tax credit hours are money on a letter, and both of their bugs were cases nobody wrote
+a test for: a start on December 31 after 4 pm (#29), and rows that begin at the same
+moment (#584). So `count_tax_credit_hours_test.exs` also checks `count/4` against
+[StreamData](https://hex.pm/packages/stream_data)'s made-up rows, 100 sets a property on
+every run, beside the fixed cases for both bugs. The answer comes from a second, slower
+count: mark every minute a row covers, primary over secondary, and count the marks. Rows
+with logged time or no finish add their own minutes on top. Starts fall near each year's
+first minute and both clock changes. A failure prints the smallest rows that fail.
+
+Only tax credit hours have one. Another rule gets one when a bug shows it needs it.
+
 ## High-value targets
 
 | Target                                           | Why                                           | Shape                           |

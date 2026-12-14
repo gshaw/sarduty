@@ -1,5 +1,6 @@
 defmodule App.Operation.CountTaxCreditHoursTest do
   use ExUnit.Case, async: true
+  use ExUnitProperties
 
   alias App.Operation.CountTaxCreditHours
 
@@ -256,6 +257,141 @@ defmodule App.Operation.CountTaxCreditHoursTest do
       callout = row(~U[2026-10-03 03:00:00Z], ~U[2026-10-03 06:00:00Z], @primary)
 
       assert minutes([training, callout, chore(2)], 2026) == {5 * 60 + 2 * 60, 0}
+    end
+  end
+
+  describe "random cases" do
+    # Starts fall within 36 hours of the moments that have gone wrong or could: each
+    # year's first minute in Vancouver and in UTC, 8 hours apart (#29), and both clock
+    # changes of 2025.
+    @anchors [
+      ~U[2025-01-01 08:00:00Z],
+      ~U[2026-01-01 08:00:00Z],
+      ~U[2025-03-09 10:00:00Z],
+      ~U[2025-11-02 09:00:00Z],
+      ~U[2025-07-01 07:00:00Z]
+    ]
+
+    # As BuildChoreEvent starts every chore row: 00:00 on the 1st, in Vancouver.
+    @month_starts [~U[2025-02-01 08:00:00Z], ~U[2025-10-01 07:00:00Z], ~U[2025-11-01 07:00:00Z]]
+
+    @years [2024, 2025, 2026]
+    @member_ids [1, 2]
+
+    property "rows with no logged time count each minute once, primary first, in the year they started" do
+      check all rows <- list_of(plain_row(), max_length: 12) do
+        assert_counts(rows)
+      end
+    end
+
+    property "rows with logged time add up beside the others and never merge (#584)" do
+      check all plain <- list_of(plain_row(), max_length: 6),
+                logged <- list_of(logged_row(), min_length: 1, max_length: 6) do
+        assert_counts(plain ++ logged)
+      end
+    end
+
+    property "a row with no finish counts D4H's duration" do
+      check all plain <- list_of(plain_row(), max_length: 6),
+                unfinished <- list_of(unfinished_row(), min_length: 1, max_length: 6) do
+        assert_counts(plain ++ unfinished)
+      end
+    end
+
+    defp plain_row do
+      gen all member_id <- member_of(@member_ids),
+              anchor <- member_of(@anchors),
+              offset <- integer(-2160..2160),
+              length <- length_in_minutes(),
+              tags <- tags() do
+        started_at = DateTime.add(anchor, offset, :minute)
+        row(started_at, DateTime.add(started_at, length, :minute), tags, %{member_id: member_id})
+      end
+    end
+
+    defp logged_row do
+      gen all member_id <- member_of(@member_ids),
+              started_at <- member_of(@month_starts ++ @anchors),
+              length <- length_in_minutes(),
+              tags <- tags() do
+        row(started_at, DateTime.add(started_at, length, :minute), tags, %{
+          member_id: member_id,
+          logged: true
+        })
+      end
+    end
+
+    defp unfinished_row do
+      gen all member_id <- member_of(@member_ids),
+              started_at <- member_of(@month_starts ++ @anchors),
+              duration <- one_of([constant(nil), integer(0..3000)]),
+              logged <- boolean(),
+              tags <- tags() do
+        row(started_at, nil, tags, %{
+          member_id: member_id,
+          logged: logged,
+          duration_in_minutes: duration
+        })
+      end
+    end
+
+    defp length_in_minutes,
+      do: frequency([{1, constant(0)}, {6, integer(1..600)}, {1, integer(601..3000)}])
+
+    defp tags, do: member_of([@primary, @secondary, @primary ++ @secondary, ["Social"], nil])
+
+    defp assert_counts(rows) do
+      for year <- @years, member_id <- @member_ids do
+        {primary, secondary} = minute_grid(rows, year, member_id)
+
+        assert hours(rows, year, member_id) == %{
+                 primary_minutes: primary,
+                 secondary_minutes: secondary,
+                 total_minutes: primary + secondary
+               }
+      end
+    end
+
+    defp minute_grid(rows, year, member_id) do
+      rows =
+        for row <- rows,
+            row.member_id == member_id,
+            DateTime.shift_zone!(row.started_at, @timezone).year == year,
+            do: row
+
+      {added, plain} = Enum.split_with(rows, &(&1.logged or is_nil(&1.finished_at)))
+      primary = marked(plain, "Primary Hours")
+      secondary = plain |> marked("Secondary Hours") |> MapSet.difference(primary)
+
+      {MapSet.size(primary) + own_minutes(added, :primary),
+       MapSet.size(secondary) + own_minutes(added, :secondary)}
+    end
+
+    defp marked(rows, tag) do
+      for row <- rows,
+          tag in (row.tags || []),
+          minute <- minute_of(row.started_at)..(minute_of(row.finished_at) - 1)//1,
+          into: MapSet.new(),
+          do: minute
+    end
+
+    defp minute_of(datetime), do: div(DateTime.to_unix(datetime), 60)
+
+    defp own_minutes(rows, kind) do
+      for row <- rows, kind_of(row.tags || []) == kind, reduce: 0 do
+        sum -> sum + own_minutes(row)
+      end
+    end
+
+    defp own_minutes(%{finished_at: nil} = row), do: row.duration_in_minutes || 0
+    defp own_minutes(row), do: minute_of(row.finished_at) - minute_of(row.started_at)
+
+    defp kind_of(tags) do
+      cond do
+        "Primary Hours" in tags -> :primary
+        "Secondary Hours" in tags -> :secondary
+        true -> nil
+      end
     end
   end
 end

@@ -9,13 +9,10 @@ defmodule Web.ActivityCalendarController do
   def show(conn, %{"id" => id}) do
     team = conn.assigns.current_team
 
-    activity =
-      Activity
-      |> Activity.not_deleted()
-      |> Activity.scope(team_id: team.id)
-      |> App.Repo.get!(id)
-
-    send_event(conn, team, activity)
+    case Activity.find!(team, id) do
+      %Activity{deleted_at: nil} = activity -> send_event(conn, team, activity)
+      _deleted -> raise Web.Status.NotFound
+    end
   end
 
   # Add to calendar on a reminder's reply page: no login, only the reply link's token,

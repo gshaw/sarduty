@@ -26,6 +26,7 @@ CI, the finding is that its test has a gap.
 - AI writing that writes or runs a query on a team's records, inline scripts, and the
   CSP.
 - A team page for one record that opens another team's id: `Web.TeamScopingTest`.
+- `Repo.get` or `Repo.get!` in `lib/web/`: Credo's `WebRepoGet`.
 - "D4H" written into text, Actions order and names, a form with no Cancel or no
   `phx-submit`, a heading row built by hand, and a link ending in a space.
 - `String.to_atom/1`, deprecated LiveView calls, and HEEx syntax: Credo and the compiler.

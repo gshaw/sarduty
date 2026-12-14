@@ -31,6 +31,7 @@
       checks: %{
         enabled: [
           {Credo.Check.RuntimeDirPath, []},
+          {Credo.Check.WebRepoGet, []},
 
           # Consistency Checks
           {Credo.Check.Consistency.ExceptionNames, []},
