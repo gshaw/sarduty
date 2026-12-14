@@ -42,12 +42,12 @@ that name and forwards it to 4025, which listens on 127.0.0.1 only.
   without touching a real team's data. `--reset` builds them again with today's dates,
   and `--photo <file>` sets your photo. It needs `RECORDS_HOST` and `RECORDS_SARDUTY_KEY`
   ([records.md](docs/records.md#records-in-dev)).
-- `mise run check` formats, lints, spell-checks, and compiles. `mise run lint` checks
+- `mise run check` formats, lints, and compiles. `mise run lint` checks
   without changing anything.
 - `mise run test` runs the tests; `mise run ci` runs checks and tests. Run it before
   pushing.
-- Every commit runs the pre-commit hook in [hk.pkl](hk.pkl): Markdown and spelling
-  through [stet](https://github.com/gshaw/stet), then `mix format --check-formatted` and
+- Every commit runs the pre-commit hook in [hk.pkl](hk.pkl): Markdown through
+  [stet](https://github.com/gshaw/stet), then `mix format --check-formatted` and
   Credo, on the staged files only. It checks and never changes files. It needs hk's
   global hook, once per Mac: `hk install --global --mise`.
 - `mise run deploy` deploys `origin/main` — see [docs/deployment.md](docs/deployment.md).

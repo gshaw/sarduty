@@ -67,9 +67,7 @@ flag (don't silently rewrite) anything that looks substantially wrong.
   expand scope, don't invent detail the code doesn't support.
 - If a whole doc has drifted badly (its subsystem was rewritten), say so plainly rather
   than patching line by line — propose what it should cover and ask before rewriting.
-- Run `mise run check` and resolve anything it flags. Add genuine proper nouns to
-  `.cspell.yaml` only when they recur across files; otherwise use an inline
-  `<!-- cspell:ignore … -->`.
+- Run `mise run check` and resolve anything it flags.
 
 Then show me the diff before saving anything, and give me a short per-doc summary: verified
 clean / edited (what) / flagged (what and why).
