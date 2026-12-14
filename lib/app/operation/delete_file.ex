@@ -54,7 +54,7 @@ defmodule App.Operation.DeleteFile do
     left =
       if refused == [],
         do: nil,
-        else: "You can't delete #{refused |> Enum.map(& &1.name) |> Format.and_list()}."
+        else: "You cannot delete #{refused |> Enum.map(& &1.name) |> Format.and_list()}."
 
     [done, left] |> Enum.reject(&is_nil/1) |> Enum.join(" ")
   end

@@ -591,7 +591,7 @@ defmodule Web.ActivityFilesLiveTest do
       delete(lv)
 
       assert has_element?(lv, "#flash-error .toast-title", "Deleted 1 file.")
-      assert has_element?(lv, "#flash-error", "You can't delete IMG_4.jpeg and IMG_3.jpeg.")
+      assert has_element?(lv, "#flash-error", "You cannot delete IMG_4.jpeg and IMG_3.jpeg.")
       refute Repo.get(RecordFile, mine.id)
       for file <- [theirs, locked, checking, other], do: assert(Repo.get(RecordFile, file.id))
     end
