@@ -41,10 +41,10 @@
 - **Operations**: [lib/app/operation/](lib/app/operation) hold side effects and
   orchestration, one module per operation with a `call` entry point:
   `App.Operation.CreateTaxCreditLetter.call(…)`.
-- **Adapters**: [lib/app/adapter/d4h.ex](lib/app/adapter/d4h.ex) with one struct per D4H
-  resource in [lib/app/adapter/d4h/](lib/app/adapter/d4h), and
-  [lib/app/adapter/mapbox.ex](lib/app/adapter/mapbox.ex). This is the only layer that knows
-  an endpoint or a third-party JSON field name.
+- **Adapters**: [lib/app/adapter/d4h.ex](lib/app/adapter/d4h.ex) fetches, with one struct
+  per D4H resource in [lib/app/adapter/d4h/](lib/app/adapter/d4h), each with a `build/1`
+  that maps the response, and [lib/app/adapter/mapbox.ex](lib/app/adapter/mapbox.ex).
+  This is the only layer that knows an endpoint or a third-party JSON field name.
 - **Models**: [lib/app/model/](lib/app/model) are Ecto schemas (`use App, :model`), with
   their queries as functions on the model.
 - **View models**: [lib/app/view_model/](lib/app/view_model) are embedded schemas
@@ -149,8 +149,7 @@ fi
   then compiles with warnings as errors. `mise run lint` checks the same without changing
   files. `mise run test` runs the suite; `mise run ci` runs both. `mix precommit` is an
   alias for `mise run ci`.
-- In an agent shell, run Mix as `mise exec -- mix …`. A bare `mix` can be an older
-  Elixir, which `mix.exs` refuses (`~> 1.20`).
+- In an agent shell, Mix is `mise exec -- mix …`: `mix.exs` refuses an older Elixir.
 - **Read the counts, not just the exit code.** Credo prints `N source files`, stet
   prints `files read: cspell N, markdownlint N`, and ExUnit prints `Result: N passed`. A
   green run over a handful of files checked nothing; if a count looks small, the checker
@@ -162,8 +161,9 @@ fi
 - **Every commit runs the pre-commit hook** in [hk.pkl](hk.pkl): stet on the staged files
   (Markdown, spelling), then `mix format --check-formatted` and `mix credo --strict`. It
   only checks. When it fails, run `mise run check`, stage the fix, and commit again.
-  Never `--no-verify`. stet writes the top of `hk.pkl` from `.stet.toml`; the repo's own
-  steps go below its marker line. Markdown ignores go in `.stet.toml`, then `stet sync`.
+  stet writes the top of `hk.pkl` from `.stet.toml`; the repo's own steps go below its
+  marker line. Markdown ignores go in `.stet.toml`, then `stet sync`.
+- Never `--no-verify`. In Claude Code, `.claude/hooks/no-verify-guard` refuses it.
 - **Deploys are manual**: `mise run deploy`, only when Gerry asks. The how is in
   [docs/deployment.md](docs/deployment.md).
   Bunter deploys with `mise run deploy`, on Gerry's Deploy or Ship, from a worktree of a
@@ -243,9 +243,8 @@ fi
 - **Every D4H write is a change set.** Build rows with `ChangeSet.propose!/2` and apply
   them with `ApplyChangeSet.call/4`. Never call D4H's write functions from anywhere
   else; a test fails if you do.
-- **Only adapters know D4H's JSON.** A new D4H resource is a struct in
-  `lib/app/adapter/d4h/` with a `build/1` that maps the response, plus a fetch function in
-  `d4h.ex`. Use `Req`; never `:httpoison`, `:tesla`, or `:httpc`.
+- **Only adapters know D4H's JSON**: `App.Adapter.D4HKeysTest` fails on its keys elsewhere.
+- HTTP is `Req`; never `:httpoison`, `:tesla`, or `:httpc`.
 - **Attended means `Attendance.attended/2`.** D4H marks a sign-up for a coming activity
   attending too, so never filter on `status == "attending"` to count attendance, hours,
   or years; start from `Attendance.attended(now)`, or `signed_up(now)` for what's
