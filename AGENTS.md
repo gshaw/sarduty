@@ -159,7 +159,7 @@ fi
   passed on the same tree, such as a rebased PR or a push to main that matches its PR's
   green head, and still reports success. Don't merge on red.
 - **Every commit runs the pre-commit hook** in [hk.pkl](hk.pkl): stet on the staged files
-  (Markdown, spelling), then `mix format --check-formatted` and `mix credo --strict`. It
+  (Markdown), then `mix format --check-formatted` and `mix credo --strict`. It
   only checks. When it fails, run `mise run check`, stage the fix, and commit again.
   stet writes the top of `hk.pkl` from `.stet.toml`; the repo's own steps go below its
   marker line. Markdown ignores go in `.stet.toml`, then `stet sync`.
