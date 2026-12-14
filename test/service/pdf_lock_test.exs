@@ -3,9 +3,6 @@ defmodule Service.PDFLockTest do
 
   alias Service.PDFLock
 
-  # cspell:ignore AESV3 endobj startxref xref -- PDF syntax names
-  # cspell:ignore pypdf Tadb Renéʼs -- a Python PDF library, the /Perms marker, test text
-
   @title "Tax (credit) letter \\ for Renéʼs team (2026"
 
   # A letter as Typst makes one (#918), the PDFs PDFLock locks: its title read as data.

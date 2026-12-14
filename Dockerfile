@@ -1,5 +1,3 @@
-# cspell:ignore rebar trixie libvips musl esac
-
 # Debian rather than Alpine, to avoid DNS resolution issues in production.
 # Keep the versions in step with .mise.toml. Image tags:
 #

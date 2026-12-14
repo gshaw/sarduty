@@ -1,8 +1,6 @@
 defmodule App.Repo.Migrations.ReplaceMcpTokensWithAgentConnections do
   use Ecto.Migration
 
-  # cspell:ignore fkey (ecto_sqlite3's suffix for a foreign key's constraint name)
-
   # AI agents connect with OAuth (#761) in place of personal MCP tokens. A registration
   # is an agent_clients row; each agent an admin allows is an agent_connections row, with
   # its code, refresh token, and access token as SHA-256 hashes. Live tokens end here and

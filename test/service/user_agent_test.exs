@@ -3,8 +3,6 @@ defmodule Service.UserAgentTest do
 
   alias Service.UserAgent
 
-  # cspell:ignore KHTML -- the engine every browser's user agent names, from Konqueror
-
   test "names the device and the browser" do
     assert UserAgent.describe(
              "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"

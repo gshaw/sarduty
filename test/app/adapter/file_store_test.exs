@@ -109,7 +109,6 @@ defmodule App.Adapter.FileStoreTest do
 
       assert FileStore.put(key, "bytes", "text/plain") == :ok
       assert %{tags: "expires=2d", type: "text/plain", auth: auth} = Agent.get(bucket, & &1[key])
-      # cspell:ignore HMAC -- AWS's signature algorithm, as the header names it
       assert auth =~ "AWS4-HMAC-SHA256 Credential=test-key-id/"
       assert auth =~ "/ca-west-1/s3/aws4_request"
 

@@ -14,7 +14,7 @@ defmodule App.Repo.Migrations.AddSecondTeamAndOrganizationToDemoTeams do
   end
 
   # SQLite drops no column a foreign key is on, so down rebuilds the table without them,
-  # as ecto_sqlite3 made it. cspell:ignore fkey
+  # as ecto_sqlite3 made it.
   def down do
     drop index(:demo_teams, [:second_team_id])
 

@@ -96,7 +96,6 @@ defmodule App.Report.TeamIsolationTest do
   end
 
   # The same bytes every run, so a failure names a query that fails again.
-  # cspell:ignore exsss -- the name of an algorithm in Erlang's :rand
   defp fuzzed do
     :rand.seed(:exsss, {11, 82, 2026})
 

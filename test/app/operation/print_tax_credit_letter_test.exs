@@ -1,4 +1,3 @@
-# cspell:ignore Łukasz Nowak Nguyễn Văn -- names past WinAnsi (#917)
 defmodule App.Operation.PrintTaxCreditLetterTest do
   use App.DataCase
 

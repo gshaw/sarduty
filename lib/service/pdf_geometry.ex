@@ -17,8 +17,6 @@ defmodule Service.PDFGeometry do
   general PDF reader.
   """
 
-  # cspell:ignore stext apos -- MuPDF's output and XML names
-
   @timeout_ms 20_000
   @max_pages 20
 

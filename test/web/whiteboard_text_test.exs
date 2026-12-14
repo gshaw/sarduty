@@ -1,8 +1,6 @@
 defmodule Web.WhiteboardTextTest do
   use ExUnit.Case, async: true
 
-  # cspell:ignore sfsar sartopo (South Fraser SAR's quicklinks, from its whiteboard)
-
   alias App.Model.WhiteboardNote
   alias Web.WhiteboardText
 

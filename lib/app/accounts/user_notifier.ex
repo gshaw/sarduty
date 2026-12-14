@@ -195,7 +195,6 @@ defmodule App.Accounts.UserNotifier do
 
   defp service_line(args), do: "Nothing in #{args["service"]} changed."
 
-  # cspell:ignore Segoe -- Windows' system font, in the email's font stack
   # The logo is a PNG at 2x, since Gmail won't show SVG (see /styles/logo).
   # The code people see joins its groups with an underscore, so long-press copies it
   # whole: iOS Mail makes 4829-1375 or 48291375 a phone number. The meta and the style

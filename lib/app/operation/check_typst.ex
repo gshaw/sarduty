@@ -10,7 +10,7 @@ defmodule App.Operation.CheckTypst do
   alias Service.PDFLock
   alias Service.Typst
 
-  # cspell:ignore Łukasz Nowak Tomáš Dvořák Nguyễn Văn Renée Côté -- names past WinAnsi, the reason for #917
+  # Names past WinAnsi, the reason for #917.
   @names ["Łukasz Nowak", "Tomáš Dvořák", "Nguyễn Văn An", "Renée Côté"]
   @fonts MapSet.new(~w(Arimo-Regular Arimo-Bold Arimo-Italic Arimo-BoldItalic))
 

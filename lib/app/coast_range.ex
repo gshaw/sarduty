@@ -113,7 +113,6 @@ defmodule App.CoastRange do
   alias App.Model.WhiteboardNote
 
   # BCEHS is BC Emergency Health Services, an agency in BCSARA's Agency field.
-  # cspell:ignore BCEHS CRSAR Kowal Noor Priya Okafor
 
   @timezone "America/Vancouver"
   @d4h_team_id 9_100_000
@@ -395,7 +394,6 @@ defmodule App.CoastRange do
     {"Households evacuated", "number", false, []}
   ]
   # BCSARA's own hints, as D4H gives them, so the fields read as a real team's do.
-  # cspell:ignore RADeMS
   @bcsara_hints %{
     "What was SAR tasked to do?" =>
       "Rescue for a 'lost' subject does not require a SAR search.\nSearch for a lost subject requires SAR to search.",

@@ -25,7 +25,6 @@ defmodule App.Adapter.D4H.WhiteboardNote do
     }
   end
 
-  # cspell:ignore nbsp -- the HTML entity for a non-breaking space
   @entities [{"&nbsp;", " "}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&#39;", "'"}]
 
   @doc "The text without HTML tags, its common entities read, and its spaces squeezed."

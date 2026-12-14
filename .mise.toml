@@ -19,11 +19,11 @@ typst = "0.15.1"
 [hooks]
 postinstall = '[ -n "$CI" ] || mix deps.get >/dev/null'
 
-# Everything except the test suite. hk formats and lints (Markdown and spelling
-# through stet, Elixir with mix format and Credo), then the Mix steps that need
-# the whole project. What to run before committing.
+# Everything except the test suite. hk formats and lints (Markdown through stet,
+# Elixir with mix format and Credo), then the Mix steps that need the whole
+# project. What to run before committing.
 [tasks.check]
-description = "Format, lint, spell check, and compile"
+description = "Format, lint, and compile"
 run = [
   "hk fix --all",
   "mix compile --force --warnings-as-errors",
@@ -74,7 +74,7 @@ run = [
 ]
 
 [tasks.ci-stet]
-description = "Check Markdown and spelling across the whole repo"
+description = "Check Markdown across the whole repo"
 run = "stet check --check-only"
 
 [tasks.server]

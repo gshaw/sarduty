@@ -32,7 +32,7 @@ defmodule Service.RecordFile do
   def max_files, do: @max_files
 
   # A document is a PDF, or a file with one of these endings (#1184 R38); the rest are
-  # other. cspell:ignore odt ods odp
+  # other.
   @document_endings ~w(doc docx xls xlsx ppt pptx odt ods odp rtf txt csv pages numbers key)
 
   @doc """

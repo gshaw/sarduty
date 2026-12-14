@@ -43,7 +43,6 @@ defmodule App.Adapter.D4H.WhiteboardNoteTest do
     assert note.archived_at == nil
   end
 
-  # cspell:ignore nbsp -- the HTML entity for a non-breaking space
   test "HTML from D4H becomes plain text" do
     note =
       WhiteboardNote.build(%{

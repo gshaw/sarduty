@@ -6,8 +6,6 @@ dotted fields to a parent record, date ranges such as `LAST_N_DAYS:365`, and `:n
 values. `App.Report.run/4` is the way in, and `App.Report.run_sample/3` runs a query on
 [Coast Range SAR](#coast-range-sar), the made-up team.
 
-<!-- cspell:ignore SOQL -->
-
 ```sql
 select member, sum(hours)
 from attendance
@@ -226,8 +224,6 @@ query reads, as in `where year(started_at) = :year`, must be `required`, unless 
 is a period. A report with
 `pivot` has no tiles, pages, or sorts.
 
-<!-- cspell:ignore publshed -->
-
 `<.report_page>` draws them on a report's page and in the editor's preview, from the
 same `App.Report.View`. On the page, each pick is a link or a menu that patches the URL,
 and the URL leaves out what a control starts on; a team's own report starts on the picks
@@ -376,8 +372,6 @@ with `page` has no 5,000-row limit, since each page reads only its own. A run pa
 connection's timeout interrupts SQLite) and says to narrow the report.
 
 ## Coast Range SAR
-
-<!-- cspell:ignore CRSAR -->
 
 Coast Range SAR (CRSAR) is a made-up team, the same for every team (#816). An agent
 writing a report runs it there with `App.Report.run_sample/3`, which returns the same

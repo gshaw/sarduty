@@ -354,8 +354,8 @@ fi
 Every checker has an inline escape hatch. Use it rather than the central config.
 
 - **Suppress at the narrowest scope that works, and say why there.** The suppression goes
-  in the file that provoked it, with a short reason — not into `.credo.exs`. A suppression in a config file is a decision nobody reading the code will
-  see.
+  in the file that provoked it, with a short reason — not into `.credo.exs`. A
+  suppression in a config file is a decision nobody reading the code will see.
 - **Central config is only for what recurs across files.** When you are about to write the
   same suppression into a second file, move it to the config and delete the first one.
 - **"False positive" is not a reason.** Say what the thing is: whose API, which D4H field,

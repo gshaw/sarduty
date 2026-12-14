@@ -1,8 +1,6 @@
 defmodule Service.DescriptionHTMLTest do
   use ExUnit.Case, async: true
 
-  # cspell:ignore nbsp
-
   alias Service.DescriptionHTML
 
   test "a chore event's HTML stays as it is" do

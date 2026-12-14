@@ -1,8 +1,6 @@
 defmodule App.Repo.Migrations.AllowGroupMembershipChangesWithoutReason do
   use Ecto.Migration
 
-  # cspell:ignore fkey (ecto_sqlite3's suffix for a foreign key's constraint name)
-
   # A team admin's add or remove by hand has no reason (#546). SQLite can't drop NOT NULL,
   # so the table is rebuilt. Nothing points at it, so foreign keys can stay on.
   def up, do: Enum.each(statements(~s|"reason" TEXT|), &execute/1)

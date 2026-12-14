@@ -9,9 +9,6 @@ defmodule Web.Components.HomeMockups do
 
   alias Web.Components.Core
 
-  # cspell:ignore viewbox Okafor Nakamura Dhillon Moreau Larsen SAMP — made-up names, and the
-  # sample ID card code SAMPX-ACTVX
-
   @qr "SAMPLE" |> EQRCode.encode(:m) |> EQRCode.svg(viewbox: true, color: "#000")
 
   @team "Coast Range SAR"

@@ -1,8 +1,6 @@
 defmodule App.Repo.Migrations.AllowMembersWithoutJoinedAt do
   use Ecto.Migration
 
-  # cspell:ignore fkey (ecto_sqlite3's suffix for a foreign key's constraint name)
-
   # D4H allows a member with no start date, so `joined_at` can be empty (#421). SQLite
   # can't drop NOT NULL, so the table is rebuilt. Fourteen tables point at members, some
   # ON DELETE CASCADE, so dropping it with foreign keys on would delete their rows. They

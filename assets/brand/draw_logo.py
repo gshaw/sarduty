@@ -2,7 +2,6 @@
 # requires-python = ">=3.12"
 # dependencies = ["fonttools[woff]"]
 # ///
-# cspell:ignore cmap ntos instancer wght BBBBHHII -- fontTools names, the weight axis, a struct format
 """Draws the SAR Duty logo files (#79) from the app's own IBM Plex Sans, as outlines.
 
     uv run assets/brand/draw_logo.py

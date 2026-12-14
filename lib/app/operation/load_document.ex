@@ -8,7 +8,6 @@ defmodule App.Operation.LoadDocument do
   alias App.Adapter.D4H
   alias App.Model.Team
 
-  # cspell:ignore webp -- the WebP image type's MIME subtype
   # Opened in the browser. Anything else downloads: a file a member attached in D4H must
   # never run as a page on SAR Duty's domain, so no HTML and no SVG.
   @inline ~w(application/pdf image/png image/jpeg image/gif image/webp)

@@ -6,8 +6,6 @@ defmodule Service.Program do
   secrets.
   """
 
-  # cspell:ignore prlimit -- util-linux's program that runs another under resource limits
-
   @doc """
   The program's output on stdout and stderr together, trimmed, as `{:ok, output}` when it
   exits 0, or `{:error, reason}`. `name` is how a reason names it.

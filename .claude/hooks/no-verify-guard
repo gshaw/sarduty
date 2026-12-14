@@ -6,7 +6,6 @@
 #
 # A commit message or heredoc may name the flags, so their text is dropped first. It
 # stops habits, not a determined person: CI runs the same checks.
-# cspell:ignore anm
 
 command=$(jq -r '.tool_input.command // empty' 2> /dev/null) || exit 0
 [ -n "$command" ] || exit 0

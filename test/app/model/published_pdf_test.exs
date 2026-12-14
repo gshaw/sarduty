@@ -35,7 +35,6 @@ defmodule App.Model.PublishedPDFTest do
     end
   end
 
-  # cspell:ignore ABCDEFGHJKMNPQRSTVWXYZ -- the code alphabet
   describe "IDs" do
     test "a new one is 15 characters from the ID card alphabet, shown 5-5-5" do
       code = PublishedPDF.generate_code()

@@ -1,8 +1,6 @@
 defmodule App.Repo.Migrations.AddStandingToGroupRules do
   use Ecto.Migration
 
-  # cspell:ignore fkey (ecto_sqlite3's suffix for a foreign key's constraint name)
-
   # "Standing is any of" rules (#366): `group_rules.kind` gains `standing`, and a
   # reference can name a standing. The check now keeps exactly one of endorsement, group,
   # or standing. SQLite can't change a check, so the table is rebuilt.

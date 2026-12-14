@@ -1,7 +1,5 @@
 # Search
 
-<!-- cspell:ignore exqlite -->
-
 The search in the top bar (#473) finds a team's members, activities, equipment,
 qualifications, groups, endorsements, templates, and pages by name, D4H number, or
 barcode, chores by what the member wrote, certificates by their qualification or

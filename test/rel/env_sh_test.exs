@@ -1,5 +1,4 @@
 defmodule Rel.EnvShTest do
-  # cspell:ignore AFLAGS fdaa
   use ExUnit.Case, async: true
 
   @script Path.expand("../../rel/env.sh.eex", __DIR__)

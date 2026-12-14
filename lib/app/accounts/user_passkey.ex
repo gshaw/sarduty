@@ -84,7 +84,6 @@ defmodule App.Accounts.UserPasskey do
   def name_for(aaguid), do: Map.get(names(), aaguid, "Passkey")
 
   # From the community list at github.com/passkeydeveloper/passkey-authenticator-aaguids.
-  # cspell:ignore Dashlane NordPass aaguids
   defp names do
     %{
       "fbfc3007-154e-4ecc-8c0b-6e020557d7bd" => "iCloud Keychain",

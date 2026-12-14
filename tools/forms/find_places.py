@@ -26,8 +26,6 @@ from statistics import median
 
 import pdfplumber
 
-# cspell:ignore rects -- pdfplumber's name for a page's boxes
-
 RAISE = 1.5  # points a value's baseline sits above the printed line's
 PAD = 2.0  # points between a value and each end of its blank
 ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5}

@@ -207,8 +207,6 @@ member who signed up "attending".
 Use the term in the first column. The second column lists words that mean the same thing
 and must not be used for it.
 
-<!-- cspell:ignore SRVA -- CRA's short name for line 31240, listed below as a word not to use -->
-
 | Use                                 | Not                                            | Meaning                                                                                                  |
 | ----------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | SAR Duty                            | SARDuty, Sar Duty, the app, the system         | This service.                                                                                            |

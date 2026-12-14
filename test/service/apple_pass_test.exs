@@ -22,7 +22,6 @@ defmodule Service.ApplePassTest do
     assert verify(unpacked["signature"], unpacked["manifest.json"], credentials.certificate)
   end
 
-  # cspell:ignore noverify -- an openssl flag: skip checking the test certificate's chain
   defp verify(signature, manifest, certificate) do
     dir = Path.join(System.tmp_dir!(), "apple-pass-verify-#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)

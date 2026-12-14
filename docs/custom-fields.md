@@ -1,7 +1,5 @@
 # Custom fields
 
-<!-- cspell:ignore BCSARA SFSAR -->
-
 D4H lets a team, or its organization, add its own fields to incidents, exercises,
 events, members, equipment (#681), and the team itself (#1056). BCSARA's 27 incident fields, such as Primary
 Cause, Agency File #, and Task Type, are on every BC team, and 19 of them are required.

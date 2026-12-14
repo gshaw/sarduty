@@ -60,8 +60,6 @@ defmodule Web.StyleGuideHTML do
 
   def writing_html, do: Phoenix.HTML.raw(@writing_html)
 
-  # cspell:ignore HETS
-
   # The guide's groups, in the side nav's order: {group, title, about, [{page, title, about}]}.
   # A group lists its pages at /styles/<group>, A to Z. A page is also its template name,
   # and its path is the name with dashes, except About, which is /styles itself.

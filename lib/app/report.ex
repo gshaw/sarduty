@@ -1,5 +1,4 @@
 defmodule App.Report do
-  # cspell:ignore SOQL
   @moduledoc """
   Reports (#768): saved queries in a small language, run on one team's records.
 

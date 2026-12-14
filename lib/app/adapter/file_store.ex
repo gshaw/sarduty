@@ -21,8 +21,6 @@ defmodule App.Adapter.FileStore do
 
   alias App.Worker.DeleteFilesWorker
 
-  # cspell:ignore enoent -- the file system's "no such file", as File's functions name it
-
   # Every kind of file: its folder name, whose it is (one owner, or a list when either
   # may own it), whether each file has its own random token, and the `expires` tag S3
   # deletes it by, if any. A new kind is a line here and a row in docs/files.md;

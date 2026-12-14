@@ -2,8 +2,6 @@
    style guide includes this file, so its samples are the app's. Not in a cascade layer:
    the guide's own rules sit outside any layer, and a layered rule would lose to them. */
 
-/* cspell:ignore nums */
-
 /* A mark takes its colour from its series class: background for boxes, fill for SVG. */
 .series-incident { --c: var(--incident); }
 .series-exercise { --c: var(--exercise); }

@@ -42,7 +42,6 @@ defmodule App.Model.MemberCard do
     timestamps(type: :utc_datetime_usec)
   end
 
-  # cspell:ignore ABCDEFGHJKMNPQRSTVWXYZ -- the code alphabet
   # No 0/O, 1/I/L, or U, so a code read off a phone or typed from a photo survives.
   # 30 characters, 10 long: about 5.9 × 10^14 codes, so with 10,000 cards and 1,000 IPs
   # guessing under VerifyLimit's cap, the first hit takes about 56 years (#969). Longer

@@ -70,7 +70,6 @@ defmodule App.Report.Value do
 
   defp parse_integer(_other), do: nil
 
-  # cspell:ignore trunc
   defp parse_number(text) when is_binary(text) do
     case Float.parse(text) do
       {n, ""} -> if n == trunc(n), do: trunc(n), else: n

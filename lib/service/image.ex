@@ -19,10 +19,8 @@ defmodule Service.Image do
   def kind(<<0xFF, 0xD8, 0xFF, _rest::binary>>), do: :image
   def kind(<<0x89, "PNG", _rest::binary>>), do: :image
   def kind(<<"GIF8", _rest::binary>>), do: :image
-  # cspell:ignore webp -- the WebP image type's signature
   def kind(<<"RIFF", _size::binary-size(4), "WEBP", _rest::binary>>), do: :image
 
-  # cspell:ignore ftyp heic heix hevc hevx heim heis -- HEIF file brands
   def kind(<<_size::binary-size(4), "ftyp", brand::binary-size(4), _rest::binary>>)
       when brand in ["heic", "heix", "hevc", "hevx", "mif1", "msf1", "heim", "heis"],
       do: :heic

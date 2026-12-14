@@ -9,8 +9,6 @@ defmodule Service.PDFPages do
   it. Not a general PDF parser: a PDF it can't read is `:error`, never a guess.
   """
 
-  # cspell:ignore ObjStm FlateDecode -- PDF syntax names
-
   @doc "`{:ok, pages}`, or `:error` when it finds no page tree."
   def count(pdf) when is_binary(pdf) do
     roots = pdf |> sources() |> Enum.flat_map(&roots/1)
