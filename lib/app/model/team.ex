@@ -171,7 +171,9 @@ defmodule App.Model.Team do
 
   @doc """
   The team's PubSub topic (#1183), for its open pages: `{:activity_changed, activity_id}`
-  when SAR Duty changed an activity's copy (Activity.changed/1), `{:synced, lists}` when
+  when SAR Duty changed an activity's copy (Activity.changed/1), `{:item_files_changed,
+  item_id, model_id}` when an item's or a model's files changed (RecordFile.changed/1),
+  `{:synced, lists}` when
   the D4H sync copied changes to those lists (synced/2), `{:team_refreshed, team}` at
   each step of a refresh and when a sync changed something (refreshed/1), and
   `:to_do_changed` when SAR Duty changed what Needs attention or For you to do counts

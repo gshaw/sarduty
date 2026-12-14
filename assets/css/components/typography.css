@@ -31,6 +31,7 @@
   /* page_actions.ex, /styles/page-actions */
   .page-actions { margin-bottom: var(--sp-6); }
   .page-actions > .hint { margin-bottom: var(--sp-1); }
+  .page-actions > .page-actions-note { margin: var(--sp-2) 0 0; }
   .page-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
   :is(.heading, .subheading) ~ .page-actions { margin-bottom: var(--sp-3); }
   :is(.heading, .subheading) + .page-actions { margin-top: var(--sp-1); }

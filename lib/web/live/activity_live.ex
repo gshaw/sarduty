@@ -55,12 +55,13 @@ defmodule Web.ActivityLive do
   # (#230), for team admins from the start, next to Members since it's the next job;
   # Equipment what was used; Fields its D4H custom fields, when it has any or a team
   # admin can fill one in, with Change fields (#705); Forms, an organization's forms on
-  # it (#1018); Files, its photos and documents (#1184), while the team has Files; and
-  # History. Forms and History are for team admins. The facts and Actions sit beside
-  # every tab, but a phone shows them on Overview only, and Actions on Files too, so the
-  # other tabs start with their own content. Team admins also get Take attendance,
-  # Actions, and the links to member and equipment pages. A member never gets an
-  # activity D4H has deleted; a team admin sees it under a banner.
+  # it (#1018); Files, its photos and documents (#1184), while the team has Files, where
+  # whoever may add them adds them in place (Web.Components.FilesTab); and History. Forms
+  # and History are for team admins. The facts and Actions sit beside every tab, but a
+  # phone shows them on Overview only, so the other tabs start with their own content.
+  # Team admins also get Take attendance, Actions, and the links to member and equipment
+  # pages. A member never gets an activity D4H has deleted; a team admin sees it under a
+  # banner.
   def handle_params(params, _uri, socket) do
     socket = assign(socket, page_params: params)
 
@@ -109,7 +110,7 @@ defmodule Web.ActivityLive do
     |> assign_people()
   end
 
-  # Files (#1184): Overview's photos, and the Files tab's choices, counts, and files.
+  # Files (#1184): Overview's photos, and the Files tab's choices and files.
   # Each viewer gets only the files they see (RecordFile.visible/2).
   defp assign_files(%{assigns: %{files?: false}} = socket, _params),
     do: assign(socket, files: [], files_checking: [], may_add_files?: false)
@@ -153,8 +154,7 @@ defmodule Web.ActivityLive do
 
     assign(socket,
       files_options: options,
-      files_shown: FilesTab.shown(files, options, %{by: &added_by[&1.id]}),
-      files_counts: files |> FilesTab.by_access(options) |> FilesTab.counts(files)
+      files_shown: FilesTab.shown(files, options, %{by: &added_by[&1.id]})
     )
   end
 
@@ -274,13 +274,6 @@ defmodule Web.ActivityLive do
     (attended? and not Activity.locked?(activity)) or Trip.for_member(activity, member) != %{}
   end
 
-  # The panel's Take attendance is blue, and a reply or travel has blue and green buttons.
-  # Published travel shows with no buttons.
-  defp panel_button?(activity, team_admin?, now, invitation, your_travel?) do
-    Activity.take_attendance?(activity, team_admin?, now) or
-      Reply.open?(invitation, activity, now) or (your_travel? and not Activity.locked?(activity))
-  end
-
   # Delete is an Actions link that opens the confirm dialog (docs/urls.md), for a Records
   # team's admins: D4H does not let SAR Duty delete activities. Send attendance shows once
   # someone has scanned (#766).
@@ -346,6 +339,7 @@ defmodule Web.ActivityLive do
     do: {:noreply, reload_soon(socket)}
 
   def handle_info({:activity_changed, _other_activity}, socket), do: {:noreply, socket}
+  def handle_info({:item_files_changed, _item, _model}, socket), do: {:noreply, socket}
 
   # The Dashboard's news, on the same team topic.
   def handle_info({:team_refreshed, _team}, socket), do: {:noreply, socket}
@@ -361,6 +355,13 @@ defmodule Web.ActivityLive do
     do: {:noreply, socket |> assign(reload_pending?: false) |> reload()}
 
   def handle_info({:reply_failed, text}, socket), do: {:noreply, put_flash(socket, :error, text)}
+
+  # Web.Components.FilesTab's: what it refused or left out, and a batch it added.
+  def handle_info({:files_flash, kind, text}, socket),
+    do: {:noreply, put_flash(socket, kind, text)}
+
+  def handle_info(:files_added, socket),
+    do: {:noreply, load_files(socket, socket.assigns.tab, socket.assigns.page_params)}
 
   # The Travel tab and Your travel show the same rows, so a save in one reloads the other,
   # and the tab's badge counts again.
@@ -580,11 +581,7 @@ defmodule Web.ActivityLive do
         History
       </:tab>
     </.tabs>
-    <div class={[
-      "activity-columns",
-      @tab == :overview && "is-overview",
-      @tab == :files && "is-files"
-    ]}>
+    <div class={["activity-columns", @tab == :overview && "is-overview"]}>
       <aside id="activity-facts" class="activity-columns-facts">
         <.facts
           activity={@activity}
@@ -601,18 +598,21 @@ defmodule Web.ActivityLive do
           files={@files}
           files_checking={length(@files_checking)}
         />
-        <.files_tab
+        <.live_component
           :if={@tab == :files}
+          module={Web.Components.FilesTab}
+          id="activity-files-tab"
           team={@current_team}
-          on={on(@activity)}
-          team_admin?={@team_admin?}
+          record={@activity}
+          who={%{user: @current_user, member: @replier, team_admin?: @team_admin?}}
+          viewing_as={@viewing_as}
           may_add?={@may_add_files?}
+          noun="activity"
           files={@files}
           shown={@files_shown}
-          counts={@files_counts}
           options={@files_options}
           added_by={@files_added_by}
-          primary={!panel_button?(@activity, @team_admin?, @now, @invitation, @your_travel?)}
+          for_labels={nil}
         />
         <.live_component
           :if={@tab == :travel and !@coming? and !@activity.deleted_at}
@@ -689,7 +689,6 @@ defmodule Web.ActivityLive do
           safety_reports={@safety_reports}
           safety_titles={@safety_titles}
           write_safety_report?={@write_safety_report?}
-          may_add_files?={@may_add_files?}
         />
       </aside>
     </div>
@@ -801,11 +800,10 @@ defmodule Web.ActivityLive do
   attr :safety_reports, :list, default: [], doc: "its safety reports, for team admins"
   attr :safety_titles, :map, default: nil, doc: "SafetyReport.titles/1, with reports"
   attr :write_safety_report?, :boolean, default: false
-  attr :may_add_files?, :boolean, default: false, doc: "AddFiles.may_add?/4"
 
   # Every record's sidebar ends the same way: Actions. Custom fields (#705) and an
-  # organization's forms (#1018) are tabs. Add files (#1184) is the one action a member
-  # who attended gets.
+  # organization's forms (#1018) are tabs. Add files (#1184) adds in place on the Files
+  # tab, so it isn't an action (/styles/page-slots#actions).
   def sidebar_end(assigns) do
     # A team admin's actions read or write the activity in D4H, which no longer has a
     # deleted one. A Records team has no D4H to open.
@@ -834,8 +832,8 @@ defmodule Web.ActivityLive do
           </ul>
         </dd>
       </div>
-      <dt :if={@admin_actions? or @d4h? or @write_safety_report? or @may_add_files?}>Actions</dt>
-      <dd :if={@admin_actions? or @d4h? or @write_safety_report? or @may_add_files?}>
+      <dt :if={@admin_actions? or @d4h? or @write_safety_report?}>Actions</dt>
+      <dd :if={@admin_actions? or @d4h? or @write_safety_report?}>
         <ul id="activity-actions" class="action-list">
           <li :if={@admin_actions?}>
             <.a
@@ -860,9 +858,6 @@ defmodule Web.ActivityLive do
               id="activity-actions-change-fields"
               navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/fields/edit"}
             >Change fields</.a>
-          </li>
-          <li :if={@may_add_files?}>
-            <.a id="activity-add-files" navigate={add_path(@activity.team, on(@activity))}>Add files</.a>
           </li>
           <%!-- D4H refuses tags on a published activity (#358). --%>
           <li :if={@admin_actions? and Activity.locked?(@activity)}>

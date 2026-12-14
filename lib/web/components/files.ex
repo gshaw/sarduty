@@ -1,11 +1,13 @@
 defmodule Web.Components.Files do
   @moduledoc """
   What the pages that show a record's files share (#1184): where a file is, who added
-  it, its small picture, the grid, the list, and Overview's photos. A file only team
-  admins see is blurred wherever a small picture of it shows, with a lock on it, so it
-  can't be read off a shared screen; its page shows it sharp. A file still being checked
-  for viruses shows only to whoever added it, by its name with "Checking", and opens
-  nothing. See /styles/grid-or-list.
+  it, its small picture, the grid, the list, Add files, a file uploading, and Overview's
+  photos. A
+  file only team admins see is blurred wherever a small picture of it shows, with a lock
+  on it, so it can't be read off a shared screen; its page shows it sharp. A file still
+  being checked for viruses shows only to whoever added it, by its name with a spinning
+  "Checking", and opens nothing. The Files tab itself is Web.Components.FilesTab. See
+  /styles/grid-or-list.
   """
 
   use Phoenix.Component
@@ -17,12 +19,11 @@ defmodule Web.Components.Files do
 
   import Web.Components.A
   import Web.Components.Columns, only: [date_cell: 1, date_fit: 1]
-  import Web.Components.Core, only: [icon: 1, badge: 1]
-  import Web.Components.FilterBar, only: [filter_menu: 1]
-  import Web.Components.GridOrList
-  import Web.Components.Messages, only: [empty_state: 1]
+
+  import Web.Components.Core,
+    only: [icon: 1, badge: 1, busy_photo: 1, button: 1, input: 1, spinner: 1]
+
   import Web.Components.PageActions
-  import Web.Components.StatSwitch
   import Web.Components.Table
 
   alias App.Adapter.D4H
@@ -31,7 +32,7 @@ defmodule Web.Components.Files do
   alias App.Model.Member
   alias App.Model.RecordFile
   alias App.Model.Team
-  alias App.ViewData.FilesTab
+  alias Phoenix.LiveView.JS
   alias Service.Format
 
   @typedoc """
@@ -58,10 +59,6 @@ defmodule Web.Components.Files do
 
   def page_path(%Team{} = team, {:item, id}, %RecordFile{id: file_id}),
     do: ~p"/teams/#{team}/equipment/#{id}/files/#{file_id}"
-
-  @doc "Add files, on the record."
-  def add_path(%Team{} = team, {:activity, id}), do: ~p"/teams/#{team}/activities/#{id}/files/new"
-  def add_path(%Team{} = team, {:item, id}), do: ~p"/teams/#{team}/equipment/#{id}/files/new"
 
   @doc """
   One of the file's variants, for an `<img>`, a frame, or a link: `:tile`, `:show`, or
@@ -150,6 +147,7 @@ defmodule Web.Components.Files do
   attr :on, :any, required: true, doc: "on/1's, where the file shows"
   attr :class, :string, default: nil
   attr :src, :string, default: nil, doc: "the image in place of the file's, for /styles"
+  attr :spin, :boolean, default: false, doc: "spins until the picture has loaded"
 
   @doc """
   The file's small picture: a photo's tile, a PDF's first page, or a plain tile with its
@@ -162,10 +160,12 @@ defmodule Web.Components.Files do
       id={@id}
       class={[
         "file-picture",
+        @spin && picture?(@file) && "is-loading",
         @file.admins_only && "is-locked",
         !picture?(@file) && "is-plain",
         @class
       ]}
+      phx-hook={@spin && picture?(@file) && "PictureLoad"}
     >
       <img
         :if={picture?(@file)}
@@ -176,6 +176,7 @@ defmodule Web.Components.Files do
         loading="lazy"
         decoding="async"
       />
+      <.spinner :if={@spin && picture?(@file)} class="busy-photo-status file-picture-busy" />
       <span :if={!picture?(@file)} class="file-picture-type">
         <.icon name="file" />{type_text(@file)}
       </span>
@@ -191,26 +192,25 @@ defmodule Web.Components.Files do
   attr :team, Team, required: true
   attr :on, :any, required: true, doc: "on/1's, where the files show"
   attr :src, :any, default: nil, doc: "a function from a file to its image, for /styles"
+  slot :uploading, doc: "upload_tile/1 for each file uploading, first in the grid"
 
   @doc """
-  The grid: a photo at its own shape with no name, and any other file as its first
-  page with its name under it. Each opens the file's page, but for one still being
-  checked, which shows its name and "Checking".
+  The grid: a photo at its own shape and any other file as its first page, each with
+  its name under it, cut short when long. Each opens the file's page, but for one still
+  being checked.
   """
   def file_grid(assigns) do
     ~H"""
     <ul id={@id} class="file-grid">
+      {render_slot(@uploading)}
       <li
         :for={file <- @files}
         id={"#{@id}-#{file.id}"}
         class={["file-grid-item", file.kind == :photo && !file.checking && "is-photo"]}
       >
         <div :if={file.checking} class="file-grid-checking">
-          <.picture id={"#{@id}-#{file.id}-picture"} file={file} team={@team} on={@on} />
-          <span class="file-grid-name">
-            {file.name}
-            <.badge id={"#{@id}-#{file.id}-checking"}>Checking</.badge>
-          </span>
+          <.busy_photo id={"#{@id}-#{file.id}-checking"} size={:thumb}>Checking</.busy_photo>
+          <span class="file-grid-name" title={file.name}>{file.name}</span>
         </div>
         <.link :if={!file.checking} navigate={page_path(@team, @on, file)} aria-label={file.name}>
           <.picture
@@ -219,11 +219,109 @@ defmodule Web.Components.Files do
             team={@team}
             on={@on}
             src={@src && @src.(file)}
+            spin
           />
-          <span :if={file.kind != :photo} class="file-grid-name">{file.name}</span>
+          <span class="file-grid-name" title={file.name}>{file.name}</span>
         </.link>
       </li>
     </ul>
+    """
+  end
+
+  attr :id, :string, required: true
+
+  defp checking(assigns) do
+    ~H"""
+    <.badge id={@id}>
+      <.spinner>Checking</.spinner>
+    </.badge>
+    """
+  end
+
+  attr :id, :string, required: true, doc: "the start of every id in it"
+  attr :upload, Phoenix.LiveView.UploadConfig, required: true, doc: "the file picker's"
+  attr :team_admin?, :boolean, default: false, doc: "shows Only team admins see the files I add"
+  attr :admins_only?, :boolean, default: false, doc: "whether that check box is ticked"
+
+  attr :activity?, :boolean,
+    default: true,
+    doc: "an activity's tab, which asks to leave out anyone the team came to help"
+
+  slot :inner_block, doc: "anything else the files need first, beside the check box"
+
+  @doc """
+  Add files, at the top of a Files tab (/styles/file-drop#list): the green button opens
+  the file picker, what the files need first sits beside it, and the rules go under it.
+  """
+  def add_files(assigns) do
+    ~H"""
+    <.page_actions id={"#{@id}-actions"}>
+      <:add>
+        <.button
+          id={"#{@id}-add"}
+          type="button"
+          variant={:success}
+          phx-click={JS.dispatch("click", to: "##{@upload.ref}")}
+        >
+          Add files
+        </.button>
+        <span :if={@team_admin?} class="files-admins-only">
+          <.input
+            type="checkbox"
+            id={"#{@id}-admins-only"}
+            name="admins_only"
+            checked={@admins_only?}
+          />
+          <label for={"#{@id}-admins-only"}>Only team admins see the files I add</label>
+        </span>
+        {render_slot(@inner_block)}
+      </:add>
+      <:note>
+        <span id={"#{@id}-hint"}>
+          <span class="drop-words">Or drop them on this tab.</span>
+          Up to {Service.RecordFile.max_files()} at a time, {Format.file_size(
+            Service.RecordFile.max_bytes()
+          )} each.
+          <span :if={@activity?}>
+            Nothing that shows or names someone the team came to help{if @team_admin?,
+              do: ", unless only team admins see it"}.
+          </span>
+        </span>
+      </:note>
+    </.page_actions>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :entry, Phoenix.LiveView.UploadEntry, required: true
+  attr :adding, :boolean, default: false, doc: "uploaded, and being added"
+  attr :target, :any, default: nil, doc: "the component that sends `cancel`"
+
+  @doc """
+  A file uploading, as a tile for file_grid/1's `uploading`: a photo faded with how far
+  it has got, any other file plain, then its name and Cancel. Once it's up it says
+  Adding… and can't be cancelled. Cancel sends `cancel` with the entry's `ref`.
+  """
+  def upload_tile(assigns) do
+    assigns =
+      assign(assigns, photo?: String.starts_with?(assigns.entry.client_type || "", "image/"))
+
+    ~H"""
+    <li id={@id} class={["file-grid-item is-uploading", @photo? && "is-photo"]}>
+      <.busy_photo entry={@photo? && @entry} size={:thumb}>
+        {if @adding, do: "Adding…", else: Format.percent(@entry.progress)}
+      </.busy_photo>
+      <span class="file-grid-name" title={@entry.client_name}>{@entry.client_name}</span>
+      <.a
+        :if={!@adding}
+        id={"#{@id}-cancel"}
+        href="#"
+        phx-click="cancel"
+        phx-value-ref={@entry.ref}
+        phx-target={@target}
+        aria-label={"Cancel #{@entry.client_name}"}
+      >Cancel</.a>
+    </li>
     """
   end
 
@@ -262,7 +360,7 @@ defmodule Web.Components.Files do
           />
           <span>
             <span id={"#{@id}-#{file.id}-name"}>{file.name}</span>
-            <.badge id={"#{@id}-#{file.id}-checking"}>Checking</.badge>
+            <.checking id={"#{@id}-#{file.id}-checking"} />
           </span>
         </span>
         <span :if={!file.checking} class="file-list-file">
@@ -342,144 +440,6 @@ defmodule Web.Components.Files do
       </ul>
       <.a id={"#{@id}-all"} navigate={tab_path(@team, @on)}>{@all}</.a>
     </div>
-    """
-  end
-
-  attr :id, :string, default: "activity-files-tab"
-  attr :team, Team, required: true
-  attr :on, :any, required: true, doc: "on/1's, the record's"
-  attr :noun, :string, default: "activity", doc: "the record, for No files yet"
-  attr :team_admin?, :boolean, required: true
-  attr :may_add?, :boolean, required: true, doc: "AddFiles.may_add?/4"
-
-  attr :files, :list,
-    required: true,
-    doc: "every file the viewer sees, and their own being checked"
-
-  attr :shown, :list, required: true, doc: "what the tab's choices leave, in order"
-  attr :counts, :map, required: true
-  attr :options, :map, required: true, doc: "FilesTab.options/2's"
-  attr :added_by, :map, required: true
-  attr :for, :map, default: nil, doc: "file_list/1's, on an item"
-
-  attr :primary, :boolean,
-    required: true,
-    doc: "whether the page has no blue or green button of its own, so Add files is blue"
-
-  @doc """
-  A record's Files tab: counts that filter by kind, then Sort by (Grid only), Access
-  (team admins), and Grid or List, then the files. Every choice rides in the address,
-  and the menus send `files-choices` to the page.
-  """
-  def files_tab(assigns) do
-    %{team: team, on: on, options: options} = assigns
-    path = fn changes -> tab_path(team, on, FilesTab.query(options, changes)) end
-    choices = %{"sort" => FilesTab.shown_sort(options), "access" => options.access || ""}
-    assigns = assign(assigns, path: path, form: to_form(choices, as: :files))
-
-    ~H"""
-    <section id={@id}>
-      <.page_actions id="files-actions" primary={@primary}>
-        <:action :if={@may_add?} id="files-add" navigate={add_path(@team, @on)}>
-          Add files
-        </:action>
-      </.page_actions>
-      <.stat_switch id="files-kinds" label="Kind">
-        <:view
-          id="files-kind-all"
-          patch={@path.(kind: nil)}
-          current={@options.kind == nil}
-          count={@counts.all}
-        >
-          All
-        </:view>
-        <:view
-          id="files-kind-photos"
-          patch={@path.(kind: "photos")}
-          current={@options.kind == "photos"}
-          count={@counts.photos}
-        >
-          Photos
-        </:view>
-        <:view
-          id="files-kind-documents"
-          patch={@path.(kind: "documents")}
-          current={@options.kind == "documents"}
-          count={@counts.documents}
-        >
-          Documents
-        </:view>
-        <:view
-          :if={@counts.other?}
-          id="files-kind-other"
-          patch={@path.(kind: "other")}
-          current={@options.kind == "other"}
-          count={@counts.other}
-        >
-          Other
-        </:view>
-      </.stat_switch>
-      <div class="files-bar">
-        <.form
-          for={@form}
-          id="files-choices"
-          class="files-bar-menus"
-          phx-change="files-choices"
-          phx-submit="files-choices"
-        >
-          <.filter_menu
-            :if={@options.view == :grid}
-            id="files-sort"
-            name="files[sort]"
-            label="Sort by"
-            options={FilesTab.grid_sorts()}
-            value={@form[:sort].value}
-            on={@form[:sort].value != "added-"}
-          />
-          <.filter_menu
-            :if={@team_admin?}
-            id="files-access"
-            name="files[access]"
-            label="Access"
-            options={[{"All", ""}, {"Every member", "members"}, {"Team admins only", "admins"}]}
-            value={@form[:access].value}
-            on={@options.access != nil}
-          />
-        </.form>
-        <.grid_or_list
-          id="files-view"
-          grid={@path.(view: :grid)}
-          list={@path.(view: :list)}
-          current={@options.view}
-        />
-      </div>
-      <.empty_state :if={@files == []} id="files-none" title="No files yet">
-        Photos and documents added to this {@noun} show here.
-      </.empty_state>
-      <.empty_state :if={@files != [] and @shown == []} id="files-no-match" title="No files match">
-        {if @counts.all == 0,
-          do: "Select All under Access to see every file.",
-          else: "Select All to see every file."}
-      </.empty_state>
-      <.file_grid
-        :if={@shown != [] and @options.view == :grid}
-        id="files-grid"
-        files={@shown}
-        team={@team}
-        on={@on}
-      />
-      <.file_list
-        :if={@shown != [] and @options.view == :list}
-        id="files-list"
-        files={@shown}
-        team={@team}
-        on={@on}
-        added_by={@added_by}
-        for={@for}
-        sort={@options.sort}
-        path_fn={fn changes -> @path.(Keyword.take(changes, [:sort])) end}
-      />
-    </section>
     """
   end
 end

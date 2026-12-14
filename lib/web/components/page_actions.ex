@@ -34,6 +34,8 @@ defmodule Web.Components.PageActions do
   slot :add,
     doc: "the one green button that adds a row to the table under it without leaving the page"
 
+  slot :note, doc: "a hint under the row, such as how many files an Add takes"
+
   slot :action,
     doc: "one button each, an Add first, then the Actions order (ActionOrderTest), Delete last" do
     attr :id, :string, required: true
@@ -76,6 +78,7 @@ defmodule Web.Components.PageActions do
           />
         </.button>
       </div>
+      <p :for={note <- @note} class="hint page-actions-note">{render_slot(note)}</p>
     </div>
     """
   end

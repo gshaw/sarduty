@@ -34,6 +34,7 @@ defmodule Web.GroupReviewLive do
 
   # The team's other news is for the activity pages and the Dashboard.
   def handle_info({:activity_changed, _id}, socket), do: {:noreply, socket}
+  def handle_info({:item_files_changed, _item, _model}, socket), do: {:noreply, socket}
   def handle_info({:synced, _lists}, socket), do: {:noreply, socket}
   def handle_info(:to_do_changed, socket), do: {:noreply, socket}
 

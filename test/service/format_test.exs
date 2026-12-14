@@ -44,6 +44,7 @@ defmodule Service.FormatTest do
     assert Format.file_size(64_200) == "64 KB"
     assert Format.file_size(2_400_000) == "2.4 MB"
     assert Format.file_size(10_000_000) == "10 MB"
+    assert Format.percent(62) == "62%"
     assert Format.km(42) == "42 km"
     assert Format.km(1204.4) == "1,204 km"
     assert Format.money(0.67) == "$0.67"

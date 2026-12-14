@@ -153,6 +153,9 @@ defmodule Service.Format do
       else: decimals(tenths / 10, 1) <> " MB"
   end
 
+  @doc ~s(A whole percentage, such as how far an upload has got: "62%".)
+  def percent(n) when is_number(n), do: number(n) <> "%"
+
   @doc ~s(A distance in whole km: "42 km", "1,204 km".)
   def km(n) when is_number(n), do: number(n) <> " km"
 

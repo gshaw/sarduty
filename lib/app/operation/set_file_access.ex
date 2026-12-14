@@ -4,7 +4,6 @@ defmodule App.Operation.SetFileAccess do
   On, members no longer see the file anywhere; off, every member does. Team admins only.
   """
 
-  alias App.Model.Activity
   alias App.Model.RecordFile
   alias App.Model.Team
   alias App.Repo
@@ -19,8 +18,6 @@ defmodule App.Operation.SetFileAccess do
     end
   end
 
-  defp changed({:ok, %RecordFile{activity_id: id} = file}) when id != nil,
-    do: Activity.changed(file.team_id, id)
-
+  defp changed({:ok, file}), do: RecordFile.changed(file)
   defp changed(_result), do: :ok
 end

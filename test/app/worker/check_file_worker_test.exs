@@ -101,8 +101,7 @@ defmodule App.Worker.CheckFileWorkerTest do
       assert has_element?(lv, "#files-grid-#{file.id}-checking", "Checking")
       refute has_element?(lv, "#files-grid-#{file.id} a")
       refute has_element?(lv, "#files-grid-#{file.id} img")
-      assert has_element?(lv, "#files-kind-all", "1")
-      assert has_element?(lv, "#files-kind-photos", "1")
+      assert has_element?(lv, "#files-grid-#{file.id}-checking .spinner")
 
       {:ok, lv, _html} = live(ctx.as_cam, tab(ctx) <> "?view=list")
       assert has_element?(lv, "#files-list-#{file.id}-checking", "Checking")
@@ -151,6 +150,22 @@ defmodule App.Worker.CheckFileWorkerTest do
         refute has_element?(lv, "#files-grid-#{file.id}-checking")
         {:ok, _lv, _html} = live(conn, page(ctx, file))
       end
+    end
+
+    test "on an open tab, turns into the file once clean, and goes once refused", ctx do
+      clean = cams(ctx, %{name: "Clean.jpeg"})
+      refused = cams(ctx, %{name: "Virus.jpeg"})
+      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx))
+      assert has_element?(lv, "#files-grid-#{clean.id}-checking .spinner")
+
+      answer_with(all("NO_THREATS_FOUND"))
+      reloads(lv, fn -> :ok = CheckFile.call(clean.id, since(1), DateTime.utc_now()) end)
+      assert has_element?(lv, "#files-grid-#{clean.id} a", "Clean.jpeg")
+      assert has_element?(lv, "#files-grid-#{refused.id}-checking")
+
+      answer_with(all("THREATS_FOUND"))
+      reloads(lv, fn -> :ok = CheckFile.call(refused.id, since(1), DateTime.utc_now()) end)
+      refute has_element?(lv, "#files-grid-#{refused.id}")
     end
   end
 

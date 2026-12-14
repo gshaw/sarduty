@@ -15,7 +15,7 @@ defmodule Web.StyleGuideHTML do
   import Web.Components.FieldDefinitions
   import Web.Components.EmailPreview
   import Web.Components.FileDrop
-  import Web.Components.Files, only: [file_grid: 1, file_list: 1]
+  import Web.Components.Files, only: [add_files: 1, file_grid: 1, file_list: 1, upload_tile: 1]
   import Web.Components.FilterBar
   import Web.Components.GridOrList
   import Web.Components.GroupRule
@@ -509,6 +509,36 @@ defmodule Web.StyleGuideHTML do
   defdelegate sample_files(), to: SampleData
   defdelegate sample_file_names(), to: SampleData
   def sample_file_src, do: &SampleData.sample_file_src/1
+
+  attr :id, :string, required: true
+  attr :upload, :map, required: true
+  attr :class, :any, default: nil
+
+  @doc "The Files tab's top, with the parts Web.Components.FilesTab renders, for /styles/file-drop."
+  def list_drop_demo(assigns) do
+    ~H"""
+    <.list_drop id={@id} upload={@upload} class={@class}>
+      <.add_files id={@id} upload={@upload} team_admin?={true} />
+      <.file_grid
+        id={"#{@id}-grid"}
+        files={Enum.take(sample_files(), 4)}
+        team={sample_team()}
+        on={{:activity, 1}}
+        src={sample_file_src()}
+      >
+        <:uploading>
+          <.upload_tile
+            :for={entry <- @upload.entries}
+            id={"#{@id}-upload-#{entry.ref}"}
+            entry={entry}
+            adding={entry.done?}
+          />
+        </:uploading>
+      </.file_grid>
+    </.list_drop>
+    """
+  end
+
   defdelegate sample_user(), to: SampleData
   defdelegate sample_managed_teams(), to: SampleData
   defdelegate sample_member_logins(), to: SampleData

@@ -15,7 +15,7 @@ defmodule App.Worker.CheckFileWorker do
 
   @doc "Queues the first look at `file`, a few seconds after it was stored at `now`."
   def enqueue(%RecordFile{id: id}, %DateTime{} = now) do
-    %{file_id: id, since: DateTime.to_iso8601(now)} |> new(schedule_in: 10) |> Oban.insert!()
+    %{file_id: id, since: DateTime.to_iso8601(now)} |> new(schedule_in: 4) |> Oban.insert!()
     :ok
   end
 

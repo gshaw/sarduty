@@ -4,27 +4,33 @@ defmodule App.ViewData.FilesTabTest do
   alias App.Model.RecordFile
   alias App.ViewData.FilesTab
 
-  defp file(kind, admins_only \\ false), do: %RecordFile{kind: kind, admins_only: admins_only}
+  defp file(id, admins_only),
+    do: %RecordFile{
+      id: id,
+      name: "#{id}.jpeg",
+      admins_only: admins_only,
+      inserted_at: DateTime.add(~U[2026-12-02 03:00:00Z], id, :minute)
+    }
 
-  describe "counts/2" do
-    test "counts each kind, and Other shows only when the record has one" do
-      files = [file(:photo), file(:document), file(:other), file(:other)]
+  describe "shown/3" do
+    test "Access leaves the files every member sees, or only team admins' ones, newest first" do
+      files = [file(1, false), file(2, true), file(3, false)]
 
-      assert FilesTab.counts(files, files) ==
-               %{all: 4, photos: 1, documents: 1, other: 2, other?: true}
+      ids = fn access ->
+        files
+        |> FilesTab.shown(%{sort: "added-", access: access, view: :grid}, %{})
+        |> Enum.map(& &1.id)
+      end
 
-      no_other = [file(:photo), file(:document)]
-      assert %{other: 0, other?: false} = FilesTab.counts(no_other, no_other)
-    end
-
-    test "Other stays when Access leaves none of them, and reads 0" do
-      files = [file(:photo), file(:other, true)]
-      shown = FilesTab.by_access(files, %{access: "members"})
-      assert %{all: 1, other: 0, other?: true} = FilesTab.counts(shown, files)
+      assert ids.(nil) == [3, 2, 1]
+      assert ids.("members") == [3, 1]
+      assert ids.("admins") == [2]
     end
   end
 
-  test "?kind=other picks Other" do
-    assert %{kind: "other"} = FilesTab.options(%{"kind" => "other"}, false)
+  test "the tab takes no kind, and leaves it out of its address" do
+    options = FilesTab.options(%{"kind" => "photos", "view" => "list"}, false)
+    refute Map.has_key?(options, :kind)
+    assert FilesTab.query(options) == [view: :list]
   end
 end

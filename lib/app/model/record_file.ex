@@ -58,6 +58,25 @@ defmodule App.Model.RecordFile do
   def on?(%Team{} = team), do: Team.files?(team) and FileStore.available?()
 
   @doc """
+  Tells the team's open pages that the file was added, cleared by the virus check,
+  changed, or deleted, on the team's topic (Team.topic/1): an activity's file as a change
+  to the activity (Activity.changed/2), and an item's or a model's as
+  `{:item_files_changed, item_id, model_id}`, one of them nil. Never the process that made
+  the change.
+  """
+  def changed(%RecordFile{activity_id: id, team_id: team_id}) when is_integer(id),
+    do: Activity.changed(team_id, id)
+
+  def changed(%RecordFile{team_id: team_id} = file) do
+    Phoenix.PubSub.broadcast_from(
+      App.PubSub,
+      self(),
+      Team.topic(team_id),
+      {:item_files_changed, file.equipment_item_id, file.equipment_model_id}
+    )
+  end
+
+  @doc """
   The row with what Service.RecordFile.prepare/2 made of a file, and a new token for its
   keys. A PDF has a preview when its first page was drawn.
   """

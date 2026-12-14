@@ -1,5 +1,5 @@
-/* File drop (<.file_drop>). LiveView adds phx-drop-target-active while a file is over it.
-   See /styles/file-drop. */
+/* File drop: the box (<.file_drop>) and on a list (<.list_drop>). LiveView adds
+   phx-drop-target-active while a file is over either. See /styles/file-drop. */
 @layer components {
   .file-drop {
     display: grid;
@@ -13,7 +13,7 @@
     text-align: center;
   }
   .file-drop-icon { display: block; line-height: 0; color: var(--text-muted); }
-  .file-drop.phx-drop-target-active { border-color: var(--primary); background: var(--shade-1); }
+  :is(.file-drop, .list-drop).phx-drop-target-active { border-color: var(--primary); background: var(--shade-1); }
   .file-drop.phx-drop-target-active .file-drop-icon { color: var(--primary); }
   .file-drop.is-invalid { border-color: var(--danger-text); }
 
@@ -25,8 +25,20 @@
   .file-drop-thumb { width: 96px; max-height: 96px; object-fit: contain; border: 1px solid var(--border-subtle); }
   .file-drop-doc { line-height: 0; color: var(--text-muted); }
 
+  /* On a list: no edge until files are over it, then the box's dashed one, outside the
+     list so nothing in it moves, and a pill that says what letting go does. A long list
+     runs past the screen, so the pill sits in the middle of the screen, not the list. */
+  .list-drop { border-radius: var(--radius); }
+  .list-drop.phx-drop-target-active { outline: var(--border-width) dashed var(--primary); outline-offset: var(--sp-2); }
+  .list-drop-hint { display: none; position: fixed; inset: 0; z-index: 30; justify-content: center; align-items: center; pointer-events: none; }
+  .list-drop.phx-drop-target-active > .list-drop-hint { display: flex; }
+  .list-drop-pill { display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); border-radius: 999px; background: var(--primary); color: var(--on-fill); font-weight: 600; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
+  .no-drop-words { display: none; }
+
   @media (pointer: coarse), (width < 40rem) {
     .file-drop { border: 0; padding: 0; justify-items: start; text-align: left; }
     .file-drop :is(.file-drop-icon, .file-drop-text) { display: none; }
+    .drop-words { display: none; }
+    .no-drop-words { display: inline; }
   }
 }
