@@ -193,7 +193,7 @@ defmodule Web.Components.Files do
   @doc """
   The grid: a photo at its own shape and any other file as its first page, each with
   its name under it, cut short when long. Each opens the file's page, but for one still
-  being checked, which shows its name and a spinning "Checking".
+  being checked, which shows the upload's spinner saying "Checking", then its name.
   """
   def file_grid(assigns) do
     ~H"""
@@ -205,9 +205,8 @@ defmodule Web.Components.Files do
         class={["file-grid-item", file.kind == :photo && !file.checking && "is-photo"]}
       >
         <div :if={file.checking} class="file-grid-checking">
-          <.picture id={"#{@id}-#{file.id}-picture"} file={file} team={@team} on={@on} />
+          <.busy_photo id={"#{@id}-#{file.id}-checking"} size={:thumb}>Checking</.busy_photo>
           <span class="file-grid-name" title={file.name}>{file.name}</span>
-          <.checking id={"#{@id}-#{file.id}-checking"} />
         </div>
         <.link :if={!file.checking} navigate={page_path(@team, @on, file)} aria-label={file.name}>
           <.picture

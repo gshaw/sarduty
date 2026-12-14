@@ -36,7 +36,6 @@
   /* A file still being checked for viruses, or still uploading, opens nothing, so its
      name is plain. */
   :is(.file-grid-checking, .file-grid-item.is-uploading) .file-grid-name { color: var(--text); text-decoration: none; }
-  .file-grid-checking .badge { margin-top: var(--sp-1); }
   .file-grid-item .busy-photo { height: 9rem; min-width: 6rem; }
   .file-grid-item:not(.is-photo) .busy-photo { width: 100%; border: var(--border-width) solid var(--border); border-radius: var(--radius); }
   @media (width < 40rem) {
