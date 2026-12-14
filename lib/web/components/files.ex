@@ -344,8 +344,7 @@ defmodule Web.Components.Files do
 
   @doc """
   The list: a row for each file, its small picture and name, on an item who it's for,
-  its size, who added it, and when. Every header sorts it. With `checkable`, a first
-  column checks the files the viewer may delete, `file_ids[]`, with Select all over it.
+  its size, who added it, and when. Every header sorts it.
   """
   def file_list(assigns) do
     assigns =

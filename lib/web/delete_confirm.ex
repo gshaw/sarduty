@@ -112,11 +112,7 @@ defmodule Web.DeleteConfirm do
     simple("Delete #{file.name}? #{lose} It is gone for good.", "Delete file")
   end
 
-  @doc """
-  A Files tab's checked files (#1184): named up to 3, then counted, with the box ticked
-  from 10 (/styles/confirm-dialog#many). On an item, `model` names the model whose items
-  all lose its files among them.
-  """
+  @doc "A Files tab's checked files: /styles/confirm-dialog#many."
   def files(files, model \\ nil) do
     count = length(files)
     counted = Format.count(count, one: "%d file", many: "%d files")

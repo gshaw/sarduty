@@ -13,10 +13,8 @@ defmodule Web.Components.FilesTab do
   (Part 3). A file goes in with both as they were when it was picked, whatever changes
   while it comes. The team sees each once it passes the virus check (Part 2).
 
-  In List view, a check box on each file the viewer may delete (DeleteFile.may?/2) and
-  the action bar under the list delete many at once, after one confirm
-  (Web.DeleteConfirm.files/2). A file `may?/2` refuses is left and named in the toast.
-  Grid has no check boxes.
+  List view deletes many at once (/styles/action-bar); Grid has no check boxes. The
+  confirm opens from the server and deletes the files it names, whatever is checked since.
 
   Each file goes in the moment it's up, under App.TaskSupervisor, not the page, so
   leaving the page never loses one, and after the one before it, so 20 photos never
