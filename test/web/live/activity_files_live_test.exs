@@ -350,6 +350,21 @@ defmodule Web.ActivityFilesLiveTest do
       assert has_element?(lv, "#files-list-#{hidden.id} .file-picture.is-locked")
     end
 
+    test "only the grid's pictures spin until they load", ctx do
+      file = photo(ctx, 1)
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
+      assert has_element?(lv, "#files-grid-#{file.id}-picture.is-loading[phx-hook=PictureLoad]")
+
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity, "?view=list"))
+      assert has_element?(lv, "#files-list-#{file.id}-picture")
+      refute has_element?(lv, "#files-list-#{file.id}-picture[phx-hook]")
+      refute has_element?(lv, "#files-list-#{file.id}-picture .file-picture-busy")
+
+      {:ok, lv, _html} = live(ctx.admin, overview(ctx.team, ctx.activity))
+      refute has_element?(lv, "#activity-files-#{file.id} [phx-hook=PictureLoad]")
+    end
+
     test "flipping the page's switch saves, says so, and the badge follows; a member has no switch",
          ctx do
       file = pdf(ctx, 1)

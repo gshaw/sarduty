@@ -99,7 +99,7 @@ defmodule App.Operation.CheckFile do
   defp act(file, verdict, _waited), do: refuse(file, verdict, again?: false)
 
   # Most files are scanned in seconds; a large one takes minutes.
-  defp next_look(waited) when waited < 60, do: 10
+  defp next_look(waited) when waited < 60, do: 5
   defp next_look(waited) when waited < 600, do: 30
   defp next_look(_waited), do: 120
 

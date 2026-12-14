@@ -147,6 +147,7 @@ defmodule Web.Components.Files do
   attr :on, :any, required: true, doc: "on/1's, where the file shows"
   attr :class, :string, default: nil
   attr :src, :string, default: nil, doc: "the image in place of the file's, for /styles"
+  attr :spin, :boolean, default: false, doc: "spins until the picture has loaded"
 
   @doc """
   The file's small picture: a photo's tile, a PDF's first page, or a plain tile with its
@@ -159,10 +160,12 @@ defmodule Web.Components.Files do
       id={@id}
       class={[
         "file-picture",
+        @spin && picture?(@file) && "is-loading",
         @file.admins_only && "is-locked",
         !picture?(@file) && "is-plain",
         @class
       ]}
+      phx-hook={@spin && picture?(@file) && "PictureLoad"}
     >
       <img
         :if={picture?(@file)}
@@ -173,6 +176,7 @@ defmodule Web.Components.Files do
         loading="lazy"
         decoding="async"
       />
+      <.spinner :if={@spin && picture?(@file)} class="busy-photo-status file-picture-busy" />
       <span :if={!picture?(@file)} class="file-picture-type">
         <.icon name="file" />{type_text(@file)}
       </span>
@@ -193,7 +197,7 @@ defmodule Web.Components.Files do
   @doc """
   The grid: a photo at its own shape and any other file as its first page, each with
   its name under it, cut short when long. Each opens the file's page, but for one still
-  being checked, which shows the upload's spinner saying "Checking", then its name.
+  being checked.
   """
   def file_grid(assigns) do
     ~H"""
@@ -215,6 +219,7 @@ defmodule Web.Components.Files do
             team={@team}
             on={@on}
             src={@src && @src.(file)}
+            spin
           />
           <span class="file-grid-name" title={file.name}>{file.name}</span>
         </.link>
