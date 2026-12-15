@@ -44,6 +44,11 @@ enforces the top-level list and the held URLs.
   `/members/:id/photo/waiting` while SAR Duty keeps it. A member's own Change photo is
   `/me/photo`. No `/photos` page under a team: the email's link, `/photos/:token`, is
   the only one.
+- **Checks are under `/checks`** (#407): Checks, with `?view=yours`, a checklist's
+  page `/checks/:id`, and `/checks/new` and `/checks/:id/edit`. A check belongs to its
+  item: the item's Checks tab is `/equipment/:id/checks`, running one
+  `/equipment/:id/checks/new`, the sticker's link, and a check's page
+  `/equipment/:id/checks/:check_id`.
 - **Team pages live under `/teams/:subdomain`**, including the team's settings
   (`/teams/:subdomain/settings`, `/settings/admins`). General only shows the team, so
   its form is Change team, `/settings/edit`, its logo's `/settings/logo` (#1075), and

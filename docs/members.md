@@ -724,6 +724,11 @@ field D4H keeps from members go. The Equipment list, Equipment settings, and bra
 place pages stay team admins', so those links are plain text for a member, and search's
 "All equipment with …" link is left out for them.
 
+Checks (#407) follow it too: a member opens Checks on Yours, an item's Checks tab, a
+check's page, and the run page, which saves a check as their own member. The checklists,
+a checklist's page, and its form stay team admins', so a checklist's name is plain text
+for a member. See [checklists.md](checklists.md).
+
 Each guard gets a test: an element id that must be absent (`member-phone`), a member's
 URL params, and an event from a member that changes nothing.
 [Web.MemberPagesTest](../test/web/member_pages_test.exs) opens every page members reach,

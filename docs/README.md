@@ -142,6 +142,7 @@ have decided since the page loaded, stays in `call`.
 - [outbox.md](outbox.md) — email and texts kept instead of sent: a demo's always, and everything in dev.
 - [change-history.md](change-history.md) — each member's and activity's history: SAR Duty's writes and what the refresh saw change in D4H.
 - [equipment.md](equipment.md) — equipment from D4H, and adding equipment to an activity.
+- [checklists.md](checklists.md) — checklists: a member scans an item's sticker and runs a check on a phone.
 - [chores.md](chores.md) — chores: members log them, team admins accept them, and SAR Duty sends them to D4H.
 - [certificates.md](certificates.md) — certificates: members send them, team admins accept them into D4H as awards.
 - [safety-reports.md](safety-reports.md) — safety reports: copied from D4H for team admins, and the steps to members writing them.

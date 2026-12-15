@@ -14,6 +14,9 @@ defmodule App.Model.RedactFieldsTest do
 
   # Fields whose names match but hold no one's personal data or secret.
   @not_personal %{
+    {App.Model.CheckAnswer, :text} => "a checklist's line or heading, as a team admin wrote it",
+    {App.Model.EquipmentProblem, :line_text} => "the checklist line a problem was found on",
+    {App.Model.EquipmentProblem, :line_key} => "that line, lowercased, to match it",
     {App.Accounts.UserPasskey, :public_key} => "a passkey's public key, public by design",
     {App.Model.AttentionSnooze, :key} => "which Needs attention item, like retiring",
     {App.Model.AIAsk, :input_tokens} => "how many tokens an AI ask sent, a count",

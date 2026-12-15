@@ -124,7 +124,7 @@ defmodule Web.Navigation do
       dashboard_links(team),
       [activities_link(team), take_attendance_link(team)],
       member_links(team),
-      chore_links(team) ++ safety_report_links(team)
+      check_links(team) ++ chore_links(team) ++ safety_report_links(team)
     ]
   end
 
@@ -134,7 +134,7 @@ defmodule Web.Navigation do
       activity_links(team),
       people_links(team),
       [link("equipment", "Equipment", ~p"/teams/#{team}/equipment")] ++
-        chore_links(team) ++ safety_report_links(team),
+        check_links(team) ++ chore_links(team) ++ safety_report_links(team),
       [link("reports", "Reports", ~p"/teams/#{team}/reports")],
       [link("settings", "Team settings", ~p"/teams/#{team}/settings")]
     ]
@@ -165,6 +165,14 @@ defmodule Web.Navigation do
   # make the menu harder to learn (#475).
   defp take_attendance_link(team),
     do: link("take-attendance", "Take attendance", ~p"/teams/#{team}/take-attendance")
+
+  # Checks is one page for everyone (#407), like Chores: members run checks and see their
+  # own there, and team admins also get the checklists.
+  defp check_links(team) do
+    if Team.checklists?(team),
+      do: [link("checks", "Checks", ~p"/teams/#{team}/checks")],
+      else: []
+  end
 
   # Chores is one page for everyone (#645): members log theirs there, and team admins
   # accept them. It shows with member logins and chores on. For team admins it shares

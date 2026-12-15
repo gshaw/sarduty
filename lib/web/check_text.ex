@@ -1,0 +1,55 @@
+defmodule Web.CheckText do
+  @moduledoc "Words the checklist pages share (#407). See docs/checklists.md."
+
+  alias App.Model.Check
+  alias App.Model.CheckAnswer
+  alias App.Model.Checklist
+  alias App.Model.EquipmentProblem
+  alias Service.Format
+
+  @doc ~s(The items a checklist covers: "Rope kit A, Rope kit B", "Radio 1 and 3 more", or "No items".)
+  def covers([]), do: "No items"
+  def covers([one]), do: one.title
+  def covers([one, two]), do: "#{one.title}, #{two.title}"
+
+  def covers([first | rest]),
+    do: "#{first.title} and #{Format.count(length(rest), one: "1 more", many: "%d more")}"
+
+  @doc ~s(What a checklist covers besides the items now: "Every Truck", or nil for items picked by name.)
+  def covers_also(checklist) do
+    case Checklist.covered_group(checklist) do
+      nil -> nil
+      name -> "Every #{name}"
+    end
+  end
+
+  @doc ~s(A check's result: "OK", or the lines it answered Problem, "2 problems".)
+  def result(%Check{} = check) do
+    case Check.problem_count(check) do
+      0 -> "OK"
+      n -> Format.count(n, one: "1 problem", many: "%d problems")
+    end
+  end
+
+  @doc ~s(An answer as a check's page reads it.)
+  def answer(%CheckAnswer{answer: :ok}), do: "OK"
+  def answer(%CheckAnswer{answer: :problem}), do: "Problem"
+  def answer(%CheckAnswer{answer: :skip}), do: "Skipped"
+
+  @doc ~s(The state of the problem an answer reported: "Open", "Fixed on Dec 15, 2026", or retired.)
+  def problem_state(%EquipmentProblem{closed_at: nil}, _item, _timezone), do: "Open"
+
+  def problem_state(%EquipmentProblem{closed_as: :fixed, closed_at: at}, _item, timezone),
+    do: "Fixed on #{Format.date_short(at, timezone)}"
+
+  def problem_state(%EquipmentProblem{closed_as: :retired, closed_at: at}, item, timezone),
+    do: "Closed when #{item.title} was retired on #{Format.date_short(at, timezone)}"
+
+  @doc ~s(A reading as people read it: "128,410", or a decimal as written.)
+  def reading(value) do
+    case Integer.parse(value) do
+      {n, ""} -> Format.number(n)
+      _other -> value
+    end
+  end
+end

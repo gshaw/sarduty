@@ -53,6 +53,12 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/equipment/:id/files/:file_id",
     "/teams/:subdomain/equipment/:id/files/:file_id/file",
     "/teams/:subdomain/equipment/:id/edit",
+    # Checklists (#407): this team has them on, so the 404 is the scoping's.
+    "/teams/:subdomain/equipment/:id/checks",
+    "/teams/:subdomain/equipment/:id/checks/new",
+    "/teams/:subdomain/equipment/:id/checks/:check_id",
+    "/teams/:subdomain/checks/:id",
+    "/teams/:subdomain/checks/:id/edit",
     "/teams/:subdomain/equipment/:id/history",
     "/teams/:subdomain/equipment/:id/retire",
     "/teams/:subdomain/equipment/brands/:id",
@@ -152,7 +158,8 @@ defmodule Web.TeamScopingTest do
         chores_enabled: true,
         member_photos_enabled: true,
         safety_reports_enabled: true,
-        files_enabled: true
+        files_enabled: true,
+        checklists_enabled: true
       )
       |> Repo.update!()
 
@@ -164,6 +171,7 @@ defmodule Web.TeamScopingTest do
     organization = organization_fixture([other_team])
     activity = activity_fixture(other_team, %{activity_kind: "incident"})
     item = equipment_item_fixture(other_team)
+    checklist = checklist_fixture(other_team, %{covers: :items, items: [item]})
 
     other = %{
       activity: activity,
@@ -176,6 +184,8 @@ defmodule Web.TeamScopingTest do
       qualification: qualification_fixture(other_team),
       item: item,
       item_file: record_file_fixture(item),
+      checklist: checklist,
+      check: check_fixture(item, checklist, member),
       brand:
         Repo.insert!(%EquipmentBrand{team_id: other_team.id, d4h_brand_id: 1, title: "Theirs"}),
       model:
@@ -365,6 +375,21 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/equipment/:id", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}"
+
+  defp path_for("/teams/:subdomain/equipment/:id/checks", s, o),
+    do: ~p"/teams/#{s}/equipment/#{o.item.id}/checks"
+
+  defp path_for("/teams/:subdomain/equipment/:id/checks/new", s, o),
+    do: ~p"/teams/#{s}/equipment/#{o.item.id}/checks/new"
+
+  defp path_for("/teams/:subdomain/equipment/:id/checks/:check_id", s, o),
+    do: ~p"/teams/#{s}/equipment/#{o.item.id}/checks/#{o.check.id}"
+
+  defp path_for("/teams/:subdomain/checks/:id", s, o),
+    do: ~p"/teams/#{s}/checks/#{o.checklist.id}"
+
+  defp path_for("/teams/:subdomain/checks/:id/edit", s, o),
+    do: ~p"/teams/#{s}/checks/#{o.checklist.id}/edit"
 
   defp path_for("/teams/:subdomain/equipment/:id/files", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}/files"

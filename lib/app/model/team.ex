@@ -98,6 +98,9 @@ defmodule App.Model.Team do
     # Files (#1184): photos and documents on an activity. Set by
     # App.Operation.SetTeamFeature.
     field :files_enabled, :boolean, default: false
+    # Checklists (#407): checks run on a phone from a sticker on each item. No switch yet:
+    # set by hand to try it.
+    field :checklists_enabled, :boolean, default: false
     # The hours tags the team's organization leaves blank (#323); see
     # App.Model.Activity.hours_tags/1. Set on the team's hours tags settings page.
     field :primary_hours_tag, TrimmedString
@@ -422,6 +425,9 @@ defmodule App.Model.Team do
 
   @doc "Whether members add their own photo (#1028): the setting alone, with or without member logins."
   def member_photos?(%Team{member_photos_enabled: enabled}), do: enabled
+
+  @doc "Whether the team has checklists (#407): the setting alone, with or without member logins."
+  def checklists?(%Team{checklists_enabled: enabled}), do: enabled
 
   @doc "Whether the team turned Files on (#1184): the setting alone. App.Model.RecordFile.on?/1 asks for a file store too."
   def files?(%Team{files_enabled: enabled}), do: enabled

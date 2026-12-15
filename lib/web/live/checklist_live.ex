@@ -1,0 +1,110 @@
+defmodule Web.ChecklistLive do
+  use Web, :live_view_app_layout
+
+  alias App.Model.Checklist
+  alias App.Model.Team
+  alias App.Operation.SaveChecklist
+  alias Web.CheckText
+
+  # One checklist (#407), for team admins: its lines under their headings, its readings,
+  # and the items it covers. Members read a checklist on the run page. See
+  # docs/checklists.md.
+  def mount(%{"id" => id}, _session, socket) do
+    team = socket.assigns.current_team
+    if !Team.checklists?(team), do: raise(Web.Status.NotFound)
+    checklist = Checklist.find!(team, id)
+    items = Checklist.covered_items(checklist)
+
+    socket
+    |> assign(page_title: checklist.name, checklist: checklist, items: items)
+    |> then(&{:ok, &1})
+  end
+
+  def handle_event("delete", _params, socket) do
+    %{current_team: team, checklist: checklist} = socket.assigns
+    :ok = SaveChecklist.delete(checklist)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Deleted #{checklist.name}.")
+     |> push_navigate(to: ~p"/teams/#{team}/checks")}
+  end
+
+  def render(assigns) do
+    ~H"""
+    <.breadcrumbs>
+      <:item label="Checks" path={~p"/teams/#{@current_team}/checks"} />
+      <:item label={@checklist.name} />
+    </.breadcrumbs>
+    <h1 class="title">{@checklist.name}</h1>
+
+    <div class="content-wrapper">
+      <aside class="content-1/3">
+        <dl id="checklist-details">
+          <dt>How often</dt>
+          <dd>{Checklist.how_often_label(@checklist.how_often)}</dd>
+          <dt>Who</dt>
+          <dd id="checklist-who">{Checklist.who(@checklist)}</dd>
+          <dt>Covers</dt>
+          <dd id="checklist-covers">
+            {CheckText.covers(@items)}
+            <span :if={also = CheckText.covers_also(@checklist)} class="hint block">{also}</span>
+          </dd>
+        </dl>
+        <dl>
+          <dt>Actions</dt>
+          <dd>
+            <ul id="checklist-actions" class="action-list">
+              <li>
+                <.a
+                  id="checklist-edit"
+                  navigate={~p"/teams/#{@current_team}/checks/#{@checklist.id}/edit"}
+                >Change checklist</.a>
+              </li>
+              <li>
+                <.a
+                  id="checklist-delete"
+                  href="#"
+                  phx-click="delete"
+                  phx-disable-with="Deleting…"
+                  data-confirm={"Delete #{@checklist.name}? Its checks and problems stay on their items."}
+                  data-confirm-button="Delete checklist"
+                >Delete checklist</.a>
+              </li>
+            </ul>
+          </dd>
+        </dl>
+      </aside>
+      <main class="content-2/3">
+        <section id="checklist-lines">
+          <h2 class="heading">Lines</h2>
+          <div :for={{{heading, lines}, i} <- Enum.with_index(Checklist.sections(@checklist))}>
+            <h3 :if={heading} id={"checklist-heading-#{i}"} class="subheading mt-4">{heading}</h3>
+            <ul class="list-disc pl-6">
+              <li :for={line <- lines}>{line}</li>
+            </ul>
+          </div>
+        </section>
+
+        <section :if={@checklist.readings != []} id="checklist-readings" class="mt-8">
+          <h2 class="heading">Readings</h2>
+          <ul class="list-disc pl-6">
+            <li :for={reading <- @checklist.readings}>{reading}</li>
+          </ul>
+        </section>
+
+        <section id="checklist-items" class="mt-8">
+          <h2 class="heading">Items</h2>
+          <p :if={@items == []} class="hint">No items</p>
+          <.row_count count={length(@items)} noun="items" />
+          <ul :if={@items != []}>
+            <li :for={item <- @items} id={"checklist-item-#{item.id}"}>
+              <.a navigate={~p"/teams/#{@current_team}/equipment/#{item.id}/checks"}>{item.title}</.a>
+            </li>
+          </ul>
+        </section>
+      </main>
+    </div>
+    """
+  end
+end

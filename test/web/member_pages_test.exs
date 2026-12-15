@@ -21,7 +21,8 @@ defmodule Web.MemberPagesTest do
         certificates_enabled: true,
         member_photos_enabled: true,
         safety_reports_enabled: true,
-        files_enabled: true
+        files_enabled: true,
+        checklists_enabled: true
       )
       |> Repo.update!()
 
@@ -47,6 +48,13 @@ defmodule Web.MemberPagesTest do
       Repo.insert!(%App.Model.EquipmentModel{team_id: team.id, d4h_model_id: 77, title: "F-550"})
 
     item_file = record_file_fixture(item, %{member_id: sam.id})
+    checklist = checklist_fixture(team, %{name: "Weekly truck check", items: [item]})
+
+    check =
+      check_fixture(item, checklist, sam, %{
+        answers: %{"Tires: pressure and tread" => {:problem, "Rear left tire low"}}
+      })
+
     record_file_fixture(model, %{name: "Manual.png"})
 
     now = DateTime.utc_now() |> DateTime.truncate(:second)
@@ -120,6 +128,10 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/equipment/#{item.id}/fields",
       "/teams/#{s}/equipment/#{item.id}/files",
       "/teams/#{s}/equipment/#{item.id}/files/#{item_file.id}",
+      "/teams/#{s}/equipment/#{item.id}/checks",
+      "/teams/#{s}/equipment/#{item.id}/checks/new",
+      "/teams/#{s}/equipment/#{item.id}/checks/#{check.id}",
+      "/teams/#{s}/checks",
       "/teams/#{s}/activities/#{coming.id}",
       "/teams/#{s}/activities/#{coming.id}/members",
       "/teams/#{s}/take-attendance",

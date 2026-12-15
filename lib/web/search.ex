@@ -53,7 +53,9 @@ defmodule Web.Search do
         "A brand, found from Equipment settings, or from an item that has it.",
       Web.EquipmentPlaceLive => "An item place or a category, found from Equipment settings.",
       Web.ActivityFileLive => "A file on an activity: find the activity, then its Files tab.",
-      Web.EquipmentFileLive => "A file on an item: find the item, then its Files tab."
+      Web.EquipmentFileLive => "A file on an item: find the item, then its Files tab.",
+      Web.ChecklistLive => "A team's checklists are few, all on its Checks page.",
+      Web.CheckLive => "A check of an item: find the item, then its Checks tab."
     }
 
   @doc """
