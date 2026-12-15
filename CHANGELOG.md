@@ -11,6 +11,7 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   was missed, week by week.
 - Check several: on a check, scan one sticker after another, such as ten PFDs, and save
   a check for each in one go.
+- Checklists can be due every 2, 3, or 6 months, or every year, as D4H inspections are.
 
 ## Dec 7–13
 

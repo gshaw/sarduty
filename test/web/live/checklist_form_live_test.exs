@@ -83,13 +83,23 @@ defmodule Web.ChecklistFormLiveTest do
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/checks/#{checklist.id}/edit")
 
-    {:ok, _lv, _html} =
+    for {label, value} <- [
+          {"Every 2 months", "every_2_months"},
+          {"Every 3 months", "every_3_months"},
+          {"Every 6 months", "every_6_months"},
+          {"Every year", "every_year"}
+        ] do
+      assert has_element?(lv, ~s(#checklist_how_often option[value="#{value}"]), label)
+    end
+
+    {:ok, lv, _html} =
       lv
-      |> form("#checklist-form", checklist: %{name: "Truck weekly"})
+      |> form("#checklist-form", checklist: %{name: "Truck weekly", how_often: "every_3_months"})
       |> render_submit()
       |> follow_redirect(conn)
 
-    assert [%{name: "Truck weekly"}] = Checklist.get_all(team)
+    assert [%{name: "Truck weekly", how_often: :every_3_months}] = Checklist.get_all(team)
+    assert has_element?(lv, "#checklist-how-often", "Every 3 months")
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/checks/#{checklist.id}")
 

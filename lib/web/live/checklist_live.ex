@@ -52,7 +52,7 @@ defmodule Web.ChecklistLive do
       <aside class="content-1/3">
         <dl id="checklist-details">
           <dt>How often</dt>
-          <dd>{Checklist.how_often_label(@checklist.how_often)}</dd>
+          <dd id="checklist-how-often">{Checklist.how_often_label(@checklist.how_often)}</dd>
           <dt>Who</dt>
           <dd id="checklist-who">{Checklist.who(@checklist)}</dd>
           <dt>Covers</dt>

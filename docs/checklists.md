@@ -72,10 +72,13 @@ nothing.
 - **Retire item closes the item's open problems**, as retired, once the retire is sent,
   under the same lock. Needs attention counts open problems: red while one of their
   items is Unserviceable in the copy, amber otherwise, never snoozed.
-- **When a check is due** (`Checklist.due_on/4`, `App.ViewData.CheckDue`): a weekly
-  checklist counts from the item's last check on it, or the day the checklist started
-  covering it; After each activity, from the first activity the item was on that ended
-  since. Due is a day in the team's zone, never a time. Checks › Checklists shows each
+- **When a check is due** (`Checklist.due_on/4`, `App.ViewData.CheckDue`): How often
+  is Before each use, After each activity it goes on, Every week, 2 weeks, or 4 weeks,
+  Every 2, 3, or 6 months, Every year, or Any time, the intervals D4H inspections use.
+  A weekly or monthly checklist counts from the item's last check on it, or the day the
+  checklist started covering it: weeks as days, months as calendar months, so Jan 31
+  plus a month is Feb 28. After each activity, from the first activity the item was on
+  that ended since. Due is a day in the team's zone, never a time. Checks › Checklists shows each
   checklist's last 12 weeks, Monday to Sunday, and its Next due. Due for you, on Yours,
   and To do on the Dashboard list what's due today or before for the reader's member,
   when the checklist's Who includes them.
