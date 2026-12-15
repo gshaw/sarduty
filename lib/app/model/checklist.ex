@@ -26,6 +26,10 @@ defmodule App.Model.Checklist do
     {"Every week", :every_week},
     {"Every 2 weeks", :every_2_weeks},
     {"Every 4 weeks", :every_4_weeks},
+    {"Every 2 months", :every_2_months},
+    {"Every 3 months", :every_3_months},
+    {"Every 6 months", :every_6_months},
+    {"Every year", :every_year},
     {"Any time", :any_time}
   ]
 
@@ -219,6 +223,7 @@ defmodule App.Model.Checklist do
   def line_key(text), do: text |> String.trim() |> String.downcase()
 
   @weeks %{every_week: 7, every_2_weeks: 14, every_4_weeks: 28}
+  @months %{every_2_months: 2, every_3_months: 3, every_6_months: 6, every_year: 12}
 
   @doc """
   An item's start on `checklist` (R38): the later of when its How often was last set
@@ -232,7 +237,9 @@ defmodule App.Model.Checklist do
   never is. `history` is `%{start:, last_check:, finishes:}`: the item's start, its
   last check on the checklist or nil, and when the activities it went on finished.
   Every week, 2 weeks, or 4 weeks: that many days after the last check, or the start's
-  day with none. After each activity: the day the first activity to finish after the
+  day with none. Every 2, 3, or 6 months, or every year: that many calendar months
+  after the last check's day, so Jan 31 plus a month is Feb 28, or the start's day with
+  none. After each activity: the day the first activity to finish after the
   last check, or the start, finished, counting only one finished by `now`. A due day of
   today or before is due now.
   """
@@ -241,6 +248,14 @@ defmodule App.Model.Checklist do
     case history.last_check do
       nil -> day(history.start, timezone)
       at -> at |> day(timezone) |> Date.add(@weeks[how_often])
+    end
+  end
+
+  def due_on(%Checklist{how_often: how_often}, history, _now, timezone)
+      when is_map_key(@months, how_often) do
+    case history.last_check do
+      nil -> day(history.start, timezone)
+      at -> at |> day(timezone) |> Date.shift(month: @months[how_often])
     end
   end
 

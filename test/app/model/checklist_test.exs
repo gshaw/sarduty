@@ -24,6 +24,35 @@ defmodule App.Model.ChecklistTest do
       assert due(:every_4_weeks, %{last_check: ~U[2026-12-14 09:00:00Z]}) == ~D[2027-01-11]
     end
 
+    test "Every 2, 3, or 6 months or every year is that many calendar months on" do
+      last = %{last_check: ~U[2026-12-14 09:00:00Z]}
+      assert due(:every_2_months, last) == ~D[2027-02-14]
+      assert due(:every_3_months, last) == ~D[2027-03-14]
+      assert due(:every_6_months, last) == ~D[2027-06-14]
+      assert due(:every_year, last) == ~D[2027-12-14]
+      assert due(:every_year, %{}) == ~D[2026-11-02]
+    end
+
+    test "a month on from a month's end is the next one's last day" do
+      assert due(:every_2_months, %{last_check: ~U[2026-12-31 09:00:00Z]}) == ~D[2027-02-28]
+      assert due(:every_3_months, %{last_check: ~U[2026-11-30 09:00:00Z]}) == ~D[2027-02-28]
+      assert due(:every_6_months, %{last_check: ~U[2026-08-31 09:00:00Z]}) == ~D[2027-02-28]
+      assert due(:every_year, %{last_check: ~U[2028-02-29 09:00:00Z]}) == ~D[2029-02-28]
+    end
+
+    test "the month counts from the last check's day on the team's clock" do
+      vancouver =
+        :every_3_months
+        |> checklist()
+        |> Checklist.due_on(
+          history(%{last_check: ~U[2027-01-01 05:00:00Z]}),
+          @now,
+          "America/Vancouver"
+        )
+
+      assert vancouver == ~D[2027-03-31]
+    end
+
     test "never checked, it's due from the item's start" do
       assert due(:every_week, %{}) == ~D[2026-11-02]
 
