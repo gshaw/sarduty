@@ -17,6 +17,7 @@ defmodule App.Model.RedactFieldsTest do
     {App.Model.CheckAnswer, :text} => "a checklist's line or heading, as a team admin wrote it",
     {App.Model.EquipmentProblem, :line_text} => "the checklist line a problem was found on",
     {App.Model.EquipmentProblem, :line_key} => "that line, lowercased, to match it",
+    {App.Model.Checklist, :contents} => "whether a checklist lists what D4H says is inside",
     {App.Accounts.UserPasskey, :public_key} => "a passkey's public key, public by design",
     {App.Model.AttentionSnooze, :key} => "which Needs attention item, like retiring",
     {App.Model.AIAsk, :input_tokens} => "how many tokens an AI ask sent, a count",

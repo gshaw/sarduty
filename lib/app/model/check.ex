@@ -80,5 +80,6 @@ defmodule App.Model.Check do
     |> Repo.one()
   end
 
-  def problem_count(%Check{answers: answers}), do: Enum.count(answers, &(&1.answer == :problem))
+  def problem_count(%Check{answers: answers}),
+    do: Enum.count(answers, &(&1.answer in [:problem, :missing]))
 end

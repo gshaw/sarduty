@@ -12,6 +12,10 @@ defmodule App.Operation.SaveCheck do
   retire. Under it, it checks again that the team has checklists, that the checklist
   still covers the item, and that it hasn't changed since the page opened. The check is
   saved before the status is sent, so a refusal never loses it. See docs/checklists.md.
+
+  A contents checklist adds a line for each item the copy says is directly inside, keyed
+  `{:item, id}`, answered Here or Missing. Missing is a problem on the container, keyed
+  by the missing item, and sends nothing to D4H about that item.
   """
 
   alias App.Accounts.User
@@ -28,6 +32,7 @@ defmodule App.Operation.SaveCheck do
   alias App.Repo
 
   @no_answer "Select OK, Problem, or Skip."
+  @no_here "Select Here or Missing."
   @no_note "Say what's wrong."
   @not_a_number "Enter a number, like 128655."
 
@@ -42,19 +47,24 @@ defmodule App.Operation.SaveCheck do
   `"answers"`, `%{line_key => %{"answer" => "ok" | "problem" | "skip", "note" => _,
   "out_of_service" => "true"}}`, and `"readings"`, `%{name => text}`. `shown` is the
   open problems the page showed, by line key: a Problem on such a line needs no note.
-  `{:ok, %{answers:, readings:}}`, with answers by line key as `%{answer:, note:,
-  out_of_service:}` and readings as the check keeps them, or
+  `contents` is the items a contents checklist listed, whose answers are in
+  `params["contents"]`, `%{item_id => %{"answer" => "here" | "missing", "note" => _,
+  "out_of_service" => "true"}}`; a Missing answer's note is optional.
+  `{:ok, %{answers:, readings:}}`, with answers by line key, or `{:item, id}`, as
+  `%{answer:, note:, out_of_service:}` and readings as the check keeps them, or
   `{:error, errors}`, a message by `{:line, key}` or `{:reading, name}`.
   """
-  def read_form(%Checklist{} = checklist, params, shown) do
+  def read_form(%Checklist{} = checklist, params, shown, contents \\ []) do
     answers = Map.get(params, "answers", %{})
     readings = Map.get(params, "readings", %{})
 
     {read_answers, answer_errors} =
       checklist |> Checklist.check_lines() |> read_answers(answers, shown)
 
+    {read_contents, contents_errors} = read_contents(contents, Map.get(params, "contents", %{}))
     {read_readings, reading_errors} = read_readings(checklist.readings, readings)
-    errors = Map.merge(answer_errors, reading_errors)
+    errors = answer_errors |> Map.merge(contents_errors) |> Map.merge(reading_errors)
+    read_answers = Map.merge(read_answers, read_contents)
 
     if errors == %{},
       do: {:ok, %{answers: read_answers, readings: read_readings}},
@@ -91,6 +101,27 @@ defmodule App.Operation.SaveCheck do
     end
   end
 
+  defp read_contents(contents, given) do
+    Enum.reduce(contents, {%{}, %{}}, fn item, {read, errors} ->
+      key = {:item, item.id}
+      sent = Map.get(given, "#{item.id}", %{})
+      note = sent |> Map.get("note", "") |> to_string() |> String.trim()
+
+      case sent["answer"] do
+        "here" ->
+          {Map.put(read, key, %{answer: :here, note: nil, out_of_service: false}), errors}
+
+        "missing" ->
+          out? = sent["out_of_service"] in [true, "true"]
+          answer = %{answer: :missing, note: if(note != "", do: note), out_of_service: out?}
+          {Map.put(read, key, answer), errors}
+
+        _other ->
+          {read, Map.put(errors, {:line, key}, @no_here)}
+      end
+    end)
+  end
+
   defp answer("ok"), do: :ok
   defp answer("problem"), do: :problem
   defp answer("skip"), do: :skip
@@ -114,7 +145,8 @@ defmodule App.Operation.SaveCheck do
   end
 
   @doc """
-  What saving writes, from the checklist's `lines`, the answers read by `read_form/3`,
+  What saving writes, from the checklist's `lines`, `contents`, the items a contents
+  checklist lists (first, as `%{id:, title:}`), the answers read by `read_form/3`,
   and `open`, the item's open problems when it saves, against `shown`, the ones the page
   showed by line key. Each line answered Problem reports the open problem on its line,
   keeping its note, or opens a new one. When a problem the page showed has closed since,
@@ -127,15 +159,17 @@ defmodule App.Operation.SaveCheck do
   out_of_service:, problem:}`, where `problem` is `{:open, id}`, `:new`, or nil; and
   `row` the status row, or nil.
   """
-  def plan(%{lines: lines, answers: answers, shown: shown}, open, %EquipmentItem{} = item, status) do
-    open_by_key = Map.new(open, &{&1.line_key, &1.id})
+  def plan(
+        %{lines: lines, answers: answers, shown: shown} = form,
+        open,
+        %EquipmentItem{} = item,
+        status
+      ) do
+    open_by_key = Map.new(open, &{EquipmentProblem.key(&1), &1.id})
 
     case closed_since(answers, shown, open_by_key) do
       [] ->
-        planned =
-          lines
-          |> Enum.with_index()
-          |> Enum.map(fn {line, position} -> plan_line(line, position, answers, open_by_key) end)
+        planned = plan_lines(Map.get(form, :contents, []), lines, answers, open_by_key)
 
         {:ok, %{answers: planned, row: status_row(item, asks_out_of_service?(answers), status)}}
 
@@ -144,18 +178,29 @@ defmodule App.Operation.SaveCheck do
     end
   end
 
+  defp plan_lines(contents, lines, answers, open) do
+    contents
+    |> Enum.map(&{:contents, &1})
+    |> Enum.concat(lines)
+    |> Enum.with_index()
+    |> Enum.map(fn {line, position} -> plan_line(line, position, answers, open) end)
+  end
+
   defp closed_since(answers, shown, open_by_key) do
     Enum.sort(
-      for {key, %{answer: :problem}} <- answers,
+      for {key, %{answer: answer}} <- answers,
+          answer in [:problem, :missing],
           id = shown[key],
           open_by_key[key] != id,
           do: key
     )
   end
 
-  @doc "Whether a line answered Problem asks to take the item out of service."
+  @doc "Whether a line answered Problem or Missing asks to take the item out of service."
   def asks_out_of_service?(answers),
-    do: Enum.any?(answers, fn {_key, a} -> a.answer == :problem and a.out_of_service end)
+    do: Enum.any?(answers, fn {_key, a} -> problem?(a.answer) and a.out_of_service end)
+
+  defp problem?(answer), do: answer in [:problem, :missing]
 
   defp status_row(item, true, "operational") do
     %ChangeSetRow{
@@ -176,20 +221,30 @@ defmodule App.Operation.SaveCheck do
       answer: nil,
       note: nil,
       out_of_service: false,
-      problem: nil
+      problem: nil,
+      contents_item_id: nil
+    }
+  end
+
+  defp plan_line({:contents, contained}, position, answers, open) do
+    key = {:item, contained.id}
+    %{answer: answer, note: note, out_of_service: out?} = Map.fetch!(answers, key)
+
+    %{
+      position: position,
+      heading: false,
+      text: contained.title,
+      answer: answer,
+      note: note,
+      out_of_service: answer == :missing and out?,
+      problem: line_problem(answer == :missing, open[key]),
+      contents_item_id: contained.id
     }
   end
 
   defp plan_line(%{"text" => text}, position, answers, open) do
     key = Checklist.line_key(text)
     %{answer: answer, note: note, out_of_service: out?} = Map.fetch!(answers, key)
-
-    problem =
-      cond do
-        answer != :problem -> nil
-        id = open[key] -> {:open, id}
-        true -> :new
-      end
 
     %{
       position: position,
@@ -198,18 +253,24 @@ defmodule App.Operation.SaveCheck do
       answer: answer,
       note: note,
       out_of_service: answer == :problem and out?,
-      problem: problem
+      problem: line_problem(answer == :problem, open[key]),
+      contents_item_id: nil
     }
   end
 
+  defp line_problem(false, _open_id), do: nil
+  defp line_problem(true, nil), do: :new
+  defp line_problem(true, id), do: {:open, id}
+
   @doc """
   Saves the check `form` describes on `item`, as `member`, sent by `user`, at `now`.
-  `form` is `%{checklist_id:, opened_at:, shown:, answers:, readings:}`: `opened_at` the
-  checklist's `updated_at` when the page opened, and the rest as `read_form/3` and
-  `plan/4` take them. `{:ok, check, not_taken}`, where `not_taken` is nil, or the
-  service's error when a check that asked couldn't take the item out of service; or
-  `{:error, reason}`: `:off`, `:not_covered`, `:changed`, or `{:closed, keys}`, and
-  nothing is saved then.
+  `form` is `%{checklist_id:, opened_at:, shown:, answers:, readings:}`, and `contents:`,
+  the ids a contents checklist listed: `opened_at` the checklist's `updated_at` when the
+  page opened, and the rest as `read_form/4` and `plan/4` take them. `{:ok, check,
+  not_taken}`, where `not_taken` is nil, or the service's error when a check that asked
+  couldn't take the item out of service; or `{:error, reason}`: `:off`, `:not_covered`,
+  `:changed`, `:contents_changed` when the copy's contents differ from the page's, or
+  `{:closed, keys}`, and nothing is saved then.
   """
   def call(
         %Team{} = team,
@@ -223,7 +284,8 @@ defmodule App.Operation.SaveCheck do
       with :ok <- on(team),
            {:ok, item} <- current(item),
            {:ok, checklist} <- covering(team, item, form.checklist_id),
-           :ok <- unchanged(checklist, form.opened_at) do
+           :ok <- unchanged(checklist, form.opened_at),
+           {:ok, form} <- same_contents(checklist, item, form) do
         save(team, item, checklist, {member, user}, form, now)
       end
     end)
@@ -246,7 +308,13 @@ defmodule App.Operation.SaveCheck do
   defp save(team, item, checklist, {member, user}, form, now) do
     {status, read_error} = read_if_asked(team, item, form.answers)
     open = EquipmentProblem.open_for_item(item)
-    planned_form = %{lines: checklist.lines, answers: form.answers, shown: form.shown}
+
+    planned_form = %{
+      lines: checklist.lines,
+      contents: form.contents,
+      answers: form.answers,
+      shown: form.shown
+    }
 
     with :ok <- still_in_use(status),
          {:ok, planned} <- plan(planned_form, open, item, status) do
@@ -318,6 +386,16 @@ defmodule App.Operation.SaveCheck do
       else: {:error, :not_covered}
   end
 
+  # The sync can move items while the page is open: what's saved is what the page listed.
+  defp same_contents(checklist, item, form) do
+    contents = Checklist.contents(checklist, item)
+    ids = contents |> Enum.map(& &1.id) |> Enum.sort()
+
+    if ids == form |> Map.get(:contents, []) |> Enum.sort(),
+      do: {:ok, Map.put(form, :contents, contents)},
+      else: {:error, :contents_changed}
+  end
+
   defp unchanged(%Checklist{updated_at: at}, at), do: :ok
   defp unchanged(_checklist, _opened_at), do: {:error, :changed}
 
@@ -345,6 +423,7 @@ defmodule App.Operation.SaveCheck do
           answer: line.answer,
           note: line.note,
           out_of_service: line.out_of_service,
+          contents_item_id: line.contents_item_id,
           equipment_problem_id: problem_id(line, item, check, now)
         })
       end
@@ -356,14 +435,17 @@ defmodule App.Operation.SaveCheck do
   defp problem_id(%{problem: {:open, id}}, _item, _check, _now), do: id
 
   defp problem_id(%{problem: :new} = line, item, check, now) do
+    text = if line.contents_item_id, do: "Missing: #{line.text}", else: line.text
+
     problem =
       Repo.insert!(%EquipmentProblem{
         team_id: item.team_id,
         equipment_item_id: item.id,
         check_id: check.id,
-        line_text: line.text,
-        line_key: Checklist.line_key(line.text),
-        note: line.note,
+        missing_item_id: line.contents_item_id,
+        line_text: text,
+        line_key: Checklist.line_key(text),
+        note: line.note || "",
         inserted_at: now,
         updated_at: now
       })

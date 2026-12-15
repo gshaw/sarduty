@@ -68,6 +68,8 @@ defmodule Web.CheckText do
   def answer(%CheckAnswer{answer: :ok}), do: "OK"
   def answer(%CheckAnswer{answer: :problem}), do: "Problem"
   def answer(%CheckAnswer{answer: :skip}), do: "Skipped"
+  def answer(%CheckAnswer{answer: :here}), do: "Here"
+  def answer(%CheckAnswer{answer: :missing}), do: "Missing"
 
   @doc ~s(The state of the problem an answer reported: "Open", "Fixed on Dec 15, 2026", or retired.)
   def problem_state(%EquipmentProblem{closed_at: nil}, _item, _timezone), do: "Open"

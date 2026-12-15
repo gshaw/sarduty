@@ -15,6 +15,34 @@ defmodule Web.ChecklistFormLiveTest do
     %{conn: log_in_user(conn, user), team: team}
   end
 
+  test "a contents checklist needs no typed lines, and its page says what it lists", ctx do
+    %{conn: conn, team: team} = ctx
+    kind = Repo.insert!(%EquipmentKind{team_id: team.id, d4h_kind_id: 88, title: "Compartments"})
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/checks/new")
+
+    lv |> form("#checklist-form", checklist: %{contents: "true"}) |> render_change()
+    assert has_element?(lv, "label", "Lines (optional)")
+
+    {:ok, lv, _html} =
+      lv
+      |> form("#checklist-form",
+        checklist: %{
+          name: "Weekly compartment check",
+          lines: "",
+          contents: "true",
+          covers: "kind",
+          kind_id: kind.id,
+          how_often: "every_week",
+          who: "everyone"
+        }
+      )
+      |> render_submit()
+      |> follow_redirect(conn)
+
+    assert [%Checklist{contents: true, lines: []}] = Checklist.get_all(team)
+    assert has_element?(lv, "#checklist-contents", "what D4H says is directly inside each item")
+  end
+
   test "a team admin adds a checklist for a category, then changes and deletes it", ctx do
     %{conn: conn, team: team} = ctx
     truck = Repo.insert!(%EquipmentKind{team_id: team.id, d4h_kind_id: 77, title: "Truck"})

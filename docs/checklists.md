@@ -116,8 +116,42 @@ each sticker.
 - **Nothing ties the checks together.** Each item's Checks tab, due day, problems, and
   out of service work as for a check of one item.
 
+## Contents checks
+
+A sticker on a truck compartment or a kit can run a check that it holds everything D4H
+says it does. A checklist's **List what D4H says is inside** box (`checklists.contents`)
+makes it one; it covers items as any checklist does, so South Fraser covers its
+compartments' category and gets every compartment. Its typed lines are optional.
+
+- **The lines** (`Checklist.contents/2`): each item the copy locates directly inside the
+  scanned item (`d4h_container_id` is its `d4h_equipment_id`), In service or
+  Unserviceable, A to Z, with its barcode or "No barcode". Typed lines follow, answered
+  OK, Problem, or Skip as on any checklist.
+- **One level only.** A kit inside is one line, with "12 items inside, on its own check"
+  when a contents checklist covers it. Never flattened: a truck would be 100 to 327 lines.
+- **Here or Missing** on each. All here marks Here on every contents line, and OK on
+  every typed line, not answered yet.
+- **Missing is a problem on the container**, "Missing: Headlamp 7", with an optional
+  note (Where it was last) and the out-of-service box for the container, unticked.
+  Problems, Mark fixed, Needs attention, and out of service work unchanged; Mark fixed
+  means found. Nothing is sent to D4H about the missing item: a team admin sets Lost from
+  Change item if it's gone.
+- **The problem is keyed by the missing item** (`equipment_problems.missing_item_id`,
+  `EquipmentProblem.key/1`), not its words, so renaming it in D4H never opens a second
+  one. A unique index holds one open problem a missing item on a container. Deleting the
+  missing item deletes its problem.
+- **Scan barcodes** replaces Check several on a contents checklist. It reads item
+  barcodes (`EquipmentItem.find_by_code/2`): a listed item is marked Here, with the ok
+  tone; an item elsewhere says where it is, with the error tone, and changes nothing.
+- **Saving checks the contents again** under the item's lock: when the copy's list
+  differs from the page's, nothing is saved and the page lists them again.
+- **A check keeps what it listed**: each contents line's answer keeps the item's title
+  as it read and its id (`check_answers.contents_item_id`).
+- **Not in v1**: D4H locations as containers (a place has no status), counts for
+  supplies, and Check several.
+
 ## Tables
 
 `checklists`, `checklist_items` (items picked by name), `checks`, `check_answers` (each
-heading and line as it read, with its answer and the problem it reported), and
-`equipment_problems`. Each has a `team_id`, and `App.Operation.DeleteTeam` lists them.
+heading and line as it read, with its answer, the problem it reported, and a contents
+line's item), and `equipment_problems`. Each has a `team_id`, and `App.Operation.DeleteTeam` lists them.

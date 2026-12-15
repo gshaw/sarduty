@@ -56,7 +56,9 @@ defmodule App.ViewData.CheckDue do
 
   defp checks(checklist_ids, item_ids) do
     problems =
-      from a in CheckAnswer, where: a.answer == :problem, select: %{check_id: a.check_id}
+      from a in CheckAnswer,
+        where: a.answer in [:problem, :missing],
+        select: %{check_id: a.check_id}
 
     Check
     |> where([c], c.checklist_id in ^checklist_ids and c.equipment_item_id in ^item_ids)

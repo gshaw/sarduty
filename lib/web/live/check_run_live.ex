@@ -7,6 +7,7 @@ defmodule Web.CheckRunLive do
 
   import Web.Components.Scanner
 
+  alias App.Adapter.D4H
   alias App.Model.Check
   alias App.Model.Checklist
   alias App.Model.EquipmentItem
@@ -31,6 +32,10 @@ defmodule Web.CheckRunLive do
   #
   # Check several scans more stickers onto the page, each item an entry with its own
   # answers, and Save checks saves one check per item, one at a time (R48–R54).
+  #
+  # A contents checklist lists what the copy says is directly inside the item first, each
+  # answered Here or Missing, keyed `{:item, id}`. Its scanner reads item barcodes and
+  # marks a listed item Here; it has no Check several.
   #
   # The sticker's link is this page's address: once printed it never moves.
   def mount(%{"id" => id} = params, _session, socket) do
@@ -83,12 +88,37 @@ defmodule Web.CheckRunLive do
   defp due_order(date), do: Date.to_gregorian_days(date)
 
   defp pick(socket, checklist) do
-    assign(socket,
+    socket
+    |> assign(
       checklist: checklist,
       entries: [entry(socket.assigns.item)],
       several?: false,
       opened: MapSet.new(),
       picture: nil
+    )
+    |> load_contents()
+  end
+
+  defp load_contents(%{assigns: %{checklist: nil}} = socket),
+    do: assign(socket, contents: [], inside: %{}, own_check: MapSet.new(), scanned: MapSet.new())
+
+  defp load_contents(socket) do
+    %{checklist: checklist, item: item} = socket.assigns
+    contents = Checklist.contents(checklist, item)
+    inside = EquipmentItem.inside_counts(contents)
+
+    own_check =
+      for item <- contents,
+          is_map_key(inside, item.id),
+          item |> Checklist.covering() |> Enum.any?(& &1.contents),
+          into: MapSet.new(),
+          do: item.id
+
+    assign(socket,
+      contents: contents,
+      inside: inside,
+      own_check: own_check,
+      scanned: MapSet.new()
     )
   end
 
@@ -101,21 +131,24 @@ defmodule Web.CheckRunLive do
       answers: answers,
       notes: %{},
       outs: %{},
+      contents_notes: %{},
+      contents_outs: %{},
       readings: %{},
       errors: %{},
       message: nil,
       problems: problems,
-      shown: Map.new(problems, &{&1.line_key, &1}),
+      shown: Map.new(problems, &{EquipmentProblem.key(&1), &1}),
       closed_keys: MapSet.new(),
       last_readings: Check.last_readings(item)
     }
   end
 
-  defp all_ok(answers, checklist) do
+  defp all_ok(answers, checklist, contents \\ []) do
     checklist
     |> Checklist.check_lines()
     |> Enum.map(&Checklist.line_key/1)
     |> Map.from_keys("ok")
+    |> Map.merge(Map.new(contents, &{{:item, &1.id}, "here"}))
     |> Map.merge(answers)
   end
 
@@ -130,20 +163,56 @@ defmodule Web.CheckRunLive do
     {:noreply, pick(socket, checklist)}
   end
 
+  def handle_event("answer", %{"contents" => id, "answer" => answer}, socket)
+      when answer in ["here", "missing"] do
+    key = {:item, String.to_integer(id)}
+
+    {:noreply,
+     update_entry(
+       socket,
+       socket.assigns.item.id,
+       &%{&1 | answers: Map.put(&1.answers, key, answer)}
+     )}
+  end
+
   def handle_event("answer", %{"key" => key, "answer" => answer} = params, socket) do
     id = params["item"] || socket.assigns.item.id
     {:noreply, update_entry(socket, id, &%{&1 | answers: Map.put(&1.answers, key, answer)})}
   end
 
-  # A line answered Problem or Skip keeps its answer, note, and box.
+  # A line answered Problem, Skip, or Missing keeps its answer, note, and box.
   def handle_event("all-ok", _params, socket) do
-    checklist = socket.assigns.checklist
+    %{checklist: checklist, contents: contents} = socket.assigns
 
     {:noreply,
-     update_entry(socket, socket.assigns.item.id, &%{&1 | answers: all_ok(&1.answers, checklist)})}
+     update_entry(
+       socket,
+       socket.assigns.item.id,
+       &%{&1 | answers: all_ok(&1.answers, checklist, contents)}
+     )}
   end
 
   def handle_event("validate", params, socket), do: {:noreply, take_fields(socket, params)}
+
+  def handle_event(
+        "scanned",
+        %{"code" => code},
+        %{assigns: %{checklist: %{contents: true}}} = socket
+      ) do
+    case scan_barcode(socket.assigns, code) do
+      {:here, item} ->
+        {:noreply,
+         socket
+         |> update_entry(socket.assigns.item.id, fn entry ->
+           %{entry | answers: Map.put(entry.answers, {:item, item.id}, "here")}
+         end)
+         |> update(:scanned, &MapSet.put(&1, item.id))
+         |> scanned(:success, "#{item.title} is here.")}
+
+      {:error, text} ->
+        {:noreply, scanned(socket, :danger, text)}
+    end
+  end
 
   def handle_event("scanned", %{"code" => code}, socket) do
     case scan(socket.assigns, code) do
@@ -180,6 +249,28 @@ defmodule Web.CheckRunLive do
     if socket.assigns.several?,
       do: save_several(socket),
       else: save_one(socket, hd(socket.assigns.entries))
+  end
+
+  defp scan_barcode(%{current_team: team, contents: contents, item: own}, code) do
+    found = EquipmentItem.find_by_code(team.id, code)
+
+    cond do
+      found == nil ->
+        {:error, "No item has the barcode #{String.trim(code)}."}
+
+      listed = Enum.find(contents, &(&1.id == found.id)) ->
+        {:here, listed}
+
+      found.id == own.id ->
+        {:error, "That's #{own.title} itself."}
+
+      found.status not in Checklist.covered_statuses() ->
+        {:error,
+         "#{found.title} is #{String.downcase(EquipmentItem.status_label(found.status))}, so this check doesn't list it."}
+
+      true ->
+        {:error, "#{found.title} is in #{EquipmentList.where_of(found)}."}
+    end
   end
 
   defp scan(%{current_team: team, checklist: checklist, entries: entries, item: own}, code) do
@@ -228,20 +319,24 @@ defmodule Web.CheckRunLive do
       entry
       | notes: Map.merge(entry.notes, Map.get(sent, "notes", %{})),
         outs: Map.merge(entry.outs, Map.get(sent, "out", %{})),
+        contents_notes: Map.merge(entry.contents_notes, Map.get(sent, "contents_notes", %{})),
+        contents_outs: Map.merge(entry.contents_outs, Map.get(sent, "contents_out", %{})),
         readings: Map.merge(entry.readings, Map.get(sent, "readings", %{}))
     }
   end
 
-  defp read(entry, checklist) do
+  defp read(entry, checklist, contents \\ []) do
     shown_ids = Map.new(entry.shown, fn {key, problem} -> {key, problem.id} end)
+    params = form_params(entry, checklist, contents)
 
-    case SaveCheck.read_form(checklist, form_params(entry, checklist), shown_ids) do
+    case SaveCheck.read_form(checklist, params, shown_ids, contents) do
       {:ok, read} ->
         {:ok,
          Map.merge(read, %{
            checklist_id: checklist.id,
            opened_at: checklist.updated_at,
-           shown: shown_ids
+           shown: shown_ids,
+           contents: Enum.map(contents, & &1.id)
          })}
 
       {:error, errors} ->
@@ -249,10 +344,19 @@ defmodule Web.CheckRunLive do
     end
   end
 
-  defp form_params(entry, checklist) do
+  defp form_params(entry, checklist, contents) do
     lines = Checklist.check_lines(checklist)
 
     %{
+      "contents" =>
+        Map.new(contents, fn item ->
+          {"#{item.id}",
+           %{
+             "answer" => entry.answers[{:item, item.id}],
+             "note" => entry.contents_notes["#{item.id}"] || "",
+             "out_of_service" => entry.contents_outs["#{item.id}"] || "false"
+           }}
+        end),
       "answers" =>
         lines
         |> Enum.with_index()
@@ -274,7 +378,7 @@ defmodule Web.CheckRunLive do
   end
 
   defp save_one(socket, entry) do
-    case read(entry, socket.assigns.checklist) do
+    case read(entry, socket.assigns.checklist, socket.assigns.contents) do
       {:ok, form} -> {:noreply, call_one(socket, entry.item, form)}
       {:error, errors} -> {:noreply, update_entry(socket, entry.item.id, &%{&1 | errors: errors})}
     end
@@ -421,6 +525,18 @@ defmodule Web.CheckRunLive do
     |> put_flash(:error, changed_text(checklist))
   end
 
+  defp refused(socket, :contents_changed, _checklist) do
+    item = socket.assigns.item
+
+    socket
+    |> load_contents()
+    |> update(:entries, fn entries -> Enum.map(entries, &%{&1 | errors: %{}}) end)
+    |> put_flash(
+      :error,
+      "What #{D4H.service_name(socket.assigns.current_team)} says is in #{item.title} changed while you had it open. Check its lines and save again."
+    )
+  end
+
   defp refused(socket, {:closed, keys}, _checklist) do
     update_entry(socket, socket.assigns.item.id, fn entry ->
       failed_entry(entry, {:closed, keys}, nil)
@@ -451,7 +567,7 @@ defmodule Web.CheckRunLive do
       title={Format.count(length(@own.problems), one: "1 open problem", many: "%d open problems")}
     >
       <p :for={problem <- @own.problems} id={"open-problem-#{problem.id}"}>
-        {sentence(problem.note)} {found(problem, @current_team, @today)}
+        {problem_words(problem)} {found(problem, @current_team, @today)}
       </p>
     </.banner>
 
@@ -473,7 +589,32 @@ defmodule Web.CheckRunLive do
         <p>{@checklist.name}</p>
       </div>
 
-      <div :if={@member} id="check-several" class="hidden pointer-coarse:block mb-6">
+      <div
+        :if={@member && @checklist.contents}
+        id="check-barcodes"
+        class="hidden pointer-coarse:block mb-6"
+      >
+        <.qr_scanner
+          id="check-barcode-scanner"
+          label="Scan barcodes"
+          reader={:barcode}
+          variant={:secondary}
+          data-continuous
+        >
+          <:result :if={@picture} kind={@picture.kind}>
+            <p class="scanner-result-title">{@picture.text}</p>
+          </:result>
+        </.qr_scanner>
+        <p :if={@scan_failed} id="scan-failed" class="text-danger-text mt-2">
+          The camera did not start. Allow camera access.
+        </p>
+      </div>
+
+      <div
+        :if={@member && !@checklist.contents}
+        id="check-several"
+        class="hidden pointer-coarse:block mb-6"
+      >
         <.qr_scanner
           id="check-scanner"
           label="Check several"
@@ -507,8 +648,24 @@ defmodule Web.CheckRunLive do
             class="mb-6"
             phx-click="all-ok"
           >
-            All OK
+            {if @checklist.contents, do: "All here", else: "All OK"}
           </.button>
+
+          <section :if={@checklist.contents} id="check-contents" class="mb-6">
+            <h2 class="subheading">What {D4H.service_name(@current_team)} says is inside</h2>
+            <p class="hint mb-4">{contents_hint(@contents, @item)}</p>
+            <.contents_line
+              :for={inside <- @contents}
+              inside={inside}
+              entry={@own}
+              owner={@item}
+              count={@inside[inside.id]}
+              own_check?={MapSet.member?(@own_check, inside.id)}
+              scanned?={MapSet.member?(@scanned, inside.id)}
+              team={@current_team}
+              today={@today}
+            />
+          </section>
 
           <.lines entry={@own} checklist={@checklist} own={@item} team={@current_team} today={@today} />
         </div>
@@ -736,6 +893,127 @@ defmodule Web.CheckRunLive do
     """
   end
 
+  attr :inside, :map, required: true
+  attr :entry, :map, required: true
+  attr :owner, :map, required: true
+  attr :count, :integer, default: nil
+  attr :own_check?, :boolean, default: false
+  attr :scanned?, :boolean, default: false
+  attr :team, :map, required: true
+  attr :today, :any, required: true
+
+  defp contents_line(assigns) do
+    key = {:item, assigns.inside.id}
+    id = assigns.inside.id
+
+    assigns =
+      assign(assigns,
+        answer: assigns.entry.answers[key],
+        problem: assigns.entry.shown[key],
+        closed?: MapSet.member?(assigns.entry.closed_keys, key),
+        error: assigns.entry.errors[{:line, key}],
+        note: assigns.entry.contents_notes["#{id}"],
+        out?: assigns.entry.contents_outs["#{id}"] == "true"
+      )
+
+    ~H"""
+    <fieldset id={"check-inside-#{@inside.id}"} class={["mb-4", @error && "field-error"]}>
+      <legend class="label mb-1">{@inside.title}</legend>
+      <p id={"check-inside-#{@inside.id}-about"} class="hint">
+        {inside_words(@inside, @count, @own_check?, @scanned?)}
+      </p>
+      <p :if={@problem} class="hint">
+        Missing since {day(@problem.inserted_at, @team, @today)}{if @problem.note != "",
+          do: ": #{@problem.note}"}
+      </p>
+      <.error :if={@error}>{@error}</.error>
+      <div class="flex gap-2" role="group" aria-label={@inside.title}>
+        <.button
+          :for={{label, value} <- [{"Here", "here"}, {"Missing", "missing"}]}
+          id={"check-inside-#{@inside.id}-#{value}"}
+          type="button"
+          size={:sm}
+          variant={pressed_variant(@answer, value)}
+          aria-pressed={to_string(@answer == value)}
+          phx-click="answer"
+          phx-value-contents={@inside.id}
+          phx-value-answer={value}
+        >
+          {label}
+        </.button>
+      </div>
+      <div :if={@closed?} class="mt-2">
+        <.error id={"check-inside-#{@inside.id}-closed"}>
+          Marked fixed after you opened this check. If it's still missing, save again.
+        </.error>
+      </div>
+      <p
+        :if={@answer == "missing" and @problem}
+        id={"check-inside-#{@inside.id}-same"}
+        class="hint mt-2"
+      >
+        The same problem as {day(@problem.inserted_at, @team, @today)}, so it isn't added twice.
+      </p>
+      <div :if={@answer == "missing"} class="mt-2">
+        <.input
+          :if={!@problem}
+          type="text"
+          name={"contents_notes[#{@inside.id}]"}
+          id={"check_inside_note_#{@inside.id}"}
+          label="Where it was last (optional)"
+          value={@note}
+        />
+        <.input
+          type="checkbox"
+          name={"contents_out[#{@inside.id}]"}
+          id={"check_inside_out_#{@inside.id}"}
+          label={"Take #{@owner.title} out of service"}
+          checked={@out?}
+        >
+          It shows Unserviceable until a team admin returns it to service.
+        </.input>
+      </div>
+    </fieldset>
+    """
+  end
+
+  defp contents_hint([], item), do: "Nothing is inside #{item.title}."
+
+  defp contents_hint(contents, _item) do
+    contents
+    |> length()
+    |> Format.count(one: "1 item. ", many: "%d items. ")
+    |> Kernel.<>("Scan a barcode or tap Here.")
+  end
+
+  defp inside_words(inside, count, own_check?, scanned?) do
+    first =
+      cond do
+        count && own_check? ->
+          Format.count(count,
+            one: "1 item inside, on its own check",
+            many: "%d items inside, on its own check"
+          )
+
+        count ->
+          Format.count(count, one: "1 item inside", many: "%d items inside")
+
+        inside.barcode not in [nil, ""] ->
+          inside.barcode
+
+        true ->
+          "No barcode"
+      end
+
+    if scanned?, do: "#{first} · Scanned", else: first
+  end
+
+  defp problem_words(%{missing_item_id: nil, note: note}), do: sentence(note)
+
+  defp problem_words(%{line_text: text, note: note}),
+    do: [text, note] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.map_join(" ", &sentence/1)
+
+  defp pressed_variant("missing", "missing"), do: :danger
   defp pressed_variant("problem", "problem"), do: :danger
   defp pressed_variant(value, value), do: :primary
   defp pressed_variant(_answer, _value), do: :default

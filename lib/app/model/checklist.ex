@@ -18,7 +18,8 @@ defmodule App.Model.Checklist do
   # `lines` are `%{"text" => _, "heading" => bool}`, in order; `readings` are the numbers
   # a check writes down. `everyone` or `group` says who it's for; a checklist whose group
   # was deleted has neither (docs/checklists.md). `how_often_set_at` is when its How often
-  # last changed, which a due day starts from.
+  # last changed, which a due day starts from. A `contents` checklist also lists what the
+  # copy says is directly inside each item it covers, answered Here or Missing.
   @how_often [
     {"Before each use", :before_use},
     {"After each activity it goes on", :after_activity},
@@ -39,6 +40,7 @@ defmodule App.Model.Checklist do
     field :how_often, Ecto.Enum, values: Enum.map(@how_often, &elem(&1, 1))
     field :how_often_set_at, :utc_datetime_usec
     field :everyone, :boolean, default: false
+    field :contents, :boolean, default: false
     belongs_to :group, Group
     has_many :checklist_items, ChecklistItem
     timestamps(type: :utc_datetime_usec)
@@ -197,6 +199,21 @@ defmodule App.Model.Checklist do
   @doc "The lines a check answers, without headings."
   def check_lines(%Checklist{lines: lines}),
     do: for(%{"text" => text} = line <- lines, !line["heading"], do: text)
+
+  @doc """
+  What a contents checklist lists on `item` (#407): each item the copy locates directly
+  inside it, In service or Unserviceable, A to Z, never deeper. None on any other
+  checklist.
+  """
+  def contents(%Checklist{contents: true}, %EquipmentItem{} = item) do
+    EquipmentItem
+    |> where([i], i.team_id == ^item.team_id and i.d4h_container_id == ^item.d4h_equipment_id)
+    |> where([i], i.status in ^covered_statuses() and i.id != ^item.id)
+    |> order_by([i], asc: i.title, asc: i.id)
+    |> Repo.all()
+  end
+
+  def contents(%Checklist{}, %EquipmentItem{}), do: []
 
   @doc "A line's key, for matching it to an open problem: its words, ignoring case and ends."
   def line_key(text), do: text |> String.trim() |> String.downcase()

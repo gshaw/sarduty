@@ -12,11 +12,13 @@ defmodule App.Model.EquipmentProblem do
   # on, what's wrong, and the check that found it. It stays open until a team admin marks
   # it fixed or the item is retired. An item has one open problem a line, matched by
   # `line_key` (App.Model.Checklist.line_key/1), which a unique index holds. Its status
-  # is D4H's, never a problem's.
+  # is D4H's, never a problem's. A contents check's Missing answer opens one keyed by
+  # `missing_item`, the item that wasn't there, not by its words (`key/1`).
   schema "equipment_problems" do
     belongs_to :team, Team
     belongs_to :equipment_item, EquipmentItem
     belongs_to :check, Check
+    belongs_to :missing_item, EquipmentItem
     field :line_text, :string
     field :line_key, :string
     field :note, :string, redact: true
@@ -25,6 +27,13 @@ defmodule App.Model.EquipmentProblem do
     belongs_to :closed_by_user, User
     timestamps(type: :utc_datetime_usec)
   end
+
+  @doc """
+  What matches an answer to the problem: `{:item, id}` for a missing item, or the line's
+  key for a typed line.
+  """
+  def key(%{missing_item_id: id}) when is_integer(id), do: {:item, id}
+  def key(%{line_key: key}), do: key
 
   @doc "The item's open problems, newest first, with the check that found each."
   def open_for_item(%EquipmentItem{} = item) do

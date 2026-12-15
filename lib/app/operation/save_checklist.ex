@@ -31,12 +31,20 @@ defmodule App.Operation.SaveChecklist do
     model_id: :string,
     item_ids: {:array, :string},
     how_often: :string,
-    who: :string
+    who: :string,
+    contents: :boolean
   }
 
   @doc "The form's fields for `checklist`, as text."
-  def form_params(%Checklist{id: nil}),
-    do: %{"covers" => "kind", "how_often" => "every_week", "who" => "everyone", "item_ids" => []}
+  def form_params(%Checklist{id: nil}) do
+    %{
+      "covers" => "kind",
+      "how_often" => "every_week",
+      "who" => "everyone",
+      "item_ids" => [],
+      "contents" => "false"
+    }
+  end
 
   def form_params(%Checklist{} = checklist) do
     team = %Team{id: checklist.team_id}
@@ -50,7 +58,8 @@ defmodule App.Operation.SaveChecklist do
       "model_id" => local_id(EquipmentModel, team, :d4h_model_id, checklist.d4h_model_id),
       "item_ids" => checklist |> Checklist.picked_item_ids() |> Enum.map(&Integer.to_string/1),
       "how_often" => Atom.to_string(checklist.how_often),
-      "who" => who_value(checklist)
+      "who" => who_value(checklist),
+      "contents" => to_string(checklist.contents)
     }
   end
 
@@ -104,7 +113,7 @@ defmodule App.Operation.SaveChecklist do
   defp validate_lines(changeset) do
     text = get_field(changeset, :lines) || ""
 
-    case parse_lines(text) do
+    case parse_lines(text, get_field(changeset, :contents) == true) do
       {:ok, _lines} -> changeset
       {:error, message} -> add_error(changeset, :lines, message)
     end
@@ -161,9 +170,10 @@ defmodule App.Operation.SaveChecklist do
   @doc """
   The lines as typed, one a line: a line that starts with # is a heading, without the #
   and the spaces after it. Blank lines go, and spaces at either end. `{:ok, lines}` as
-  `%{"text" => _, "heading" => bool}`, or `{:error, message}`.
+  `%{"text" => _, "heading" => bool}`, or `{:error, message}`. A `contents` checklist
+  needs none, since what's inside is its lines.
   """
-  def parse_lines(text) do
+  def parse_lines(text, contents? \\ false) do
     lines =
       for raw <- String.split(text, ~r/\R/),
           line = String.trim(raw),
@@ -173,7 +183,7 @@ defmodule App.Operation.SaveChecklist do
     checked = for %{"heading" => false, "text" => text} <- lines, do: text
 
     cond do
-      checked == [] -> {:error, "Add a line to check."}
+      checked == [] and not contents? -> {:error, "Add a line to check."}
       Enum.any?(lines, &(String.length(&1["text"]) > @max_line)) -> {:error, too_long()}
       twice = repeated(checked) -> {:error, twice_message(twice)}
       true -> {:ok, lines}
@@ -276,7 +286,8 @@ defmodule App.Operation.SaveChecklist do
   end
 
   defp attributes(team, checklist, fields, choices, now) do
-    {:ok, lines} = parse_lines(fields[:lines] || "")
+    contents? = fields[:contents] == true
+    {:ok, lines} = parse_lines(fields[:lines] || "", contents?)
     {:ok, readings} = parse_readings(fields[:readings] || "")
     covers = String.to_existing_atom(fields.covers)
     how_often = String.to_existing_atom(fields.how_often)
@@ -293,6 +304,7 @@ defmodule App.Operation.SaveChecklist do
       how_often: how_often,
       how_often_set_at:
         if(checklist.how_often == how_often, do: checklist.how_often_set_at, else: now),
+      contents: contents?,
       everyone: fields.who == "everyone",
       group_id: if(fields.who != "everyone", do: String.to_integer(fields.who))
     }
