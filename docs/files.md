@@ -82,6 +82,10 @@ clean at once. Files added before the check aren't checked.
 
 ## Adding files
 
+Any member who opens an activity adds files to it, attended or not, a coming one too;
+only a team admin adds to an equipment item (`AddFiles.check/2`). An activity with
+logged time, or one D4H deleted, takes none.
+
 An activity's or an equipment item's files are added on its Files tab
 ([Web.Components.FilesTab](../lib/web/components/files_tab.ex)), in place: Add files
 opens the file picker, and files dropped on the tab or pasted on the page are added the

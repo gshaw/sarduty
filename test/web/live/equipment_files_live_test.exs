@@ -316,14 +316,13 @@ defmodule Web.EquipmentFilesLiveTest do
       File.write!(path, pdf_fixture())
       files = [%{path: path, name: "Manual.pdf"}]
       admin = %{user: ctx.admin_user, member: nil, team_admin?: true}
-      now = DateTime.utc_now()
 
-      assert AddFiles.call(ctx.team, {ctx.radio, :model}, admin, files, false, now) ==
+      assert AddFiles.call(ctx.team, {ctx.radio, :model}, admin, files, false) ==
                {:error, :no_model}
 
       member = %{user: user_fixture(), member: ctx.cam, team_admin?: false}
 
-      assert AddFiles.call(ctx.team, {ctx.truck1, :item}, member, files, false, now) ==
+      assert AddFiles.call(ctx.team, {ctx.truck1, :item}, member, files, false) ==
                {:error, :not_team_admin}
 
       assert Repo.all(RecordFile) == []

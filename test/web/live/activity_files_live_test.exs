@@ -780,9 +780,9 @@ defmodule Web.ActivityFilesLiveTest do
   end
 
   describe "Add files" do
-    test "is green over the files, for a team admin and a member who attended, and not in Actions",
-         ctx do
-      for conn <- [ctx.admin, ctx.as_cam] do
+    test "is green over the files, for a team admin and any member, and not in Actions", ctx do
+      # Cam attended; Noor didn't, and adds all the same.
+      for conn <- [ctx.admin, ctx.as_cam, ctx.as_noor] do
         {:ok, lv, html} = live(conn, tab(ctx.team, ctx.activity))
         assert has_element?(lv, "#files-actions #files-add.btn-success", "Add files")
         refute has_element?(lv, "#files-add[href]")
@@ -801,19 +801,6 @@ defmodule Web.ActivityFilesLiveTest do
         assert has_element?(lv, "#files-add-form input[type=file][name=files][multiple]")
         refute has_element?(lv, "#files-add-form input[capture]")
       end
-
-      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
-      refute has_element?(lv, "#files-add")
-      refute has_element?(lv, "#files-add-form")
-      refute has_element?(lv, "#activity-files-tab[phx-drop-target]")
-
-      assert has_element?(
-               lv,
-               "#files-none",
-               "Photos and documents added to this activity show here."
-             )
-
-      refute has_element?(lv, "#files-none .drop-words")
     end
 
     test "a team admin has Only team admins see the files I add, and its hint says so", ctx do
@@ -918,7 +905,8 @@ defmodule Web.ActivityFilesLiveTest do
     defp picked(lv), do: lv |> form("#files-add-form") |> render_change(%{"_target" => ["files"]})
 
     test "a member's photo and PDF show on the tab at once, for every member", ctx do
-      {:ok, lv, _html} = live(ctx.as_cam, tab(ctx.team, ctx.activity))
+      # Noor didn't attend, and adds all the same.
+      {:ok, lv, _html} = live(ctx.as_noor, tab(ctx.team, ctx.activity))
       # Forged: a member's files are for every member.
       lv |> element("#files-add-form") |> render_change(%{"admins_only" => "true"})
 
@@ -929,7 +917,7 @@ defmodule Web.ActivityFilesLiveTest do
 
       files = Repo.all(RecordFile)
       assert files |> Enum.map(& &1.name) |> Enum.sort() == ["IMG_0412.jpeg", "Throw bags.pdf"]
-      assert Enum.all?(files, &(&1.member_id == ctx.cam.id and not &1.admins_only))
+      assert Enum.all?(files, &(&1.member_id == ctx.noor.id and not &1.admins_only))
       assert Enum.find(files, &(&1.kind == :document)).pages == 2
 
       for file <- files, do: assert(has_element?(lv, "#files-grid-#{file.id}", file.name))
@@ -1069,7 +1057,7 @@ defmodule Web.ActivityFilesLiveTest do
       assert Path.wildcard(staging) == staged
     end
 
-    test "a team admin viewing as a member who attended adds nothing", ctx do
+    test "a team admin viewing as a member adds nothing", ctx do
       conn = ctx.admin |> post(~p"/teams/#{ctx.team}/members/#{ctx.cam.id}/view-as") |> recycle()
       {:ok, lv, _html} = live(conn, tab(ctx.team, ctx.activity))
 

@@ -47,8 +47,7 @@ defmodule App.Operation.AddFilesStoreTest do
                activity,
                who,
                [%{path: path, name: "a.png"}],
-               false,
-               DateTime.utc_now()
+               false
              )
 
     assert Repo.all(RecordFile) == []

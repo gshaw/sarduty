@@ -24,26 +24,20 @@ defmodule App.Operation.AddFilesTest do
       )
     end
 
-    @member %{team_admin?: false, attended?: true}
-    @absent %{team_admin?: false, attended?: false}
-    @team_admin %{team_admin?: true, attended?: false}
+    @member %{team_admin?: false}
+    @team_admin %{team_admin?: true}
 
-    test "a member who attended adds, to an exercise, an event, or an incident" do
+    test "a member adds, to an exercise, an event, or an incident" do
       for kind <- ~w(exercise event incident),
           do: assert(%{activity_kind: kind} |> activity() |> AddFiles.check(@member) == :ok)
     end
 
-    test "a member who did not attend does not" do
-      assert AddFiles.check(activity(), @absent) == {:error, :not_attended}
-    end
-
-    test "a team admin adds to a past activity and a coming one, attended or not" do
+    test "a member and a team admin add to a past activity and a coming one" do
       coming = activity(%{started_at: ~U[2099-11-05 17:00:00Z]})
 
-      assert AddFiles.check(activity(), @team_admin) == :ok
-      assert AddFiles.check(coming, @team_admin) == :ok
-      # Signed up for a coming one is not attended, as Attendance.attended/2 counts it.
-      assert AddFiles.check(coming, @absent) == {:error, :not_attended}
+      for who <- [@member, @team_admin],
+          record <- [activity(), coming],
+          do: assert(AddFiles.check(record, who) == :ok)
     end
 
     test "nobody adds to an activity with logged time, such as chores" do
@@ -64,20 +58,17 @@ defmodule App.Operation.AddFilesTest do
       item = %App.Model.EquipmentItem{}
       assert AddFiles.check(item, @team_admin) == :ok
 
-      for who <- [@member, @absent],
-          do: assert(AddFiles.check(item, who) == {:error, :not_team_admin})
+      assert AddFiles.check(item, @member) == {:error, :not_team_admin}
     end
   end
 
-  describe "call/6" do
+  describe "call/5" do
     setup do
       team = team_fixture(%{files_enabled: true})
       member = member_fixture(team)
       activity = team |> activity_fixture() |> Activity.put_logged_minutes()
-      attendance_fixture(activity, member)
-      now = DateTime.utc_now()
       who = %{user: user_fixture(), member: member, team_admin?: false}
-      %{team: team, member: member, activity: activity, who: who, now: now}
+      %{team: team, member: member, activity: activity, who: who}
     end
 
     # A file on disk, as the page holds an upload.
@@ -92,7 +83,7 @@ defmodule App.Operation.AddFilesTest do
       files = [upload(ctx.tmp_dir, "IMG_4127.HEIC", located_jpeg_fixture(800, 600))]
 
       assert {:ok, %{added: 1, unread: [], unsaved: []} = result} =
-               AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now)
+               AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false)
 
       assert AddFiles.left_out_text(result) == nil
 
@@ -124,7 +115,7 @@ defmodule App.Operation.AddFilesTest do
       files = [upload(ctx.tmp_dir, "Near miss notes.pdf", pdf)]
 
       assert {:ok, %{added: 1}} =
-               AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now)
+               AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false)
 
       file = Repo.one!(RecordFile)
       assert file.name == "Near miss notes.pdf"
@@ -144,7 +135,7 @@ defmodule App.Operation.AddFilesTest do
       files = [upload(ctx.tmp_dir, "Locked.pdf", broken)]
 
       assert {:ok, %{added: 1}} =
-               AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now)
+               AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false)
 
       file = Repo.one!(RecordFile)
       refute file.preview
@@ -162,7 +153,7 @@ defmodule App.Operation.AddFilesTest do
       ]
 
       assert {:ok, %{added: 3, unread: [], unsaved: []}} =
-               AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now)
+               AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false)
 
       files = RecordFile |> Repo.all() |> Map.new(&{&1.name, &1})
       assert files["Sign-in sheet.xlsx"].kind == :document
@@ -191,7 +182,7 @@ defmodule App.Operation.AddFilesTest do
       ]
 
       assert {:ok, %{added: 2}} =
-               AddFiles.call(ctx.team, ctx.activity, team_admin, two, true, ctx.now)
+               AddFiles.call(ctx.team, ctx.activity, team_admin, two, true)
 
       assert RecordFile |> Repo.all() |> Enum.all?(& &1.admins_only)
 
@@ -199,7 +190,7 @@ defmodule App.Operation.AddFilesTest do
       one = [upload(ctx.tmp_dir, "c.png", png_fixture(60, 40))]
 
       assert {:ok, %{added: 1}} =
-               AddFiles.call(ctx.team, ctx.activity, ctx.who, one, true, ctx.now)
+               AddFiles.call(ctx.team, ctx.activity, ctx.who, one, true)
 
       refute Repo.one!(RecordFile).admins_only
     end
@@ -207,36 +198,10 @@ defmodule App.Operation.AddFilesTest do
     @tag :tmp_dir
     test "refuses more than 20 files, and no file", ctx do
       file = upload(ctx.tmp_dir, "a.png", png_fixture(60, 40))
-      call = &AddFiles.call(ctx.team, ctx.activity, ctx.who, &1, false, ctx.now)
+      call = &AddFiles.call(ctx.team, ctx.activity, ctx.who, &1, false)
 
       assert file |> List.duplicate(21) |> call.() == {:error, :too_many}
       assert call.([]) == {:error, :none}
-      assert Repo.all(RecordFile) == []
-    end
-
-    @tag :tmp_dir
-    test "asks who may add again: a member who did not attend adds nothing", ctx do
-      absent = %{ctx.who | member: member_fixture(ctx.team)}
-      files = [upload(ctx.tmp_dir, "a.png", png_fixture(60, 40))]
-
-      assert AddFiles.call(ctx.team, ctx.activity, absent, files, false, ctx.now) ==
-               {:error, :not_attended}
-
-      # Another team's member who attended their own activity does not count here.
-      other = team_fixture(%{files_enabled: true})
-      stranger = member_fixture(other)
-      attendance_fixture(activity_fixture(other), stranger)
-
-      assert AddFiles.call(
-               ctx.team,
-               ctx.activity,
-               %{ctx.who | member: stranger},
-               files,
-               false,
-               ctx.now
-             ) ==
-               {:error, :not_attended}
-
       assert Repo.all(RecordFile) == []
     end
 
@@ -245,7 +210,7 @@ defmodule App.Operation.AddFilesTest do
       team = ctx.team |> Ecto.Changeset.change(files_enabled: false) |> Repo.update!()
       files = [upload(ctx.tmp_dir, "a.png", png_fixture(60, 40))]
 
-      assert AddFiles.call(team, ctx.activity, ctx.who, files, false, ctx.now) == {:error, :off}
+      assert AddFiles.call(team, ctx.activity, ctx.who, files, false) == {:error, :off}
     end
 
     # The page holds the team and the activity as they were when it opened.
@@ -254,7 +219,7 @@ defmodule App.Operation.AddFilesTest do
       files = [upload(ctx.tmp_dir, "a.png", png_fixture(60, 40))]
       ctx.team |> Ecto.Changeset.change(files_enabled: false) |> Repo.update!()
 
-      assert AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now) ==
+      assert AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false) ==
                {:error, :off}
 
       ctx.team |> Repo.reload!() |> Ecto.Changeset.change(files_enabled: true) |> Repo.update!()
@@ -263,30 +228,20 @@ defmodule App.Operation.AddFilesTest do
       |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
       |> Repo.update!()
 
-      assert AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false, ctx.now) ==
+      assert AddFiles.call(ctx.team, ctx.activity, ctx.who, files, false) ==
                {:error, :deleted}
 
       assert Repo.all(RecordFile) == []
     end
   end
 
-  describe "may_add?/4" do
-    test "a member who attended, a team admin, and nobody else" do
+  describe "may_add?/3" do
+    test "a member and a team admin, on a past activity and a coming one, never chores" do
       team = team_fixture(%{files_enabled: true})
-      attended = member_fixture(team)
-      absent = member_fixture(team)
-      activity = team |> activity_fixture() |> Activity.put_logged_minutes()
-      attendance_fixture(activity, attended)
-      attendance_fixture(activity, absent, %{status: "absent"})
       now = DateTime.utc_now()
-      may? = &AddFiles.may_add?(team, &1, &2, now)
+      may? = &AddFiles.may_add?(team, &1, &2)
+      past = team |> activity_fixture() |> Activity.put_logged_minutes()
 
-      assert may?.(activity, %{team_admin?: false, member: attended})
-      refute may?.(activity, %{team_admin?: false, member: absent})
-      refute may?.(activity, %{team_admin?: false, member: nil})
-      assert may?.(activity, %{team_admin?: true, member: nil})
-
-      # Signed up for a coming one: not attended yet.
       coming =
         team
         |> activity_fixture(%{
@@ -295,24 +250,20 @@ defmodule App.Operation.AddFilesTest do
         })
         |> Activity.put_logged_minutes()
 
-      attendance_fixture(coming, attended)
-      refute may?.(coming, %{team_admin?: false, member: attended})
-      assert may?.(coming, %{team_admin?: true, member: nil})
+      for activity <- [past, coming],
+          team_admin? <- [false, true],
+          do: assert(may?.(activity, %{team_admin?: team_admin?}))
 
       chores = team |> chore_activity_fixture([60]) |> Activity.put_logged_minutes()
-      refute may?.(chores, %{team_admin?: true, member: nil})
+      refute may?.(chores, %{team_admin?: true})
+      refute may?.(chores, %{team_admin?: false})
     end
 
     test "nobody on a team with Files off" do
       team = team_fixture()
       activity = team |> activity_fixture() |> Activity.put_logged_minutes()
 
-      refute AddFiles.may_add?(
-               team,
-               activity,
-               %{team_admin?: true, member: nil},
-               DateTime.utc_now()
-             )
+      refute AddFiles.may_add?(team, activity, %{team_admin?: true})
     end
   end
 
