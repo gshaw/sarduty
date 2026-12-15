@@ -125,7 +125,10 @@ defmodule Web.Settings.FeaturesLiveTest do
     hint = lv |> element("#feature-checklists-hint") |> render() |> Floki.parse_fragment!()
 
     assert hint |> Floki.text() |> String.split() |> Enum.join(" ") ==
-             "Checklists for equipment, run on a phone from a sticker on each item. Team admins mark problems fixed."
+             "Checklists for equipment, run on a phone from a sticker on each item. Team admins mark problems fixed. Still in beta, so how it works will change."
+
+    assert has_element?(lv, "#feature-checklists-beta", "Beta")
+    refute has_element?(lv, "#feature-files-beta")
 
     flip(lv, "checklists")
     assert Repo.reload!(team).checklists_enabled

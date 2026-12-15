@@ -41,7 +41,7 @@ defmodule Web.CheckRunLive do
 
     socket
     |> assign(
-      page_title: "#{item.title} · Check",
+      page_title: "Check #{item.title}",
       item: item,
       place: place(item),
       member: Reply.replier(socket.assigns, now),
@@ -432,10 +432,11 @@ defmodule Web.CheckRunLive do
 
     ~H"""
     <.breadcrumbs>
+      <:item label="Equipment" path={@team_admin? && ~p"/teams/#{@current_team}/equipment"} />
       <:item label={@item.title} path={~p"/teams/#{@current_team}/equipment/#{@item.id}"} />
-      <:item label="Check" />
+      <:item label="Checks" path={~p"/teams/#{@current_team}/equipment/#{@item.id}/checks"} />
     </.breadcrumbs>
-    <h1 class="title">{@item.title}</h1>
+    <h1 class="title">{@page_title}</h1>
     <p :if={@place != ""} id="check-place" class="lead">{@place}</p>
 
     <p :if={@checklist == nil} id="no-checklist" class="hint">
