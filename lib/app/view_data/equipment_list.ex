@@ -87,6 +87,15 @@ defmodule App.ViewData.EquipmentList do
   def where(%{holder: holder, inside: ""}), do: "With #{holder}"
   def where(%{holder: holder, inside: inside}), do: "With #{holder} › #{inside}"
 
+  @doc "Where one item is, as where/1 says it, read with the team's other items."
+  def where_of(%EquipmentItem{} = item) do
+    item.team_id
+    |> EquipmentItem.get_all()
+    |> rows()
+    |> Enum.find(&(&1.item.id == item.id))
+    |> then(&(&1 && where(&1)))
+  end
+
   @doc "The rows `show` and the search text `q` keep. `now` decides what expires soon."
   def filter(rows, show, q, now) do
     Enum.filter(rows, &(shown?(&1, show, now) and matches?(&1.item, q)))

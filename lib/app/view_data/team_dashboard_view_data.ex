@@ -158,7 +158,6 @@ defmodule App.ViewData.TeamDashboardViewData do
     end
   end
 
-  # The Problems view's rows (#407), and the items among them the copy has Unserviceable.
   defp equipment_problems(team) do
     if Team.checklists?(team) do
       problems = EquipmentProblem.open_for_team(team)

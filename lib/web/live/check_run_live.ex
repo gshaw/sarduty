@@ -10,6 +10,7 @@ defmodule Web.CheckRunLive do
   alias App.Model.Team
   alias App.Operation.SaveCheck
   alias App.Repo
+  alias App.ViewData.CheckDue
   alias App.ViewData.EquipmentList
   alias Service.Format
   alias Web.CheckText
@@ -34,7 +35,7 @@ defmodule Web.CheckRunLive do
     |> assign(
       page_title: "#{item.title} · Check",
       item: item,
-      place: place(team, item),
+      place: place(item),
       member: Reply.replier(socket.assigns, now),
       today: Service.Period.today(now, team.timezone),
       last_readings: Check.last_readings(item),
@@ -44,26 +45,35 @@ defmodule Web.CheckRunLive do
     |> then(&{:ok, &1})
   end
 
-  defp place(team, item) do
-    row =
-      team.id
-      |> EquipmentItem.get_all()
-      |> EquipmentList.rows()
-      |> Enum.find(&(&1.item.id == item.id))
-
-    [EquipmentItem.model_label(item), row && EquipmentList.where(row)]
+  defp place(item) do
+    [EquipmentItem.model_label(item), EquipmentList.where_of(item)]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")
   end
 
   defp load_checklists(socket, wanted) do
-    checklists = Checklist.covering(socket.assigns.item)
-    picked = Enum.find(checklists, &("#{&1.id}" == "#{wanted}")) || List.first(checklists)
+    %{current_team: team, item: item} = socket.assigns
+    checklists = Checklist.covering(item)
+
+    due =
+      team
+      |> CheckDue.load(checklists, DateTime.utc_now())
+      |> Map.new(fn {id, entry} -> {id, CheckDue.due_for(entry, item)} end)
+
+    picked =
+      Enum.find(checklists, &("#{&1.id}" == "#{wanted}")) ||
+        checklists
+        |> Enum.with_index()
+        |> Enum.min_by(fn {c, i} -> {due_order(due[c.id]), i} end, fn -> {nil, nil} end)
+        |> elem(0)
 
     socket
-    |> assign(checklists: checklists)
+    |> assign(checklists: checklists, due: due)
     |> pick(picked)
   end
+
+  defp due_order(nil), do: :infinity
+  defp due_order(date), do: Date.to_gregorian_days(date)
 
   defp pick(socket, checklist) do
     socket
@@ -244,7 +254,7 @@ defmodule Web.CheckRunLive do
           value={@checklist.id}
           options={Enum.map(@checklists, &{&1.name, &1.id})}
         >
-          {Checklist.how_often_label(@checklist.how_often)}.
+          {CheckText.due_words(@due[@checklist.id], @checklist, @today)}
         </.input>
       </form>
 

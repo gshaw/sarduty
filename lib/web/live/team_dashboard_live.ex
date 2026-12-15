@@ -26,6 +26,8 @@ defmodule Web.TeamDashboardLive do
   alias App.Operation.SaveSafetyReport
   alias App.Operation.SnoozeAttentionItem
   alias App.ViewData.ActivityTravel
+  alias App.ViewData.CheckDue
+  alias App.ViewData.EquipmentList
   alias App.ViewData.MemberRecords
   alias App.ViewData.MemberToDo
   alias App.ViewData.TeamAttention
@@ -134,7 +136,8 @@ defmodule Web.TeamDashboardLive do
       member ->
         items = [
           safety_reports: declined_safety_reports(team, member),
-          sign: sign(member, team, now)
+          sign: sign(member, team, now),
+          checks: checks_due(team, member, now)
         ]
 
         assign(socket, to_do: MemberToDo.items(nil, false, [], items))
@@ -157,7 +160,8 @@ defmodule Web.TeamDashboardLive do
           in_wallet?,
           qualifications,
           waiting_on_member(member) ++
-            [sign: sign(member, member.team, now)] ++ photos(member, now) ++ travel(member, now)
+            [sign: sign(member, member.team, now), checks: checks_due(member.team, member, now)] ++
+            photos(member, now) ++ travel(member, now)
         )
     )
   end
@@ -172,6 +176,10 @@ defmodule Web.TeamDashboardLive do
         if(Team.certificates?(team), do: Certificate.get_open_for_member(member), else: []),
       safety_reports: declined_safety_reports(team, member)
     ]
+  end
+
+  defp checks_due(team, member, now) do
+    if Team.checklists?(team), do: CheckDue.due_now_for(team, member, now), else: []
   end
 
   defp declined_safety_reports(team, member) do
@@ -755,6 +763,42 @@ defmodule Web.TeamDashboardLive do
           @team.timezone
         )}
       </span>
+    </li>
+    """
+  end
+
+  defp to_do_item(%{item: %{key: :check, items: [item]}} = assigns) do
+    assigns =
+      assign(assigns,
+        one: item,
+        today: Service.Period.today(DateTime.utc_now(), assigns.team.timezone),
+        where: EquipmentList.where_of(item)
+      )
+
+    ~H"""
+    <li id={"to-do-check-#{@item.checklist.id}"} class="py-3">
+      <.a
+        navigate={
+          ~p"/teams/#{@team}/equipment/#{@one.id}/checks/new?#{[checklist: @item.checklist.id]}"
+        }
+        class="font-semibold"
+      >{@item.checklist.name} is {if Date.before?(@item.due, @today), do: "overdue", else: "due today"}</.a>
+      <span class="hint block">
+        {Enum.join(Enum.reject([@one.title, @where], &is_nil/1), " · ")}. Scan its sticker, or start it here.
+      </span>
+    </li>
+    """
+  end
+
+  defp to_do_item(%{item: %{key: :check}} = assigns) do
+    ~H"""
+    <li id={"to-do-check-#{@item.checklist.id}"} class="py-3">
+      <.a navigate={~p"/teams/#{@team}/checks?view=yours"} class="font-semibold">{@item.checklist.name} is due for {Format.count(
+        length(@item.items),
+        one: "%d item",
+        many: "%d items"
+      )}</.a>
+      <span class="hint block">{Web.CheckText.covers(@item.items)}</span>
     </li>
     """
   end

@@ -8,6 +8,8 @@ defmodule Web.CheckCollectionLive do
   alias App.Model.EquipmentProblem
   alias App.Model.Standing
   alias App.Model.Team
+  alias App.ViewData.CheckDue
+  alias Service.Format
   alias Web.CheckText
   alias Web.Components.Reply
   alias Web.MarkFixed
@@ -27,6 +29,7 @@ defmodule Web.CheckCollectionLive do
 
     if views == [], do: raise(Web.Status.NotFound)
 
+    now = DateTime.utc_now()
     checklists = if team_admin?, do: Checklist.get_all(team), else: []
     checks = if member, do: Check.for_member(team, member), else: []
 
@@ -34,8 +37,10 @@ defmodule Web.CheckCollectionLive do
     |> assign(
       page_title: "Checks",
       views: views,
+      today: Service.Period.today(now, team.timezone),
       checklists: checklists,
-      covered: Checklist.covered_items_by_id(checklists),
+      due: CheckDue.load(team, checklists, now),
+      due_for_you: if(member, do: CheckDue.due_now_for(team, member, now), else: []),
       checks: checks,
       fixing: nil
     )
@@ -44,7 +49,7 @@ defmodule Web.CheckCollectionLive do
   end
 
   defp assign_problems(%{assigns: %{team_admin?: true}} = socket) do
-    %{current_team: team, checklists: checklists, checks: checks} = socket.assigns
+    %{current_team: team, checklists: checklists} = socket.assigns
     problems = EquipmentProblem.open_for_team(team)
 
     members =
@@ -53,7 +58,11 @@ defmodule Web.CheckCollectionLive do
     assign(socket,
       problems: problems,
       standings: Standing.by_member(team, members, DateTime.utc_now()),
-      counts: %{checklists: length(checklists), problems: length(problems), yours: length(checks)}
+      counts: %{
+        checklists: length(checklists),
+        problems: length(problems),
+        yours: length(socket.assigns.due_for_you)
+      }
     )
   end
 
@@ -61,7 +70,7 @@ defmodule Web.CheckCollectionLive do
     assign(socket,
       problems: [],
       standings: %{},
-      counts: %{yours: length(socket.assigns.checks)}
+      counts: %{yours: length(socket.assigns.due_for_you)}
     )
   end
 
@@ -114,6 +123,9 @@ defmodule Web.CheckCollectionLive do
 
     <section :if={@view == :checklists} id="checklists">
       <p :if={@checklists == []} id="no-checklists" class="hint">No checklists yet.</p>
+      <p :if={@checklists != []} id="strip-key" class="hint">
+        Last 12 weeks, oldest first: green checked, red found a problem, amber missed a check that was due, grey nothing due.
+      </p>
       <.row_count count={length(@checklists)} noun="checklists" />
       <.table
         :if={@checklists != []}
@@ -125,14 +137,20 @@ defmodule Web.CheckCollectionLive do
         <:col :let={checklist} label="Checklist" class="stack-title">
           <.a navigate={~p"/teams/#{@current_team}/checks/#{checklist.id}"}>{checklist.name}</.a>
         </:col>
-        <:col :let={checklist} label="Covers" class="w-1/3">
-          {CheckText.covers(@covered[checklist.id])}
+        <:col :let={checklist} label="Covers" class="w-1/4">
+          {CheckText.covers(Enum.map(@due[checklist.id].items, & &1.item))}
           <span :if={also = CheckText.covers_also(checklist)} class="hint block">{also}</span>
         </:col>
         <:col :let={checklist} label="How often" class="w-1/6">
           {Checklist.how_often_label(checklist.how_often)}
         </:col>
         <:col :let={checklist} label="Who" class="w-1/6">{Checklist.who(checklist)}</:col>
+        <:col :let={checklist} label="Last 12 weeks" class="w-px whitespace-nowrap">
+          <.strip id={"strip-#{checklist.id}"} weeks={@due[checklist.id].strip} today={@today} />
+        </:col>
+        <:col :let={checklist} label="Next due" class="w-1/6">
+          {CheckText.next_due(@due[checklist.id], checklist, @today)}
+        </:col>
       </.table>
     </section>
 
@@ -181,6 +199,29 @@ defmodule Web.CheckCollectionLive do
       <MarkFixed.dialog fixing={@fixing} />
     </section>
 
+    <section :if={@view == :yours} id="due-for-you" class="mb-8">
+      <h2 class="heading">Due for you</h2>
+      <p :if={@due_for_you == []} id="nothing-due" class="hint">Nothing is due for you.</p>
+      <.row_count count={length(@due_for_you)} noun="checks" />
+      <.table
+        :if={@due_for_you != []}
+        id="due-for-you-table"
+        rows={@due_for_you}
+        row_id={&"due-#{&1.checklist.id}-#{&1.item.id}"}
+        class="table-striped table-stack"
+      >
+        <:col :let={due} label="Checklist" class="stack-title">
+          <.a navigate={
+            ~p"/teams/#{@current_team}/equipment/#{due.item.id}/checks/new?#{[checklist: due.checklist.id]}"
+          }>{due.checklist.name}</.a>
+        </:col>
+        <:col :let={due} label="Item" class="w-1/3">
+          <.item_cell item={due.item} team={@current_team} />
+        </:col>
+        <:col :let={due} label="Due" class="w-1/6">{Format.due_day(due.due, @today)}</:col>
+      </.table>
+    </section>
+
     <section :if={@view == :yours} id="your-checks">
       <h2 class="heading">Your checks</h2>
       <p :if={@checks == []} id="no-checks" class="hint">No checks yet.</p>
@@ -208,4 +249,28 @@ defmodule Web.CheckCollectionLive do
     </section>
     """
   end
+
+  attr :id, :string, required: true
+  attr :weeks, :list, required: true, doc: "Checklist.strip/4's"
+  attr :today, :any, required: true
+
+  defp strip(assigns) do
+    ~H"""
+    <ul id={@id} class="flex gap-1" aria-label="Last 12 weeks">
+      <li
+        :for={week <- @weeks}
+        class={["block w-3 h-3", week_class(week.state)]}
+        title={CheckText.week_label(week, @today)}
+        data-state={week.state}
+      >
+        <span class="sr-only">{CheckText.week_label(week, @today)}</span>
+      </li>
+    </ul>
+    """
+  end
+
+  defp week_class(:red), do: "bg-danger"
+  defp week_class(:amber), do: "bg-warning"
+  defp week_class(:green), do: "bg-success"
+  defp week_class(:grey), do: "bg-border"
 end

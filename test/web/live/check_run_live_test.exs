@@ -285,6 +285,17 @@ defmodule Web.CheckRunLiveTest do
     assert has_element?(lv, "#check_checklist option[selected][value=\"#{weekly.id}\"]")
   end
 
+  test "with no ?checklist=, it opens on the one due soonest, not the first A to Z (R18)", ctx do
+    %{conn: conn, team: team, member: member, truck: truck, weekly: weekly} = ctx
+
+    brakes =
+      checklist_fixture(team, %{name: "Brake check", items: [truck], how_often: :every_4_weeks})
+
+    check_fixture(truck, brakes, member)
+    {:ok, lv, _html} = live(conn, run_path(team, truck))
+    assert has_element?(lv, "#check_checklist option[selected][value=\"#{weekly.id}\"]")
+  end
+
   test "a problem marked fixed while the page was open: nothing saved, the line shows as new",
        ctx do
     %{conn: conn, team: team, truck: truck} = ctx

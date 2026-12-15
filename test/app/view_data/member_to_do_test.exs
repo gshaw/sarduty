@@ -10,6 +10,25 @@ defmodule App.ViewData.MemberToDoTest do
 
   defp keys(items), do: Enum.map(items, & &1.key)
 
+  test "checks due: one line a checklist, soonest first (#407)" do
+    aed = %{id: 1, name: "AED monthly"}
+    radios = %{id: 2, name: "Radio batteries"}
+    radio = fn n -> %{checklist: radios, item: %{title: "Radio #{n}"}, due: ~D[2026-12-10]} end
+
+    due = [
+      radio.(1),
+      %{checklist: aed, item: %{title: "AED"}, due: ~D[2026-12-14]},
+      radio.(2),
+      radio.(3),
+      radio.(4)
+    ]
+
+    assert [%{key: :check, checklist: ^radios, items: items}, %{checklist: ^aed, items: [_aed]}] =
+             MemberToDo.items(nil, false, [], checks: due)
+
+    assert length(items) == 4
+  end
+
   test "the card stays until it's in Wallet, and a member with no card has no item" do
     assert keys(MemberToDo.items(@card, false, [])) == [:card]
     assert MemberToDo.items(@card, true, []) == []

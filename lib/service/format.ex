@@ -92,6 +92,28 @@ defmodule Service.Format do
   def day_in_year(%Date{} = date, %Date{} = today),
     do: Calendar.strftime(date, if(date.year == today.year, do: "%b %-d", else: "%b %-d, %Y"))
 
+  @doc ~s(When a checklist's soonest item is due, #407: "Now" before today, "Today", or "Dec 21, 2026".)
+  def next_due(%Date{} = due, %Date{} = today) do
+    case Date.compare(due, today) do
+      :lt -> "Now"
+      :eq -> "Today"
+      :gt -> date_short(due)
+    end
+  end
+
+  @doc ~s(A due day in a sentence, #407: "Due since Dec 7.", "Due today.", or "Next due Dec 21.")
+  def due_words(%Date{} = due, %Date{} = today) do
+    case Date.compare(due, today) do
+      :lt -> "Due since #{day_in_year(due, today)}."
+      :eq -> "Due today."
+      :gt -> "Next due #{day_in_year(due, today)}."
+    end
+  end
+
+  @doc ~s(The day a check came due in a table, #407: "Today", or "Dec 7".)
+  def due_day(%Date{} = due, %Date{} = today),
+    do: if(due == today, do: "Today", else: day_in_year(due, today))
+
   @doc "A month's short name, for chart labels: \"Sep\"."
   def month_short(%Date{} = date), do: Calendar.strftime(date, "%b")
 

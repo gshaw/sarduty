@@ -47,6 +47,86 @@ defmodule Web.CheckCollectionLiveTest do
     assert has_element?(lv, "#checks-view-yours")
   end
 
+  describe "when checks are due (R38 to R43)" do
+    setup %{conn: conn} do
+      %{team: team, member: member, user: user} = member_with_login_fixture(%{name: "Avery Chen"})
+      team = checklists_on(team)
+      responders = group_fixture(team, %{title: "Responders"})
+      group_member_fixture(responders, member)
+      aed = equipment_item_fixture(team, %{title: "AED", location_title: "Hall"})
+      radios = for n <- 1..4, do: equipment_item_fixture(team, %{title: "Radio #{n}"})
+
+      aed_monthly =
+        checklist_fixture(team, %{
+          name: "AED monthly",
+          items: [aed],
+          everyone: false,
+          group_id: responders.id,
+          how_often: :every_4_weeks
+        })
+
+      checklist_fixture(team, %{name: "Radio batteries", items: radios})
+      %{conn: log_in_user(conn, user), team: team, aed: aed, aed_monthly: aed_monthly}
+    end
+
+    test "Yours lists what's due for them, opening the run page", ctx do
+      %{conn: conn, team: team, aed: aed, aed_monthly: aed_monthly} = ctx
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/checks")
+
+      assert has_element?(lv, "#due-#{aed_monthly.id}-#{aed.id}", "Today")
+
+      assert has_element?(
+               lv,
+               ~s{#due-#{aed_monthly.id}-#{aed.id} a[href="/teams/#{team.subdomain}/equipment/#{aed.id}/checks/new?checklist=#{aed_monthly.id}"]}
+             )
+
+      assert has_element?(lv, "#due-for-you-table", "Radio 4")
+    end
+
+    test "For you to do: one item opens its run page; four are one line", ctx do
+      %{conn: conn, team: team, aed: aed, aed_monthly: aed_monthly} = ctx
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+
+      assert has_element?(lv, "#to-do-check-#{aed_monthly.id}", "AED monthly is due today")
+
+      assert has_element?(
+               lv,
+               "#to-do-check-#{aed_monthly.id}",
+               "AED · Hall. Scan its sticker, or start it here."
+             )
+
+      assert has_element?(
+               lv,
+               ~s{#to-do-check-#{aed_monthly.id} a[href="/teams/#{team.subdomain}/equipment/#{aed.id}/checks/new?checklist=#{aed_monthly.id}"]}
+             )
+
+      assert has_element?(lv, "#to-do-list", "Radio batteries is due for 4 items")
+      assert has_element?(lv, "#to-do-list", "Radio 1 and 3 more")
+    end
+
+    test "a member outside the group gets no line for it", ctx do
+      %{team: team, aed_monthly: aed_monthly} = ctx
+      other = member_fixture(team, %{name: "Blake Ford", email: "blake@example.com"})
+      user = App.AccountsFixtures.user_fixture(%{email: other.email})
+      {:ok, lv, _html} = live(log_in_user(build_conn(), user), ~p"/teams/#{team}")
+      refute has_element?(lv, "#to-do-check-#{aed_monthly.id}")
+    end
+
+    test "Checklists shows Last 12 weeks and Next due", ctx do
+      %{team: team, aed_monthly: aed_monthly} = ctx
+      admin = App.AccountsFixtures.user_fixture()
+      manager_fixture(team, %{email: admin.email})
+      {:ok, lv, _html} = live(log_in_user(build_conn(), admin), ~p"/teams/#{team}/checks")
+
+      assert has_element?(lv, "#strip-key", "Last 12 weeks, oldest first")
+      strip = lv |> element("#strip-#{aed_monthly.id}") |> render()
+      assert length(String.split(strip, "<li")) == 13
+      assert has_element?(lv, "#strip-#{aed_monthly.id} li", "nothing due")
+      assert has_element?(lv, "#checklist-#{aed_monthly.id}", "Today")
+      assert has_element?(lv, "#checklists-table", "Today, Radio 1")
+    end
+  end
+
   test "with checklists off, Checks is not found", %{conn: conn} do
     %{team: team, user: user} = user_with_team_fixture()
     refute Team.checklists?(team)

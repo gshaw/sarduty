@@ -5,6 +5,8 @@ defmodule App.ViewData.MemberToDo do
 
   - `:sign`: each form a team admin asked them to sign (#993), until they sign or the
     request ends.
+  - `:check`: each checklist with items due now for them (#407), one line a checklist,
+    until each item is checked: `checklist`, `due` the soonest, and `items`.
   - `:card`: their ID card, until it's in Wallet (`MemberCard.in_wallet?/1`).
   - `:qualification`: each one expiring within 60 days, until it's renewed, or while a
     certificate for it waits (#493).
@@ -31,19 +33,37 @@ defmodule App.ViewData.MemberToDo do
   (`Trip.unset_for_member/2`), `sign:` their open requests to sign, oldest first,
   each `%{request, asked_by}`: the request with its activity, and who asked's name,
   `photo_ask:` their open ask for a photo as `%{ask, asked_by}`, or nil,
-  `declined_photo:` their declined photo or nil, and `no_photo?:` whether they have no
-  photo and none waiting.
+  `declined_photo:` their declined photo or nil, `no_photo?:` whether they have no
+  photo and none waiting, and `checks:` the checks due now for them, soonest first, each
+  `%{checklist:, item:, due:}` (App.ViewData.CheckDue.due_now_for/3).
   """
   def items(card, in_wallet?, rows, extras \\ []) do
     certificates = Keyword.get(extras, :certificates, [])
     sign = Keyword.get(extras, :sign, [])
 
     Enum.map(sign, &Map.put(&1, :key, :sign)) ++
+      check_items(Keyword.get(extras, :checks, [])) ++
       card_items(card, in_wallet?) ++
       qualification_items(rows, certificates) ++
       declined(extras, certificates) ++
       photo_items(extras) ++
       travel_items(Keyword.get(extras, :trips, []), Keyword.get(extras, :unset, []))
+  end
+
+  defp check_items(due) do
+    due
+    |> Enum.group_by(& &1.checklist.id)
+    |> Enum.map(fn {_id, entries} -> check_item(entries) end)
+    |> Enum.sort_by(&{Date.to_gregorian_days(&1.due), String.downcase(&1.checklist.name)})
+  end
+
+  defp check_item([first | _rest] = entries) do
+    %{
+      key: :check,
+      checklist: first.checklist,
+      due: entries |> Enum.map(& &1.due) |> Enum.min(Date),
+      items: entries |> Enum.map(& &1.item) |> Enum.sort_by(&String.downcase(&1.title))
+    }
   end
 
   # What a team admin declined, for the member to read and delete: chores, certificates,

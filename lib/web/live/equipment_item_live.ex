@@ -24,6 +24,7 @@ defmodule Web.EquipmentItemLive do
   alias App.Operation.SaveEquipmentItem
   alias App.Repo
   alias App.ViewData.ChangeHistory
+  alias App.ViewData.CheckDue
   alias App.ViewData.EquipmentList
   alias App.ViewData.FilesTab
   alias Web.CheckText
@@ -126,6 +127,7 @@ defmodule Web.EquipmentItemLive do
 
     socket
     |> assign(checklists: covering, checks_tab?: checks?, fixing: nil)
+    |> assign_checklist_due()
     |> assign(out_of_service_by: if(on?, do: out_of_service_by(team, item)))
     |> assign_tab_checks(tab == :checks and checks?)
     |> assign_check_standings()
@@ -144,8 +146,23 @@ defmodule Web.EquipmentItemLive do
   defp assign_tab_checks(socket, false),
     do: assign(socket, problems: [], checks: [], reading_names: [])
 
-  # Status's hint (#407 R33): while the copy has the item Unserviceable and the newest
-  # status change on its History is a check's write, that check.
+  defp assign_checklist_due(%{assigns: %{current_team: team, item: item}} = socket) do
+    now = DateTime.utc_now()
+    due = CheckDue.load(team, socket.assigns.checklists, now)
+
+    assign(socket,
+      checklist_due: Map.new(due, fn {id, entry} -> {id, CheckDue.due_for(entry, item)} end),
+      today: Service.Period.today(now, team.timezone)
+    )
+  end
+
+  defp sidebar_due(checklist, nil, _today),
+    do: "#{Checklist.how_often_label(checklist.how_often)}."
+
+  defp sidebar_due(checklist, due, today),
+    do:
+      "#{Checklist.how_often_label(checklist.how_often)}. #{Service.Format.due_words(due, today)}"
+
   defp out_of_service_by(team, %EquipmentItem{status: "unserviceable"} = item) do
     case ChangeHistory.last_status_change(team, item) do
       {:row, row_id} -> Check.by_status_row(item, row_id)
@@ -388,7 +405,11 @@ defmodule Web.EquipmentItemLive do
                 <li :for={checklist <- @checklists} id={"item-checklist-#{checklist.id}"}>
                   <.a :if={@team_admin?} navigate={~p"/teams/#{@current_team}/checks/#{checklist.id}"}>{checklist.name}</.a>
                   <span :if={!@team_admin?}>{checklist.name}</span>
-                  <span class="hint block">{Checklist.how_often_label(checklist.how_often)}.</span>
+                  <span class="hint block">{sidebar_due(
+                    checklist,
+                    @checklist_due[checklist.id],
+                    @today
+                  )}</span>
                 </li>
               </ul>
             </dd>
