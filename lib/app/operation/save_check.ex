@@ -2,16 +2,21 @@ defmodule App.Operation.SaveCheck do
   @moduledoc """
   Saves a member's check of one item (#407): an answer for each line, the readings, and
   a problem for each new fault. A Problem answer on a line with an open problem on the
-  item reports that one, so a line is never open twice (AS2).
+  item reports that one, so a line is never open twice (AS2). A Problem answer whose box
+  is checked asks to take the item out of service.
 
-  `read_form/3` checks what the run page sent and `plan/2` matches the answers to the
-  item's open problems: both pure. `call/5` runs under a lock on the item (`locked/2`),
-  which Mark fixed and Retire item take too, so an answer never links to a problem as it
-  closes. Under it, it checks again that the team has checklists, that the checklist still
-  covers the item, and that it hasn't changed since the page opened. See
-  docs/checklists.md.
+  `read_form/3` checks what the run page sent and `plan/4` matches the answers to the
+  item's open problems and decides the status write: both pure. `call/6` runs under a
+  lock on the item (`locked/2`), which Mark fixed and Retire item take too, so an answer
+  never links to a problem as it closes, and a check never writes Unserviceable over a
+  retire. Under it, it checks again that the team has checklists, that the checklist
+  still covers the item, and that it hasn't changed since the page opened. The check is
+  saved before the status is sent, so a refusal never loses it. See docs/checklists.md.
   """
 
+  alias App.Accounts.User
+  alias App.Adapter.D4H
+  alias App.Model.ChangeSetRow
   alias App.Model.Check
   alias App.Model.CheckAnswer
   alias App.Model.Checklist
@@ -19,6 +24,7 @@ defmodule App.Operation.SaveCheck do
   alias App.Model.EquipmentProblem
   alias App.Model.Member
   alias App.Model.Team
+  alias App.Operation.ApplyEdit
   alias App.Repo
 
   @no_answer "Select OK, Problem, or Skip."
@@ -33,10 +39,11 @@ defmodule App.Operation.SaveCheck do
 
   @doc """
   The run page's answers and readings, read against `checklist`. `params` has
-  `"answers"`, `%{line_key => %{"answer" => "ok" | "problem" | "skip", "note" => _}}`, and
-  `"readings"`, `%{name => text}`. `shown` is the open problems the page showed, by line
-  key: a Problem on such a line needs no note. `{:ok, %{answers:, readings:}}`, with
-  answers by line key as `%{answer:, note:}` and readings as the check keeps them, or
+  `"answers"`, `%{line_key => %{"answer" => "ok" | "problem" | "skip", "note" => _,
+  "out_of_service" => "true"}}`, and `"readings"`, `%{name => text}`. `shown` is the
+  open problems the page showed, by line key: a Problem on such a line needs no note.
+  `{:ok, %{answers:, readings:}}`, with answers by line key as `%{answer:, note:,
+  out_of_service:}` and readings as the check keeps them, or
   `{:error, errors}`, a message by `{:line, key}` or `{:reading, name}`.
   """
   def read_form(%Checklist{} = checklist, params, shown) do
@@ -67,12 +74,20 @@ defmodule App.Operation.SaveCheck do
 
   defp read_answer(given, shown?) do
     note = given |> Map.get("note", "") |> to_string() |> String.trim()
+    out? = given["out_of_service"] in [true, "true"]
 
     case answer(given["answer"]) do
-      nil -> {:error, @no_answer}
-      :problem when note == "" and not shown? -> {:error, @no_note}
-      :problem -> {:ok, %{answer: :problem, note: if(note != "", do: note)}}
-      answer -> {:ok, %{answer: answer, note: nil}}
+      nil ->
+        {:error, @no_answer}
+
+      :problem when note == "" and not shown? ->
+        {:error, @no_note}
+
+      :problem ->
+        {:ok, %{answer: :problem, note: if(note != "", do: note), out_of_service: out?}}
+
+      answer ->
+        {:ok, %{answer: answer, note: nil, out_of_service: false}}
     end
   end
 
@@ -104,34 +119,70 @@ defmodule App.Operation.SaveCheck do
   showed by line key. Each line answered Problem reports the open problem on its line,
   keeping its note, or opens a new one. When a problem the page showed has closed since,
   nothing is saved: `{:error, {:closed, keys}}`, so the page shows those lines as new.
-  `{:ok, answers}`, each `%{position:, heading:, text:, answer:, note:, problem:}`, where
-  `problem` is `{:open, id}`, `:new`, or nil.
+
+  `status` is the item's status as the service has it, read under the lock, or nil when
+  it wasn't read. A Problem answer whose box is checked takes an item the service has In
+  service out, with one row; with any other status the check only asks (R31).
+  `{:ok, %{answers:, row:}}`: answers each `%{position:, heading:, text:, answer:, note:,
+  out_of_service:, problem:}`, where `problem` is `{:open, id}`, `:new`, or nil; and
+  `row` the status row, or nil.
   """
-  def plan(%{lines: lines, answers: answers, shown: shown}, open) do
+  def plan(%{lines: lines, answers: answers, shown: shown}, open, %EquipmentItem{} = item, status) do
     open_by_key = Map.new(open, &{&1.line_key, &1.id})
 
-    closed =
+    case closed_since(answers, shown, open_by_key) do
+      [] ->
+        planned =
+          lines
+          |> Enum.with_index()
+          |> Enum.map(fn {line, position} -> plan_line(line, position, answers, open_by_key) end)
+
+        {:ok, %{answers: planned, row: status_row(item, asks_out_of_service?(answers), status)}}
+
+      closed ->
+        {:error, {:closed, closed}}
+    end
+  end
+
+  defp closed_since(answers, shown, open_by_key) do
+    Enum.sort(
       for {key, %{answer: :problem}} <- answers,
           id = shown[key],
           open_by_key[key] != id,
           do: key
-
-    if closed == [] do
-      {:ok,
-       lines
-       |> Enum.with_index()
-       |> Enum.map(fn {line, position} -> plan_line(line, position, answers, open_by_key) end)}
-    else
-      {:error, {:closed, Enum.sort(closed)}}
-    end
+    )
   end
 
-  defp plan_line(%{"heading" => true, "text" => text}, position, _answers, _open),
-    do: %{position: position, heading: true, text: text, answer: nil, note: nil, problem: nil}
+  @doc "Whether a line answered Problem asks to take the item out of service."
+  def asks_out_of_service?(answers),
+    do: Enum.any?(answers, fn {_key, a} -> a.answer == :problem and a.out_of_service end)
+
+  defp status_row(item, true, "operational") do
+    %ChangeSetRow{
+      action: :update_equipment_item,
+      d4h_record_id: item.d4h_equipment_id,
+      old_value: %{"status" => "operational"},
+      new_value: %{"status" => "unserviceable"}
+    }
+  end
+
+  defp status_row(_item, _asks?, _status), do: nil
+
+  defp plan_line(%{"heading" => true, "text" => text}, position, _answers, _open) do
+    %{
+      position: position,
+      heading: true,
+      text: text,
+      answer: nil,
+      note: nil,
+      out_of_service: false,
+      problem: nil
+    }
+  end
 
   defp plan_line(%{"text" => text}, position, answers, open) do
     key = Checklist.line_key(text)
-    %{answer: answer, note: note} = Map.fetch!(answers, key)
+    %{answer: answer, note: note, out_of_service: out?} = Map.fetch!(answers, key)
 
     problem =
       cond do
@@ -146,31 +197,92 @@ defmodule App.Operation.SaveCheck do
       text: text,
       answer: answer,
       note: note,
+      out_of_service: answer == :problem and out?,
       problem: problem
     }
   end
 
   @doc """
-  Saves the check `form` describes on `item`, as `member`, at `now`. `form` is
-  `%{checklist_id:, opened_at:, shown:, answers:, readings:}`: `opened_at` the checklist's
-  `updated_at` when the page opened, and the rest as `read_form/3` and `plan/2` take them.
-  `{:ok, check}`, or `{:error, reason}`: `:off`, `:not_covered`, `:changed`, or
-  `{:closed, keys}`; nothing is saved then.
+  Saves the check `form` describes on `item`, as `member`, sent by `user`, at `now`.
+  `form` is `%{checklist_id:, opened_at:, shown:, answers:, readings:}`: `opened_at` the
+  checklist's `updated_at` when the page opened, and the rest as `read_form/3` and
+  `plan/4` take them. `{:ok, check, not_taken}`, where `not_taken` is nil, or the
+  service's error when a check that asked couldn't take the item out of service; or
+  `{:error, reason}`: `:off`, `:not_covered`, `:changed`, or `{:closed, keys}`, and
+  nothing is saved then.
   """
-  def call(%Team{} = team, %EquipmentItem{} = item, %Member{} = member, form, now) do
+  def call(
+        %Team{} = team,
+        %EquipmentItem{} = item,
+        %Member{} = member,
+        %User{} = user,
+        form,
+        now
+      ) do
     locked(item, fn ->
       with :ok <- on(team),
            {:ok, item} <- current(item),
            {:ok, checklist} <- covering(team, item, form.checklist_id),
-           :ok <- unchanged(checklist, form.opened_at),
-           {:ok, planned} <-
-             plan(
-               %{lines: checklist.lines, answers: form.answers, shown: form.shown},
-               EquipmentProblem.open_for_item(item)
-             ) do
-        insert(item, checklist, member, form.readings, planned, now)
+           :ok <- unchanged(checklist, form.opened_at) do
+        save(team, item, checklist, {member, user}, form, now)
       end
     end)
+  end
+
+  defp save(team, item, checklist, {member, user}, form, now) do
+    {status, read_error} = read_if_asked(team, item, form.answers)
+    open = EquipmentProblem.open_for_item(item)
+    planned_form = %{lines: checklist.lines, answers: form.answers, shown: form.shown}
+
+    with :ok <- still_in_use(status),
+         {:ok, planned} <- plan(planned_form, open, item, status) do
+      {:ok, check} = insert(item, checklist, member, form.readings, planned.answers, now)
+      {check, not_taken} = send_status(team, user, check, planned.row, now)
+      {:ok, check, not_taken || read_error}
+    end
+  end
+
+  # The service's word wins over the copy's, which can trail it: an item it has retired
+  # or lost is no longer covered (R13), as after a retire that waited on the lock.
+  defp still_in_use(nil), do: :ok
+
+  defp still_in_use(status),
+    do: if(status in Checklist.covered_statuses(), do: :ok, else: {:error, :not_covered})
+
+  defp read_if_asked(team, item, answers) do
+    if asks_out_of_service?(answers) do
+      case service_status(team, item) do
+        {:ok, status} -> {status, nil}
+        {:error, text} -> {nil, text}
+      end
+    else
+      {nil, nil}
+    end
+  end
+
+  @doc """
+  The item's status as the service has it now, never the copy, which can trail it by 10
+  minutes: `{:ok, status}` or `{:error, text}`.
+  """
+  def service_status(%Team{} = team, %EquipmentItem{} = item) do
+    case team
+         |> D4H.build_context_from_team()
+         |> D4H.fetch_equipment_item(item.d4h_equipment_id) do
+      {:ok, %{status: status}} -> {:ok, status}
+      {:error, error} -> {:error, D4H.error_text(team, error)}
+    end
+  end
+
+  defp send_status(_team, _user, check, nil, _now), do: {check, nil}
+
+  defp send_status(team, user, check, row, now) do
+    case ApplyEdit.call_row(team, user, row, now, source: :checks) do
+      {:ok, applied} ->
+        {check |> Ecto.Changeset.change(change_set_row_id: applied.id) |> Repo.update!(), nil}
+
+      {:error, text} ->
+        {check, text}
+    end
   end
 
   defp on(team) do
@@ -218,6 +330,7 @@ defmodule App.Operation.SaveCheck do
           text: line.text,
           answer: line.answer,
           note: line.note,
+          out_of_service: line.out_of_service,
           equipment_problem_id: problem_id(line, item, check, now)
         })
       end

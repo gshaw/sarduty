@@ -28,6 +28,7 @@ defmodule Web.EquipmentItemLive do
   alias App.ViewData.FilesTab
   alias Web.CheckText
   alias Web.Components.Reply
+  alias Web.MarkFixed
 
   # An equipment item (#271), for team admins and, since Files (#1184 Part 3), members
   # too. A member sees what a team admin sees, its notes and why it was retired too (D4H
@@ -124,15 +125,35 @@ defmodule Web.EquipmentItemLive do
     checks? = on? and (covering != [] or Check.any_for_item?(item))
 
     socket
-    |> assign(checklists: covering, checks_tab?: checks?)
-    |> assign(
-      problems:
-        if(tab == :checks and checks?, do: EquipmentProblem.open_for_item(item), else: []),
-      checks: if(tab == :checks and checks?, do: Check.for_item(item), else: [])
-    )
-    |> then(&assign(&1, reading_names: reading_names(&1.assigns.checks)))
+    |> assign(checklists: covering, checks_tab?: checks?, fixing: nil)
+    |> assign(out_of_service_by: if(on?, do: out_of_service_by(team, item)))
+    |> assign_tab_checks(tab == :checks and checks?)
     |> assign_check_standings()
   end
+
+  defp assign_tab_checks(%{assigns: %{item: item}} = socket, true) do
+    checks = Check.for_item(item)
+
+    assign(socket,
+      problems: EquipmentProblem.open_for_item(item),
+      checks: checks,
+      reading_names: reading_names(checks)
+    )
+  end
+
+  defp assign_tab_checks(socket, false),
+    do: assign(socket, problems: [], checks: [], reading_names: [])
+
+  # Status's hint (#407 R33): while the copy has the item Unserviceable and the newest
+  # status change on its History is a check's write, that check.
+  defp out_of_service_by(team, %EquipmentItem{status: "unserviceable"} = item) do
+    case ChangeHistory.last_status_change(team, item) do
+      {:row, row_id} -> Check.by_status_row(item, row_id)
+      _d4h_or_none -> nil
+    end
+  end
+
+  defp out_of_service_by(_team, _item), do: nil
 
   defp assign_check_standings(socket) do
     %{current_team: team, team_admin?: team_admin?, checks: checks, problems: problems} =
@@ -160,6 +181,11 @@ defmodule Web.EquipmentItemLive do
     Enum.find_value(check.readings, fn %{"name" => n, "value" => v} ->
       Checklist.line_key(n) == key && CheckText.reading(v)
     end)
+  end
+
+  defp reassign_checks(socket) do
+    fixing = socket.assigns.fixing
+    socket |> assign_checks() |> assign(fixing: fixing)
   end
 
   defp page_title(item, :activities), do: item.title
@@ -217,6 +243,15 @@ defmodule Web.EquipmentItemLive do
       {:error, text} ->
         {:noreply, put_flash(socket, :error, text)}
     end
+  end
+
+  def handle_event("ask-fix", %{"id" => id}, socket), do: {:noreply, MarkFixed.ask(socket, id)}
+  def handle_event("cancel-fix", _params, socket), do: {:noreply, MarkFixed.cancel(socket)}
+
+  def handle_event("mark-fixed", params, socket) do
+    socket = MarkFixed.answer(socket, params)
+    item = socket.assigns.item |> Repo.reload!() |> Repo.preload(:member)
+    {:noreply, socket |> assign(item: item) |> reassign_checks()}
   end
 
   def handle_event("return", _params, socket) do
@@ -290,6 +325,9 @@ defmodule Web.EquipmentItemLive do
           <dt>Status</dt>
           <dd>
             {EquipmentItem.status_label(@item.status)}
+            <span :if={@out_of_service_by} id="item-status-hint" class="hint block">
+              {CheckText.out_of_service_since(@out_of_service_by, @current_team)}
+            </span>
           </dd>
           <dt>Where</dt>
           <dd id="item-where">{EquipmentList.where(@row)}</dd>
@@ -542,7 +580,25 @@ defmodule Web.EquipmentItemLive do
                   standing={@check_standings[problem.check.member.id]}
                 />
               </:col>
+              <:col
+                :let={problem}
+                :if={@team_admin?}
+                label=""
+                align="right"
+                class="w-px whitespace-nowrap"
+              >
+                <.button
+                  id={"problem-#{problem.id}-fix"}
+                  size={:sm}
+                  phx-click="ask-fix"
+                  phx-value-id={problem.id}
+                  phx-disable-with="Reading…"
+                >
+                  Mark fixed
+                </.button>
+              </:col>
             </.table>
+            <MarkFixed.dialog fixing={@fixing} />
           </section>
 
           <h2 class="heading">Checks</h2>

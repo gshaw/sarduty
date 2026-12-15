@@ -106,6 +106,7 @@ defmodule App.ViewData.TeamAttentionTest do
           certificate_count: 1,
           member_photos: [%{id: 1, name: "Avery Chen"}],
           safety_report_count: 1,
+          equipment_problems: %{count: 1, unserviceable: []},
           chores_to_send: 1,
           attendance_to_send: [%{id: 1, title: "Training"}],
           no_shows: [%{id: 2, title: "Rope", count: 1}],
@@ -130,7 +131,7 @@ defmodule App.ViewData.TeamAttentionTest do
       assert cannot_snooze |> keys() |> Enum.sort() ==
                Enum.sort(
                  ~w(refresh retiring_access group_changes chores certificates member_photos
-                            safety_reports chores_to_send attendance_to_send no_shows untagged_last_year
+                            safety_reports equipment_problems chores_to_send attendance_to_send no_shows untagged_last_year
                             two_hours_tags_last_year letters letter_settings
                             long_abbreviated_name team_contacts)a
                )
@@ -183,6 +184,35 @@ defmodule App.ViewData.TeamAttentionTest do
 
     assert %{key: :safety_reports, level: :warning, title: "2 safety reports to accept"} =
              item
+  end
+
+  describe "open problems on equipment (#407)" do
+    test "an Unserviceable item makes it danger, naming the item" do
+      assert [item] =
+               items(%{equipment_problems: %{count: 1, unserviceable: ["Truck 1"]}}, @october)
+
+      assert %{
+               key: :equipment_problems,
+               level: :danger,
+               title: "1 open problem on equipment",
+               detail: "Truck 1 is unserviceable."
+             } = item
+    end
+
+    test "names two items, counts three, and is a warning with none unserviceable" do
+      detail = fn titles ->
+        [item] = items(%{equipment_problems: %{count: 3, unserviceable: titles}}, @october)
+        item.detail
+      end
+
+      assert detail.(["Rope kit A", "Truck 1"]) == "Rope kit A and Truck 1 are unserviceable."
+      assert detail.(["A", "B", "C"]) == "3 items are unserviceable."
+
+      assert [%{level: :warning, title: "3 open problems on equipment"} = item] =
+               items(%{equipment_problems: %{count: 3, unserviceable: []}}, @october)
+
+      assert item.detail == "Mark each fixed once it's repaired."
+    end
   end
 
   test "waiting certificates ask a team admin to accept them" do

@@ -6,6 +6,7 @@ defmodule Web.EquipmentRetireLiveTest do
 
   alias App.Model.ChangeSetRow
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentProblem
   alias App.Model.EquipmentRetiredReason
   alias App.RecordsStub
   alias App.Repo
@@ -216,6 +217,30 @@ defmodule Web.EquipmentRetireLiveTest do
         assert Repo.get!(EquipmentItem, item.id).status == "operational"
       end
     end
+  end
+
+  test "Retire item closes the item's open problems (#407 DW8)", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture(%{team: %{d4h_access_key: "key"}})
+    stub()
+    reasons(team)
+    truck = equipment_item_fixture(team, %{title: "Truck 1", d4h_equipment_id: 30})
+
+    checklist =
+      checklist_fixture(team, %{name: "Weekly truck check", items: [truck], lines: "Lights"})
+
+    check_fixture(truck, checklist, member_fixture(team), %{
+      answers: %{"Lights" => {:problem, "Left signal out"}}
+    })
+
+    [problem] = EquipmentProblem.open_for_item(truck)
+    conn = log_in_user(conn, user)
+    {:ok, lv, _html} = live(conn, retire_path(team, truck))
+
+    lv
+    |> form("#retire-form", form: %{retired_on: "2026-12-03", d4h_retired_reason_id: "17"})
+    |> render_submit()
+
+    assert %{closed_as: :retired, closed_at: %DateTime{}} = Repo.reload!(problem)
   end
 
   test "a member who logs in is refused Retire item", %{conn: conn} do

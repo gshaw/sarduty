@@ -657,6 +657,9 @@ defmodule Web.TeamDashboardLive do
   defp attention_path(team, %{key: :certificates}), do: ~p"/teams/#{team}/certificates"
   defp attention_path(team, %{key: :safety_reports}), do: ~p"/teams/#{team}/safety-reports"
 
+  defp attention_path(team, %{key: :equipment_problems}),
+    do: ~p"/teams/#{team}/checks?view=problems"
+
   defp attention_path(team, %{key: :member_photos, member_id: member_id}),
     do: ~p"/teams/#{team}/members/#{member_id}/card"
 

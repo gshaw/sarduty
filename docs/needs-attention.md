@@ -40,6 +40,7 @@ other kind of item stays on the list until it's done:
 | Can't refresh, key rejected, a group deleted               | No     | Something is broken                |
 | Retiring members can still log in to D4H                   | No     | A risk while it lasts              |
 | Certificates, chores, safety reports, member photos        | No     | A member waits on the team admin   |
+| Open problems on equipment                                 | No     | One step in SAR Duty               |
 | Attendance to send, group rule changes, chores out of date | No     | One step in SAR Duty               |
 | No-shows to follow up                                      | No     | Leaves on its own after a week     |
 | Tax credit letters, last year's hours tags                 | No     | Has a deadline                     |

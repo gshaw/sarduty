@@ -45,6 +45,23 @@ defmodule Web.CheckText do
   def problem_state(%EquipmentProblem{closed_as: :retired, closed_at: at}, item, timezone),
     do: "Closed when #{item.title} was retired on #{Format.date_short(at, timezone)}"
 
+  @doc ~s(A Problem answer whose box was checked: "Took Truck 1 out of service" when the check's write applied, or "Asked to …".)
+  def out_of_service(%Check{change_set_row_id: nil}, item),
+    do: "Asked to take #{item.title} out of service"
+
+  def out_of_service(%Check{}, item), do: "Took #{item.title} out of service"
+
+  @doc ~s(Status's hint while a check took the item out: "Since Cameron Ruiz's Weekly truck check on Dec 14.")
+  def out_of_service_since(%Check{} = check, team) do
+    today = Service.Period.today(DateTime.utc_now(), team.timezone)
+    day = check.inserted_at |> Service.Period.today(team.timezone) |> Format.day_in_year(today)
+
+    case check.member do
+      %{name: name} -> "Since #{name}'s #{check.checklist_name} on #{day}."
+      nil -> "Since a #{check.checklist_name} on #{day}."
+    end
+  end
+
   @doc ~s(A reading as people read it: "128,410", or a decimal as written.)
   def reading(value) do
     case Integer.parse(value) do

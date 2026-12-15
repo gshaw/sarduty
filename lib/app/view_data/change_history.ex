@@ -101,6 +101,39 @@ defmodule App.ViewData.ChangeHistory do
     merge(changes, rows, :equipment_item, team.timezone)
   end
 
+  @doc """
+  The newest change to the item's status (#407 R33), from the same two sources as
+  for_equipment_item/2, as data: `{:row, change_set_row_id}` for SAR Duty's, `:d4h` for
+  one the refresh saw, or nil.
+  """
+  def last_status_change(%Team{} = team, %EquipmentItem{team_id: team_id} = item)
+      when team_id == team.id do
+    row =
+      ChangeSetRow
+      |> where([r], r.team_id == ^team.id and r.d4h_record_id == ^item.d4h_equipment_id)
+      |> where([r], r.action in @item_row_actions and r.status == :applied)
+      |> order_by([r], desc: r.applied_at, desc: r.id)
+      |> Repo.all()
+      |> Enum.find(&status_row?/1)
+
+    change =
+      team.id
+      |> D4HChange.for_equipment_item(item.id, @limit)
+      |> Enum.find(&("status" in &1.fields))
+
+    cond do
+      row && (change == nil or DateTime.after?(row.applied_at, change.seen_at)) -> {:row, row.id}
+      change -> :d4h
+      true -> nil
+    end
+  end
+
+  defp status_row?(%ChangeSetRow{action: action})
+       when action in [:retire_equipment_item, :return_equipment_item],
+       do: true
+
+  defp status_row?(%ChangeSetRow{new_value: new_value}), do: Map.has_key?(new_value, "status")
+
   # A row's custom field values and place in words, as the refresh keeps them, so one
   # set of sentences says both.
   defp item_row_words(%ChangeSetRow{} = row, index, team) do
@@ -816,6 +849,7 @@ defmodule App.ViewData.ChangeHistory do
   def source_label(:tags), do: "tags"
   def source_label(:chores), do: "chores"
   def source_label(:certificates), do: "certificates"
+  def source_label(:checks), do: "checks"
 
   defp qualification(%D4HChange{label: label}) when is_binary(label), do: label
   defp qualification(_c), do: "A qualification"

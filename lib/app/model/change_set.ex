@@ -35,6 +35,8 @@ defmodule App.Model.ChangeSet do
     # activity's Members tab after the start (#766).
     # :safety_reports writes a member's safety report into D4H with its photos and
     # approves it, or changes an accepted one: unapprove, change, approve again (#841).
+    # :checks sets an item's status from a check that found a problem, or from a team
+    # admin marking a problem fixed and returning the item to service (#407).
     field :source, Ecto.Enum,
       values: [
         :door,
@@ -52,7 +54,8 @@ defmodule App.Model.ChangeSet do
         :whiteboard,
         :remove,
         :change_attendance,
-        :safety_reports
+        :safety_reports,
+        :checks
       ]
 
     field :summary, :string

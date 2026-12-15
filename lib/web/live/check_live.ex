@@ -8,8 +8,8 @@ defmodule Web.CheckLive do
   alias Web.CheckText
 
   # One check as it was saved (#407), for everyone on the team: its readings, then each
-  # heading and line with its answer, and for a Problem what's wrong and where its problem
-  # stands now. See docs/checklists.md.
+  # heading and line with its answer, and for a Problem what's wrong, whether it took the
+  # item out of service, and where its problem stands now. See docs/checklists.md.
   def mount(%{"id" => id, "check_id" => check_id}, _session, socket) do
     team = socket.assigns.current_team
     if !Team.checklists?(team), do: raise(Web.Status.NotFound)
@@ -49,6 +49,9 @@ defmodule Web.CheckLive do
           <span>{answer.text}</span>
           <strong class="ml-2">{CheckText.answer(answer)}</strong>
           <span :if={answer.note} class="block">{answer.note}</span>
+          <span :if={answer.out_of_service} id={"check-answer-#{answer.position}-out"} class="block">
+            {CheckText.out_of_service(@check, @item)}
+          </span>
           <span :if={answer.equipment_problem} class="hint block">
             {CheckText.problem_state(answer.equipment_problem, @item, @current_team.timezone)}
           </span>
