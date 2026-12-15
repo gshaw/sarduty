@@ -150,6 +150,8 @@ compartments' category and gets every compartment. Its typed lines are optional.
 - **Not in v1**: D4H locations as containers (a place has no status), counts for
   supplies, and Check several.
 
+## Tables
+
 `checklists`, `checklist_items` (items picked by name), `checks`, `check_answers` (each
 heading and line as it read, with its answer, the problem it reported, and a contents
 line's item), and `equipment_problems`. Each has a `team_id`, and `App.Operation.DeleteTeam` lists them.
