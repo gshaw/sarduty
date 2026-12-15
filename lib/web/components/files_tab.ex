@@ -25,7 +25,7 @@ defmodule Web.Components.FilesTab do
 
   Assigns: `team`, `record` (an Activity or an EquipmentItem), `model` (the item's
   EquipmentModel, or nil), `who` (`%{user:, member:, team_admin?:}`, for AddFiles),
-  `viewing_as`, `may_add?` (AddFiles.may_add?/4), `noun` (the record, for No files yet),
+  `viewing_as`, `may_add?` (AddFiles.may_add?/3), `noun` (the record, for No files yet),
   and the files: `files` (every one the viewer sees, and their own being checked),
   `shown` (what the choices leave, in order), `options` (FilesTab.options/2's),
   `added_by`, and `for` (on an item, file_list/1's).
@@ -213,7 +213,7 @@ defmodule Web.Components.FilesTab do
         wait_for(last)
 
         add(page, id, entry.ref, file.path, fn ->
-          AddFiles.call(team, target, who, [file], admins_only?, DateTime.utc_now())
+          AddFiles.call(team, target, who, [file], admins_only?)
         end)
       end)
 

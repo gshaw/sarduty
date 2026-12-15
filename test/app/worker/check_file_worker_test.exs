@@ -177,7 +177,7 @@ defmodule App.Worker.CheckFileWorkerTest do
       files = [%{path: path, name: "a.png"}]
 
       assert {:ok, %{added: 1}} =
-               AddFiles.call(ctx.team, ctx.activity, who, files, false, DateTime.utc_now())
+               AddFiles.call(ctx.team, ctx.activity, who, files, false)
 
       refute Repo.one!(RecordFile).checking
     end
@@ -198,8 +198,7 @@ defmodule App.Worker.CheckFileWorkerTest do
                    ctx.activity,
                    who,
                    [%{path: path, name: "a.png"}],
-                   false,
-                   DateTime.utc_now()
+                   false
                  )
 
         file = Repo.one!(RecordFile)

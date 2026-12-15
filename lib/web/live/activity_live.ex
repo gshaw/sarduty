@@ -116,11 +116,10 @@ defmodule Web.ActivityLive do
     do: assign(socket, files: [], files_checking: [], may_add_files?: false)
 
   defp assign_files(socket, params) do
-    %{current_team: team, activity: activity, team_admin?: team_admin?, now: now} = socket.assigns
-    who = %{team_admin?: team_admin?, member: socket.assigns.replier}
+    %{current_team: team, activity: activity, team_admin?: team_admin?} = socket.assigns
 
     socket
-    |> assign(may_add_files?: AddFiles.may_add?(team, activity, who, now))
+    |> assign(may_add_files?: AddFiles.may_add?(team, activity, %{team_admin?: team_admin?}))
     |> load_files(socket.assigns.tab, params)
   end
 

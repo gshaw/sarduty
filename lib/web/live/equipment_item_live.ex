@@ -94,7 +94,7 @@ defmodule Web.EquipmentItemLive do
       model: model,
       files?: files?,
       photo: files? && RecordFile.item_photo(item, model),
-      may_add_files?: AddFiles.may_add?(team, item, %{team_admin?: team_admin?}, now),
+      may_add_files?: AddFiles.may_add?(team, item, %{team_admin?: team_admin?}),
       who: %{
         user: socket.assigns.current_user,
         member: Reply.replier(socket.assigns, now),

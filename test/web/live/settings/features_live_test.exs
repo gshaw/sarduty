@@ -93,7 +93,7 @@ defmodule Web.Settings.FeaturesLiveTest do
     hint = lv |> element("#feature-files-hint") |> render() |> Floki.parse_fragment!()
 
     assert hint |> Floki.text() |> String.split() |> Enum.join(" ") ==
-             "Photos and documents on an activity or an equipment item. Members who attended add to an activity, and team admins add to any activity or item."
+             "Photos and documents on an activity or an equipment item. Any member adds files to an activity. Only team admins add files to an equipment item."
 
     flip(lv, "files")
     assert Repo.reload!(team).files_enabled

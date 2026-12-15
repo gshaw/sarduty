@@ -1,6 +1,6 @@
 defmodule App.Operation.AddFiles do
   @moduledoc """
-  Someone adds files to an activity (#1184): a member who attended it, or a team admin.
+  Someone adds files to an activity (#1184): any member who opens it, or a team admin.
   Only a team admin adds to an equipment item, for the item alone or for every item of
   its model (Part 3). The team sees each one once it passes the virus check
   (App.Operation.CheckFile, Part 2), unless a team admin added it Team admins only.
@@ -10,19 +10,17 @@ defmodule App.Operation.AddFiles do
   picture of its first page, and any other file is kept as it came. The files go in the
   file store first, then the row, so a row always has its files. Nothing reaches D4H.
 
-  `check/2` is the one rule for who may add, and `may_add?/4` asks it for a person on a
-  page. Pages ask it, and `call/6` asks again.
+  `check/2` is the one rule for who may add, and `may_add?/3` asks it for a person on a
+  page. Pages ask it, and `call/5` asks again.
 
-  `call/6` takes the record as an Activity, or `{item, for}` for an EquipmentItem, where
+  `call/5` takes the record as an Activity, or `{item, for}` for an EquipmentItem, where
   `for` is `:item` or `:model`, the item's model.
   """
 
   alias App.Accounts.User
   alias App.Model.Activity
-  alias App.Model.Attendance
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentModel
-  alias App.Model.Member
   alias App.Model.RecordFile
   alias App.Model.Team
   alias App.Operation.CheckFile
@@ -32,44 +30,30 @@ defmodule App.Operation.AddFiles do
   require Logger
 
   @doc """
-  Pure. Whether someone may add files to the activity. `who` is
-  `%{team_admin?:, attended?:}`, the second as Attendance.attended/2 counts it, so never
-  true of a coming activity. `:ok`, or `{:error, reason}`: `:kind` for an activity with
-  logged time (Activity.takes_files?/1), `:deleted` for one D4H has deleted, or
-  `:not_attended`. A team admin adds to any activity that takes files, a coming one too.
-  On an equipment item only a team admin adds: `:not_team_admin` for anyone else.
+  Pure. Whether someone may add files to the record. `who` is `%{team_admin?:}`.
+  `:ok`, or `{:error, reason}`: `:kind` for an activity with logged time
+  (Activity.takes_files?/1), or `:deleted` for one D4H has deleted. Anyone adds to any
+  other activity, a coming one too. On an equipment item only a team admin adds:
+  `:not_team_admin` for anyone else.
   """
   def check(%EquipmentItem{}, %{team_admin?: true}), do: :ok
   def check(%EquipmentItem{}, _who), do: {:error, :not_team_admin}
 
-  def check(activity, %{team_admin?: team_admin?, attended?: attended?}) do
+  def check(%Activity{} = activity, _who) do
     cond do
       not Activity.takes_files?(activity) -> {:error, :kind}
       activity.deleted_at != nil -> {:error, :deleted}
-      team_admin? or attended? -> :ok
-      true -> {:error, :not_attended}
+      true -> :ok
     end
   end
 
   @doc """
   Whether the person on a page may add files to the record now, for its Add files
-  action and its page. `who` is `%{team_admin?:, member:}`, the member they are or nil.
-  An activity needs Activity.put_logged_minutes/1.
+  action and its page. `who` is `%{team_admin?:}`. An activity needs
+  Activity.put_logged_minutes/1.
   """
-  def may_add?(%Team{} = team, record, who, now),
-    do: RecordFile.on?(team) and check(record, attendance(record, who, now)) == :ok
-
-  defp attendance(%EquipmentItem{}, who, _now), do: who
-
-  defp attendance(activity, %{team_admin?: team_admin?} = who, now) do
-    attended? =
-      case who do
-        %{member: %Member{} = member} -> Attendance.attended?(activity, member, now)
-        _no_member -> false
-      end
-
-    %{team_admin?: team_admin?, attended?: attended?}
-  end
+  def may_add?(%Team{} = team, record, who),
+    do: RecordFile.on?(team) and check(record, who) == :ok
 
   @doc """
   Adds `files`, each `%{path:, name:}` for a file the page already holds, to the
@@ -86,8 +70,7 @@ defmodule App.Operation.AddFiles do
         {%EquipmentItem{} = item, for},
         %{user: %User{}} = who,
         files,
-        admins_only?,
-        _now
+        admins_only?
       )
       when is_list(files) and is_boolean(admins_only?) and for in [:item, :model] do
     team = Repo.get!(Team, team.id)
@@ -105,8 +88,7 @@ defmodule App.Operation.AddFiles do
         %Activity{} = activity,
         %{user: %User{}} = who,
         files,
-        admins_only?,
-        now
+        admins_only?
       )
       when is_list(files) and is_boolean(admins_only?) do
     # The page holds both as they were when it opened; either may have changed since.
@@ -116,7 +98,7 @@ defmodule App.Operation.AddFiles do
       Activity |> Repo.get_by!(id: activity.id, team_id: team.id) |> Activity.put_logged_minutes()
 
     with :ok <- check_send(team, files),
-         :ok <- check(activity, attendance(activity, who, now)) do
+         :ok <- check(activity, who) do
       {:ok, add_all(activity, who, files, admins_only?)}
     end
   end
@@ -206,7 +188,7 @@ defmodule App.Operation.AddFiles do
   end
 
   @doc """
-  What `call/6` left out, for the page to say, or nil when it added every file: the
+  What `call/5` left out, for the page to say, or nil when it added every file: the
   files SAR Duty could not read, and those that did not save.
   """
   def left_out_text(%{unread: [], unsaved: []}), do: nil
@@ -226,7 +208,6 @@ defmodule App.Operation.AddFiles do
 
   def error_text(:none), do: "Select a file to add"
   def error_text(:too_many), do: "Add up to #{Service.RecordFile.max_files()} files at a time."
-  def error_text(:not_attended), do: "Only members who attended add files to an activity."
   def error_text(:not_team_admin), do: "Only team admins add files to an item."
   def error_text(:no_model), do: "This item has no model. Add the files to the item."
   def error_text(_reason), do: "This activity does not take files."
