@@ -120,6 +120,7 @@ Devices, Google, Apple, and shared links hold these. They don't move.
   a photo for the member asked. It works for 30 days.
 - `/teams/:subdomain/logo`: Google Wallet objects fetch it.
 - `/teams/:subdomain/take-attendance`: teams print a QR code of it for the hall (#475).
+- `/teams/:subdomain/equipment/:id/checks/new`: a checklist sticker's QR code (#407).
 - On the verify site: `/:code` (the QR code), `/:code/photo`, `/:code/banner` (the Google
   Wallet banner), `/orgs/:slug`, `/samples`, the sample ID cards (#854), and `/api/v1/cards/:code`,
   the card check as JSON that apps scanning cards call (#299). A change that breaks those

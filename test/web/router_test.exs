@@ -188,7 +188,9 @@ defmodule Web.RouterTest do
     {"GET", "/photos/token", Web.MemberPhotoFormLive, nil},
     {"POST", "/reminders/token", Web.InvitationRemindersController, :unsubscribe},
     {"GET", "/teams/nsr/logo", Web.TeamController, :logo},
-    {"GET", "/teams/nsr/take-attendance", Web.TakeAttendanceLive, nil}
+    {"GET", "/teams/nsr/take-attendance", Web.TakeAttendanceLive, nil},
+    # Every printed checklist sticker's QR code holds it (#407).
+    {"GET", "/teams/nsr/equipment/1/checks/new", Web.CheckRunLive, nil}
   ]
 
   @pinned_verify [
