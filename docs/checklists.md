@@ -6,15 +6,16 @@ choose its items, or record who did a check. Each check is kept the way D4H keep
 a result per line and a repair per problem, so sending finished checks to D4H later is a
 mapping, not a redesign.
 
-The team's `checklists_enabled` turns it on (`Team.checklists?/1`). It has no switch
-yet: the first PR builds checklists and checks with no team seeing them, and the second
-adds the Features switch with problems taking an item out of service.
+The team's `checklists_enabled` turns it on (`Team.checklists?/1`), from the Checklists
+switch on Features. Off hides every page, tab, link, and Dashboard line, and deletes
+nothing.
 
 ## Pages
 
 - **Checks**, `/teams/:subdomain/checks` (`Web.CheckCollectionLive`): one page for
-  everyone, like Chores. Team admins get Checklists; anyone with an own member gets
-  Yours, the checks they saved. A view the reader doesn't get is not found.
+  everyone, like Chores. Team admins get Checklists and Problems, every open problem
+  with Mark fixed; anyone with an own member gets Yours, the checks they saved. A view
+  the reader doesn't get is not found.
 - **Add checklist** and **Change checklist**, `/checks/new` and `/checks/:id/edit`
   (`Web.ChecklistFormLive`), and a **checklist's page**, `/checks/:id`
   (`Web.ChecklistLive`): team admins only. Members read a checklist on the run page.
@@ -47,6 +48,42 @@ adds the Features switch with problems taking an item out of service.
   opened takes the answer, and no problem is added. Mark fixed and Retire item take the
   same lock. It's in memory, which holds on the one machine; never a database
   transaction, which would hold SQLite's write lock across a D4H round trip.
+- **All OK** marks OK every line not answered yet, in one tap. A line answered Problem
+  or Skip keeps its answer, note, and box.
+- **Out of service.** A Problem answer's box asks to take the item out. Under the item's
+  lock, SAR Duty reads the item from D4H, never the copy, which can trail it by 10
+  minutes. In service there, it sends Unserviceable as a change set of source `checks`
+  ([change-sets.md](change-sets.md)), after the check is saved, so a refusal never loses
+  the check; any other status, and the check only asks. D4H having it retired or lost
+  means the checklist no longer covers it, and nothing is saved.
+- **The item's status is the one record of out of service.** SAR Duty keeps no record
+  of which problem keeps an item out. The Unserviceable badge, Status's hint ("Since
+  Cameron Ruiz's Weekly truck check on Dec 14.", while the newest status change on
+  History is a check's write), and Needs attention's red read the copy's status. A
+  problem stays open whatever the status, until a team admin marks it fixed or the item
+  is retired.
+- **Mark fixed** (`App.Operation.MarkProblemFixed`, `Web.MarkFixed`), for team admins
+  on an item's Checks tab and on Problems. It reads the item from D4H for its confirm:
+  Unserviceable there, it names the item's other open problems and offers Mark fixed
+  and return to service. The return reads the item again under the lock, sends In
+  service first, and closes the problem once that applies. A problem found since the
+  confirm opened stops the return, and the confirm shows again naming it. Mark fixed
+  alone writes nothing, so it works while D4H can't be read.
+- **Retire item closes the item's open problems**, as retired, once the retire is sent,
+  under the same lock. Needs attention counts open problems: red while one of their
+  items is Unserviceable in the copy, amber otherwise, never snoozed.
+- **When a check is due** (`Checklist.due_on/4`, `App.ViewData.CheckDue`): a weekly
+  checklist counts from the item's last check on it, or the day the checklist started
+  covering it; After each activity, from the first activity the item was on that ended
+  since. Due is a day in the team's zone, never a time. Checks › Checklists shows each
+  checklist's last 12 weeks, Monday to Sunday, and its Next due. Due for you, on Yours,
+  and To do on the Dashboard list what's due today or before for the reader's member,
+  when the checklist's Who includes them.
+- **Stickers** (`App.Operation.DrawStickers`, `priv/typst/check_stickers.typ`): Letter
+  sheets of 2 × 4 in labels, 10 a sheet, where Avery 5163 puts them, so plain paper
+  works too. Print stickers on Checks prints every covered item once, A to Z; Print
+  sticker on an item fills the first label. Team admins only. The QR code is the run
+  page's full address, from `Web.CheckSticker.url/2`, and never moves.
 - **A check keeps the name and lines it was saved with**, so a change to its checklist
   reaches only checks to come. Deleting a checklist leaves its checks and problems.
 - **Checks and problems go with their item**: deleting it, by Delete item or by the
@@ -60,6 +97,4 @@ heading and line as it read, with its answer and the problem it reported), and
 
 ## Still to come
 
-The second PR: problems taking an item out of service (a change set of source
-`checks`), Mark fixed, Problems, due days and For you to do, stickers, and the Features
-switch.
+Check several: scanning one sticker after another on the run page, a check for each.

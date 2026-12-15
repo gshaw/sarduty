@@ -27,7 +27,7 @@ defmodule Web.StyleGuideHTML.Values do
 
   defp dates do
     {"Dates and times", "In the team's time zone, month first, 24-hour clock.",
-     calendar_dates() ++ date_times()}
+     calendar_dates() ++ due_dates() ++ date_times()}
   end
 
   defp calendar_dates do
@@ -63,6 +63,28 @@ defmodule Web.StyleGuideHTML.Values do
        [
          {"month_year_long(~D[2025-09-01])", Format.month_year_long(~D[2025-09-01])},
          {"month_year_long(now, zone)", Format.month_year_long(@now, @zone)}
+       ]}
+    ]
+  end
+
+  defp due_dates do
+    [
+      {:next_due, "A checklist's Next due: Now, Today, or the day",
+       [
+         {"next_due(~D[2026-10-12], today)", Format.next_due(~D[2026-10-12], @today)},
+         {"next_due(~D[2026-10-20], today)", Format.next_due(~D[2026-10-20], @today)},
+         {"next_due(~D[2026-10-27], today)", Format.next_due(~D[2026-10-27], @today)}
+       ]},
+      {:due_words, "When a check is due, in a sentence",
+       [
+         {"due_words(~D[2026-10-12], today)", Format.due_words(~D[2026-10-12], @today)},
+         {"due_words(~D[2026-10-20], today)", Format.due_words(~D[2026-10-20], @today)},
+         {"due_words(~D[2026-10-27], today)", Format.due_words(~D[2026-10-27], @today)}
+       ]},
+      {:due_day, "The day a check came due, in a table",
+       [
+         {"due_day(~D[2026-10-20], today)", Format.due_day(~D[2026-10-20], @today)},
+         {"due_day(~D[2026-10-12], today)", Format.due_day(~D[2026-10-12], @today)}
        ]}
     ]
   end

@@ -105,6 +105,38 @@ defmodule Web.Settings.FeaturesLiveTest do
     assert render(lv) =~ "Files turned off."
   end
 
+  test "Checklists is first, off on a new team, and turns on and off (#407)", %{
+    conn: conn,
+    team: team
+  } do
+    refute %Team{}.checklists_enabled
+
+    {:ok, lv, html} = open(conn, team)
+    refute has_element?(lv, "#feature-checklists[checked]")
+
+    ids =
+      html
+      |> Floki.parse_document!()
+      |> Floki.find("#features [id^=feature-]")
+      |> Floki.attribute("id")
+
+    assert "feature-checklists" <> _rest = hd(ids)
+
+    hint = lv |> element("#feature-checklists-hint") |> render() |> Floki.parse_fragment!()
+
+    assert hint |> Floki.text() |> String.split() |> Enum.join(" ") ==
+             "Checklists for equipment, run on a phone from a sticker on each item. Team admins mark problems fixed."
+
+    flip(lv, "checklists")
+    assert Repo.reload!(team).checklists_enabled
+    assert render(lv) =~ "Checklists turned on."
+    assert %{data: %{"feature" => "checklists"}} = Event.get_last(:feature_turned_on)
+
+    flip(lv, "checklists")
+    refute Repo.reload!(team).checklists_enabled
+    assert render(lv) =~ "Checklists turned off."
+  end
+
   describe "the whiteboard (#515)" do
     setup %{team: team} do
       team = team |> Ecto.Changeset.change(whiteboard_enabled: false) |> Repo.update!()

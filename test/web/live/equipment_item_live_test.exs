@@ -7,6 +7,7 @@ defmodule Web.EquipmentItemLiveTest do
   alias App.Model.ChangeSet
   alias App.Model.ChangeSetRow
   alias App.Model.D4HChange
+  alias App.Model.EquipmentProblem
   alias App.Model.EquipmentRetiredReason
   alias App.Repo
 
@@ -284,6 +285,36 @@ defmodule Web.EquipmentItemLiveTest do
       assert has_element?(lv, "#check-#{check.id} td[data-label='Odometer (km)']", "128,655")
       assert has_element?(lv, "#item-checklist-#{checklist.id}", "Every week.")
       refute has_element?(lv, "#item-checklist-#{checklist.id} a")
+    end
+
+    test "a member gets no Mark fixed, and a mark-fixed event from one changes nothing", ctx do
+      %{conn: conn, team: team, truck: truck} = ctx
+      [problem] = EquipmentProblem.open_for_item(truck)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
+      refute has_element?(lv, "#problem-#{problem.id}-fix")
+
+      render_hook(lv, "ask-fix", %{"id" => problem.id})
+      render_hook(lv, "mark-fixed", %{})
+      refute Repo.reload!(problem).closed_at
+    end
+
+    test "a team admin gets Mark fixed on the tab", ctx do
+      %{team: team, truck: truck} = ctx
+      [problem] = EquipmentProblem.open_for_item(truck)
+      admin = App.AccountsFixtures.user_fixture()
+      manager_fixture(team, %{email: admin.email})
+      conn = log_in_user(build_conn(), admin)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
+      assert has_element?(lv, "#problem-#{problem.id}-fix", "Mark fixed")
+
+      assert has_element?(
+               lv,
+               "#item-print-sticker[href='/teams/#{team.subdomain}/equipment/#{truck.id}/sticker/pdf']"
+             )
+
+      radio = equipment_item_fixture(team, %{title: "Radio 1"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{radio.id}")
+      refute has_element?(lv, "#item-print-sticker")
     end
 
     test "a check by a member who has since retired shows Retired", ctx do

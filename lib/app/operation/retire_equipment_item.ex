@@ -6,14 +6,20 @@ defmodule App.Operation.RetireEquipmentItem do
   and keeps its status. Returning it makes it In service, still with the team, and clears
   the day and reason. Status never sets or undoes Retired (SaveEquipmentItem). The sync
   then copies the item back, as after Change item.
+
+  Retiring closes the item's open problems (#407) once it's sent, as retired rather
+  than fixed. It sends and closes under the item's lock (SaveCheck.locked/2), so a check
+  waiting on it then finds the item no longer covered and saves nothing.
   """
 
   alias App.Accounts.User
   alias App.Model.ChangeSetRow
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentProblem
   alias App.Model.EquipmentRetiredReason
   alias App.Model.Team
   alias App.Operation.ApplyEdit
+  alias App.Operation.SaveCheck
   alias App.Repo
   alias App.ViewModel.EquipmentRetireFormViewModel
 
@@ -31,7 +37,16 @@ defmodule App.Operation.RetireEquipmentItem do
       when team_id == team.id do
     with {:ok, values} <- team |> form(now) |> EquipmentRetireFormViewModel.validate(params) do
       reason = EquipmentRetiredReason.get_by_d4h_id(team, values.d4h_retired_reason_id)
-      send_row(team, plan(item, values, reason, team.timezone), user, now)
+      row = plan(item, values, reason, team.timezone)
+
+      SaveCheck.locked(item, fn -> retire(team, item, row, user, now) end)
+    end
+  end
+
+  defp retire(team, item, row, user, now) do
+    with {:ok, retired} <- send_row(team, row, user, now) do
+      EquipmentProblem.close_open(item, :all, :retired, user, now)
+      {:ok, retired}
     end
   end
 

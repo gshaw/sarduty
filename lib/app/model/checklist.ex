@@ -200,4 +200,102 @@ defmodule App.Model.Checklist do
 
   @doc "A line's key, for matching it to an open problem: its words, ignoring case and ends."
   def line_key(text), do: text |> String.trim() |> String.downcase()
+
+  @weeks %{every_week: 7, every_2_weeks: 14, every_4_weeks: 28}
+
+  @doc """
+  An item's start on `checklist` (R38): the later of when its How often was last set
+  and when SAR Duty first copied the item. Nothing is due or missed before it.
+  """
+  def start(%Checklist{how_often_set_at: set_at}, %EquipmentItem{inserted_at: copied_at}),
+    do: Enum.max([set_at, copied_at], DateTime)
+
+  @doc """
+  The day an item is due on `checklist` (R38), on the team's clock, or nil when it
+  never is. `history` is `%{start:, last_check:, finishes:}`: the item's start, its
+  last check on the checklist or nil, and when the activities it went on finished.
+  Every week, 2 weeks, or 4 weeks: that many days after the last check, or the start's
+  day with none. After each activity: the day the first activity to finish after the
+  last check, or the start, finished, counting only one finished by `now`. A due day of
+  today or before is due now.
+  """
+  def due_on(%Checklist{how_often: how_often}, history, _now, timezone)
+      when is_map_key(@weeks, how_often) do
+    case history.last_check do
+      nil -> day(history.start, timezone)
+      at -> at |> day(timezone) |> Date.add(@weeks[how_often])
+    end
+  end
+
+  def due_on(%Checklist{how_often: :after_activity}, history, now, timezone) do
+    from = history.last_check || history.start
+
+    history.finishes
+    |> Enum.filter(&(DateTime.after?(&1, from) and not DateTime.after?(&1, now)))
+    |> Enum.min(DateTime, fn -> nil end)
+    |> then(&(&1 && day(&1, timezone)))
+  end
+
+  def due_on(%Checklist{}, _history, _now, _timezone), do: nil
+
+  defp day(at, timezone), do: Service.Period.today(at, timezone)
+
+  @doc """
+  Last 12 weeks (R41), oldest first, for Monday-to-Sunday weeks on the team's clock, the
+  last one this week, over `items`, each `%{start:, checks: [%{at:, problem?:}],
+  finishes:}` with its checks on the checklist. Each week is `%{monday:, state:}`, the
+  first that holds: `:red`, a check that week found a problem; `:amber`, at the week's
+  end (this week: now) an item was past its due day with no check that week, judged
+  only from its start; `:green`, a check that week; `:grey` otherwise.
+  """
+  def strip(%Checklist{} = checklist, items, now, timezone) do
+    this_monday = now |> day(timezone) |> Date.beginning_of_week(:monday)
+
+    for back <- 11..0//-1 do
+      monday = Date.add(this_monday, -7 * back)
+      %{monday: monday, state: week_state(checklist, items, monday, now, timezone)}
+    end
+  end
+
+  defp week_state(checklist, items, monday, now, timezone) do
+    from = Service.Convert.day_start(monday, timezone)
+    next_monday = monday |> Date.add(7) |> Service.Convert.day_start(timezone)
+    to = Enum.min([next_monday, now], DateTime)
+
+    last_day =
+      if DateTime.after?(next_monday, now), do: day(now, timezone), else: Date.add(monday, 6)
+
+    week = Enum.map(items, &Enum.filter(&1.checks, fn c -> in_week?(c.at, from, to) end))
+
+    cond do
+      Enum.any?(week, &Enum.any?(&1, fn check -> check.problem? end)) -> :red
+      missed?(checklist, items, week, {to, last_day}, timezone) -> :amber
+      Enum.any?(week, &(&1 != [])) -> :green
+      true -> :grey
+    end
+  end
+
+  defp in_week?(at, from, to), do: not DateTime.before?(at, from) and DateTime.before?(at, to)
+
+  defp missed?(checklist, items, week, {to, last_day}, timezone) do
+    items
+    |> Enum.zip(week)
+    |> Enum.any?(fn {item, checks} ->
+      checks == [] and not after_day?(item.start, last_day, timezone) and
+        past_due?(checklist, item, to, last_day, timezone)
+    end)
+  end
+
+  defp past_due?(checklist, item, to, last_day, timezone) do
+    before = for check <- item.checks, DateTime.before?(check.at, to), do: check.at
+    last_check = Enum.max(before, DateTime, fn -> nil end)
+    history = %{start: item.start, last_check: last_check, finishes: item.finishes}
+
+    case due_on(checklist, history, to, timezone) do
+      nil -> false
+      due -> Date.before?(due, last_day)
+    end
+  end
+
+  defp after_day?(at, date, timezone), do: at |> day(timezone) |> Date.after?(date)
 end

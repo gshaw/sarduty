@@ -82,12 +82,20 @@ defmodule App.Operation.ApplyEdit do
                           :remove_team_logo
                         ]
 
-  def call(team, user, row, now, opts \\ [])
+  def call(team, user, row, now, opts \\ []) do
+    with {:ok, row} <- call_row(team, user, row, now, opts), do: {:ok, row.d4h_record_id}
+  end
 
   # D4H cannot delete an activity.
   @activity_actions [:create_activity, :update_activity]
 
-  def call(%Team{} = team, %User{} = user, %ChangeSetRow{} = row, now, opts) do
+  @doc """
+  As call/5, with the row as applied: `{:ok, row}` or `{:error, text}`. `source:` in
+  `opts` names the set's source, `:edit` unless it says.
+  """
+  def call_row(team, user, row, now, opts \\ [])
+
+  def call_row(%Team{} = team, %User{} = user, %ChangeSetRow{} = row, now, opts) do
     if D4H.records?(team) or row.action in @group_actions or row.action in @activity_actions or
          d4h_takes?(row),
        do: apply_row(team, user, row, now, opts),
@@ -177,7 +185,7 @@ defmodule App.Operation.ApplyEdit do
     case send_set(team, user, [row], now, opts) do
       {:ok, [%ChangeSetRow{status: :applied} = applied]} ->
         if applied.action not in @local_copy_actions, do: sync(team)
-        {:ok, applied.d4h_record_id}
+        {:ok, applied}
 
       {:ok, [%ChangeSetRow{error: error}]} ->
         {:error, error}
@@ -192,7 +200,7 @@ defmodule App.Operation.ApplyEdit do
       ChangeSet.propose!(
         %ChangeSet{
           team_id: team.id,
-          source: :edit,
+          source: Keyword.get(opts, :source, :edit),
           activity_id: opts[:activity_id],
           group_id: opts[:group_id],
           proposed_by_user_id: user.id

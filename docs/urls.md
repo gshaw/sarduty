@@ -48,7 +48,8 @@ enforces the top-level list and the held URLs.
   page `/checks/:id`, and `/checks/new` and `/checks/:id/edit`. A check belongs to its
   item: the item's Checks tab is `/equipment/:id/checks`, running one
   `/equipment/:id/checks/new`, the sticker's link, and a check's page
-  `/equipment/:id/checks/:check_id`.
+  `/equipment/:id/checks/:check_id`. Stickers print from `/checks/stickers/pdf` and an
+  item's from `/equipment/:id/sticker/pdf`.
 - **Team pages live under `/teams/:subdomain`**, including the team's settings
   (`/teams/:subdomain/settings`, `/settings/admins`). General only shows the team, so
   its form is Change team, `/settings/edit`, its logo's `/settings/logo` (#1075), and

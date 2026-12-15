@@ -412,5 +412,24 @@ defmodule App.Operation.RecordD4HChangesRecordingTest do
       refresh_equipment(ctx, [truck_row(ctx, fn _ctx -> %{"status" => "LOST"} end)])
       assert Repo.all(D4HChange) == []
     end
+
+    test "a check's status write is not recorded again by the sync that copies it back (#407)",
+         ctx do
+      change_set =
+        ChangeSet.propose!(%ChangeSet{team_id: ctx.team.id, source: :checks}, [
+          %ChangeSetRow{
+            action: :update_equipment_item,
+            d4h_record_id: 100,
+            old_value: %{"status" => "operational"},
+            new_value: %{"status" => "unserviceable"}
+          }
+        ])
+
+      [row] = change_set.rows
+      ChangeSetRow.record!(row, {:applied, 100}, ~U[2026-10-09 17:05:00.000000Z])
+
+      refresh_equipment(ctx, [truck_row(ctx, fn _ctx -> %{"status" => "UNSERVICEABLE"} end)])
+      assert Repo.all(D4HChange) == []
+    end
   end
 end

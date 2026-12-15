@@ -14,6 +14,7 @@ defmodule App.ViewData.TeamDashboardViewData do
   alias App.Model.Chore
   alias App.Model.ChoreEvent
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentProblem
   alias App.Model.Group
   alias App.Model.GroupRule
   alias App.Model.Member
@@ -128,6 +129,7 @@ defmodule App.ViewData.TeamDashboardViewData do
           do: SafetyReport.count_to_accept(team, member, now),
           else: 0
         ),
+      equipment_problems: equipment_problems(team),
       chores_to_send: chores_to_send(team),
       attendance_to_send: attendance_to_send(team, now),
       no_shows: no_shows(team, now),
@@ -153,6 +155,23 @@ defmodule App.ViewData.TeamDashboardViewData do
       |> Repo.all()
     else
       []
+    end
+  end
+
+  defp equipment_problems(team) do
+    if Team.checklists?(team) do
+      problems = EquipmentProblem.open_for_team(team)
+
+      %{
+        count: length(problems),
+        unserviceable:
+          problems
+          |> Enum.map(& &1.equipment_item)
+          |> Enum.filter(&(&1.status == "unserviceable"))
+          |> Enum.uniq_by(& &1.id)
+          |> Enum.sort_by(&String.downcase(&1.title))
+          |> Enum.map(& &1.title)
+      }
     end
   end
 

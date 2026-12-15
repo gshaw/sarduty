@@ -71,5 +71,14 @@ defmodule App.Model.Check do
     end)
   end
 
+  @doc "The item's check whose status write is change set row `row_id`, with its member, or nil."
+  def by_status_row(%EquipmentItem{} = item, row_id) do
+    Check
+    |> where([c], c.equipment_item_id == ^item.id and c.team_id == ^item.team_id)
+    |> where([c], c.change_set_row_id == ^row_id)
+    |> preload(:member)
+    |> Repo.one()
+  end
+
   def problem_count(%Check{answers: answers}), do: Enum.count(answers, &(&1.answer == :problem))
 end

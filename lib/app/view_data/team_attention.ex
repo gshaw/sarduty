@@ -104,6 +104,7 @@ defmodule App.ViewData.TeamAttention do
       group_changes_item(rows.group_change_count),
       certificates_item(rows.certificate_count),
       safety_reports_item(Map.get(rows, :safety_report_count, 0)),
+      equipment_problems_item(Map.get(rows, :equipment_problems)),
       chores_item(rows.chore_count),
       chores_to_send_item(rows.chores_to_send),
       attendance_to_send_item(rows.attendance_to_send),
@@ -453,6 +454,36 @@ defmodule App.ViewData.TeamAttention do
       action: "Review safety reports"
     }
   end
+
+  defp equipment_problems_item(nil), do: nil
+  defp equipment_problems_item(%{count: 0}), do: nil
+
+  # Open problems a check found on equipment (#407): red while one of their items is
+  # Unserviceable in the copy, since the item's status is the one record of out of
+  # service, and amber otherwise. One step in SAR Duty, so it can't be snoozed.
+  defp equipment_problems_item(%{count: count, unserviceable: unserviceable}) do
+    %{
+      key: :equipment_problems,
+      level: if(unserviceable == [], do: :warning, else: :danger),
+      title:
+        Format.count(count,
+          one: "%d open problem on equipment",
+          many: "%d open problems on equipment"
+        ),
+      detail: unserviceable_detail(unserviceable),
+      action: "Show problems"
+    }
+  end
+
+  defp unserviceable_detail([]), do: "Mark each fixed once it's repaired."
+  defp unserviceable_detail([one]), do: "#{one} is unserviceable."
+  defp unserviceable_detail([one, two]), do: "#{one} and #{two} are unserviceable."
+
+  defp unserviceable_detail(titles),
+    do:
+      titles
+      |> length()
+      |> Format.count(one: "%d item is unserviceable.", many: "%d items are unserviceable.")
 
   defp chores_item(0), do: nil
 

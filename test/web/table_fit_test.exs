@@ -41,7 +41,9 @@ defmodule Web.TableFitTest do
     {"lib/web/live/report_form_live.ex", "Draws"} =>
       "the editor's list of clauses, which its report's filters never change",
     {"lib/web/live/report_form_live.ex", "Takes"} =>
-      "the editor's list of charts, which its report's filters never change"
+      "the editor's list of charts, which its report's filters never change",
+    {"lib/web/live/check_collection_live.ex", "Last 12 weeks"} =>
+      "12 weeks drawn the same width on every row, so no filter moves it (#407)"
   }
 
   defp tables(path) do

@@ -4,19 +4,28 @@ defmodule Web.ChecklistLive do
   alias App.Model.Checklist
   alias App.Model.Team
   alias App.Operation.SaveChecklist
+  alias App.ViewData.CheckDue
+  alias Service.Format
   alias Web.CheckText
 
   # One checklist (#407), for team admins: its lines under their headings, its readings,
-  # and the items it covers. Members read a checklist on the run page. See
-  # docs/checklists.md.
+  # and the items it covers, each with its Next due. Members read a checklist on the run
+  # page. See docs/checklists.md.
   def mount(%{"id" => id}, _session, socket) do
     team = socket.assigns.current_team
     if !Team.checklists?(team), do: raise(Web.Status.NotFound)
     checklist = Checklist.find!(team, id)
-    items = Checklist.covered_items(checklist)
+    now = DateTime.utc_now()
+    due = team |> CheckDue.load([checklist], now) |> Map.fetch!(checklist.id)
 
     socket
-    |> assign(page_title: checklist.name, checklist: checklist, items: items)
+    |> assign(
+      page_title: checklist.name,
+      checklist: checklist,
+      items: Enum.map(due.items, & &1.item),
+      due: due,
+      today: Service.Period.today(now, team.timezone)
+    )
     |> then(&{:ok, &1})
   end
 
@@ -95,13 +104,24 @@ defmodule Web.ChecklistLive do
 
         <section id="checklist-items" class="mt-8">
           <h2 class="heading">Items</h2>
-          <p :if={@items == []} class="hint">No items</p>
-          <.row_count count={length(@items)} noun="items" />
-          <ul :if={@items != []}>
-            <li :for={item <- @items} id={"checklist-item-#{item.id}"}>
-              <.a navigate={~p"/teams/#{@current_team}/equipment/#{item.id}/checks"}>{item.title}</.a>
-            </li>
-          </ul>
+          <p :if={@due.items == []} class="hint">No items</p>
+          <.row_count count={length(@due.items)} noun="items" />
+          <.table
+            :if={@due.items != []}
+            id="checklist-items-table"
+            rows={@due.items}
+            row_id={&"checklist-item-#{&1.item.id}"}
+            class="table-striped table-stack"
+          >
+            <:col :let={row} label="Item" class="stack-title">
+              <.item_cell item={row.item} team={@current_team} />
+            </:col>
+            <:col :let={row} label="Next due" class="w-1/3">
+              {if row.due,
+                do: Format.next_due(row.due, @today),
+                else: Checklist.how_often_label(@checklist.how_often)}
+            </:col>
+          </.table>
         </section>
       </main>
     </div>

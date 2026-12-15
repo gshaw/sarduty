@@ -35,4 +35,31 @@ defmodule App.Model.EquipmentProblem do
     |> preload(check: :member)
     |> Repo.all()
   end
+
+  @doc "The team's open problems, newest first, with their item and the check that found each."
+  def open_for_team(%Team{} = team) do
+    EquipmentProblem
+    |> where([p], p.team_id == ^team.id and is_nil(p.closed_at))
+    |> order_by([p], desc: p.inserted_at, desc: p.id)
+    |> preload([:equipment_item, check: :member])
+    |> Repo.all()
+  end
+
+  @doc "One of the team's problems, open or closed, with its item, or nil."
+  def get(%Team{} = team, id) do
+    EquipmentProblem
+    |> Repo.get_by(id: id, team_id: team.id)
+    |> Repo.preload(:equipment_item)
+  end
+
+  @doc "Closes the item's open problems `as` `:fixed` or `:retired`, by `user`, at `now`."
+  def close_open(%EquipmentItem{} = item, ids, as, user, now) do
+    EquipmentProblem
+    |> where([p], p.equipment_item_id == ^item.id and p.team_id == ^item.team_id)
+    |> where([p], is_nil(p.closed_at))
+    |> then(fn query -> if ids == :all, do: query, else: where(query, [p], p.id in ^ids) end)
+    |> Repo.update_all(
+      set: [closed_at: now, closed_as: as, closed_by_user_id: user && user.id, updated_at: now]
+    )
+  end
 end
