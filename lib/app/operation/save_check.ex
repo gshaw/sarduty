@@ -178,7 +178,6 @@ defmodule App.Operation.SaveCheck do
     end
   end
 
-  # A contents checklist's items come first, then its typed lines.
   defp plan_lines(contents, lines, answers, open) do
     contents
     |> Enum.map(&{:contents, &1})

@@ -9,7 +9,6 @@ defmodule Web.CheckRunContentsLiveTest do
   alias App.RecordsStub
   alias App.Repo
 
-  # Contents checks (#407): a checklist that lists what the copy says is directly inside.
   setup %{conn: conn} do
     %{team: team, user: user} = member_with_login_fixture(%{name: "Cameron Ruiz"})
 

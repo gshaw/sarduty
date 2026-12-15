@@ -251,8 +251,6 @@ defmodule Web.CheckRunLive do
       else: save_one(socket, hd(socket.assigns.entries))
   end
 
-  # Barcodes on a contents checklist: an item it lists is Here; any other only says where
-  # it is, and changes nothing.
   defp scan_barcode(%{current_team: team, contents: contents, item: own}, code) do
     found = EquipmentItem.find_by_code(team.id, code)
 
