@@ -471,6 +471,170 @@ defmodule Web.ActivityFilesLiveTest do
     end
   end
 
+  describe "deleting many" do
+    defp list(conn, ctx) do
+      {:ok, lv, _html} = live(conn, tab(ctx.team, ctx.activity, "?view=list"))
+      lv
+    end
+
+    defp check(lv, files),
+      do:
+        lv
+        |> element("#files-list-form")
+        |> render_change(%{"file_ids" => Enum.map(files, &to_string(&1.id))})
+
+    defp confirm(lv), do: lv |> element("#files-list-form") |> render_submit()
+
+    defp delete(lv),
+      do:
+        lv
+        |> element("dialog[data-confirm-event=delete_checked]")
+        |> render_hook("delete_checked")
+
+    defp question(lv), do: text(lv, ".confirm-dialog-question")
+
+    defp text(lv, selector),
+      do: lv |> render() |> Floki.parse_fragment!() |> Floki.find(selector) |> Floki.text()
+
+    test "a team admin checks files and deletes them with one button and one confirm", ctx do
+      a = photo(ctx, 1)
+      b = photo(ctx, 2, %{member_id: ctx.noor.id})
+      c = pdf(ctx, 3)
+      lv = list(ctx.admin, ctx)
+
+      for file <- [a, b, c], do: assert(has_element?(lv, "#files-list-#{file.id}-check"))
+      assert has_element?(lv, "#files-list-select-all")
+      assert has_element?(lv, "#files-delete-checked[disabled]", "Delete files")
+      assert has_element?(lv, "#files-bar-hint", "Check files, then delete them together.")
+
+      check(lv, [a, b])
+      refute has_element?(lv, "#files-bar-hint")
+      assert has_element?(lv, "#files-delete-checked", "Delete 2 files")
+
+      confirm(lv)
+      assert question(lv) == "Delete IMG_2.jpeg and IMG_1.jpeg? They are gone for good."
+      assert has_element?(lv, "dialog .btn-danger", "Delete 2 files")
+      refute has_element?(lv, "dialog [data-part=check]:not([hidden])")
+
+      delete(lv)
+
+      assert has_element?(lv, "#flash-info", "Deleted 2 files.")
+      refute Repo.get(RecordFile, a.id)
+      refute Repo.get(RecordFile, b.id)
+      assert Repo.get(RecordFile, c.id)
+      assert ids(lv, "#files-list tr[id]") == ["files-list-#{c.id}"]
+      assert has_element?(lv, "#files-delete-checked[disabled]", "Delete files")
+    end
+
+    test "past 3 the confirm counts, and from 10 it asks for the box ticked", ctx do
+      files = for minutes <- 1..10, do: photo(ctx, minutes)
+      lv = list(ctx.admin, ctx)
+
+      check(lv, Enum.take(files, 4))
+      confirm(lv)
+      assert question(lv) == "Delete 4 files? They are gone for good."
+
+      lv |> element("dialog[data-confirm-event=delete_checked]") |> render_hook("cancel_delete")
+      refute has_element?(lv, "dialog[data-confirm-event=delete_checked]")
+
+      check(lv, files)
+      confirm(lv)
+
+      assert text(lv, "dialog [data-part=check] span") ==
+               "I understand 10 files are gone for good."
+    end
+
+    test "deletes the files the dialog named: not one checked since, and one gone counts", ctx do
+      a = photo(ctx, 1)
+      b = photo(ctx, 2)
+      c = photo(ctx, 3)
+      lv = list(ctx.admin, ctx)
+
+      check(lv, [a, b])
+      confirm(lv)
+      check(lv, [a, b, c])
+      :ok = DeleteFile.call(ctx.team, b, %{team_admin?: true})
+      send(lv.pid, :files_added)
+      delete(lv)
+
+      assert has_element?(lv, "#flash-info", "Deleted 2 files.")
+      refute Repo.get(RecordFile, a.id)
+      assert Repo.get(RecordFile, c.id)
+    end
+
+    test "the confirm names only the checked files Access still shows", ctx do
+      a = photo(ctx, 1, %{admins_only: true})
+      b = photo(ctx, 2)
+      c = photo(ctx, 3)
+      lv = list(ctx.admin, ctx)
+
+      check(lv, [a, b, c])
+      lv |> form("#files-choices", %{files: %{access: "members"}}) |> render_change()
+      assert has_element?(lv, "#files-delete-checked", "Delete 2 files")
+
+      confirm(lv)
+      assert question(lv) == "Delete IMG_3.jpeg and IMG_2.jpeg? They are gone for good."
+      delete(lv)
+
+      assert has_element?(lv, "#flash-info", "Deleted 2 files.")
+      assert Repo.get(RecordFile, a.id)
+    end
+
+    test "Grid has no check boxes and no bar", ctx do
+      photo(ctx, 1)
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
+      refute has_element?(lv, "#files-grid input[type=checkbox]")
+      refute has_element?(lv, "#files-bar")
+    end
+
+    test "a member checks only what they could delete, and the server refuses the rest", ctx do
+      mine = photo(ctx, 1)
+      locked = photo(ctx, 2, %{admins_only: true})
+      theirs = photo(ctx, 3, %{member_id: ctx.noor.id})
+      user = Repo.get_by!(App.Accounts.User, email: ctx.cam.email)
+      checking = photo(ctx, 4, %{checking: true, added_by_user_id: user.id})
+      lv = list(ctx.as_cam, ctx)
+
+      assert has_element?(lv, "#files-list-#{checking.id}")
+
+      assert has_element?(lv, "#files-list-#{mine.id}-check")
+      refute has_element?(lv, "#files-list-#{theirs.id}-check")
+      refute has_element?(lv, "#files-list-#{checking.id}-check")
+      refute has_element?(lv, "#files-list-#{locked.id}")
+
+      other = record_file_fixture(activity_fixture(ctx.team), %{member_id: ctx.cam.id})
+
+      check(lv, [mine, theirs, locked, checking, other])
+      confirm(lv)
+      delete(lv)
+
+      assert has_element?(lv, "#flash-error .toast-title", "Deleted 1 file.")
+      assert has_element?(lv, "#flash-error", "You cannot delete IMG_4.jpeg and IMG_3.jpeg.")
+      refute Repo.get(RecordFile, mine.id)
+      for file <- [theirs, locked, checking, other], do: assert(Repo.get(RecordFile, file.id))
+    end
+
+    test "with nothing they could delete, a member gets no check boxes and no bar", ctx do
+      photo(ctx, 1, %{member_id: ctx.noor.id})
+      lv = list(ctx.as_cam, ctx)
+      refute has_element?(lv, "#files-list input[type=checkbox]")
+      refute has_element?(lv, "#files-bar")
+    end
+
+    test "a team admin viewing as a member deletes nothing", ctx do
+      mine = photo(ctx, 1)
+      conn = ctx.admin |> post(~p"/teams/#{ctx.team}/members/#{ctx.cam.id}/view-as") |> recycle()
+      lv = list(conn, ctx)
+
+      check(lv, [mine])
+      confirm(lv)
+      delete(lv)
+
+      assert has_element?(lv, "#flash-error")
+      assert Repo.get(RecordFile, mine.id)
+    end
+  end
+
   describe "the file route" do
     test "Download sends the kept bytes as an attachment, with nosniff and the sandbox", ctx do
       file = pdf(ctx, 1, %{name: "Near miss notes.pdf"})

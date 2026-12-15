@@ -22,6 +22,8 @@ defmodule Web.TableColumnsTest do
       "Start, Finish, and Hours: times come with attendance, from the start",
     {"lib/web/components/travel_tab.ex", "!@locked?"} =>
       "the checkboxes set travel, and a published activity's travel cannot change",
+    {"lib/web/components/files.ex", "@checkable"} =>
+      "the checkboxes delete files together, shown only when the viewer may delete a file in the list",
     {"lib/web/components/files.ex", "@for"} =>
       "For: only an item has its model's files beside its own (#1184), never an activity",
     {"lib/web/live/chore_collection_live.ex", "@category"} =>

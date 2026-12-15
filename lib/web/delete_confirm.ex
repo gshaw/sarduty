@@ -15,6 +15,7 @@ defmodule Web.DeleteConfirm do
   alias App.Model.Template
   alias App.Repo
   alias Service.Format
+  alias Web.Components.Messages
 
   @doc "An activity with attendance asks for the box ticked."
   def activity(team, activity, now) do
@@ -109,6 +110,38 @@ defmodule Web.DeleteConfirm do
       )
 
     simple("Delete #{file.name}? #{lose} It is gone for good.", "Delete file")
+  end
+
+  @doc "A Files tab's checked files: /styles/confirm-dialog#many."
+  def files(files, model \\ nil) do
+    count = length(files)
+    counted = Format.count(count, one: "%d file", many: "%d files")
+    who = files |> Enum.map(& &1.name) |> Messages.names_or_count(counted)
+    gone = if count == 1, do: "It is gone for good.", else: "They are gone for good."
+
+    "Delete #{who}? #{gone}"
+    |> simple(Format.count(count, one: "Delete %d file", many: "Delete %d files"))
+    |> put_model_files(files, model)
+    |> Map.merge(Messages.confirm_check(count, "I understand #{counted} are gone for good."))
+  end
+
+  defp put_model_files(attrs, _files, nil), do: attrs
+
+  defp put_model_files(attrs, files, model) do
+    case Enum.count(files, & &1.equipment_model_id) do
+      0 ->
+        attrs
+
+      shared ->
+        lose =
+          cond do
+            shared < length(files) -> Format.count(shared, one: "%d of them", many: "%d of them")
+            shared == 1 -> "it"
+            true -> "them"
+          end
+
+        Map.put(attrs, "data-confirm-warning", "Every #{model} item loses #{lose}.")
+    end
   end
 
   @doc "A form no PDF was published from (App.Operation.DeleteForm), so only it goes."

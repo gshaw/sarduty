@@ -41,6 +41,9 @@ export function listenForConfirms() {
 // the first takes the focus.
 export const AskDialog = {
   mounted() {
+    // Rendered after listenForConfirms ran, so it needs the lock's listeners itself.
+    this.el.addEventListener("input", () => lock(this.el))
+    this.el.addEventListener("change", () => lock(this.el))
     this.el.addEventListener("close", () => {
       const {confirmEvent, cancelEvent} = this.el.dataset
       const confirmed = this.el.returnValue === "confirm"

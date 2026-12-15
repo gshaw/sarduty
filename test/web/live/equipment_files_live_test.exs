@@ -188,6 +188,31 @@ defmodule Web.EquipmentFilesLiveTest do
     end
   end
 
+  describe "deleting many on an item" do
+    test "the confirm says every item of the model loses its files, and both go", ctx do
+      own = file(ctx.truck1, 1)
+      shared = file(ctx.f550, 2)
+      {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.truck1, "?view=list"))
+      form = element(lv, "#files-list-form")
+      dialog = "dialog[data-confirm-event=delete_checked]"
+
+      render_change(form, %{"file_ids" => ["#{shared.id}"]})
+      render_submit(form)
+      assert text(lv, "#{dialog} [data-part=warning]") == "Every Ford F-550 item loses it."
+      lv |> element(dialog) |> render_hook("cancel_delete")
+
+      render_change(form, %{"file_ids" => ["#{own.id}", "#{shared.id}"]})
+      render_submit(form)
+      assert text(lv, "#{dialog} [data-part=warning]") == "Every Ford F-550 item loses 1 of them."
+      assert has_element?(lv, "#{dialog} .btn-danger", "Delete 2 files")
+
+      lv |> element(dialog) |> render_hook("delete_checked")
+      assert has_element?(lv, "#flash-info", "Deleted 2 files.")
+      refute Repo.get(RecordFile, own.id)
+      refute Repo.get(RecordFile, shared.id)
+    end
+  end
+
   describe "the item's photo" do
     test "is its first-added photo every member sees, then its model's, then none", ctx do
       {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
