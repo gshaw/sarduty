@@ -1,7 +1,11 @@
 defmodule Web.CheckRunLive do
   use Web,
       {:live_view_narrow_layout,
-       access: :team, view_events: ~w(pick answer all-ok validate), member_events: ["save"]}
+       access: :team,
+       view_events: ~w(pick answer all-ok validate scanned scan_failed remove toggle),
+       member_events: ["save"]}
+
+  import Web.Components.Scanner
 
   alias App.Model.Check
   alias App.Model.Checklist
@@ -13,6 +17,7 @@ defmodule Web.CheckRunLive do
   alias App.ViewData.CheckDue
   alias App.ViewData.EquipmentList
   alias Service.Format
+  alias Web.CheckSticker
   alias Web.CheckText
   alias Web.Components.Reply
 
@@ -23,6 +28,9 @@ defmodule Web.CheckRunLive do
   # A check is a member's (Reply.replier/2), so someone with none sees no Save check.
   # Saving checks again under the item's lock (App.Operation.SaveCheck). See
   # docs/checklists.md.
+  #
+  # Check several scans more stickers onto the page, each item an entry with its own
+  # answers, and Save checks saves one check per item, one at a time (R48–R54).
   #
   # The sticker's link is this page's address: once printed it never moves.
   def mount(%{"id" => id} = params, _session, socket) do
@@ -38,8 +46,7 @@ defmodule Web.CheckRunLive do
       place: place(item),
       member: Reply.replier(socket.assigns, now),
       today: Service.Period.today(now, team.timezone),
-      last_readings: Check.last_readings(item),
-      closed_keys: MapSet.new()
+      scan_failed: false
     )
     |> load_checklists(params["checklist"])
     |> then(&{:ok, &1})
@@ -76,75 +83,173 @@ defmodule Web.CheckRunLive do
   defp due_order(date), do: Date.to_gregorian_days(date)
 
   defp pick(socket, checklist) do
-    socket
-    |> assign(
+    assign(socket,
       checklist: checklist,
-      answers: %{},
+      entries: [entry(socket.assigns.item)],
+      several?: false,
+      opened: MapSet.new(),
+      picture: nil
+    )
+  end
+
+  # Notes, boxes, and readings are by position, as the form sends them.
+  defp entry(item, answers \\ %{}) do
+    problems = EquipmentProblem.open_for_item(item)
+
+    %{
+      item: item,
+      answers: answers,
       notes: %{},
       outs: %{},
       readings: %{},
-      errors: %{}
-    )
-    |> load_problems()
+      errors: %{},
+      message: nil,
+      problems: problems,
+      shown: Map.new(problems, &{&1.line_key, &1}),
+      closed_keys: MapSet.new(),
+      last_readings: Check.last_readings(item)
+    }
   end
 
-  defp load_problems(socket) do
-    problems = EquipmentProblem.open_for_item(socket.assigns.item)
-    assign(socket, problems: problems, shown: Map.new(problems, &{&1.line_key, &1}))
+  defp all_ok(answers, checklist) do
+    checklist
+    |> Checklist.check_lines()
+    |> Enum.map(&Checklist.line_key/1)
+    |> Map.from_keys("ok")
+    |> Map.merge(answers)
+  end
+
+  defp update_entry(socket, id, fun) do
+    update(socket, :entries, fn entries ->
+      Enum.map(entries, &if("#{&1.item.id}" == "#{id}", do: fun.(&1), else: &1))
+    end)
   end
 
   def handle_event("pick", %{"checklist_id" => id}, socket) do
     checklist = Enum.find(socket.assigns.checklists, &("#{&1.id}" == id))
-    {:noreply, socket |> assign(closed_keys: MapSet.new()) |> pick(checklist)}
+    {:noreply, pick(socket, checklist)}
   end
 
-  def handle_event("answer", %{"key" => key, "answer" => answer}, socket),
-    do: {:noreply, update(socket, :answers, &Map.put(&1, key, answer))}
+  def handle_event("answer", %{"key" => key, "answer" => answer} = params, socket) do
+    id = params["item"] || socket.assigns.item.id
+    {:noreply, update_entry(socket, id, &%{&1 | answers: Map.put(&1.answers, key, answer)})}
+  end
 
   # A line answered Problem or Skip keeps its answer, note, and box.
   def handle_event("all-ok", _params, socket) do
-    keys = socket.assigns.checklist |> Checklist.check_lines() |> Enum.map(&Checklist.line_key/1)
-    {:noreply, update(socket, :answers, &(keys |> Map.from_keys("ok") |> Map.merge(&1)))}
-  end
+    checklist = socket.assigns.checklist
 
-  def handle_event("validate", params, socket) do
     {:noreply,
-     assign(socket,
-       notes: Map.get(params, "notes", socket.assigns.notes),
-       outs: Map.get(params, "out", socket.assigns.outs),
-       readings: Map.get(params, "readings", socket.assigns.readings)
-     )}
+     update_entry(socket, socket.assigns.item.id, &%{&1 | answers: all_ok(&1.answers, checklist)})}
   end
 
-  def handle_event("save", params, socket) do
-    socket =
-      assign(socket,
-        notes: Map.get(params, "notes", %{}),
-        outs: Map.get(params, "out", %{}),
-        readings: Map.get(params, "readings", %{})
-      )
+  def handle_event("validate", params, socket), do: {:noreply, take_fields(socket, params)}
 
-    %{checklist: checklist, shown: shown} = socket.assigns
-    shown_ids = Map.new(shown, fn {key, problem} -> {key, problem.id} end)
-
-    case SaveCheck.read_form(checklist, form_params(socket.assigns), shown_ids) do
-      {:ok, read} ->
-        form =
-          Map.merge(read, %{
-            checklist_id: checklist.id,
-            opened_at: checklist.updated_at,
-            shown: shown_ids
-          })
-
-        save(socket, form)
-
-      {:error, errors} ->
-        {:noreply, assign(socket, errors: errors)}
+  def handle_event("scanned", %{"code" => code}, socket) do
+    case scan(socket.assigns, code) do
+      {:nothing, _item} -> {:noreply, socket}
+      {{:add, text}, item} -> {:noreply, socket |> add(item) |> scanned(:success, text)}
+      {{:error, text}, _item} -> {:noreply, scanned(socket, :danger, text)}
     end
   end
 
-  defp form_params(%{checklist: checklist, answers: answers, notes: notes, outs: outs} = assigns) do
-    readings = assigns.readings
+  def handle_event("scan_failed", _params, socket),
+    do: {:noreply, assign(socket, scan_failed: true)}
+
+  def handle_event("remove", %{"id" => id}, socket) do
+    own = "#{socket.assigns.item.id}"
+
+    {:noreply,
+     update(socket, :entries, fn entries ->
+       Enum.reject(entries, &("#{&1.item.id}" == id and id != own))
+     end)}
+  end
+
+  def handle_event("toggle", %{"id" => id}, socket) do
+    id = String.to_integer(id)
+
+    {:noreply,
+     update(socket, :opened, fn opened ->
+       if MapSet.member?(opened, id), do: MapSet.delete(opened, id), else: MapSet.put(opened, id)
+     end)}
+  end
+
+  def handle_event("save", params, socket) do
+    socket = take_fields(socket, params)
+
+    if socket.assigns.several?,
+      do: save_several(socket),
+      else: save_one(socket, hd(socket.assigns.entries))
+  end
+
+  defp scan(%{current_team: team, checklist: checklist, entries: entries, item: own}, code) do
+    item = (id = CheckSticker.item_id(code, team)) && EquipmentItem.get(team, id)
+    covered? = item != nil and Checklist.covers?(checklist, item)
+    listed = [own.id | Enum.map(entries, & &1.item.id)]
+    {CheckSticker.scan(team, checklist, item, covered?, listed), item}
+  end
+
+  defp add(socket, item) do
+    checklist = socket.assigns.checklist
+
+    entries =
+      if socket.assigns.several?,
+        do: socket.assigns.entries,
+        else: Enum.map(socket.assigns.entries, &%{&1 | answers: all_ok(&1.answers, checklist)})
+
+    assign(socket,
+      entries: List.insert_at(entries, -1, entry(item, all_ok(%{}, checklist))),
+      several?: true
+    )
+  end
+
+  defp scanned(socket, kind, text) do
+    socket
+    |> assign(picture: %{kind: kind, text: text})
+    |> push_event("scan-sound", %{sound: if(kind == :success, do: :ok, else: :error)})
+  end
+
+  # A closed item sends nothing, so it keeps what it had.
+  defp take_fields(socket, params) do
+    own = socket.assigns.item.id
+
+    update(socket, :entries, fn entries ->
+      Enum.map(entries, &take_entry_fields(&1, params, own))
+    end)
+  end
+
+  defp take_entry_fields(entry, params, own) do
+    sent =
+      if entry.item.id == own,
+        do: params,
+        else: get_in(params, ["several", "#{entry.item.id}"]) || %{}
+
+    %{
+      entry
+      | notes: Map.merge(entry.notes, Map.get(sent, "notes", %{})),
+        outs: Map.merge(entry.outs, Map.get(sent, "out", %{})),
+        readings: Map.merge(entry.readings, Map.get(sent, "readings", %{}))
+    }
+  end
+
+  defp read(entry, checklist) do
+    shown_ids = Map.new(entry.shown, fn {key, problem} -> {key, problem.id} end)
+
+    case SaveCheck.read_form(checklist, form_params(entry, checklist), shown_ids) do
+      {:ok, read} ->
+        {:ok,
+         Map.merge(read, %{
+           checklist_id: checklist.id,
+           opened_at: checklist.updated_at,
+           shown: shown_ids
+         })}
+
+      {:error, errors} ->
+        {:error, errors}
+    end
+  end
+
+  defp form_params(entry, checklist) do
     lines = Checklist.check_lines(checklist)
 
     %{
@@ -156,42 +261,147 @@ defmodule Web.CheckRunLive do
 
           {key,
            %{
-             "answer" => answers[key],
-             "note" => notes["#{i}"] || "",
-             "out_of_service" => outs["#{i}"] || "false"
+             "answer" => entry.answers[key],
+             "note" => entry.notes["#{i}"] || "",
+             "out_of_service" => entry.outs["#{i}"] || "false"
            }}
         end),
       "readings" =>
         checklist.readings
         |> Enum.with_index()
-        |> Map.new(fn {name, i} -> {name, readings["#{i}"] || ""} end)
+        |> Map.new(fn {name, i} -> {name, entry.readings["#{i}"] || ""} end)
     }
   end
 
-  defp save(socket, form) do
-    %{current_team: team, current_user: user, item: item, member: member, checklist: checklist} =
+  defp save_one(socket, entry) do
+    case read(entry, socket.assigns.checklist) do
+      {:ok, form} -> {:noreply, call_one(socket, entry.item, form)}
+      {:error, errors} -> {:noreply, update_entry(socket, entry.item.id, &%{&1 | errors: errors})}
+    end
+  end
+
+  defp call_one(socket, item, form) do
+    %{current_team: team, current_user: user, member: member, checklist: checklist} =
       socket.assigns
 
     case SaveCheck.call(team, item, member, user, form, DateTime.utc_now()) do
-      {:ok, _check, nil} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, "Check saved.")
-         |> push_navigate(to: ~p"/teams/#{team}/equipment/#{item.id}/checks")}
-
-      {:ok, _check, error} ->
-        {:noreply,
-         socket
-         |> put_flash(
-           :error,
-           "Check saved, but #{item.title} wasn't taken out of service. #{error}"
-         )
-         |> push_navigate(to: ~p"/teams/#{team}/equipment/#{item.id}/checks")}
+      {:ok, _check, not_taken} ->
+        socket
+        |> saved_flash(not_taken)
+        |> push_navigate(to: ~p"/teams/#{team}/equipment/#{item.id}/checks")
 
       {:error, reason} ->
-        {:noreply, refused(socket, reason, checklist)}
+        refused(socket, reason, checklist)
     end
   end
+
+  defp saved_flash(socket, nil), do: put_flash(socket, :info, "Check saved.")
+
+  defp saved_flash(socket, error) do
+    put_flash(
+      socket,
+      :error,
+      "Check saved, but #{socket.assigns.item.title} wasn't taken out of service. #{error}"
+    )
+  end
+
+  defp save_several(socket) do
+    %{checklist: checklist, entries: entries} = socket.assigns
+    read = Enum.map(entries, &{&1, read(&1, checklist)})
+
+    if Enum.any?(read, &match?({_entry, {:error, _errors}}, &1)) do
+      {:noreply, show_errors(socket, read)}
+    else
+      %{current_team: team} = socket.assigns
+
+      case SaveCheck.ready(team, checklist.id, checklist.updated_at) do
+        :ok -> {:noreply, save_each(socket, read)}
+        {:error, reason} -> {:noreply, refused(socket, reason, checklist)}
+      end
+    end
+  end
+
+  defp show_errors(socket, read) do
+    entries =
+      Enum.map(read, fn
+        {entry, {:error, errors}} -> %{entry | errors: errors, message: nil}
+        {entry, {:ok, _form}} -> %{entry | errors: %{}, message: nil}
+      end)
+
+    failed = for {entry, {:error, _}} <- read, do: entry.item.id
+
+    assign(socket,
+      entries: entries,
+      opened: MapSet.union(socket.assigns.opened, MapSet.new(failed))
+    )
+  end
+
+  defp save_each(socket, read) do
+    {saved, failed} =
+      read
+      |> Enum.map(&call_each(socket.assigns, &1))
+      |> Enum.split_with(&match?({_entry, {:ok, _check, _not_taken}}, &1))
+
+    socket = put_saved(socket, saved)
+
+    if failed == [] do
+      push_navigate(socket, to: ~p"/teams/#{socket.assigns.current_team}/checks?view=yours")
+    else
+      failed = Enum.map(failed, &failed_entry(&1, socket.assigns.checklist))
+
+      assign(socket,
+        entries: failed,
+        opened: MapSet.union(socket.assigns.opened, MapSet.new(failed, & &1.item.id)),
+        picture: nil
+      )
+    end
+  end
+
+  defp call_each(assigns, {entry, {:ok, form}}) do
+    %{current_team: team, current_user: user, member: member} = assigns
+    {entry, SaveCheck.call(team, entry.item, member, user, form, DateTime.utc_now())}
+  end
+
+  defp put_saved(socket, []), do: socket
+
+  defp put_saved(socket, saved) do
+    count = saved |> length() |> Format.count(one: "Saved 1 check.", many: "Saved %d checks.")
+
+    not_taken =
+      for {entry, {:ok, _check, error}} <- saved,
+          error != nil,
+          do: "#{entry.item.title} wasn't taken out of service. #{error}"
+
+    kind = if not_taken == [], do: :info, else: :error
+    put_flash(socket, kind, Enum.join([count | not_taken], " "))
+  end
+
+  defp failed_entry({entry, {:error, reason}}, checklist),
+    do: failed_entry(entry, reason, checklist)
+
+  defp failed_entry(_entry, :off, _checklist), do: raise(Web.Status.NotFound)
+
+  defp failed_entry(entry, :not_covered, checklist),
+    do: %{entry | message: "#{checklist.name} no longer covers #{entry.item.title}."}
+
+  defp failed_entry(entry, :changed, checklist),
+    do: %{entry | message: changed_text(checklist)}
+
+  defp failed_entry(entry, {:closed, keys}, _checklist) do
+    fresh = entry(entry.item, entry.answers)
+
+    %{
+      entry
+      | problems: fresh.problems,
+        shown: fresh.shown,
+        closed_keys: MapSet.new(keys),
+        errors: %{},
+        message: nil
+    }
+  end
+
+  defp changed_text(checklist),
+    do: "#{checklist.name} changed while you had it open. Check its lines and save again."
 
   defp refused(_socket, :off, _checklist), do: raise(Web.Status.NotFound)
 
@@ -199,27 +409,27 @@ defmodule Web.CheckRunLive do
     item = Repo.reload(socket.assigns.item) || raise(Web.Status.NotFound)
 
     socket
-    |> assign(item: item, closed_keys: MapSet.new())
+    |> assign(item: item)
     |> load_checklists(nil)
     |> put_flash(:error, "#{checklist.name} no longer covers #{item.title}.")
   end
 
   defp refused(socket, :changed, checklist) do
     socket
-    |> assign(checklist: Checklist.get(socket.assigns.current_team, checklist.id), errors: %{})
-    |> put_flash(
-      :error,
-      "#{checklist.name} changed while you had it open. Check its lines and save again."
-    )
+    |> assign(checklist: Checklist.get(socket.assigns.current_team, checklist.id))
+    |> update(:entries, fn entries -> Enum.map(entries, &%{&1 | errors: %{}}) end)
+    |> put_flash(:error, changed_text(checklist))
   end
 
   defp refused(socket, {:closed, keys}, _checklist) do
-    socket
-    |> load_problems()
-    |> assign(closed_keys: MapSet.new(keys), errors: %{})
+    update_entry(socket, socket.assigns.item.id, fn entry ->
+      failed_entry(entry, {:closed, keys}, nil)
+    end)
   end
 
   def render(assigns) do
+    assigns = assign(assigns, :own, Enum.find(assigns.entries, &(&1.item.id == assigns.item.id)))
+
     ~H"""
     <.breadcrumbs>
       <:item label={@item.title} path={~p"/teams/#{@current_team}/equipment/#{@item.id}"} />
@@ -234,18 +444,18 @@ defmodule Web.CheckRunLive do
     </p>
 
     <.banner
-      :if={@checklist && @problems != []}
+      :if={@checklist && !@several? && @own.problems != []}
       id="open-problems"
       kind={:warning}
-      title={Format.count(length(@problems), one: "1 open problem", many: "%d open problems")}
+      title={Format.count(length(@own.problems), one: "1 open problem", many: "%d open problems")}
     >
-      <p :for={problem <- @problems} id={"open-problem-#{problem.id}"}>
+      <p :for={problem <- @own.problems} id={"open-problem-#{problem.id}"}>
         {sentence(problem.note)} {found(problem, @current_team, @today)}
       </p>
     </.banner>
 
     <div :if={@checklist}>
-      <form id="checklist-pick" phx-change="pick" phx-submit="pick">
+      <form :if={!@several?} id="checklist-pick" phx-change="pick" phx-submit="pick">
         <.input
           type="select"
           name="checklist_id"
@@ -257,47 +467,105 @@ defmodule Web.CheckRunLive do
           {CheckText.due_words(@due[@checklist.id], @checklist, @today)}
         </.input>
       </form>
+      <div :if={@several?} id="check-checklist-name" class="mb-6">
+        <p class="label">Checklist</p>
+        <p>{@checklist.name}</p>
+      </div>
+
+      <div :if={@member} id="check-several" class="hidden pointer-coarse:block mb-6">
+        <.qr_scanner
+          id="check-scanner"
+          label="Check several"
+          variant={:secondary}
+          hint="Hold the sticker in the square."
+          data-continuous
+        >
+          <:result :if={@picture} kind={@picture.kind}>
+            <p class="scanner-result-title">{@picture.text}</p>
+          </:result>
+        </.qr_scanner>
+        <p :if={@scan_failed} id="scan-failed" class="text-danger-text mt-2">
+          The camera did not start. Allow camera access.
+        </p>
+      </div>
 
       <.form for={%{}} id="check-form" phx-change="validate" phx-submit="save">
-        <.input
-          :for={{name, i} <- Enum.with_index(@checklist.readings)}
-          type="text"
-          inputmode="decimal"
-          name={"readings[#{i}]"}
-          id={"check_reading_#{i}"}
-          label={name}
-          value={@readings["#{i}"]}
-          errors={List.wrap(@errors[{:reading, name}])}
-        >
-          {last_reading(@last_readings, name, @current_team, @today)}
-        </.input>
-
-        <.button
-          id="check-all-ok"
-          type="button"
-          size={:sm}
-          class="mb-6"
-          phx-click="all-ok"
-        >
-          All OK
-        </.button>
-
-        <div :for={{heading, lines} <- sections(@checklist)} class="mb-6">
-          <h2 :if={heading} class="subheading">{heading}</h2>
-          <.check_line
-            :for={{line, i} <- lines}
-            line={line}
-            i={i}
-            answer={@answers[Checklist.line_key(line)]}
-            note={@notes["#{i}"]}
-            out?={@outs["#{i}"] == "true"}
-            item={@item}
-            problem={@shown[Checklist.line_key(line)]}
-            closed?={MapSet.member?(@closed_keys, Checklist.line_key(line))}
-            error={@errors[{:line, Checklist.line_key(line)}]}
+        <div :if={!@several?}>
+          <.readings
+            entry={@own}
+            checklist={@checklist}
+            own={@item}
             team={@current_team}
             today={@today}
           />
+
+          <.button
+            id="check-all-ok"
+            type="button"
+            size={:sm}
+            class="mb-6"
+            phx-click="all-ok"
+          >
+            All OK
+          </.button>
+
+          <.lines entry={@own} checklist={@checklist} own={@item} team={@current_team} today={@today} />
+        </div>
+
+        <div :if={@several?} id="check-list">
+          <div
+            :for={entry <- @entries}
+            id={"check-item-#{entry.item.id}"}
+            class={["mb-6", entry.message && "field-error"]}
+          >
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                id={"check-item-#{entry.item.id}-open"}
+                class="action flex-1 text-left"
+                aria-expanded={to_string(MapSet.member?(@opened, entry.item.id))}
+                phx-click="toggle"
+                phx-value-id={entry.item.id}
+              >
+                <span class="font-semibold">{entry.item.title}</span>
+                <span id={"check-item-#{entry.item.id}-result"} class="hint">
+                  {result_words(entry)}
+                </span>
+              </button>
+              <.button
+                :if={entry.item.id != @item.id}
+                id={"check-item-#{entry.item.id}-remove"}
+                type="button"
+                size={:sm}
+                variant={:secondary}
+                phx-click="remove"
+                phx-value-id={entry.item.id}
+              >
+                Remove
+              </.button>
+            </div>
+            <.error :if={entry.message} id={"check-item-#{entry.item.id}-message"}>
+              {entry.message}
+            </.error>
+            <div class="mt-2">
+              <.readings
+                entry={entry}
+                checklist={@checklist}
+                own={@item}
+                team={@current_team}
+                today={@today}
+              />
+            </div>
+            <div :if={MapSet.member?(@opened, entry.item.id)} class="mt-2">
+              <.lines
+                entry={entry}
+                checklist={@checklist}
+                own={@item}
+                team={@current_team}
+                today={@today}
+              />
+            </div>
+          </div>
         </div>
 
         <p :if={!@member} id="check-no-member" class="hint">Only members of this team save checks.</p>
@@ -309,7 +577,7 @@ defmodule Web.CheckRunLive do
             disabled={@viewing_as != nil}
             phx-disable-with="Saving…"
           >
-            Save check
+            {if @several?, do: "Save checks", else: "Save check"}
           </.button>
           <.button
             id="check-cancel"
@@ -323,8 +591,83 @@ defmodule Web.CheckRunLive do
     """
   end
 
+  defp result_words(entry) do
+    problems = Enum.count(entry.answers, fn {_key, answer} -> answer == "problem" end)
+
+    if problems == 0,
+      do: "All OK",
+      else: Format.count(problems, one: "1 problem", many: "%d problems")
+  end
+
+  defp ids(entry, own) do
+    if entry.item.id == own.id,
+      do: %{dash: "check", under: "check", name: & &1},
+      else: %{
+        dash: "check-#{entry.item.id}",
+        under: "check_#{entry.item.id}",
+        name: &"several[#{entry.item.id}][#{&1}]"
+      }
+  end
+
+  attr :entry, :map, required: true
+  attr :checklist, :map, required: true
+  attr :own, :map, required: true
+  attr :team, :map, required: true
+  attr :today, :any, required: true
+
+  defp readings(assigns) do
+    assigns = assign(assigns, :ids, ids(assigns.entry, assigns.own))
+
+    ~H"""
+    <.input
+      :for={{name, i} <- Enum.with_index(@checklist.readings)}
+      type="text"
+      inputmode="decimal"
+      name={@ids.name.("readings") <> "[#{i}]"}
+      id={"#{@ids.under}_reading_#{i}"}
+      label={name}
+      value={@entry.readings["#{i}"]}
+      errors={List.wrap(@entry.errors[{:reading, name}])}
+    >
+      {last_reading(@entry.last_readings, name, @team, @today)}
+    </.input>
+    """
+  end
+
+  attr :entry, :map, required: true
+  attr :checklist, :map, required: true
+  attr :own, :map, required: true
+  attr :team, :map, required: true
+  attr :today, :any, required: true
+
+  defp lines(assigns) do
+    assigns = assign(assigns, :ids, ids(assigns.entry, assigns.own))
+
+    ~H"""
+    <div :for={{heading, lines} <- sections(@checklist)} class="mb-6">
+      <h2 :if={heading} class="subheading">{heading}</h2>
+      <.check_line
+        :for={{line, i} <- lines}
+        line={line}
+        i={i}
+        ids={@ids}
+        answer={@entry.answers[Checklist.line_key(line)]}
+        note={@entry.notes["#{i}"]}
+        out?={@entry.outs["#{i}"] == "true"}
+        item={@entry.item}
+        problem={@entry.shown[Checklist.line_key(line)]}
+        closed?={MapSet.member?(@entry.closed_keys, Checklist.line_key(line))}
+        error={@entry.errors[{:line, Checklist.line_key(line)}]}
+        team={@team}
+        today={@today}
+      />
+    </div>
+    """
+  end
+
   attr :line, :string, required: true
   attr :i, :integer, required: true
+  attr :ids, :map, required: true
   attr :answer, :string, default: nil
   attr :note, :string, default: nil
   attr :out?, :boolean, default: false
@@ -339,7 +682,7 @@ defmodule Web.CheckRunLive do
     assigns = assign(assigns, :key, Checklist.line_key(assigns.line))
 
     ~H"""
-    <fieldset id={"check-line-#{@i}"} class={["mb-4", @error && "field-error"]}>
+    <fieldset id={"#{@ids.dash}-line-#{@i}"} class={["mb-4", @error && "field-error"]}>
       <legend class="label mb-1">{@line}</legend>
       <p :if={@problem} class="hint">
         Open since {day(@problem.inserted_at, @team, @today)}: {@problem.note}
@@ -348,7 +691,7 @@ defmodule Web.CheckRunLive do
       <div class="flex gap-2" role="group" aria-label={@line}>
         <.button
           :for={{label, value} <- [{"OK", "ok"}, {"Problem", "problem"}, {"Skip", "skip"}]}
-          id={"check-line-#{@i}-#{value}"}
+          id={"#{@ids.dash}-line-#{@i}-#{value}"}
           type="button"
           size={:sm}
           variant={pressed_variant(@answer, value)}
@@ -356,31 +699,32 @@ defmodule Web.CheckRunLive do
           phx-click="answer"
           phx-value-key={@key}
           phx-value-answer={value}
+          phx-value-item={@item.id}
         >
           {label}
         </.button>
       </div>
       <div :if={@closed?} class="mt-2">
-        <.error id={"check-line-#{@i}-closed"}>
+        <.error id={"#{@ids.dash}-line-#{@i}-closed"}>
           Marked fixed after you opened this check. If it's still wrong, say what's wrong and save again.
         </.error>
       </div>
-      <p :if={@answer == "problem" and @problem} id={"check-line-#{@i}-same"} class="hint mt-2">
+      <p :if={@answer == "problem" and @problem} id={"#{@ids.dash}-line-#{@i}-same"} class="hint mt-2">
         The same problem as {day(@problem.inserted_at, @team, @today)}, so it isn't added twice.
       </p>
       <div :if={@answer == "problem"} class="mt-2">
         <.input
           :if={!@problem}
           type="text"
-          name={"notes[#{@i}]"}
-          id={"check_note_#{@i}"}
+          name={@ids.name.("notes") <> "[#{@i}]"}
+          id={"#{@ids.under}_note_#{@i}"}
           label="What's wrong"
           value={@note}
         />
         <.input
           type="checkbox"
-          name={"out[#{@i}]"}
-          id={"check_out_#{@i}"}
+          name={@ids.name.("out") <> "[#{@i}]"}
+          id={"#{@ids.under}_out_#{@i}"}
           label={"Take #{@item.title} out of service"}
           checked={@out?}
         >

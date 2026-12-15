@@ -83,6 +83,8 @@ defmodule App.Model.EquipmentItem do
 
   def find!(%Team{} = team, id), do: Repo.get_by!(EquipmentItem, id: id, team_id: team.id)
 
+  def get(%Team{} = team, id), do: Repo.get_by(EquipmentItem, id: id, team_id: team.id)
+
   @doc "Every item of the team, by title. Retired items too: their history still counts."
   def get_all(team_id) do
     EquipmentItem
