@@ -507,7 +507,7 @@ defmodule Web.EquipmentItemLive do
         </section>
 
         <section :if={@tab == :checks} id="item-checks-tab">
-          <.page_actions :if={@checklists != []} id="item-checks-actions">
+          <.page_actions :if={@checklists != []} id="item-checks-actions" primary>
             <:action
               id="item-run-check"
               navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/new"}

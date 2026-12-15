@@ -59,7 +59,7 @@ defmodule Web.CheckCollectionLive do
     <p class="lead measure">
       Checklists for equipment, run on a phone from the sticker on each item. A problem stays here until a team admin marks it fixed.
     </p>
-    <.page_actions :if={@team_admin?} id="checks-actions">
+    <.page_actions :if={@team_admin?} id="checks-actions" primary>
       <:action id="checklist-add" navigate={~p"/teams/#{@current_team}/checks/new"}>
         Add checklist
       </:action>
