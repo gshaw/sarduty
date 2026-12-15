@@ -1,6 +1,7 @@
 defmodule Web.ChecklistFormLive do
   use Web, :live_view_app_layout
 
+  alias App.Adapter.D4H
   alias App.Model.Checklist
   alias App.Model.Team
   alias App.Operation.SaveChecklist
@@ -9,7 +10,8 @@ defmodule Web.ChecklistFormLive do
   # Add checklist and Change checklist (#407), for team admins. Lines and readings are
   # plain text, one a line. A checklist covers a category or a model, so an item added
   # later gets it too, or items picked by name, each added from its own box as on a
-  # chore's Who did it. See docs/checklists.md.
+  # chore's Who did it. A contents checklist lists what D4H says is inside each item, so
+  # its typed lines are optional. See docs/checklists.md.
   def mount(params, _session, socket) do
     team = socket.assigns.current_team
     if !Team.checklists?(team), do: raise(Web.Status.NotFound)
@@ -110,8 +112,20 @@ defmodule Web.ChecklistFormLive do
       <.form for={@form} id="checklist-form" phx-change="validate" phx-submit="save">
         <.error_summary form={@form} />
         <.input field={@form[:name]} label="Name" />
-        <.input field={@form[:lines]} type="textarea" rows="10" label="Lines">
-          One a line. Start a line with # for a heading.
+        <.input
+          field={@form[:contents]}
+          type="checkbox"
+          label={"List what #{D4H.service_name(@current_team)} says is inside"}
+        >
+          Each item it covers lists the items directly inside it, answered Here or Missing.
+        </.input>
+        <.input
+          field={@form[:lines]}
+          type="textarea"
+          rows="10"
+          label={if contents?(@form), do: "Lines (optional)", else: "Lines"}
+        >
+          One a line{if contents?(@form), do: ", after what's inside"}. Start a line with # for a heading.
         </.input>
         <.input field={@form[:readings]} type="textarea" rows="3" label="Readings (optional)">
           Numbers to write down, one a line. The last one shows as a hint.
@@ -209,6 +223,8 @@ defmodule Web.ChecklistFormLive do
     </div>
     """
   end
+
+  defp contents?(form), do: form[:contents].value in [true, "true"]
 
   defp later_hint(options, id, covers, team) do
     with %{} = picked <- Enum.find(options, &("#{&1.id}" == "#{id}")) do

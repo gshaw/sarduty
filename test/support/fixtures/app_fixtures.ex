@@ -727,7 +727,7 @@ defmodule App.DataFixtures do
     {lines, attrs} =
       Map.pop(attrs, :lines, "# Outside\nTires: pressure and tread\nLights, signals, and horn")
 
-    {:ok, parsed} = SaveChecklist.parse_lines(lines)
+    {:ok, parsed} = SaveChecklist.parse_lines(lines, Map.get(attrs, :contents, false))
 
     defaults = %{
       team_id: team.id,

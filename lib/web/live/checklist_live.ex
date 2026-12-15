@@ -1,6 +1,7 @@
 defmodule Web.ChecklistLive do
   use Web, :live_view_app_layout
 
+  alias App.Adapter.D4H
   alias App.Model.Checklist
   alias App.Model.Team
   alias App.Operation.SaveChecklist
@@ -87,6 +88,9 @@ defmodule Web.ChecklistLive do
       <main class="content-2/3">
         <section id="checklist-lines">
           <h2 class="heading">Lines</h2>
+          <p :if={@checklist.contents} id="checklist-contents">
+            First, what {D4H.service_name(@current_team)} says is directly inside each item, answered Here or Missing.
+          </p>
           <div :for={{{heading, lines}, i} <- Enum.with_index(Checklist.sections(@checklist))}>
             <h3 :if={heading} id={"checklist-heading-#{i}"} class="subheading mt-4">{heading}</h3>
             <ul class="list-disc pl-6">

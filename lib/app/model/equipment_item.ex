@@ -126,6 +126,29 @@ defmodule App.Model.EquipmentItem do
   end
 
   @doc """
+  How many items the copy locates directly inside each of `items`, In service or
+  Unserviceable, by item id. An item with nothing inside is left out.
+  """
+  def inside_counts([]), do: %{}
+
+  def inside_counts([%EquipmentItem{team_id: team_id} | _rest] = items) do
+    by_d4h_id = Map.new(items, &{&1.d4h_equipment_id, &1.id})
+
+    team_id
+    |> inside_counts_query(Map.keys(by_d4h_id))
+    |> Repo.all()
+    |> Map.new(fn {d4h_id, count} -> {by_d4h_id[d4h_id], count} end)
+  end
+
+  defp inside_counts_query(team_id, d4h_ids) do
+    from i in EquipmentItem,
+      where: i.team_id == ^team_id and i.d4h_container_id in ^d4h_ids,
+      where: i.status in ["operational", "unserviceable"],
+      group_by: i.d4h_container_id,
+      select: {i.d4h_container_id, count(i.id)}
+  end
+
+  @doc """
   The items a member holds, by title (#490): those D4H locates with the member, and
   whatever sits inside them, down to 10 levels. Retired items too: D4H still has them
   with the member, and the team may want them back. One recursive query,

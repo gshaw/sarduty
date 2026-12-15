@@ -103,6 +103,77 @@ defmodule App.Operation.SaveCheckTest do
     end
   end
 
+  describe "contents lines" do
+    @headlamp %{id: 302, title: "Headlamp 7"}
+    @splint %{id: 301, title: "SAM splint 1"}
+
+    defp contents_answers(headlamp, out? \\ false),
+      do:
+        answers(:ok, :ok, :ok)
+        |> Map.put({:item, 302}, %{answer: headlamp, note: nil, out_of_service: out?})
+        |> Map.put({:item, 301}, %{answer: :here, note: nil, out_of_service: false})
+
+    test "come first, Missing opens a problem keyed by the item, with no row without the box" do
+      form = %{
+        lines: @lines,
+        contents: [@headlamp, @splint],
+        answers: contents_answers(:missing),
+        shown: %{}
+      }
+
+      assert {:ok, %{answers: [headlamp, splint, %{heading: true} | _rest], row: nil}} =
+               plan(form, [], "operational")
+
+      assert %{text: "Headlamp 7", answer: :missing, problem: :new, contents_item_id: 302} =
+               headlamp
+
+      assert %{answer: :here, problem: nil, contents_item_id: 301} = splint
+    end
+
+    test "Missing on an item with an open problem reports it, whatever its words now" do
+      form = %{
+        lines: @lines,
+        contents: [@headlamp, @splint],
+        answers: contents_answers(:missing),
+        shown: %{}
+      }
+
+      open = [%{id: 8, line_key: "missing: headlamp 7 (old name)", missing_item_id: 302}]
+      assert {:ok, %{answers: [%{problem: {:open, 8}} | _rest]}} = plan(form, open)
+    end
+
+    test "Missing with the box takes the container out" do
+      form = %{
+        lines: @lines,
+        contents: [@headlamp, @splint],
+        answers: contents_answers(:missing, true),
+        shown: %{}
+      }
+
+      assert {:ok, %{row: @unserviceable}} = plan(form, [], "operational")
+    end
+
+    test "read_form/4 needs Here or Missing on each, and Missing's note is optional" do
+      params = %{
+        "answers" => %{
+          @tires => %{"answer" => "ok"},
+          @lights => %{"answer" => "ok"},
+          @body => %{"answer" => "ok"}
+        },
+        "readings" => %{"Odometer (km)" => "1"},
+        "contents" => %{"302" => %{"answer" => "missing", "note" => " "}}
+      }
+
+      assert {:error, %{{:line, {:item, 301}} => "Select Here or Missing."}} =
+               SaveCheck.read_form(checklist(), params, %{}, [@headlamp, @splint])
+
+      params = put_in(params, ["contents", "301"], %{"answer" => "here"})
+
+      assert {:ok, %{answers: %{{:item, 302} => %{answer: :missing, note: nil}}}} =
+               SaveCheck.read_form(checklist(), params, %{}, [@headlamp, @splint])
+    end
+  end
+
   describe "read_form/3" do
     test "every line needs an answer, a new problem a note, and each reading a number" do
       params = %{
