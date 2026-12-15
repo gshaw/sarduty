@@ -147,9 +147,9 @@ defmodule Web.Components.FilesTab do
     do: {:noreply, assign(socket, checked: params |> file_ids() |> MapSet.new())}
 
   def handle_event("confirm_delete", _params, socket) do
-    %{files: files, checked: checked} = socket.assigns
+    %{shown: shown, checked: checked} = socket.assigns
 
-    case Enum.filter(files, &MapSet.member?(checked, &1.id)) do
+    case Enum.filter(shown, &MapSet.member?(checked, &1.id)) do
       [] -> {:noreply, socket}
       confirming -> {:noreply, assign(socket, confirming: confirming)}
     end

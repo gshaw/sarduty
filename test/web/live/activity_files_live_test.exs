@@ -562,6 +562,24 @@ defmodule Web.ActivityFilesLiveTest do
       assert Repo.get(RecordFile, c.id)
     end
 
+    test "the confirm names only the checked files Access still shows", ctx do
+      a = photo(ctx, 1, %{admins_only: true})
+      b = photo(ctx, 2)
+      c = photo(ctx, 3)
+      lv = list(ctx.admin, ctx)
+
+      check(lv, [a, b, c])
+      lv |> form("#files-choices", %{files: %{access: "members"}}) |> render_change()
+      assert has_element?(lv, "#files-delete-checked", "Delete 2 files")
+
+      confirm(lv)
+      assert question(lv) == "Delete IMG_3.jpeg and IMG_2.jpeg? They are gone for good."
+      delete(lv)
+
+      assert has_element?(lv, "#flash-info", "Deleted 2 files.")
+      assert Repo.get(RecordFile, a.id)
+    end
+
     test "Grid has no check boxes and no bar", ctx do
       photo(ctx, 1)
       {:ok, lv, _html} = live(ctx.admin, tab(ctx.team, ctx.activity))
