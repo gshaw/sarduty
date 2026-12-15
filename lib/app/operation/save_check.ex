@@ -229,6 +229,20 @@ defmodule App.Operation.SaveCheck do
     end)
   end
 
+  @doc """
+  The rechecks that hold for every item of Check several (R53), run once before any
+  item saves: `:ok`, or `{:error, reason}` as `call/6` gives it, with `:not_covered`
+  when the checklist is gone.
+  """
+  def ready(%Team{} = team, checklist_id, opened_at) do
+    with :ok <- on(team) do
+      case Checklist.get(team, checklist_id) do
+        nil -> {:error, :not_covered}
+        checklist -> unchanged(checklist, opened_at)
+      end
+    end
+  end
+
   defp save(team, item, checklist, {member, user}, form, now) do
     {status, read_error} = read_if_asked(team, item, form.answers)
     open = EquipmentProblem.open_for_item(item)

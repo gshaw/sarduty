@@ -9,6 +9,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   check on their phone, one tap a line. A problem can take the item out of service, and
   stays on Checks until a team admin marks it fixed. Checks shows what's due and what
   was missed, week by week.
+- Check several: on a check, scan one sticker after another, such as ten PFDs, and save
+  a check for each in one go.
 
 ## Dec 7–13
 

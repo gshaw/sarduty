@@ -349,6 +349,208 @@ defmodule Web.CheckRunLiveTest do
     assert length(Check.for_item(truck)) == 1
   end
 
+  describe "Check several (R48–R54)" do
+    setup %{team: team} do
+      pfds =
+        for n <- 1..3 do
+          equipment_item_fixture(team, %{
+            title: "PFD #{n}",
+            d4h_equipment_id: 40 + n,
+            d4h_kind_id: 88,
+            kind: "PFD"
+          })
+        end
+
+      pfd_check =
+        checklist_fixture(team, %{
+          name: "PFD check",
+          covers: :kind,
+          d4h_kind_id: 88,
+          lines: "Buckles\nStraps",
+          readings: ["Inflation (psi)"]
+        })
+
+      [pfd1, pfd2, pfd3] = pfds
+      %{pfd1: pfd1, pfd2: pfd2, pfd3: pfd3, pfd_check: pfd_check}
+    end
+
+    defp scan(lv, team, item), do: render_hook(lv, "scanned", %{"code" => sticker(team, item)})
+
+    defp sticker(team, item), do: Web.CheckSticker.url(team, item)
+
+    defp readings(lv, own_value, others) do
+      several =
+        Map.new(others, fn {item, value} -> {"#{item.id}", %{readings: %{"0" => value}}} end)
+
+      lv
+      |> form("#check-form", %{readings: %{"0" => own_value}, several: several})
+      |> render_change()
+    end
+
+    defp scan_two(ctx) do
+      %{conn: conn, team: team, pfd1: pfd1, pfd2: pfd2, pfd3: pfd3} = ctx
+      {:ok, lv, _html} = live(conn, run_path(team, pfd1))
+      assert has_element?(lv, "#check-scanner", "Check several")
+      scan(lv, team, pfd2)
+      assert has_element?(lv, "#check-scanner-result", "Added PFD 2.")
+      scan(lv, team, pfd3)
+      lv
+    end
+
+    test "scanning PFD 2 and 3 lists them, and Save checks saves one check each", ctx do
+      %{conn: conn, team: team, pfd1: pfd1, pfd2: pfd2, pfd3: pfd3} = ctx
+      lv = scan_two(ctx)
+
+      assert has_element?(lv, "#check-checklist-name", "PFD check")
+      refute has_element?(lv, "#check_checklist")
+      assert has_element?(lv, "#check-item-#{pfd1.id}-result", "All OK")
+      assert has_element?(lv, "#check-save", "Save checks")
+
+      readings(lv, "5", [{pfd2, "6"}, {pfd3, "7"}])
+      html = lv |> form("#check-form") |> render_submit()
+      {:ok, yours, _html} = follow_redirect(html, conn, ~p"/teams/#{team}/checks?view=yours")
+      assert has_element?(yours, "#flash-info", "Saved 3 checks.")
+
+      for {item, value} <- [{pfd1, "5"}, {pfd2, "6"}, {pfd3, "7"}] do
+        assert [%{readings: [%{"value" => ^value}]} = check] = Check.for_item(item)
+        {:ok, tab, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/checks")
+        assert has_element?(tab, "#check-#{check.id}", "OK")
+      end
+    end
+
+    test "a Problem with its box on PFD 3 adds one problem and one row for PFD 3 alone", ctx do
+      %{conn: conn, pfd3: pfd3} = ctx
+
+      RecordsStub.stub(fn _method, _path, _body -> {200, %{"id" => 43}} end, %{
+        "/equipment/43" => %{"id" => 43, "status" => "OPERATIONAL"}
+      })
+
+      lv = scan_two(ctx)
+      lv |> element("#check-item-#{pfd3.id}-open") |> render_click()
+      lv |> element("#check-#{pfd3.id}-line-0-problem") |> render_click()
+      assert has_element?(lv, "#check-item-#{pfd3.id}-result", "1 problem")
+
+      lv
+      |> form("#check-form", %{
+        readings: %{"0" => "5"},
+        several: %{
+          "#{ctx.pfd2.id}" => %{readings: %{"0" => "6"}},
+          "#{pfd3.id}" => %{
+            readings: %{"0" => "7"},
+            notes: %{"0" => "Buckle cracked"},
+            out: %{"0" => "true"}
+          }
+        }
+      })
+      |> render_submit()
+      |> follow_redirect(conn)
+
+      assert [%{note: "Buckle cracked"}] = EquipmentProblem.open_for_item(pfd3)
+      assert [row] = Repo.all(App.Model.ChangeSetRow)
+      assert row.d4h_record_id == 43
+      assert [%ChangeSet{source: :checks}] = Repo.all(ChangeSet)
+    end
+
+    test "a scan of another item, or something that isn't a sticker, says so", ctx do
+      %{conn: conn, team: team, pfd1: pfd1, truck: truck} = ctx
+      {:ok, lv, _html} = live(conn, run_path(team, pfd1))
+
+      scan(lv, team, truck)
+      assert has_element?(lv, "#check-scanner-result", "Truck 1 isn't on PFD check.")
+      render_hook(lv, "scanned", %{"code" => "hello"})
+      assert has_element?(lv, "#check-scanner-result", "That isn't a #{team.name} sticker.")
+      scan(lv, team, pfd1)
+      refute has_element?(lv, "#check-list")
+    end
+
+    test "an empty reading saves nothing and opens its item with the error", ctx do
+      %{pfd1: pfd1, pfd2: pfd2, pfd3: pfd3} = ctx
+      lv = scan_two(ctx)
+      readings(lv, "5", [{pfd2, ""}, {pfd3, "7"}])
+      lv |> form("#check-form") |> render_submit()
+
+      assert has_element?(lv, "#check-item-#{pfd2.id}", "Enter a number, like 128655.")
+      assert has_element?(lv, "#check-#{pfd2.id}-line-0")
+      refute has_element?(lv, "#check-#{pfd3.id}-line-0")
+      assert Enum.all?([pfd1, pfd2, pfd3], &(Check.for_item(&1) == []))
+    end
+
+    test "a save after PFD 3 was retired saves the other two and keeps PFD 3", ctx do
+      %{pfd1: pfd1, pfd2: pfd2, pfd3: pfd3} = ctx
+      lv = scan_two(ctx)
+      readings(lv, "5", [{pfd2, "6"}, {pfd3, "7"}])
+      pfd3 |> Ecto.Changeset.change(status: "retired") |> Repo.update!()
+      lv |> form("#check-form") |> render_submit()
+
+      assert has_element?(lv, "#flash-info", "Saved 2 checks.")
+
+      assert has_element?(
+               lv,
+               "#check-item-#{pfd3.id}-message",
+               "PFD check no longer covers PFD 3."
+             )
+
+      refute has_element?(lv, "#check-item-#{pfd1.id}")
+      refute has_element?(lv, "#check-item-#{pfd2.id}")
+      assert length(Check.for_item(pfd1)) == 1
+      assert length(Check.for_item(pfd2)) == 1
+      assert Check.for_item(pfd3) == []
+    end
+
+    test "a save after the checklist changed saves none", ctx do
+      %{pfd1: pfd1, pfd2: pfd2, pfd3: pfd3, pfd_check: pfd_check} = ctx
+      lv = scan_two(ctx)
+      readings(lv, "5", [{pfd2, "6"}, {pfd3, "7"}])
+
+      pfd_check
+      |> Ecto.Changeset.change(updated_at: DateTime.add(DateTime.utc_now(), 5))
+      |> Repo.update!(force: true)
+
+      lv |> form("#check-form") |> render_submit()
+      assert has_element?(lv, "#flash-error", "PFD check changed while you had it open.")
+      assert Enum.all?([pfd1, pfd2, pfd3], &(Check.for_item(&1) == []))
+    end
+
+    test "Remove takes a scanned PFD off, and the page's own item has none", ctx do
+      %{conn: conn, pfd1: pfd1, pfd2: pfd2, pfd3: pfd3} = ctx
+      lv = scan_two(ctx)
+      refute has_element?(lv, "#check-item-#{pfd1.id}-remove")
+      lv |> element("#check-item-#{pfd3.id}-remove") |> render_click()
+      refute has_element?(lv, "#check-item-#{pfd3.id}")
+
+      readings(lv, "5", [{pfd2, "6"}])
+      lv |> form("#check-form") |> render_submit() |> follow_redirect(conn)
+      assert length(Check.for_item(pfd2)) == 1
+      assert Check.for_item(pfd3) == []
+    end
+
+    test "someone with no own member gets no Check several", ctx do
+      %{team: team, pfd1: pfd1} = ctx
+      admin = App.AccountsFixtures.user_fixture() |> make_admin()
+      {:ok, lv, _html} = live(log_in_user(build_conn(), admin), run_path(team, pfd1))
+      assert has_element?(lv, "#check-no-member")
+      refute has_element?(lv, "#check-several")
+    end
+
+    test "a team admin viewing as a member can scan, and Save checks changes nothing", ctx do
+      %{team: team, member: member, pfd1: pfd1, pfd2: pfd2} = ctx
+      admin = App.AccountsFixtures.user_fixture()
+      manager_fixture(team, %{email: admin.email})
+
+      conn =
+        build_conn() |> log_in_user(admin) |> post(~p"/teams/#{team}/members/#{member}/view-as")
+
+      {:ok, lv, _html} = live(conn, run_path(team, pfd1))
+      scan(lv, team, pfd2)
+      assert has_element?(lv, "#check-item-#{pfd2.id}")
+      assert has_element?(lv, "#check-save[disabled]", "Save checks")
+      readings(lv, "5", [{pfd2, "6"}])
+      lv |> form("#check-form") |> render_submit()
+      assert has_element?(lv, "#flash-error", "so nothing is saved")
+      assert Check.for_item(pfd2) == []
+    end
+  end
+
   test "logged out, it goes to the login page", ctx do
     %{team: team, truck: truck} = ctx
     assert {:error, {:redirect, %{to: "/login"}}} = live(build_conn(), run_path(team, truck))

@@ -25,8 +25,9 @@ defmodule Web.CheckLive do
   def render(assigns) do
     ~H"""
     <.breadcrumbs>
+      <:item label="Equipment" path={@team_admin? && ~p"/teams/#{@current_team}/equipment"} />
       <:item label={@item.title} path={~p"/teams/#{@current_team}/equipment/#{@item.id}"} />
-      <:item label="Check" />
+      <:item label="Checks" path={~p"/teams/#{@current_team}/equipment/#{@item.id}/checks"} />
     </.breadcrumbs>
     <h1 class="title">{@page_title}</h1>
     <p :if={@check.member} id="check-member" class="lead">{@check.member.name}</p>

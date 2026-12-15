@@ -236,12 +236,13 @@ defmodule Web.Settings.FeaturesLive do
         <.switch
           id="feature-checklists"
           label="Checklists"
+          beta
           checked={@current_team.checklists_enabled}
           phx-click="set"
           phx-value-feature="checklists"
         >
           Checklists for equipment, run on a phone from a sticker on each item. Team admins
-          mark problems fixed.
+          mark problems fixed. Still in beta, so how it works will change.
         </.switch>
 
         <.switch

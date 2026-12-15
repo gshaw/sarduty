@@ -993,6 +993,7 @@ defmodule Web.Components.Core do
   attr :label, :string, required: true
   attr :checked, :boolean, default: false
   attr :compact, :boolean, default: false
+  attr :beta, :boolean, default: false, doc: "a Beta badge after the label"
   attr :class, :any, default: nil
   attr :rest, :global, include: ~w(disabled name value)
 
@@ -1011,7 +1012,10 @@ defmodule Web.Components.Core do
     ~H"""
     <div class={["switch-row", @class]}>
       <div class="grow">
-        <label for={@id} class="block cursor-pointer font-semibold">{@label}</label>
+        <div class="flex items-center gap-2">
+          <label for={@id} class="cursor-pointer font-semibold">{@label}</label>
+          <.badge :if={@beta} id={"#{@id}-beta"} kind={:warning}>Beta</.badge>
+        </div>
         <span :if={@inner_block != []} id={"#{@id}-hint"} class="hint block">
           {render_slot(@inner_block)}
         </span>

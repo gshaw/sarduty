@@ -89,12 +89,35 @@ nothing.
 - **Checks and problems go with their item**: deleting it, by Delete item or by the
   sync, deletes them.
 
+## Check several
+
+Ten PFDs are ten D4H items, each with its own sticker and its own check. Check several
+checks them on one page: on the run page, a gray Check several button starts SAR Duty's
+own QR scanner, which goes on after each read, on a phone or iPad only and only for
+someone who can save a check. Never the phone's own camera, which opens a new page for
+each sticker.
+
+- **A scan** reads the sticker's link by its path, on any host, through
+  `Web.CheckSticker.item_id/2`, and looks the id up through the current team.
+  `Web.CheckSticker.scan/5`, pure, decides: an item the picked checklist covers joins the
+  list with the ok tone; one already listed does nothing; one it doesn't cover, or
+  anything that isn't this team's sticker, says so with the error tone. The words show
+  over the picture.
+- **The list** starts with the page's own item, keeping its answers, then each item in
+  the order scanned. Every other line starts OK. Tapping an item opens its lines;
+  readings are asked on each item without a tap. A scanned item has Remove. The
+  checklist can't change while the list shows.
+- **Save checks** reads every item first: a missing answer, note, or reading saves
+  nothing and opens that item. Then the checklist's rechecks run once
+  (`SaveCheck.ready/3`). Then each item saves one ordinary check through
+  `SaveCheck.call/6`, in list order, one lock at a time, so it can't deadlock with Mark
+  fixed or Retire item. An item that fails its own rechecks stays in the list with why,
+  and the saved ones leave it; with all saved, the page goes to Checks › Yours.
+- **Nothing ties the checks together.** Each item's Checks tab, due day, problems, and
+  out of service work as for a check of one item.
+
 ## Tables
 
 `checklists`, `checklist_items` (items picked by name), `checks`, `check_answers` (each
 heading and line as it read, with its answer and the problem it reported), and
 `equipment_problems`. Each has a `team_id`, and `App.Operation.DeleteTeam` lists them.
-
-## Still to come
-
-Check several: scanning one sticker after another on the run page, a check for each.
