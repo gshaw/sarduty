@@ -141,6 +141,20 @@ defmodule Web.NavigationTest do
       assert ["chores"] in keys(sections)
     end
 
+    test "Checks follows Equipment for team admins, and comes before Chores for members (#407)" do
+      refute "checks" in ("/teams/squamish"
+                          |> team_sections(team_admin?: true)
+                          |> keys()
+                          |> List.flatten())
+
+      team = %{@team | member_logins: true, chores_enabled: true, checklists_enabled: true}
+      sections = team_sections("/teams/squamish", [team_admin?: true], team)
+      assert ["equipment", "checks", "chores"] in keys(sections)
+
+      sections = team_sections("/teams/squamish", [member?: true], team)
+      assert ["checks", "chores"] in keys(sections)
+    end
+
     test "Whiteboard follows Dashboard once the team turns it on, while D4H has it on" do
       path = "/teams/squamish/whiteboard"
 

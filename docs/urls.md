@@ -44,6 +44,11 @@ enforces the top-level list and the held URLs.
   `/members/:id/photo/waiting` while SAR Duty keeps it. A member's own Change photo is
   `/me/photo`. No `/photos` page under a team: the email's link, `/photos/:token`, is
   the only one.
+- **Checks are under `/checks`** (#407): Checks, with `?view=yours`, a checklist's
+  page `/checks/:id`, and `/checks/new` and `/checks/:id/edit`. A check belongs to its
+  item: the item's Checks tab is `/equipment/:id/checks`, running one
+  `/equipment/:id/checks/new`, the sticker's link, and a check's page
+  `/equipment/:id/checks/:check_id`.
 - **Team pages live under `/teams/:subdomain`**, including the team's settings
   (`/teams/:subdomain/settings`, `/settings/admins`). General only shows the team, so
   its form is Change team, `/settings/edit`, its logo's `/settings/logo` (#1075), and
@@ -115,6 +120,7 @@ Devices, Google, Apple, and shared links hold these. They don't move.
   a photo for the member asked. It works for 30 days.
 - `/teams/:subdomain/logo`: Google Wallet objects fetch it.
 - `/teams/:subdomain/take-attendance`: teams print a QR code of it for the hall (#475).
+- `/teams/:subdomain/equipment/:id/checks/new`: a checklist sticker's QR code (#407).
 - On the verify site: `/:code` (the QR code), `/:code/photo`, `/:code/banner` (the Google
   Wallet banner), `/orgs/:slug`, `/samples`, the sample ID cards (#854), and `/api/v1/cards/:code`,
   the card check as JSON that apps scanning cards call (#299). A change that breaks those

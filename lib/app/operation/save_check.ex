@@ -1,0 +1,248 @@
+defmodule App.Operation.SaveCheck do
+  @moduledoc """
+  Saves a member's check of one item (#407): an answer for each line, the readings, and
+  a problem for each new fault. A Problem answer on a line with an open problem on the
+  item reports that one, so a line is never open twice (AS2).
+
+  `read_form/3` checks what the run page sent and `plan/2` matches the answers to the
+  item's open problems: both pure. `call/5` runs under a lock on the item (`locked/2`),
+  which Mark fixed and Retire item take too, so an answer never links to a problem as it
+  closes. Under it, it checks again that the team has checklists, that the checklist still
+  covers the item, and that it hasn't changed since the page opened. See
+  docs/checklists.md.
+  """
+
+  alias App.Model.Check
+  alias App.Model.CheckAnswer
+  alias App.Model.Checklist
+  alias App.Model.EquipmentItem
+  alias App.Model.EquipmentProblem
+  alias App.Model.Member
+  alias App.Model.Team
+  alias App.Repo
+
+  @no_answer "Select OK, Problem, or Skip."
+  @no_note "Say what's wrong."
+  @not_a_number "Enter a number, like 128655."
+
+  @doc """
+  Runs `fun` holding the item's lock, which saving a check, Mark fixed, and Retire item
+  take before any transaction, so one waits for another. In memory, on the one machine.
+  """
+  def locked(%EquipmentItem{id: id}, fun), do: :global.trans({{EquipmentItem, id}, self()}, fun)
+
+  @doc """
+  The run page's answers and readings, read against `checklist`. `params` has
+  `"answers"`, `%{line_key => %{"answer" => "ok" | "problem" | "skip", "note" => _}}`, and
+  `"readings"`, `%{name => text}`. `shown` is the open problems the page showed, by line
+  key: a Problem on such a line needs no note. `{:ok, %{answers:, readings:}}`, with
+  answers by line key as `%{answer:, note:}` and readings as the check keeps them, or
+  `{:error, errors}`, a message by `{:line, key}` or `{:reading, name}`.
+  """
+  def read_form(%Checklist{} = checklist, params, shown) do
+    answers = Map.get(params, "answers", %{})
+    readings = Map.get(params, "readings", %{})
+
+    {read_answers, answer_errors} =
+      checklist |> Checklist.check_lines() |> read_answers(answers, shown)
+
+    {read_readings, reading_errors} = read_readings(checklist.readings, readings)
+    errors = Map.merge(answer_errors, reading_errors)
+
+    if errors == %{},
+      do: {:ok, %{answers: read_answers, readings: read_readings}},
+      else: {:error, errors}
+  end
+
+  defp read_answers(lines, answers, shown) do
+    Enum.reduce(lines, {%{}, %{}}, fn line, {read, errors} ->
+      key = Checklist.line_key(line)
+
+      case read_answer(Map.get(answers, key, %{}), is_map_key(shown, key)) do
+        {:ok, answer} -> {Map.put(read, key, answer), errors}
+        {:error, message} -> {read, Map.put(errors, {:line, key}, message)}
+      end
+    end)
+  end
+
+  defp read_answer(given, shown?) do
+    note = given |> Map.get("note", "") |> to_string() |> String.trim()
+
+    case answer(given["answer"]) do
+      nil -> {:error, @no_answer}
+      :problem when note == "" and not shown? -> {:error, @no_note}
+      :problem -> {:ok, %{answer: :problem, note: if(note != "", do: note)}}
+      answer -> {:ok, %{answer: answer, note: nil}}
+    end
+  end
+
+  defp answer("ok"), do: :ok
+  defp answer("problem"), do: :problem
+  defp answer("skip"), do: :skip
+  defp answer(_other), do: nil
+
+  defp read_readings(names, readings) do
+    {read, errors} =
+      Enum.reduce(names, {[], %{}}, fn name, {read, errors} ->
+        case number(Map.get(readings, name, "")) do
+          nil -> {read, Map.put(errors, {:reading, name}, @not_a_number)}
+          value -> {[%{"name" => name, "value" => value} | read], errors}
+        end
+      end)
+
+    {Enum.reverse(read), errors}
+  end
+
+  defp number(text) do
+    text = text |> to_string() |> String.replace([",", " "], "")
+    if text =~ ~r/\A-?\d+(\.\d+)?\z/, do: text
+  end
+
+  @doc """
+  What saving writes, from the checklist's `lines`, the answers read by `read_form/3`,
+  and `open`, the item's open problems when it saves, against `shown`, the ones the page
+  showed by line key. Each line answered Problem reports the open problem on its line,
+  keeping its note, or opens a new one. When a problem the page showed has closed since,
+  nothing is saved: `{:error, {:closed, keys}}`, so the page shows those lines as new.
+  `{:ok, answers}`, each `%{position:, heading:, text:, answer:, note:, problem:}`, where
+  `problem` is `{:open, id}`, `:new`, or nil.
+  """
+  def plan(%{lines: lines, answers: answers, shown: shown}, open) do
+    open_by_key = Map.new(open, &{&1.line_key, &1.id})
+
+    closed =
+      for {key, %{answer: :problem}} <- answers,
+          id = shown[key],
+          open_by_key[key] != id,
+          do: key
+
+    if closed == [] do
+      {:ok,
+       lines
+       |> Enum.with_index()
+       |> Enum.map(fn {line, position} -> plan_line(line, position, answers, open_by_key) end)}
+    else
+      {:error, {:closed, Enum.sort(closed)}}
+    end
+  end
+
+  defp plan_line(%{"heading" => true, "text" => text}, position, _answers, _open),
+    do: %{position: position, heading: true, text: text, answer: nil, note: nil, problem: nil}
+
+  defp plan_line(%{"text" => text}, position, answers, open) do
+    key = Checklist.line_key(text)
+    %{answer: answer, note: note} = Map.fetch!(answers, key)
+
+    problem =
+      cond do
+        answer != :problem -> nil
+        id = open[key] -> {:open, id}
+        true -> :new
+      end
+
+    %{
+      position: position,
+      heading: false,
+      text: text,
+      answer: answer,
+      note: note,
+      problem: problem
+    }
+  end
+
+  @doc """
+  Saves the check `form` describes on `item`, as `member`, at `now`. `form` is
+  `%{checklist_id:, opened_at:, shown:, answers:, readings:}`: `opened_at` the checklist's
+  `updated_at` when the page opened, and the rest as `read_form/3` and `plan/2` take them.
+  `{:ok, check}`, or `{:error, reason}`: `:off`, `:not_covered`, `:changed`, or
+  `{:closed, keys}`; nothing is saved then.
+  """
+  def call(%Team{} = team, %EquipmentItem{} = item, %Member{} = member, form, now) do
+    locked(item, fn ->
+      with :ok <- on(team),
+           {:ok, item} <- current(item),
+           {:ok, checklist} <- covering(team, item, form.checklist_id),
+           :ok <- unchanged(checklist, form.opened_at),
+           {:ok, planned} <-
+             plan(
+               %{lines: checklist.lines, answers: form.answers, shown: form.shown},
+               EquipmentProblem.open_for_item(item)
+             ) do
+        insert(item, checklist, member, form.readings, planned, now)
+      end
+    end)
+  end
+
+  defp on(team) do
+    if team |> Repo.reload!() |> Team.checklists?(), do: :ok, else: {:error, :off}
+  end
+
+  defp current(item) do
+    case Repo.reload(item) do
+      nil -> {:error, :not_covered}
+      item -> {:ok, item}
+    end
+  end
+
+  defp covering(team, item, checklist_id) do
+    checklist = Checklist.get(team, checklist_id)
+
+    if checklist && Checklist.covers?(checklist, item),
+      do: {:ok, checklist},
+      else: {:error, :not_covered}
+  end
+
+  defp unchanged(%Checklist{updated_at: at}, at), do: :ok
+  defp unchanged(_checklist, _opened_at), do: {:error, :changed}
+
+  defp insert(item, checklist, member, readings, planned, now) do
+    Repo.transaction(fn ->
+      check =
+        Repo.insert!(%Check{
+          team_id: item.team_id,
+          equipment_item_id: item.id,
+          checklist_id: checklist.id,
+          member_id: member.id,
+          checklist_name: checklist.name,
+          readings: readings,
+          inserted_at: now,
+          updated_at: now
+        })
+
+      for line <- planned do
+        Repo.insert!(%CheckAnswer{
+          team_id: item.team_id,
+          check_id: check.id,
+          position: line.position,
+          heading: line.heading,
+          text: line.text,
+          answer: line.answer,
+          note: line.note,
+          equipment_problem_id: problem_id(line, item, check, now)
+        })
+      end
+
+      check
+    end)
+  end
+
+  defp problem_id(%{problem: {:open, id}}, _item, _check, _now), do: id
+
+  defp problem_id(%{problem: :new} = line, item, check, now) do
+    problem =
+      Repo.insert!(%EquipmentProblem{
+        team_id: item.team_id,
+        equipment_item_id: item.id,
+        check_id: check.id,
+        line_text: line.text,
+        line_key: Checklist.line_key(line.text),
+        note: line.note,
+        inserted_at: now,
+        updated_at: now
+      })
+
+    problem.id
+  end
+
+  defp problem_id(_line, _item, _check, _now), do: nil
+end

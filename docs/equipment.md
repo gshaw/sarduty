@@ -341,5 +341,5 @@ else to keep its items, so its Change item has every field
 ## Still to come from #271
 
 - Moving an item. Check-out stays in D4H for now.
-- Checklists, which live in SAR Duty since D4H's API can't create inspections. Truck
-  weekly and truck pre-trip first, perhaps from a member's own login.
+- Checklists, which live in SAR Duty since D4H's API can't create inspections (#407):
+  being built, see [checklists.md](checklists.md).

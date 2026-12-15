@@ -386,6 +386,9 @@ defmodule Web.Router do
       # An item's files (#1184 Part 3), its own and its model's: the tab, where they're
       # added, and each file's page, which members open too.
       live "/teams/:subdomain/equipment/:id/files", EquipmentItemLive, :files
+      live "/teams/:subdomain/equipment/:id/checks", EquipmentItemLive, :checks
+      live "/teams/:subdomain/equipment/:id/checks/new", CheckRunLive
+      live "/teams/:subdomain/equipment/:id/checks/:check_id", CheckLive
       live "/teams/:subdomain/equipment/:id/files/:file_id", EquipmentFileLive
       live "/teams/:subdomain/equipment/:id/edit", EquipmentItemFormLive, :edit
       live "/teams/:subdomain/equipment/:id/retire", EquipmentRetireLive
@@ -434,6 +437,10 @@ defmodule Web.Router do
       live "/teams/:subdomain/certificates/new", CertificateFormLive, :new
       live "/teams/:subdomain/certificates/:id", CertificateLive
       live "/teams/:subdomain/certificates/:id/edit", CertificateFormLive, :edit
+      live "/teams/:subdomain/checks", CheckCollectionLive
+      live "/teams/:subdomain/checks/new", ChecklistFormLive, :new
+      live "/teams/:subdomain/checks/:id", ChecklistLive
+      live "/teams/:subdomain/checks/:id/edit", ChecklistFormLive, :edit
       live "/teams/:subdomain/chores", ChoreCollectionLive
       live "/teams/:subdomain/chores/new", ChoreFormLive, :new
       live "/teams/:subdomain/whiteboard", WhiteboardLive

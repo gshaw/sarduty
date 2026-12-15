@@ -35,9 +35,10 @@ defmodule App.Operation.DeleteTeam do
   @snapshot_days 7
 
   @team_tables ~w(activities activity_updates ai_asks ai_drafts attendance_scans
-                  attention_snoozes certificates change_set_rows change_sets chore_categories
+                  attention_snoozes certificates change_set_rows check_answers checklist_items
+                  checklists checks change_sets chore_categories
                   chore_events chores custom_fields custom_field_bundles d4h_changes d4h_file_copies demo_teams
-                  endorsements equipment_brands equipment_items equipment_kinds
+                  endorsements equipment_brands equipment_items equipment_problems equipment_kinds
                   equipment_models equipment_places equipment_retired_reasons
                   equipment_usages events forms group_membership_changes group_rules groups
                   home_coordinates location_bookmarks member_away_periods member_cards

@@ -7,13 +7,17 @@ defmodule Web.EquipmentItemLive do
   import Web.Components.Files
 
   alias App.Adapter.D4H
+  alias App.Model.Check
+  alias App.Model.Checklist
   alias App.Model.CustomField
   alias App.Model.EquipmentBrand
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentModel
+  alias App.Model.EquipmentProblem
   alias App.Model.EquipmentRetiredReason
   alias App.Model.EquipmentUsage
   alias App.Model.RecordFile
+  alias App.Model.Standing
   alias App.Model.Team
   alias App.Operation.AddFiles
   alias App.Operation.RetireEquipmentItem
@@ -22,6 +26,7 @@ defmodule Web.EquipmentItemLive do
   alias App.ViewData.ChangeHistory
   alias App.ViewData.EquipmentList
   alias App.ViewData.FilesTab
+  alias Web.CheckText
   alias Web.Components.Reply
 
   # An equipment item (#271), for team admins and, since Files (#1184 Part 3), members
@@ -38,8 +43,7 @@ defmodule Web.EquipmentItemLive do
     %{current_team: team, team_admin?: team_admin?} = socket.assigns
     item = team |> EquipmentItem.find!(id) |> Repo.preload(:member)
     tab = socket.assigns.live_action
-    if tab == :history and !team_admin?, do: raise(Web.Status.NotFound)
-    if tab == :files and !RecordFile.on?(team), do: raise(Web.Status.NotFound)
+    if !tab_open?(tab, team, team_admin?), do: raise(Web.Status.NotFound)
 
     if tab == :files and connected?(socket),
       do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(team.id))
@@ -56,9 +60,17 @@ defmodule Web.EquipmentItemLive do
       |> assign_details()
       |> assign_fields()
       |> assign_files()
+      |> assign_checks()
+
+    if tab == :checks and !socket.assigns.checks_tab?, do: raise(Web.Status.NotFound)
 
     {:ok, socket}
   end
+
+  defp tab_open?(:history, _team, team_admin?), do: team_admin?
+  defp tab_open?(:files, team, _team_admin?), do: RecordFile.on?(team)
+  defp tab_open?(:checks, team, _team_admin?), do: Team.checklists?(team)
+  defp tab_open?(_tab, _team, _team_admin?), do: true
 
   defp assign_details(%{assigns: %{current_team: team, item: item}} = socket) do
     items = EquipmentItem.get_all(team.id)
@@ -104,7 +116,54 @@ defmodule Web.EquipmentItemLive do
     )
   end
 
+  # The Checks tab waits for a checklist or a check, so items nobody checks get no empty tab.
+  defp assign_checks(socket) do
+    %{current_team: team, item: item, tab: tab} = socket.assigns
+    on? = Team.checklists?(team)
+    covering = if on?, do: Checklist.covering(item), else: []
+    checks? = on? and (covering != [] or Check.any_for_item?(item))
+
+    socket
+    |> assign(checklists: covering, checks_tab?: checks?)
+    |> assign(
+      problems:
+        if(tab == :checks and checks?, do: EquipmentProblem.open_for_item(item), else: []),
+      checks: if(tab == :checks and checks?, do: Check.for_item(item), else: [])
+    )
+    |> then(&assign(&1, reading_names: reading_names(&1.assigns.checks)))
+    |> assign_check_standings()
+  end
+
+  defp assign_check_standings(socket) do
+    %{current_team: team, team_admin?: team_admin?, checks: checks, problems: problems} =
+      socket.assigns
+
+    members =
+      (Enum.map(checks, & &1.member) ++ Enum.map(problems, & &1.check.member))
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq_by(& &1.id)
+
+    assign(socket,
+      check_standings: Standing.visible_by_member(team, members, DateTime.utc_now(), team_admin?)
+    )
+  end
+
+  defp reading_names(checks) do
+    checks
+    |> Enum.flat_map(fn check -> Enum.map(check.readings, & &1["name"]) end)
+    |> Enum.uniq_by(&Checklist.line_key/1)
+  end
+
+  defp reading_value(check, name) do
+    key = Checklist.line_key(name)
+
+    Enum.find_value(check.readings, fn %{"name" => n, "value" => v} ->
+      Checklist.line_key(n) == key && CheckText.reading(v)
+    end)
+  end
+
   defp page_title(item, :activities), do: item.title
+  defp page_title(item, :checks), do: "#{item.title} · Checks"
   defp page_title(item, :fields), do: "#{item.title} · Fields"
   defp page_title(item, :files), do: "#{item.title} · Files"
   defp page_title(item, :history), do: "#{item.title} · History"
@@ -284,6 +343,18 @@ defmodule Web.EquipmentItemLive do
             <dt>Expires</dt>
             <dd>{Service.Format.date_long(@item.expires_at, @current_team.timezone)}</dd>
           </div>
+          <div :if={@checklists != []}>
+            <dt>Checklists</dt>
+            <dd>
+              <ul id="item-checklists">
+                <li :for={checklist <- @checklists} id={"item-checklist-#{checklist.id}"}>
+                  <.a :if={@team_admin?} navigate={~p"/teams/#{@current_team}/checks/#{checklist.id}"}>{checklist.name}</.a>
+                  <span :if={!@team_admin?}>{checklist.name}</span>
+                  <span class="hint block">{Checklist.how_often_label(checklist.how_often)}.</span>
+                </li>
+              </ul>
+            </dd>
+          </div>
           <div :if={@templates != []}>
             <dt>Templates</dt>
             <dd>
@@ -360,6 +431,13 @@ defmodule Web.EquipmentItemLive do
             Activities
           </:tab>
           <:tab
+            :if={@checks_tab?}
+            navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/checks"}
+            current={@tab == :checks}
+          >
+            Checks
+          </:tab>
+          <:tab
             :if={@fields? or @tab == :fields}
             navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/fields"}
             current={@tab == :fields}
@@ -426,6 +504,76 @@ defmodule Web.EquipmentItemLive do
             </:col>
           </.table>
           <p :if={@usages == []} class="hint">No activities have this item.</p>
+        </section>
+
+        <section :if={@tab == :checks} id="item-checks-tab">
+          <.page_actions :if={@checklists != []} id="item-checks-actions" primary>
+            <:action
+              id="item-run-check"
+              navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/new"}
+            >
+              Run a check
+            </:action>
+          </.page_actions>
+
+          <section :if={@problems != []} id="item-problems" class="mb-8">
+            <h2 class="heading">Open problems</h2>
+            <.row_count count={length(@problems)} noun="problems" />
+            <.table
+              id="item-problems-table"
+              rows={@problems}
+              row_id={&"problem-#{&1.id}"}
+              class="table-striped table-stack"
+            >
+              <:col :let={problem} label="Problem" class="stack-title">
+                <.a navigate={
+                  ~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/#{problem.check_id}"
+                }>{problem.line_text}</.a>
+                <span class="hint block">{problem.note}</span>
+              </:col>
+              <:col :let={problem} label="Date" class="w-px whitespace-nowrap">
+                <.date_cell value={problem.inserted_at} timezone={@current_team.timezone} />
+              </:col>
+              <:col :let={problem} label="Member">
+                <.member_cell
+                  :if={problem.check.member}
+                  member={problem.check.member}
+                  team={@current_team}
+                  standing={@check_standings[problem.check.member.id]}
+                />
+              </:col>
+            </.table>
+          </section>
+
+          <h2 class="heading">Checks</h2>
+          <p :if={@checks == []} id="item-no-checks" class="hint">No checks yet.</p>
+          <.row_count count={length(@checks)} noun="checks" id="item-checks-count" />
+          <.table
+            :if={@checks != []}
+            id="item-checks"
+            rows={@checks}
+            row_id={&"check-#{&1.id}"}
+            class="table-striped table-stack"
+          >
+            <:col :let={check} label="Date" class="w-px whitespace-nowrap">
+              <.date_cell value={check.inserted_at} timezone={@current_team.timezone} />
+            </:col>
+            <:col :let={check} label="Checklist" class="stack-title">
+              <.a navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/#{check.id}"}>{check.checklist_name}</.a>
+            </:col>
+            <:col :let={check} label="Member">
+              <.member_cell
+                :if={check.member}
+                member={check.member}
+                team={@current_team}
+                standing={@check_standings[check.member.id]}
+              />
+            </:col>
+            <:col :let={check} label="Result">{CheckText.result(check)}</:col>
+            <:col :let={check} :for={name <- @reading_names} label={name} align="right">
+              {reading_value(check, name)}
+            </:col>
+          </.table>
         </section>
 
         <.change_history

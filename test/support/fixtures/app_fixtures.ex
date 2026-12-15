@@ -7,6 +7,10 @@ defmodule App.DataFixtures do
   alias App.Model.Attendance
   alias App.Model.Certificate
   alias App.Model.CertificateFile
+  alias App.Model.Check
+  alias App.Model.CheckAnswer
+  alias App.Model.Checklist
+  alias App.Model.ChecklistItem
   alias App.Model.Chore
   alias App.Model.ChoreCategory
   alias App.Model.ChoreEvent
@@ -14,6 +18,7 @@ defmodule App.DataFixtures do
   alias App.Model.EndorsementQualification
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentModel
+  alias App.Model.EquipmentProblem
   alias App.Model.EquipmentUsage
   alias App.Model.Form
   alias App.Model.FormPage
@@ -37,6 +42,7 @@ defmodule App.DataFixtures do
   alias App.Model.TemplateGroup
   alias App.Model.TemplateItem
   alias App.Model.TemplateTag
+  alias App.Operation.SaveChecklist
   alias App.Operation.SaveTeamNotification
   alias App.Repo
 
@@ -709,6 +715,107 @@ defmodule App.DataFixtures do
       )
 
     %EquipmentItem{} |> EquipmentItem.build_changeset(params) |> Repo.insert!()
+  end
+
+  @doc """
+  A checklist (#407), covering `items` by name unless `covers` says a category or model.
+  `lines` as the form takes them, one a line.
+  """
+  def checklist_fixture(%Team{} = team, attrs \\ %{}) do
+    {items, attrs} = Map.pop(attrs, :items, [])
+
+    {lines, attrs} =
+      Map.pop(attrs, :lines, "# Outside\nTires: pressure and tread\nLights, signals, and horn")
+
+    {:ok, parsed} = SaveChecklist.parse_lines(lines)
+
+    defaults = %{
+      team_id: team.id,
+      name: "Checklist #{System.unique_integer([:positive])}",
+      lines: parsed,
+      readings: [],
+      covers: :items,
+      how_often: :every_week,
+      how_often_set_at: DateTime.utc_now(),
+      everyone: true
+    }
+
+    checklist = Checklist |> struct!(Map.merge(defaults, attrs)) |> Repo.insert!()
+
+    for item <- items,
+        do:
+          Repo.insert!(%ChecklistItem{
+            team_id: team.id,
+            checklist_id: checklist.id,
+            equipment_item_id: item.id
+          })
+
+    checklist
+  end
+
+  @doc """
+  A check of `item` on `checklist` by `member`, every line OK unless `answers` says, by
+  line text, as `{answer, note}`. A Problem opens a problem.
+  """
+  def check_fixture(item, checklist, member, attrs \\ %{}) do
+    {answers, attrs} = Map.pop(attrs, :answers, %{})
+    {at, attrs} = Map.pop(attrs, :at, DateTime.utc_now())
+
+    defaults = %{
+      team_id: item.team_id,
+      equipment_item_id: item.id,
+      checklist_id: checklist.id,
+      member_id: member.id,
+      checklist_name: checklist.name,
+      readings: [],
+      inserted_at: at,
+      updated_at: at
+    }
+
+    check = Check |> struct!(Map.merge(defaults, attrs)) |> Repo.insert!()
+
+    for {line, position} <- Enum.with_index(checklist.lines),
+        do: check_answer_fixture(check, line, position, answers)
+
+    check
+  end
+
+  defp check_answer_fixture(check, %{"heading" => true, "text" => text}, position, _answers) do
+    Repo.insert!(%CheckAnswer{
+      team_id: check.team_id,
+      check_id: check.id,
+      position: position,
+      heading: true,
+      text: text
+    })
+  end
+
+  defp check_answer_fixture(check, %{"text" => text}, position, answers) do
+    {answer, note} = Map.get(answers, text, {:ok, nil})
+
+    problem =
+      if answer == :problem,
+        do:
+          Repo.insert!(%EquipmentProblem{
+            team_id: check.team_id,
+            equipment_item_id: check.equipment_item_id,
+            check_id: check.id,
+            line_text: text,
+            line_key: Checklist.line_key(text),
+            note: note,
+            inserted_at: check.inserted_at,
+            updated_at: check.inserted_at
+          })
+
+    Repo.insert!(%CheckAnswer{
+      team_id: check.team_id,
+      check_id: check.id,
+      position: position,
+      text: text,
+      answer: answer,
+      note: note,
+      equipment_problem_id: problem && problem.id
+    })
   end
 
   def equipment_usage_fixture(%Activity{} = activity, %EquipmentItem{} = item, attrs \\ %{}) do

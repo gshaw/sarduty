@@ -244,4 +244,75 @@ defmodule Web.EquipmentItemLiveTest do
     refute has_element?(lv, "#item-retired-on")
     refute has_element?(lv, "#item-retired-reason")
   end
+
+  describe "Checks tab (#407)" do
+    setup %{conn: conn} do
+      %{team: team, member: member, user: user} = member_with_login_fixture()
+      team = team |> Ecto.Changeset.change(checklists_enabled: true) |> Repo.update!()
+      truck = equipment_item_fixture(team, %{title: "Truck 1"})
+
+      checklist =
+        checklist_fixture(team, %{
+          name: "Weekly truck check",
+          items: [truck],
+          lines: "Tires: pressure and tread\nLights, signals, and horn"
+        })
+
+      check =
+        check_fixture(truck, checklist, member, %{
+          answers: %{"Lights, signals, and horn" => {:problem, "Left signal out"}},
+          readings: [%{"name" => "Odometer (km)", "value" => "128655"}]
+        })
+
+      %{
+        conn: log_in_user(conn, user),
+        team: team,
+        truck: truck,
+        check: check,
+        checklist: checklist
+      }
+    end
+
+    test "a member sees Run a check, the open problems, and the checks", ctx do
+      %{conn: conn, team: team, truck: truck, check: check, checklist: checklist} = ctx
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
+
+      assert has_element?(lv, "nav.tabs a[href$='/checks']", "Checks")
+      assert has_element?(lv, "#item-run-check", "Run a check")
+      assert has_element?(lv, "#item-problems", "Left signal out")
+      assert has_element?(lv, "#check-#{check.id}", "1 problem")
+      assert has_element?(lv, "#check-#{check.id} td[data-label='Odometer (km)']", "128,655")
+      assert has_element?(lv, "#item-checklist-#{checklist.id}", "Every week.")
+      refute has_element?(lv, "#item-checklist-#{checklist.id} a")
+    end
+
+    test "a check by a member who has since retired shows Retired", ctx do
+      %{conn: conn, team: team, truck: truck, checklist: checklist} = ctx
+      gone = member_fixture(team, %{name: "Noor Aziz", left_at: ~U[2026-01-01 00:00:00Z]})
+      check = check_fixture(truck, checklist, gone, %{})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
+
+      assert has_element?(lv, "#check-#{check.id} .badge", "Retired")
+    end
+
+    test "an item with no checklist and no check has no Checks tab", ctx do
+      %{conn: conn, team: team} = ctx
+      radio = equipment_item_fixture(team, %{title: "Radio 1"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{radio.id}")
+      refute has_element?(lv, "nav.tabs a[href$='/checks']")
+      assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/equipment/#{radio.id}/checks") end
+    end
+
+    test "with checklists off, the tab is not found", ctx do
+      %{conn: conn, team: team, truck: truck} = ctx
+      team |> Ecto.Changeset.change(checklists_enabled: false) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}")
+      refute has_element?(lv, "nav.tabs a[href$='/checks']")
+      assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks") end
+
+      assert_error_sent 404, fn ->
+        get(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks/new")
+      end
+    end
+  end
 end

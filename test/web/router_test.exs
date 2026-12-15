@@ -79,6 +79,11 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/equipment/:id/files/:file_id",
     "/teams/:subdomain/equipment/:id/files/:file_id/file",
     "/teams/:subdomain/equipment/:id/history",
+    # Checklists (#407): an item's Checks tab, running a check, and a check's page, which
+    # the sticker opens for anyone on the team.
+    "/teams/:subdomain/equipment/:id/checks",
+    "/teams/:subdomain/equipment/:id/checks/new",
+    "/teams/:subdomain/equipment/:id/checks/:check_id",
     # The Members tab's steps (#895): its LiveView, so a member opening one lands on the
     # tab, as nothing on it is offered to them.
     "/teams/:subdomain/activities/:id/members/ask",
@@ -90,6 +95,8 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/certificates/:id/edit",
     "/teams/:subdomain/certificates/:id/file",
     "/teams/:subdomain/certificates/new",
+    # Checks (#407): Yours for members; the checklists stay team admins'.
+    "/teams/:subdomain/checks",
     "/teams/:subdomain/chores",
     "/teams/:subdomain/chores/:id/edit",
     "/teams/:subdomain/chores/new",
@@ -181,7 +188,9 @@ defmodule Web.RouterTest do
     {"GET", "/photos/token", Web.MemberPhotoFormLive, nil},
     {"POST", "/reminders/token", Web.InvitationRemindersController, :unsubscribe},
     {"GET", "/teams/nsr/logo", Web.TeamController, :logo},
-    {"GET", "/teams/nsr/take-attendance", Web.TakeAttendanceLive, nil}
+    {"GET", "/teams/nsr/take-attendance", Web.TakeAttendanceLive, nil},
+    # Every printed checklist sticker's QR code holds it (#407).
+    {"GET", "/teams/nsr/equipment/1/checks/new", Web.CheckRunLive, nil}
   ]
 
   @pinned_verify [
