@@ -72,6 +72,18 @@ nothing.
 - **Retire item closes the item's open problems**, as retired, once the retire is sent,
   under the same lock. Needs attention counts open problems: red while one of their
   items is Unserviceable in the copy, amber otherwise, never snoozed.
+- **When a check is due** (`Checklist.due_on/4`, `App.ViewData.CheckDue`): a weekly
+  checklist counts from the item's last check on it, or the day the checklist started
+  covering it; After each activity, from the first activity the item was on that ended
+  since. Due is a day in the team's zone, never a time. Checks › Checklists shows each
+  checklist's last 12 weeks, Monday to Sunday, and its Next due. Due for you, on Yours,
+  and To do on the Dashboard list what's due today or before for the reader's member,
+  when the checklist's Who includes them.
+- **Stickers** (`App.Operation.DrawStickers`, `priv/typst/check_stickers.typ`): Letter
+  sheets of 2 × 4 in labels, 10 a sheet, where Avery 5163 puts them, so plain paper
+  works too. Print stickers on Checks prints every covered item once, A to Z; Print
+  sticker on an item fills the first label. Team admins only. The QR code is the run
+  page's full address, from `Web.CheckSticker.url/2`, and never moves.
 - **A check keeps the name and lines it was saved with**, so a change to its checklist
   reaches only checks to come. Deleting a checklist leaves its checks and problems.
 - **Checks and problems go with their item**: deleting it, by Delete item or by the

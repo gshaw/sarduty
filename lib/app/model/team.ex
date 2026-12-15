@@ -98,8 +98,8 @@ defmodule App.Model.Team do
     # Files (#1184): photos and documents on an activity. Set by
     # App.Operation.SetTeamFeature.
     field :files_enabled, :boolean, default: false
-    # Checklists (#407): checks run on a phone from a sticker on each item. No switch yet:
-    # set by hand to try it.
+    # Checklists (#407): checks run on a phone from a sticker on each item. Set by
+    # App.Operation.SetTeamFeature.
     field :checklists_enabled, :boolean, default: false
     # The hours tags the team's organization leaves blank (#323); see
     # App.Model.Activity.hours_tags/1. Set on the team's hours tags settings page.

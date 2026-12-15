@@ -38,7 +38,9 @@ defmodule Web.SlowButtonTest do
   @dialog_events %{
     {Web.Components.TravelTab, "save_travel"} => "Change's travel dialog",
     {Web.MemberCardLive, "decline"} => "Decline photo's confirm",
-    {Web.Org.TeamNewLive, "add_confirmed"} => "Add a team's confirm"
+    {Web.Org.TeamNewLive, "add_confirmed"} => "Add a team's confirm",
+    {Web.EquipmentItemLive, "mark-fixed"} => "Mark fixed's confirm (Web.MarkFixed)",
+    {Web.CheckCollectionLive, "mark-fixed"} => "Mark fixed's confirm (Web.MarkFixed)"
   }
 
   # Slow events sent by something other than a button in the same file.

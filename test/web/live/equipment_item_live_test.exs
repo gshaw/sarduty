@@ -306,6 +306,15 @@ defmodule Web.EquipmentItemLiveTest do
       conn = log_in_user(build_conn(), admin)
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
       assert has_element?(lv, "#problem-#{problem.id}-fix", "Mark fixed")
+
+      assert has_element?(
+               lv,
+               "#item-print-sticker[href='/teams/#{team.subdomain}/equipment/#{truck.id}/sticker/pdf']"
+             )
+
+      radio = equipment_item_fixture(team, %{title: "Radio 1"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{radio.id}")
+      refute has_element?(lv, "#item-print-sticker")
     end
 
     test "a check by a member who has since retired shows Retired", ctx do

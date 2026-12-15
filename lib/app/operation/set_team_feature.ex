@@ -17,6 +17,8 @@ defmodule App.Operation.SetTeamFeature do
     check_photos/2, so Members knows who has one without waiting for the night's check.
   - `:files` (#1184), which needs no member logins: with them off, only team admins add
     files. Off hides every file and deletes none.
+  - `:checklists` (#407), which needs no member logins: with them off, only team admins
+    run checks. Off hides every checklist and check and deletes none.
   """
 
   alias App.Accounts.User
@@ -39,7 +41,8 @@ defmodule App.Operation.SetTeamFeature do
     safety_reports: :safety_reports_enabled,
     travel: :travel_enabled,
     member_photos: :member_photos_enabled,
-    files: :files_enabled
+    files: :files_enabled,
+    checklists: :checklists_enabled
   }
 
   def features, do: Map.keys(@fields)

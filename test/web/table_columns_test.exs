@@ -41,6 +41,8 @@ defmodule Web.TableColumnsTest do
     {"lib/web/live/activity_live.ex", "@team_admin? and !@activity.deleted_at"} =>
       "Change links, for team admins on an activity not deleted",
     {"lib/web/live/whiteboard_live.ex", "@team_admin?"} => "note actions, for team admins only",
+    {"lib/web/live/equipment_item_live.ex", "@team_admin?"} =>
+      "Mark fixed on the Checks tab's problems, for team admins only (#407)",
     {"lib/web/live/activity_org_form_live.ex", "@table.kind == :member"} =>
       "a form's rows are a report's members or its items, never both: Member for people",
     {"lib/web/live/activity_org_form_live.ex", "@table.kind == :item"} =>

@@ -104,10 +104,10 @@ defmodule Web.ChecklistLive do
 
         <section id="checklist-items" class="mt-8">
           <h2 class="heading">Items</h2>
-          <p :if={@items == []} class="hint">No items</p>
-          <.row_count count={length(@items)} noun="items" />
+          <p :if={@due.items == []} class="hint">No items</p>
+          <.row_count count={length(@due.items)} noun="items" />
           <.table
-            :if={@items != []}
+            :if={@due.items != []}
             id="checklist-items-table"
             rows={@due.items}
             row_id={&"checklist-item-#{&1.item.id}"}

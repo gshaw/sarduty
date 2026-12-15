@@ -107,6 +107,9 @@ defmodule Web.CheckCollectionLive do
       <:action id="checklist-add" navigate={~p"/teams/#{@current_team}/checks/new"}>
         Add checklist
       </:action>
+      <:action id="checks-print-stickers" href={~p"/teams/#{@current_team}/checks/stickers/pdf"}>
+        Print stickers
+      </:action>
     </.page_actions>
 
     <.stat_switch :if={length(@views) > 1} id="checks-switch" label="Checks">

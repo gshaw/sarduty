@@ -2,6 +2,14 @@
 
 What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
+## Dec 14–20
+
+- ⭐ Checklists: turn it on under Features, write a checklist for your trucks, AEDs, or
+  radios, and print a sticker for each item. A member scans the sticker and runs the
+  check on their phone, one tap a line. A problem can take the item out of service, and
+  stays on Checks until a team admin marks it fixed. Checks shows what's due and what
+  was missed, week by week.
+
 ## Dec 7–13
 
 - Add files works right on the Files tab now: pick files or drop them anywhere on the

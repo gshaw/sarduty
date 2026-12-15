@@ -44,6 +44,7 @@ defmodule Web.CheckCollectionLiveTest do
     assert has_element?(lv, "#checklists-table", "Every week")
     assert has_element?(lv, "#checklists-table", "Everyone")
     assert has_element?(lv, "#checklist-add")
+    assert has_element?(lv, "#checks-print-stickers[href$='/checks/stickers/pdf']")
     assert has_element?(lv, "#checks-view-yours")
   end
 
@@ -127,10 +128,18 @@ defmodule Web.CheckCollectionLiveTest do
     end
   end
 
-  test "with checklists off, Checks is not found", %{conn: conn} do
+  test "with checklists off, Checks, Add checklist, and a run page are not found", %{conn: conn} do
     %{team: team, user: user} = user_with_team_fixture()
     refute Team.checklists?(team)
-    assert_error_sent 404, fn -> get(log_in_user(conn, user), ~p"/teams/#{team}/checks") end
+    item = equipment_item_fixture(team, %{title: "Truck 1"})
+    conn = log_in_user(conn, user)
+
+    for path <- [
+          ~p"/teams/#{team}/checks",
+          ~p"/teams/#{team}/checks/new",
+          ~p"/teams/#{team}/equipment/#{item.id}/checks/new"
+        ],
+        do: assert_error_sent(404, fn -> get(conn, path) end)
   end
 end
 

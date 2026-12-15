@@ -454,6 +454,12 @@ defmodule Web.EquipmentItemLive do
                   data-confirm-button="Return to service"
                 >Return to service</.a>
               </li>
+              <li :if={@checklists != []}>
+                <.a
+                  id="item-print-sticker"
+                  href={~p"/teams/#{@current_team}/equipment/#{@item.id}/sticker/pdf"}
+                >Print sticker</.a>
+              </li>
               <li :if={!D4H.records?(@current_team)}>
                 <.a external={true} href={D4H.equipment_url(@current_team, @item)}>Open in {@service}</.a>
               </li>
