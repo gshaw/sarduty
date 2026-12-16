@@ -34,6 +34,10 @@ defmodule App.Model.RedactFieldsTest do
     {App.Model.DemoTeam, :code_misses} => "how many wrong codes were tried",
     {App.Model.CustomField, :value_units} => "a D4H field's unit, like km",
     {App.Model.EquipmentItem, :barcode} => "the label on a piece of equipment",
+    {App.Model.EquipmentProblem, :found_barcode} =>
+      "the label on a piece of equipment a check found, not in D4H",
+    {App.Model.EquipmentProblem, :photo_token} =>
+      "the file store's random folder for a problem's photo, reached only through the app",
     {App.Model.EquipmentLabel, :code} => "a printed label's code, for an item's barcode",
     {App.Model.EquipmentLabel, :code_key} => "a printed label's code, as a scan matches it",
     {App.Model.Event, :ip_key} => "an event's IP, or its IPv6 /64, shown like `ip`",

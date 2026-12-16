@@ -1,11 +1,14 @@
 defmodule Web.CheckText do
   @moduledoc "Words the checklist pages share (#407). See docs/checklists.md."
 
+  alias App.Adapter.D4H
   alias App.Model.Check
   alias App.Model.CheckAnswer
   alias App.Model.Checklist
+  alias App.Model.EquipmentItem
   alias App.Model.EquipmentProblem
   alias App.ViewData.CheckDue
+  alias App.ViewData.EquipmentList
   alias Service.Format
 
   @doc ~s(The items a checklist covers: "Rope kit A, Rope kit B", "Radio 1 and 3 more", or "No items".)
@@ -64,12 +67,52 @@ defmodule Web.CheckText do
     end
   end
 
-  @doc ~s(An answer as a check's page reads it.)
-  def answer(%CheckAnswer{answer: :ok}), do: "OK"
-  def answer(%CheckAnswer{answer: :problem}), do: "Problem"
-  def answer(%CheckAnswer{answer: :skip}), do: "Skipped"
-  def answer(%CheckAnswer{answer: :here}), do: "Here"
-  def answer(%CheckAnswer{answer: :missing}), do: "Missing"
+  @doc ~s(An answer as a check's page reads it, with the team's service: "Not in D4H".)
+  def answer(%CheckAnswer{answer: :ok}, _team), do: "OK"
+  def answer(%CheckAnswer{answer: :problem}, _team), do: "Problem"
+  def answer(%CheckAnswer{answer: :skip}, _team), do: "Skipped"
+  def answer(%CheckAnswer{answer: :here}, _team), do: "Here"
+  def answer(%CheckAnswer{answer: :missing}, _team), do: "Missing"
+  def answer(%CheckAnswer{answer: :also_here}, _team), do: "Also here"
+  def answer(%CheckAnswer{answer: :not_in_d4h}, team), do: "Not in #{D4H.service_name(team)}"
+
+  @doc ~s(A check answer's new label: "New label CR0611", or nil.)
+  def label(%CheckAnswer{label: nil}), do: nil
+  def label(%CheckAnswer{answer: :not_in_d4h, label: label}), do: "Label #{label}"
+  def label(%CheckAnswer{label: label}), do: "New label #{label}"
+
+  @doc """
+  The lines under a problem's name, on Problems and an item's Checks tab: what's wrong,
+  or where the item is and what closes it.
+  """
+  def problem_hints(%EquipmentProblem{} = problem, team) do
+    problem
+    |> EquipmentProblem.kind()
+    |> hints(problem, D4H.service_name(team))
+    |> Enum.reject(&(&1 in [nil, ""]))
+  end
+
+  defp hints(kind, problem, service) do
+    case kind do
+      :missing ->
+        [problem.note, "Closes by itself if a sync puts it somewhere else."]
+
+      :also_here ->
+        [
+          "#{service} has it #{where_it_is(problem.found_item)}. Move it in #{service}, and the next sync closes this."
+        ]
+
+      :not_in_d4h ->
+        [
+          [problem.found_barcode, problem.note]
+          |> Enum.reject(&(&1 in [nil, ""]))
+          |> Enum.join(" · ")
+        ]
+
+      :line ->
+        [problem.note]
+    end
+  end
 
   @doc ~s(The state of the problem an answer reported: "Open", "Fixed on Dec 15, 2026", or retired.)
   def problem_state(%EquipmentProblem{closed_at: nil}, _item, _timezone), do: "Open"
@@ -79,6 +122,12 @@ defmodule Web.CheckText do
 
   def problem_state(%EquipmentProblem{closed_as: :retired, closed_at: at}, item, timezone),
     do: "Closed when #{item.title} was retired on #{Format.date_short(at, timezone)}"
+
+  def problem_state(%EquipmentProblem{closed_as: :moved, closed_at: at}, _item, timezone),
+    do: "Closed by a sync on #{Format.date_short(at, timezone)}"
+
+  def problem_state(%EquipmentProblem{closed_as: :added, closed_at: at}, _item, timezone),
+    do: "Added as an item on #{Format.date_short(at, timezone)}"
 
   @doc ~s(A Problem answer whose box was checked: "Took Truck 1 out of service" when the check's write applied, or "Asked to …".)
   def out_of_service(%Check{change_set_row_id: nil}, item),
@@ -96,6 +145,21 @@ defmodule Web.CheckText do
       nil -> "Since a #{check.checklist_name} on #{day}."
     end
   end
+
+  @doc """
+  Where the copy has an item, to follow "is" or "has it": "in Rescue 2 · Drawer 1", the
+  item it's directly inside, or its place, "in Hall" or "with Alex Chen".
+  """
+  def where_it_is(%EquipmentItem{} = item) do
+    case EquipmentItem.container(item) do
+      nil -> item |> EquipmentList.where_of() |> where_words()
+      container -> "in #{container.title}"
+    end
+  end
+
+  defp where_words("With " <> holder), do: "with #{holder}"
+  defp where_words("The team" <> rest), do: "with the team#{rest}"
+  defp where_words(place), do: "in #{place}"
 
   @doc ~s(A reading as people read it: "128,410", or a decimal as written.)
   def reading(value) do

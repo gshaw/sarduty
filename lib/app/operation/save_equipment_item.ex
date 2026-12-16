@@ -12,29 +12,50 @@ defmodule App.Operation.SaveEquipmentItem do
   alias App.Model.ChangeSetRow
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentKind
+  alias App.Model.EquipmentProblem
   alias App.Model.Team
   alias App.Operation.ApplyEdit
+  alias App.Operation.SaveCheck
   alias App.Repo
   alias App.ViewModel.EquipmentItemFormViewModel
 
   @doc """
   `{:ok, item}`, `{:error, changeset}` for the form, or `{:error, text}` when the service
   refused the change or couldn't be read. `item` is the item as the form showed it, so
-  only what the person changed is sent.
+  only what the person changed is sent. `closes:` in `opts` is a Not in D4H problem a
+  new item closes once it's added (#1224), under its container's lock, as Mark fixed
+  closes one.
   """
-  def call(%Team{} = team, item, params, %User{} = user, now) do
+  def call(%Team{} = team, item, params, %User{} = user, now, opts \\ []) do
     item = item && Repo.preload(item, :member)
     form = EquipmentItemFormViewModel.from_item(item, team.timezone)
 
-    service = D4H.service(team)
+    with {:ok, row} <- planned(team, item, form, params) do
+      row |> save(team, item, user, now) |> closing(opts[:closes], user, now)
+    end
+  end
 
+  defp planned(team, item, form, params) do
     with {:ok, values} <-
            team |> changeset(item, form, params) |> Ecto.Changeset.apply_action(:insert),
-         {:ok, kind} <- kind(team, form, params, values),
-         {:ok, row} <-
-           item |> plan(values, team.timezone, service, kind) |> unless_retired(team) do
-      save(row, team, item, user, now)
+         {:ok, kind} <- kind(team, form, params, values) do
+      item |> plan(values, team.timezone, D4H.service(team), kind) |> unless_retired(team)
     end
+  end
+
+  defp closing({:ok, saved}, problem, user, now) do
+    close_problem(problem, user, now)
+    {:ok, saved}
+  end
+
+  defp closing(error, _problem, _user, _now), do: error
+
+  defp close_problem(nil, _user, _now), do: :ok
+
+  defp close_problem(%EquipmentProblem{equipment_item: container} = problem, user, now) do
+    SaveCheck.locked(container, fn ->
+      EquipmentProblem.close_open(container, [problem.id], :added, user, now)
+    end)
   end
 
   @doc """

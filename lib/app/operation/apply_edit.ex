@@ -164,19 +164,26 @@ defmodule App.Operation.ApplyEdit do
 
   @doc """
   One change made of several rows, sent in order as one set: a field and the bundle it
-  goes in, or a team's fields in a new order (#1056). Only rows whose caller writes the
-  local copy, so no sync follows. `{:ok, rows}` with each row as recorded, D4H's answer
-  in `answer` on an applied one; or `{:error, text}` when nothing was sent. `recorded:` in
-  `opts` gets each row as it's recorded, so the copy can follow before the next is sent.
+  goes in, a team's fields in a new order (#1056), or a check's status and new labels
+  (#1224). A set with a row whose caller doesn't write the local copy syncs once after.
+  `{:ok, rows}` with each row as recorded, D4H's answer in `answer` on an applied one;
+  or `{:error, text}` when nothing was sent. `recorded:` in `opts` gets each row as it's
+  recorded, so the copy can follow before the next is sent. `source:` as call_row/5.
   """
   def call_rows(%Team{} = team, %User{} = user, [_ | _] = rows, now, opts \\ []) do
-    unless Enum.all?(rows, &(&1.action in @local_copy_actions)),
-      do: raise(ArgumentError, "call_rows/4 takes only rows whose caller writes the copy")
-
     if D4H.records?(team) or Enum.all?(rows, &d4h_takes?/1),
-      do: team |> send_set(user, rows, now, opts) |> described(team),
+      do: team |> send_set(user, rows, now, opts) |> synced(team) |> described(team),
       else: {:error, "Change this in #{D4H.service_name(team)}."}
   end
+
+  defp synced({:ok, rows}, team) do
+    if Enum.any?(rows, &(&1.status == :applied and &1.action not in @local_copy_actions)),
+      do: sync(team)
+
+    {:ok, rows}
+  end
+
+  defp synced(error, _team), do: error
 
   defp described({:ok, rows}, _team), do: {:ok, rows}
   defp described({:error, reason}, team), do: {:error, describe(team, reason)}

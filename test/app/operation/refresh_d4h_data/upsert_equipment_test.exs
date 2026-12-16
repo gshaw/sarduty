@@ -12,6 +12,7 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
   alias App.Model.EquipmentKind
   alias App.Model.EquipmentModel
   alias App.Model.EquipmentPlace
+  alias App.Model.EquipmentProblem
   alias App.Model.EquipmentRetiredReason
   alias App.Model.EquipmentUsage
   alias App.Model.RecordFile
@@ -110,6 +111,77 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentTest do
 
     refute Repo.get(EquipmentItem, gone.id)
     assert Repo.all(TemplateItem) == []
+  end
+
+  test "a sync closes Missing once D4H has the item elsewhere, and Also here once it's in the container (#1224 DW2)" do
+    team = team_fixture(%{d4h_access_key: "team-key"})
+    drawer = equipment_item_fixture(team, %{title: "Drawer 3", d4h_equipment_id: 300})
+    other = equipment_item_fixture(team, %{title: "Drawer 1", d4h_equipment_id: 400})
+    in_drawer = %{d4h_container_id: 300, location_title: nil}
+
+    gone =
+      equipment_item_fixture(
+        team,
+        Map.merge(in_drawer, %{title: "Headlamp 7", d4h_equipment_id: 301})
+      )
+
+    still =
+      equipment_item_fixture(
+        team,
+        Map.merge(in_drawer, %{title: "Headlamp 8", d4h_equipment_id: 302})
+      )
+
+    found =
+      equipment_item_fixture(team, %{
+        title: "Headlamp 9",
+        d4h_equipment_id: 401,
+        d4h_container_id: 400,
+        location_title: nil
+      })
+
+    checklist = checklist_fixture(team, %{items: [drawer], contents: true, lines: ""})
+    check = check_fixture(drawer, checklist, member_fixture(team))
+
+    problem = fn attrs ->
+      %{team_id: team.id, equipment_item_id: drawer.id, check_id: check.id, note: ""}
+      |> Map.merge(attrs)
+      |> then(&struct!(EquipmentProblem, &1))
+      |> Repo.insert!()
+    end
+
+    moved = problem.(%{missing_item_id: gone.id, line_text: "Missing: Headlamp 7", line_key: "a"})
+
+    stays =
+      problem.(%{missing_item_id: still.id, line_text: "Missing: Headlamp 8", line_key: "b"})
+
+    also = problem.(%{found_item_id: found.id, line_text: "Also here: Headlamp 9", line_key: "c"})
+
+    item = fn id, title, container ->
+      %{
+        "id" => id,
+        "ref" => title,
+        "type" => "EQUIPMENT",
+        "status" => "OPERATIONAL",
+        "location" => %{"resourceType" => "Equipment", "id" => container}
+      }
+    end
+
+    stub(%{
+      "equipment" => [
+        %{"id" => 300, "ref" => "Drawer 3", "type" => "EQUIPMENT", "status" => "OPERATIONAL"},
+        %{"id" => 400, "ref" => "Drawer 1", "type" => "EQUIPMENT", "status" => "OPERATIONAL"},
+        item.(301, "Headlamp 7", 400),
+        item.(302, "Headlamp 8", 300),
+        item.(401, "Headlamp 9", 300)
+      ]
+    })
+
+    run(team)
+
+    assert Repo.reload!(other).d4h_equipment_id == 400
+    assert %{closed_as: :moved, closed_at: %DateTime{}} = Repo.reload!(moved)
+    assert %{closed_as: :moved} = Repo.reload!(also)
+    assert %{closed_at: nil} = Repo.reload!(stays)
   end
 
   test "a team without D4H's equipment module has none, and the refresh goes on" do

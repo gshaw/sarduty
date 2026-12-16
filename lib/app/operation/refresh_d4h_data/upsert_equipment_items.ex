@@ -2,11 +2,13 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
   import Ecto.Query
 
   alias App.Adapter.D4H
+  alias App.Adapter.FileStore
   alias App.Model.EquipmentBrand
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentKind
   alias App.Model.EquipmentModel
   alias App.Model.EquipmentPlace
+  alias App.Model.EquipmentProblem
   alias App.Model.EquipmentRetiredReason
   alias App.Model.Member
   alias App.Model.RecordFile
@@ -29,12 +31,17 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
         members = member_ids(team.id)
         existing = existing(team.id)
         Enum.each(items, &upsert(team.id, &1, members, existing))
-        delete_stale(team.id, MapSet.new(items, & &1.d4h_equipment_id))
+        after_copy(team.id, items)
         {length(items), Progress.add_page(progress, length(items))}
 
       :none ->
         {0, progress}
     end
+  end
+
+  defp after_copy(team_id, items) do
+    delete_stale(team_id, MapSet.new(items, & &1.d4h_equipment_id))
+    EquipmentProblem.close_moved(team_id, DateTime.utc_now())
   end
 
   @doc "Runs `fetch`, or `:none` when the team has no equipment in D4H."
@@ -97,7 +104,8 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
 
   # An item D4H deleted takes its usages, its place in templates, and its history with it:
   # nothing shows the history of an item that has no page. Its files go too, queued in the
-  # same transaction (#1184 R46). Delete item on its page lands here, after its sync.
+  # same transaction (#1184 R46), and its problems' photos. Delete item on its page lands
+  # here, after its sync.
   def delete_stale(team_id, synced_d4h_ids) do
     stale_ids =
       EquipmentItem
@@ -107,6 +115,7 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
     {:ok, {count, _}} =
       Repo.transaction(fn ->
         team_id |> RecordFile.on_items(stale_ids) |> RecordFile.delete_all()
+        stale_ids |> EquipmentProblem.photo_keys() |> FileStore.delete_later()
         EquipmentItem |> where([i], i.id in ^stale_ids) |> Repo.delete_all()
       end)
 

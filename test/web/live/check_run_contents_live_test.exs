@@ -4,6 +4,7 @@ defmodule Web.CheckRunContentsLiveTest do
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
+  alias App.Adapter.FileStore
   alias App.Model.Check
   alias App.Model.EquipmentProblem
   alias App.RecordsStub
@@ -200,7 +201,7 @@ defmodule Web.CheckRunContentsLiveTest do
     assert Check.for_item(drawer) == []
   end
 
-  test "a barcode of an item inside marks it Here; one elsewhere changes nothing (DW3)", ctx do
+  test "a barcode of an item inside marks it Here; one elsewhere joins Also here (DW3)", ctx do
     %{conn: conn, team: team, drawer: drawer, splint: splint} = ctx
     {:ok, lv, _html} = live(conn, run_path(team, drawer))
 
@@ -210,9 +211,23 @@ defmodule Web.CheckRunContentsLiveTest do
     assert has_element?(lv, "#check-inside-#{splint.id}-about", "SF0412 · Scanned")
 
     render_hook(lv, "scanned", %{"code" => "SF0500"})
-    assert has_element?(lv, "#check-barcode-scanner-result", "Headlamp 9 is in Hall.")
+
+    assert has_element?(
+             lv,
+             "#check-barcode-scanner-result.scanner-result-danger",
+             "D4H has Headlamp 9 in Hall. It’s on the list as also here."
+           )
+
+    assert has_element?(lv, "#check-also", "Headlamp 9")
+    assert has_element?(lv, "#check-also", "SF0500 · D4H has it in Hall")
     refute has_element?(lv, ~s(#check-inside-#{ctx.headlamp.id} [aria-pressed="true"]))
     refute has_element?(lv, ~s(#check-inside-#{ctx.kit.id} [aria-pressed="true"]))
+
+    gauze = Repo.get_by!(App.Model.EquipmentItem, team_id: team.id, title: "Gauze 1")
+    gauze |> Ecto.Changeset.change(barcode: "G1") |> Repo.update!()
+    render_hook(lv, "scanned", %{"code" => "G1"})
+    assert has_element?(lv, "#check-barcode-scanner-result", "Gauze 1 is in Trauma kit 4.")
+    refute has_element?(lv, "#check-also", "Gauze 1")
 
     render_hook(lv, "scanned", %{"code" => "LOST1"})
 
@@ -243,5 +258,204 @@ defmodule Web.CheckRunContentsLiveTest do
     empty = equipment_item_fixture(team, %{title: "Drawer 4", d4h_kind_id: 88})
     {:ok, lv, _html} = live(conn, run_path(team, empty))
     assert has_element?(lv, "#check-contents", "Nothing is inside Drawer 4.")
+  end
+
+  describe "fixing what a check finds (#1224)" do
+    defp sent_barcodes do
+      receive_all([])
+      |> Enum.flat_map(fn
+        {:records, "PATCH", "/equipment/" <> id, %{"barcode" => code}} -> [{id, code}]
+        _other -> []
+      end)
+    end
+
+    defp receive_all(acc) do
+      receive do
+        message -> receive_all([message | acc])
+      after
+        0 -> Enum.reverse(acc)
+      end
+    end
+
+    defp ok_stub,
+      do: RecordsStub.stub(fn _method, _path, body -> {200, Map.put(body, "id", 1)} end)
+
+    test "Add label takes the next scan, refuses another item's code, undoes, and saves to D4H on a kit too (DW1)",
+         ctx do
+      %{conn: conn, team: team, drawer: drawer, headlamp: headlamp, kit: kit} = ctx
+      ok_stub()
+      {:ok, lv, _html} = live(conn, run_path(team, drawer))
+      refute has_element?(lv, "#check-inside-#{ctx.splint.id}-label")
+
+      lv |> element("#check-inside-#{headlamp.id}-label") |> render_click()
+      assert has_element?(lv, "#check-inside-#{headlamp.id}-labeling", "Scan its new label.")
+
+      render_hook(lv, "scanned", %{"code" => "SF0412"})
+
+      assert has_element?(
+               lv,
+               "#check-barcode-scanner-result.scanner-result-danger",
+               "SAM splint 1 has this barcode."
+             )
+
+      render_hook(lv, "scanned", %{"code" => " CR0611 "})
+
+      assert has_element?(
+               lv,
+               "#check-barcode-scanner-result.scanner-result-success",
+               "CR0611 is Headlamp 7’s label."
+             )
+
+      assert has_element?(
+               lv,
+               "#check-inside-#{headlamp.id}-about",
+               "CR0611 · New label, sent to D4H when you save"
+             )
+
+      assert has_element?(lv, ~s(#check-inside-#{headlamp.id}-here[aria-pressed="true"]))
+      lv |> element("#check-inside-#{headlamp.id}-undo-label") |> render_click()
+      assert has_element?(lv, "#check-inside-#{headlamp.id}-about", "No barcode")
+
+      lv |> element("#check-inside-#{headlamp.id}-label") |> render_click()
+      render_hook(lv, "scanned", %{"code" => "CR0611"})
+      lv |> element("#check-inside-#{kit.id}-label") |> render_click()
+      render_hook(lv, "scanned", %{"code" => "CR0611"})
+      assert has_element?(lv, "#check-barcode-scanner-result", "Headlamp 7 has this label.")
+      render_hook(lv, "scanned", %{"code" => "CR0614"})
+
+      lv |> element("#check-all-ok") |> render_click()
+      lv |> form("#check-form") |> render_submit() |> follow_redirect(conn)
+
+      assert Enum.sort(sent_barcodes()) == [{"302", "CR0611"}, {"303", "CR0614"}]
+      [check] = Check.for_item(drawer)
+      assert Enum.find(check.answers, &(&1.contents_item_id == headlamp.id)).label == "CR0611"
+      assert [row, _kit_row] = Repo.all(App.Model.ChangeSetRow)
+      assert {row.action, row.status} == {:update_equipment_item, :applied}
+      assert Repo.one(App.Model.ChangeSet).source == :checks
+    end
+
+    test "Also here and Something else is here make a problem each on the container (DW2)",
+         ctx do
+      %{conn: conn, team: team, drawer: drawer, elsewhere: elsewhere} = ctx
+      ok_stub()
+      {:ok, lv, _html} = live(conn, run_path(team, drawer))
+
+      render_hook(lv, "scanned", %{"code" => "SF0500"})
+      lv |> element("#check-something-open") |> render_click()
+
+      lv
+      |> form("#check-form", %{something: %{title: "", barcode: "", note: ""}})
+      |> render_change()
+
+      lv |> element("#check-something-add") |> render_click()
+      assert has_element?(lv, "#check-something", "Enter its name.")
+
+      lv
+      |> file_input("#check-form", :photo, [
+        %{name: "bag.jpg", content: located_jpeg_fixture(40, 30), type: "image/jpeg"}
+      ])
+      |> render_upload("bag.jpg")
+
+      lv
+      |> form("#check-form", %{
+        something: %{title: "Pump bag", barcode: "SF0412", note: "Red bag, under the splints"}
+      })
+      |> render_change()
+
+      lv |> element("#check-something-add") |> render_click()
+      assert has_element?(lv, "#check-something", "SAM splint 1 has this barcode.")
+      assert has_element?(lv, "#something-photo-kept")
+
+      render_hook(lv, "scanned", %{"code" => "CR0612"})
+      assert has_element?(lv, "#check-barcode-scanner-result", "CR0612 is Pump bag’s label.")
+      lv |> element("#check-something-add") |> render_click()
+      refute has_element?(lv, "#check-something")
+      assert has_element?(lv, "#check-also", "Not in D4H · CR0612 · 1 photo")
+
+      lv |> element("#check-all-ok") |> render_click()
+      lv |> form("#check-form") |> render_submit() |> follow_redirect(conn)
+
+      problems = EquipmentProblem.open_for_item(drawer)
+
+      assert %{line_text: "Also here: Headlamp 9", found_item_id: found_id} =
+               Enum.find(problems, &(&1.found_item_id != nil))
+
+      assert found_id == elsewhere.id
+
+      other = Enum.find(problems, &(&1.found_title != nil))
+
+      assert {other.line_text, other.found_barcode, other.note} ==
+               {"Not in D4H: Pump bag", "CR0612", "Red bag, under the splints"}
+
+      assert {:ok, <<0xFF, 0xD8, _rest::binary>> = photo} =
+               other |> EquipmentProblem.photo_key() |> FileStore.get()
+
+      refute photo =~ "Canon"
+      assert sent_barcodes() == []
+
+      [check] = Check.for_item(drawer)
+
+      assert check.answers
+             |> Enum.filter(&(&1.answer in [:also_here, :not_in_d4h]))
+             |> Enum.map(&{&1.text, &1.answer, &1.label}) ==
+               [{"Headlamp 9", :also_here, nil}, {"Pump bag", :not_in_d4h, "CR0612"}]
+
+      conn = get(conn, ~p"/teams/#{team}/equipment/#{drawer.id}/problems/#{other.id}/photo")
+      assert response(conn, 200) == photo
+    end
+
+    test "Add waits for a photo still uploading, or refused, and keeps the check", ctx do
+      %{conn: conn, team: team, drawer: drawer} = ctx
+      {:ok, lv, _html} = live(conn, run_path(team, drawer))
+      lv |> element("#check-something-open") |> render_click()
+      lv |> form("#check-form", %{something: %{title: "Pump bag"}}) |> render_change()
+      photo = %{name: "bag.jpg", content: located_jpeg_fixture(40, 30), type: "image/jpeg"}
+
+      lv |> file_input("#check-form", :photo, [photo]) |> render_upload("bag.jpg", 40)
+      lv |> element("#check-something-add") |> render_click()
+      assert has_element?(lv, "#something-photo", "Wait for the photo to upload, or remove it.")
+      lv |> element("#something-photo a", "Remove") |> render_click()
+
+      too_large = %{photo | content: String.duplicate("x", 10_000_001)}
+      lv |> file_input("#check-form", :photo, [too_large]) |> render_upload("bag.jpg")
+      lv |> element("#check-something-add") |> render_click()
+      assert has_element?(lv, "#something-photo", "That file is too large.")
+      lv |> element("#something-photo a", "Remove") |> render_click()
+
+      lv |> element("#check-something-add") |> render_click()
+      assert has_element?(lv, "#check-also", "Pump bag")
+    end
+
+    test "Save waits while Something else is here is open", ctx do
+      %{conn: conn, team: team, drawer: drawer} = ctx
+      {:ok, lv, _html} = live(conn, run_path(team, drawer))
+      lv |> element("#check-something-open") |> render_click()
+      lv |> element("#check-all-ok") |> render_click()
+      lv |> form("#check-form") |> render_submit()
+      assert has_element?(lv, "#check-something", "Select Add or Cancel first.")
+      assert Check.for_item(drawer) == []
+    end
+
+    test "Check inside next opens the kit's own contents check once this one saves (DW4)", ctx do
+      %{conn: conn, team: team, drawer: drawer, kit: kit} = ctx
+      kit_check = App.Repo.get_by!(App.Model.Checklist, team_id: team.id, name: "Kit check")
+      {:ok, lv, _html} = live(conn, run_path(team, drawer))
+      refute has_element?(lv, "#check-inside-#{ctx.headlamp.id}-next")
+
+      lv |> element("#check-inside-#{kit.id}-next") |> render_click()
+      assert has_element?(lv, ~s(#check-inside-#{kit.id}-next[aria-pressed="true"]))
+      lv |> element("#check-all-ok") |> render_click()
+
+      {:ok, kit_lv, _html} =
+        lv |> form("#check-form") |> render_submit() |> follow_redirect(conn)
+
+      assert_redirected(
+        lv,
+        ~p"/teams/#{team}/equipment/#{kit.id}/checks/new?#{[checklist: kit_check.id]}"
+      )
+
+      assert has_element?(kit_lv, "#check-contents", "12 items. Scan a barcode or tap Here.")
+      assert [_check] = Check.for_item(drawer)
+    end
   end
 end
