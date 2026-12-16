@@ -67,6 +67,8 @@ defmodule Web.ActivityCalendarLiveTest do
       {:ok, lv, _html} = open(ctx.conn, ctx.team, %{month: "2026-12"})
       assert lv |> element("#month-before") |> render() =~ ~r/>November</
       assert has_element?(lv, "#month-after", "January 2027")
+      assert has_element?(lv, "#month-before [aria-hidden]", "Nov")
+      assert has_element?(lv, "#month-after [aria-hidden]", "Jan")
 
       lv |> element("#month-after") |> render_click()
       assert_patch(lv, ~p"/teams/#{ctx.team}/activities/calendar?month=2027-01")

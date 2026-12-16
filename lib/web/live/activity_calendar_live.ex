@@ -115,12 +115,12 @@ defmodule Web.ActivityCalendarLive do
       <.a id="month-before" patch={calendar_path(@current_team, Date.shift(@month, month: -1), @kind)}><.icon
         name="chevron-left"
         size={:sm}
-      /><span class="max-md:sr-only">{month_name(@month, -1)}</span></.a>
+      /><.month_name month={Date.shift(@month, month: -1)} shown={@month} /></.a>
       <h2 class="heading mb-0">{Format.month_year_long(@month)}</h2>
-      <.a id="month-after" patch={calendar_path(@current_team, Date.shift(@month, month: 1), @kind)}><span class="max-md:sr-only">{month_name(
-        @month,
-        1
-      )}</span><.icon
+      <.a id="month-after" patch={calendar_path(@current_team, Date.shift(@month, month: 1), @kind)}><.month_name
+        month={Date.shift(@month, month: 1)}
+        shown={@month}
+      /><.icon
         name="chevron-right"
         size={:sm}
       /></.a>
@@ -176,6 +176,19 @@ defmodule Web.ActivityCalendarLive do
         </div>
       </div>
     </div>
+    """
+  end
+
+  attr :month, Date, required: true
+  attr :shown, Date, required: true
+
+  # Short on a phone, where a screen reader still gets the full name.
+  defp month_name(assigns) do
+    ~H"""
+    <span class="md:hidden" aria-hidden="true">{Format.month_short(@month)}</span><span class="max-md:sr-only">{Format.month_in_year(
+      @month,
+      @shown
+    )}</span>
     """
   end
 
@@ -245,8 +258,6 @@ defmodule Web.ActivityCalendarLive do
     count = entries |> length() |> Format.count(one: "1 activity", many: "%d activities")
     "#{Format.date_short(date)}, #{count}"
   end
-
-  defp month_name(month, by), do: month |> Date.shift(month: by) |> Format.month_in_year(month)
 
   defp calendar_path(team, month, kind) do
     month = Calendar.strftime(month, "%Y-%m")
