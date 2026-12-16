@@ -48,6 +48,39 @@
     </dl>
   </div>
 
+  <h2 id="lists">Lists</h2>
+  <p>
+    A value that holds links, one to a row, is a list. A list of records, such as an item's Templates, starts each
+    row with a dot, since opening a record isn't an action. A list of things to do, such as Actions or an item's
+    Checklists, where each link starts a check, keeps the arrow. A list with one link looks the same as one with 2, so
+    a value reads alike either way. Plain text, such as a form's Questions, gets neither.
+  </p>
+  <div class="demo max-w-sm">
+    <dl>
+      <dt>Checklists</dt>
+      <dd>
+        <ul id="detail-list-checklists" class="action-list">
+          <li><.a href="#">Vehicle pre-trip</.a></li>
+          <li><.a href="#">Monthly check</.a></li>
+        </ul>
+      </dd>
+      <dt>Templates</dt>
+      <dd>
+        <ul id="detail-list-templates" class="link-list">
+          <li><.a href="#">Rope rescue training</.a></li>
+          <li><.a href="#">Swiftwater training</.a></li>
+        </ul>
+      </dd>
+    </dl>
+  </div>
+  <p>
+    In the app: <code>&lt;ul class="link-list"&gt;</code>
+    for records and <code>&lt;ul class="action-list"&gt;</code>
+    for actions. <code>Web.SidebarListsTest</code>
+    fails on a list of links in a <code>dd</code>
+    with neither.
+  </p>
+
   <h2>Custom fields</h2>
   <p>
     A record's custom fields, the ones its team or organization added, aren't in its sidebar: a BC incident has 27, which
