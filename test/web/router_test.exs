@@ -61,6 +61,7 @@ defmodule Web.RouterTest do
     "/teams/:subdomain",
     "/teams/:subdomain/activities",
     "/teams/:subdomain/activities/:id",
+    "/teams/:subdomain/activities/calendar",
     "/teams/:subdomain/activities/:id/calendar",
     "/teams/:subdomain/activities/:id/equipment",
     "/teams/:subdomain/activities/:id/fields",

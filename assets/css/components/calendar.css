@@ -1,0 +1,48 @@
+/* The Calendar (#1237, activity_calendar_live.ex): a month as a grid of days, and on a
+   phone a month of dots over a list of the days with something on. */
+@layer components {
+  .cal-nav { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-6); margin: var(--sp-6) 0 var(--sp-3); }
+  /* A finger-sized target on touch screens, without moving the text. */
+  @media (pointer: coarse) { .cal-nav > a { padding-block: 10px; margin-block: -10px; } }
+
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: var(--border-width) solid var(--border); border-radius: var(--radius); }
+  .cal-head { padding: var(--sp-1) var(--sp-2) var(--sp-1) calc(var(--sp-2) + var(--border-width)); border-bottom: var(--border-width) solid var(--border); background: var(--surface-alt); color: var(--text-muted); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 600; }
+  .cal-head:first-child { padding-left: var(--sp-2); }
+  .cal-day { min-height: 112px; padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-2); border-top: var(--border-width) solid var(--border-subtle); border-left: var(--border-width) solid var(--border-subtle); }
+  .cal-day:nth-child(7n + 1) { border-left: 0; }
+  .cal-day.is-other { background: var(--surface-alt); color: var(--text-muted); }
+  .cal-num { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 600; }
+  /* The circle grows around the number, which stays where the other days have theirs. */
+  .cal-day.is-today .cal-num { width: 28px; margin: -4px 0 4px -6px; padding-block: 4px; border-radius: 999px; background: var(--primary); color: var(--on-fill); text-align: center; }
+
+  /* An activity: its kind's square, then the time and title as one run of text. The square
+     is placed rather than in the text, so it can't end a line without the time, and
+     wrapped lines start under the time. */
+  .cal-act { display: block; position: relative; margin-top: var(--sp-1); padding-left: 16px; color: var(--text); overflow-wrap: anywhere; }
+  .cal-act::before { content: ""; position: absolute; left: 0; top: calc((1lh - 10px) / 2); width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+  .cal-act:hover { text-decoration: underline; }
+  .cal-time { color: var(--text-muted); }
+  .cal-act:focus-visible, .cal-act:focus-visible .cal-time { color: var(--on-warning); }
+  /* A browser without the limit would hyphenate short words too. */
+  @supports (hyphenate-limit-chars: 10) { .cal-act { hyphens: auto; hyphenate-limit-chars: 10 4 4; } }
+  .cal .cal-act { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+  .cal-act.is-later, .cal .cal-act.is-later { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: var(--sp-1); max-width: 26rem; margin-bottom: var(--sp-4); text-align: center; }
+  .dots-head { padding-bottom: var(--sp-1); color: var(--text-muted); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; }
+  .dots-day { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 44px; padding-top: 4px; }
+  .dots-day.is-other { color: var(--text-muted); opacity: 0.5; }
+  .dots-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; font-size: var(--fs-sm); }
+  .dots-day.is-today .dots-num { background: var(--primary); color: var(--on-fill); font-weight: 600; }
+  .dots-row { display: flex; gap: 3px; }
+  .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--c); }
+
+  .days { border-top: var(--border-width) solid var(--border); }
+  .days-empty { margin: 0; padding-block: var(--sp-3); color: var(--text-muted); }
+  /* A tapped day stops under the fixed bar: 52px and its 4px rule. */
+  .days-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: var(--sp-3); padding-block: var(--sp-3); border-bottom: var(--border-width) solid var(--border-subtle); scroll-margin-top: 56px; }
+  .days-date { align-self: start; padding-block: 2px; border-radius: var(--radius); font-size: var(--fs-sm); line-height: var(--lh-sm); text-align: center; }
+  .days-date > b { display: block; font-size: var(--fs-md); }
+  .days-row.is-today .days-date { background: var(--primary); color: var(--on-fill); }
+  .days-row .cal-act:first-child { margin-top: 0; }
+}

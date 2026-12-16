@@ -117,6 +117,7 @@ defmodule Web.MemberPagesTest do
     pages = [
       "/teams/#{s}",
       "/teams/#{s}/activities",
+      "/teams/#{s}/activities/calendar",
       "/teams/#{s}/activities/#{past.id}",
       "/teams/#{s}/activities/#{past.id}/members",
       "/teams/#{s}/activities/#{past.id}/equipment",

@@ -327,6 +327,7 @@ defmodule Web.Router do
       # Teams print a QR code of this one (#475), so it can't move: docs/urls.md.
       live "/teams/:subdomain/take-attendance", TakeAttendanceLive
       live "/teams/:subdomain/activities/new", ActivityFormLive, :new
+      live "/teams/:subdomain/activities/calendar", ActivityCalendarLive
       live "/teams/:subdomain/activities/:id", ActivityLive, :overview
       live "/teams/:subdomain/activities/:id/members", ActivityMembersLive, :members
       live "/teams/:subdomain/activities/:id/members/ask", ActivityMembersLive, :ask

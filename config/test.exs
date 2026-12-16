@@ -109,7 +109,8 @@ config :sarduty, App.Adapter.Claude,
 
 config :sarduty, Web.Components.AIWriting, test_delay_ms: 0
 
-# Tests wait for the activity page's and the Dashboard's reload, a second in production.
+# Tests wait for the activity pages' and the Dashboard's reload, a second in production.
 config :sarduty, Web.ActivityLive, reload_after_ms: 50
 config :sarduty, Web.ActivityCollectionLive, reload_after_ms: 50
+config :sarduty, Web.ActivityCalendarLive, reload_after_ms: 50
 config :sarduty, Web.TeamDashboardLive, reload_after_ms: 50
