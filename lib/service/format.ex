@@ -65,6 +65,16 @@ defmodule Service.Format do
   def time_range(started_at, finished_at, timezone),
     do: "#{time_short(started_at, timezone)}–#{time_short(finished_at, timezone)}"
 
+  @doc """
+  When something starts and ends, in full: "Dec 15, 2026, 19:00–21:30" on one day, or
+  "Dec 5, 2026, 09:00 to Dec 6, 2026, 17:00".
+  """
+  def datetime_range(started_at, finished_at, timezone) do
+    if local_date(started_at, timezone) == local_date(finished_at, timezone),
+      do: "#{date_short(started_at, timezone)}, #{time_range(started_at, finished_at, timezone)}",
+      else: "#{datetime_short(started_at, timezone)} to #{datetime_short(finished_at, timezone)}"
+  end
+
   @doc ~s(A date with no year, in a table under a heading that names the year: "Oct 20".)
   def month_day(datetime, timezone), do: datetime(datetime, timezone, "%b %-d")
 
@@ -120,6 +130,17 @@ defmodule Service.Format do
   @doc ~s(A month in full with its year, for a chart's tip, "Member since", or a chore activity's title: "September 2025".)
   def month_year_long(%Date{} = date), do: Calendar.strftime(date, "%B %Y")
   def month_year_long(datetime, timezone), do: datetime(datetime, timezone, "%B %Y")
+
+  @doc ~s(A month's name on a page for `shown`'s month, with the year only when it's another one: "November", "January 2027".)
+  def month_in_year(%Date{} = month, %Date{} = shown),
+    do:
+      if(month.year == shown.year,
+        do: Calendar.strftime(month, "%B"),
+        else: month_year_long(month)
+      )
+
+  @doc ~s(A day's short name, over a calendar's columns: "Sun".)
+  def weekday_short(%Date{} = date), do: Calendar.strftime(date, "%a")
 
   @doc "A whole number with thousands separators: \"1,204\"."
   def number(n) when is_float(n), do: number(round(n))

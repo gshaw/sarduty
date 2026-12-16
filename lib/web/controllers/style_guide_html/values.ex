@@ -27,7 +27,7 @@ defmodule Web.StyleGuideHTML.Values do
 
   defp dates do
     {"Dates and times", "In the team's time zone, month first, 24-hour clock.",
-     calendar_dates() ++ due_dates() ++ date_times()}
+     calendar_dates() ++ calendar_page() ++ due_dates() ++ date_times()}
   end
 
   defp calendar_dates do
@@ -63,6 +63,28 @@ defmodule Web.StyleGuideHTML.Values do
        [
          {"month_year_long(~D[2025-09-01])", Format.month_year_long(~D[2025-09-01])},
          {"month_year_long(now, zone)", Format.month_year_long(@now, @zone)}
+       ]}
+    ]
+  end
+
+  # Split from dates and times only to keep each function short.
+  defp calendar_page do
+    [
+      {:month_in_year, "The months before and after the Calendar's",
+       [
+         {"month_in_year(~D[2026-11-01], ~D[2026-12-01])",
+          Format.month_in_year(~D[2026-11-01], ~D[2026-12-01])},
+         {"month_in_year(~D[2027-01-01], ~D[2026-12-01])",
+          Format.month_in_year(~D[2027-01-01], ~D[2026-12-01])}
+       ]},
+      {:weekday_short, "The Calendar's columns, and its days on a phone",
+       [{"weekday_short(~D[2026-10-20])", Format.weekday_short(~D[2026-10-20])}]},
+      {:datetime_range, "An activity's tip on the Calendar",
+       [
+         {"datetime_range(now, now + 3h, zone)",
+          Format.datetime_range(@now, DateTime.add(@now, 3, :hour), @zone)},
+         {"datetime_range(now, now + 1 day, zone)",
+          Format.datetime_range(@now, DateTime.add(@now, 1, :day), @zone)}
        ]}
     ]
   end

@@ -458,8 +458,9 @@ defmodule Web.TeamDashboardLive do
           />
         </li>
       </ul>
-      <footer class="action">
+      <footer class="action flex flex-wrap gap-x-6 gap-y-1">
         <.a navigate={~p"/teams/#{@team}/activities?when=upcoming"}>All upcoming activities</.a>
+        <.a id="coming-up-calendar" navigate={~p"/teams/#{@team}/activities/calendar"}>Calendar</.a>
       </footer>
     </section>
     """

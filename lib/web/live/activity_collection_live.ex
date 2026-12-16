@@ -67,6 +67,9 @@ defmodule Web.ActivityCollectionLive do
       >
         Add activity
       </:action>
+      <:action id="activity-calendar" navigate={~p"/teams/#{@current_team}/activities/calendar"}>
+        Calendar
+      </:action>
     </.page_actions>
 
     <.report_page

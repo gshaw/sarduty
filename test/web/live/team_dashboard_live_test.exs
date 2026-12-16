@@ -143,6 +143,13 @@ defmodule Web.TeamDashboardLiveTest do
 
     refute has_element?(lv, "#next-up")
     assert has_element?(lv, "#coming-up-empty")
+
+    assert has_element?(
+             lv,
+             ~s{#coming-up-calendar[href="/teams/#{team.subdomain}/activities/calendar"]},
+             "Calendar"
+           )
+
     assert has_element?(lv, "#needs-attention-empty")
   end
 
@@ -178,6 +185,7 @@ defmodule Web.TeamDashboardLiveTest do
              "All upcoming activities"
            )
 
+    assert has_element?(lv, "#coming-up-calendar", "Calendar")
     refute has_element?(lv, "#next-up", "Another team's")
   end
 

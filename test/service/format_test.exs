@@ -19,12 +19,22 @@ defmodule Service.FormatTest do
     assert Format.date_long(~D[2025-09-28]) == "September 28, 2025"
     assert Format.month_short(~D[2025-09-01]) == "Sep"
     assert Format.month_year_long(~D[2025-09-01]) == "September 2025"
+    assert Format.month_in_year(~D[2026-11-01], ~D[2026-12-01]) == "November"
+    assert Format.month_in_year(~D[2027-01-01], ~D[2026-12-01]) == "January 2027"
+    assert Format.weekday_short(~D[2026-12-15]) == "Tue"
   end
 
   test "a time follows its date after a comma, with or without the year" do
     assert Format.datetime_short(@now, @zone) == "Sep 14, 2026, 09:00"
     assert Format.datetime_medium(@now, @zone) == "Mon Sep 14, 2026, 09:00"
     assert Format.month_day_time(@now, @zone) == "Sep 14, 09:00"
+
+    assert Format.datetime_range(@now, DateTime.add(@now, 150, :minute), @zone) ==
+             "Sep 14, 2026, 09:00–11:30"
+
+    assert Format.datetime_range(@now, DateTime.add(@now, 32, :hour), @zone) ==
+             "Sep 14, 2026, 09:00 to Sep 15, 2026, 17:00"
+
     assert Format.month_day_time_seconds(@now, @zone) == "Sep 14, 09:00:00"
   end
 
