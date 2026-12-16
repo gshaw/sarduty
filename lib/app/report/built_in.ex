@@ -4,8 +4,8 @@ defmodule App.Report.BuiltIn do
   a team admin runs one, and copies it to change it.
 
   Each is `%{slug, name, about, query}`, and `needs:` for one only a team with ID cards,
-  Member photos, or either (`:photos`) runs (runs?/2). A test runs every one, so a field that goes fails the build
-  rather than a team admin's report.
+  Member photos, either (`:photos`), or Checklists runs (runs?/2). A test runs every one,
+  so a field that goes fails the build rather than a team admin's report.
   """
 
   alias App.Adapter.D4H
@@ -524,6 +524,60 @@ defmodule App.Report.BuiltIn do
         each year(activity.started_at)
       """
     },
+    # Checks' Checks done button opens it (#1241).
+    %{
+      slug: "checks-done",
+      name: "Checks done",
+      about: "Each check: the item, checklist, who did it, and what it found.",
+      needs: :checklists,
+      query: """
+      select checked_at, item, checklist, member, problem_count, skipped_count, readings
+      from checks
+      where checked_at = :when
+      order by checked_at desc
+      filter when 'Period' default '90d'
+      filter checklist 'Checklist'
+        each checklist where checklist = :checklist
+      filter found 'Found'
+        option problems 'Problems' where problem_count > 0
+        option none 'None' where problem_count = 0
+      sort date 'Date' checked_at desc
+      sort problems 'Problems' problem_count desc
+      sort skipped 'Skipped' skipped_count desc
+      page 50
+      """
+    },
+    # A check's lines are saved together, in order, so their ids keep them so.
+    %{
+      slug: "check-log",
+      name: "Check log",
+      about: "Every line of every check, with its answer and note.",
+      needs: :checklists,
+      query: """
+      select checked_at, item, checklist, line, answer, note, member
+      from check_lines
+      where checked_at = :when
+      order by checked_at desc, id
+      filter when 'Period' default THIS_YEAR
+      filter item 'Item'
+        each item where item = :item
+      filter answer 'Answer'
+        each answer where answer = :answer
+      page 50
+      """
+    },
+    %{
+      slug: "check-problems",
+      name: "Check problems",
+      about: "Each problem a check found, when it opened, and how it closed.",
+      needs: :checklists,
+      query: """
+      select item, line, note, opened_at, closed_at, closed_as, days_open
+      from problems
+      order by opened_at desc
+      page 50
+      """
+    },
     %{
       slug: "group-sizes",
       name: "Group sizes",
@@ -561,7 +615,7 @@ defmodule App.Report.BuiltIn do
 
   @doc """
   Whether the team can run the report. One with `needs:` reads ID card or member photo
-  fields, which only a team with that feature on has.
+  fields, or checks, which only a team with that feature on has.
   """
   def runs?(%{needs: :id_cards}, %Team{} = team), do: team.id_cards_enabled
   def runs?(%{needs: :member_photos}, %Team{} = team), do: Team.member_photos?(team)
@@ -569,6 +623,7 @@ defmodule App.Report.BuiltIn do
   def runs?(%{needs: :photos}, %Team{} = team),
     do: team.id_cards_enabled or Team.member_photos?(team)
 
+  def runs?(%{needs: :checklists}, %Team{} = team), do: Team.checklists?(team)
   def runs?(_report, %Team{}), do: true
 
   @doc """

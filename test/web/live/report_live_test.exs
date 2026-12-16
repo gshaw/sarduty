@@ -7,8 +7,11 @@ defmodule Web.ReportLiveTest do
   alias App.Operation.SaveReport
   alias App.Report.BuiltIn
 
+  # Every switch a built-in report's `needs:` reads.
+  @every_report %{member_photos_enabled: true, checklists_enabled: true}
+
   test "Reports lists the built-in reports, and each opens", %{conn: conn} do
-    %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
+    %{user: user, team: team} = user_with_team_fixture(%{team: @every_report})
     conn = log_in_user(conn, user)
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/reports")
 
@@ -23,7 +26,7 @@ defmodule Web.ReportLiveTest do
   end
 
   test "the counts show all, built-in, or the team's own, and the columns sort", %{conn: conn} do
-    %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
+    %{user: user, team: team} = user_with_team_fixture(%{team: @every_report})
 
     {:ok, mine} =
       SaveReport.call(team, user, nil, %{
@@ -60,7 +63,7 @@ defmodule Web.ReportLiveTest do
   end
 
   test "every built-in report opens on a new team", %{conn: conn} do
-    %{user: user, team: team} = user_with_team_fixture(%{team: %{member_photos_enabled: true}})
+    %{user: user, team: team} = user_with_team_fixture(%{team: @every_report})
     conn = log_in_user(conn, user)
 
     for report <- BuiltIn.all() do
@@ -501,5 +504,105 @@ defmodule Web.ReportLiveTest do
     end
 
     defp count(html, text), do: length(String.split(html, text)) - 1
+  end
+
+  describe "checks (#1241)" do
+    setup %{conn: conn} do
+      %{user: user, team: team} =
+        user_with_team_fixture(%{team: %{checklists_enabled: true}})
+
+      truck = equipment_item_fixture(team, %{title: "Truck 1"})
+      member = member_fixture(team, %{name: "Cameron Ruiz"})
+      checklist = checklist_fixture(team, %{items: [truck], lines: "Tires\nLights"})
+
+      %{conn: log_in_user(conn, user), user: user, team: team}
+      |> Map.merge(%{truck: truck, member: member, checklist: checklist})
+    end
+
+    defp save_report(ctx, query) do
+      {:ok, report} =
+        SaveReport.call(ctx.team, ctx.user, nil, %{"name" => "Mine", "query" => query})
+
+      ~p"/teams/#{ctx.team}/reports/#{report.id}"
+    end
+
+    defp check_path(ctx, check),
+      do: "/teams/#{ctx.team.subdomain}/equipment/#{ctx.truck.id}/checks/#{check.id}"
+
+    defp checklists_off(team),
+      do: team |> Ecto.Changeset.change(checklists_enabled: false) |> App.Repo.update!()
+
+    test "only a team with Checklists has the three reports", %{conn: conn, team: team} do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/reports")
+      assert has_element?(lv, "#report-checks-done", "Checks")
+      assert has_element?(lv, "#report-check-log", "Check lines")
+      assert has_element?(lv, "#report-check-problems", "Problems")
+
+      checklists_off(team)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/reports")
+
+      for slug <- ~w(checks-done check-log check-problems) do
+        refute has_element?(lv, "#report-#{slug}")
+        assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/reports/#{slug}") end
+      end
+    end
+
+    test "a check's date opens it, and the line over the rows counts checks", ctx do
+      %{conn: conn, team: team, truck: truck, checklist: checklist, member: member} = ctx
+      check = check_fixture(truck, checklist, member)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/reports/checks-done")
+      assert has_element?(lv, "#report-rows a[href='#{check_path(ctx, check)}']")
+      assert has_element?(lv, "#report-filters-summary", "1 check")
+
+      second = check_fixture(truck, checklist, member)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/reports/checks-done")
+      assert has_element?(lv, "#report-rows a[href='#{check_path(ctx, second)}']")
+      assert has_element?(lv, "#report-filters-summary", "2 checks")
+    end
+
+    test "a check's date keeps its link in another format, not grouped or with Checklists off",
+         ctx do
+      %{conn: conn, team: team} = ctx
+
+      check =
+        check_fixture(ctx.truck, ctx.checklist, ctx.member, %{at: ~U[2026-12-15 01:12:00.000000Z]})
+
+      link = "#report-rows a[href='#{check_path(ctx, check)}']"
+
+      path =
+        save_report(ctx, "select item, checked_at from checks format checked_at as date_time")
+
+      {:ok, lv, _html} = live(conn, path)
+      assert has_element?(lv, link, "Dec 14, 2026, 18:12")
+      assert has_element?(lv, "#report-count", "1 check")
+
+      grouped = "select checked_at, count(id) from checks group by checked_at"
+      {:ok, lv, _html} = live(conn, save_report(ctx, grouped))
+      assert has_element?(lv, "#report-rows", "Dec 14, 2026")
+      refute has_element?(lv, link)
+      assert has_element?(lv, "#report-count", "1 row")
+
+      checklists_off(team)
+      {:ok, lv, _html} = live(conn, path)
+      assert has_element?(lv, "#report-rows", "Dec 14, 2026, 18:12")
+      refute has_element?(lv, link)
+    end
+
+    test "a problem opens the check that found it, and a line's date opens nothing", ctx do
+      %{conn: conn, team: team, truck: truck, member: member} = ctx
+      lines = Enum.map_join(1..5, "\n", &"Line #{&1}")
+      checklist = checklist_fixture(team, %{items: [truck], lines: lines})
+      answers = Map.new(1..3, &{"Line #{&1}", {:problem, "Broken."}})
+      check = check_fixture(truck, checklist, member, %{answers: answers})
+      check_fixture(truck, checklist, member)
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/reports/check-problems")
+      assert has_element?(lv, "#report-rows a[href='#{check_path(ctx, check)}']")
+      assert has_element?(lv, "#report-count", "3 problems")
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/reports/check-log")
+      refute has_element?(lv, "#report-rows a[href*='/checks/']")
+      assert has_element?(lv, "#report-filters-summary", "10 lines")
+    end
   end
 end

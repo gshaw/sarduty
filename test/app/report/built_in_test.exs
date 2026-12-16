@@ -244,4 +244,109 @@ defmodule App.Report.BuiltInTest do
 
     assert ids(team, "activities-missing-required-fields") == MapSet.new([missing.id])
   end
+
+  describe "checks, for a team with Checklists (#1241)" do
+    setup do
+      team = team_fixture(%{checklists_enabled: true})
+      truck = equipment_item_fixture(team, %{title: "Truck 1"})
+      member = member_fixture(team, %{name: "Cameron Ruiz"})
+      lines = "Tires\nLights\nSeat belts"
+      pre_trip = checklist_fixture(team, %{name: "Truck pre-trip", items: [truck], lines: lines})
+      weekly = checklist_fixture(team, %{name: "Weekly", items: [truck], lines: lines})
+      %{team: team, truck: truck, member: member, pre_trip: pre_trip, weekly: weekly}
+    end
+
+    defp check_on(ctx, checklist, at, answers \\ %{}),
+      do: check_fixture(ctx.truck, ctx[checklist], ctx.member, %{at: at, answers: answers})
+
+    defp dates(team, params \\ %{}),
+      do: team |> rows("checks-done", params) |> Enum.map(&(&1 |> hd() |> DateTime.to_date()))
+
+    test "Checks done is the last 90 days, newest first, and its menus and sorts work", ctx do
+      %{team: team} = ctx
+      check_on(ctx, :pre_trip, ~U[2026-02-01 18:00:00.000000Z])
+      check_on(ctx, :pre_trip, ~U[2026-05-10 18:00:00.000000Z], %{"Tires" => {:skip, nil}})
+      two = %{"Tires" => {:problem, "Flat."}, "Lights" => {:problem, "Out."}}
+      check_on(ctx, :weekly, ~U[2026-06-01 18:00:00.000000Z], two)
+      check_on(ctx, :pre_trip, ~U[2026-06-10 18:00:00.000000Z])
+
+      assert dates(team) == [~D[2026-06-10], ~D[2026-06-01], ~D[2026-05-10]]
+      assert length(dates(team, %{"when" => "365d"})) == 4
+      assert dates(team, %{"found" => "problems"}) == [~D[2026-06-01]]
+      assert dates(team, %{"found" => "none"}) == [~D[2026-06-10], ~D[2026-05-10]]
+      assert dates(team, %{"checklist" => "Weekly"}) == [~D[2026-06-01]]
+      assert hd(dates(team, %{"sort" => "date-"})) == ~D[2026-05-10]
+      assert hd(dates(team, %{"sort" => "problems"})) == ~D[2026-06-01]
+      assert hd(dates(team, %{"sort" => "skipped"})) == ~D[2026-05-10]
+
+      {:ok, view} = Report.page(BuiltIn.get("checks-done").query, team, %{}, @now)
+      checklist = Enum.find(view.filters, &(&1.name == "checklist"))
+      assert Enum.map(checklist.options, &elem(&1, 0)) == ["All", "Truck pre-trip", "Weekly"]
+    end
+
+    test "Check log keeps each check's lines together, in order", ctx do
+      at = ~U[2026-06-01 18:00:00.000000Z]
+      check_on(ctx, :pre_trip, at)
+      check_on(ctx, :weekly, at)
+      check_on(ctx, :weekly, DateTime.add(at, 1, :day))
+
+      assert ctx.team |> rows("check-log") |> Enum.map(&{Enum.at(&1, 2), Enum.at(&1, 3)}) ==
+               for(
+                 checklist <- ["Weekly", "Truck pre-trip", "Weekly"],
+                 line <- ["Tires", "Lights", "Seat belts"],
+                 do: {checklist, line}
+               )
+    end
+
+    test "Check log's Item menu tells apart two items with one title", ctx do
+      %{team: team, truck: truck, member: member} = ctx
+      twin = equipment_item_fixture(team, %{title: "Truck 1"})
+      at = ~U[2026-06-01 18:00:00.000000Z]
+      check_on(ctx, :weekly, at, %{"Lights" => {:problem, "Out."}})
+      check_fixture(twin, ctx.pre_trip, member, %{at: at})
+
+      query = BuiltIn.get("check-log").query
+      {:ok, view} = Report.page(query, team, %{"item" => "#{twin.id}"}, @now)
+      item = Enum.find(view.filters, &(&1.name == "item"))
+
+      assert Enum.sort(item.options) ==
+               Enum.sort([
+                 {"All", "all"},
+                 {"Truck 1", "#{truck.id}"},
+                 {"Truck 1", "#{twin.id}"}
+               ])
+
+      assert item.combobox
+      assert view.total == 3
+      assert view.result.rows |> Enum.map(&Enum.at(&1, 1)) |> Enum.uniq() == [twin.id]
+
+      assert [[_, _, _, "Lights", "problem", "Out.", _]] =
+               rows(team, "check-log", %{"answer" => "problem"})
+    end
+
+    test "Check problems lists open and closed, newest first, 50 a page", ctx do
+      %{team: team, truck: truck} = ctx
+      old = ~U[2026-06-01 18:00:00.000000Z]
+      check_on(ctx, :pre_trip, old, %{"Tires" => {:problem, "Flat."}})
+
+      App.Repo.update_all(App.Model.EquipmentProblem,
+        set: [closed_at: DateTime.add(old, 2, :day), closed_as: :fixed]
+      )
+
+      check_on(ctx, :pre_trip, ~U[2026-06-13 18:00:00.000000Z], %{"Lights" => {:problem, "Out."}})
+
+      {:ok, view} = Report.page(BuiltIn.get("check-problems").query, team, %{}, @now)
+
+      assert Enum.map(view.result.columns, & &1.label) ==
+               ["Item", "Problem", "Note", "Opened", "Closed", "Closed as", "Days open"]
+
+      assert [
+               [truck_id, "Lights", "Out.", _, nil, nil, 2],
+               [truck_id, "Tires", "Flat.", _, ~U[2026-06-03 18:00:00Z], "fixed", 2]
+             ] = view.result.rows
+
+      assert truck_id == truck.id
+      assert {view.page.page_size, view.filters} == {50, []}
+    end
+  end
 end
