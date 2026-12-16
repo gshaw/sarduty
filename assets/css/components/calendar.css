@@ -6,8 +6,9 @@
   .cal-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--sp-2); margin: var(--sp-6) 0 var(--sp-3); }
   .cal-nav > a:first-child { justify-self: start; }
   .cal-nav > a:last-child { justify-self: end; }
-  /* More to tap beside a short name on a phone, and a finger-sized target on any touch screen. */
-  @media (width < 40rem) { .cal-nav > a { padding-inline: var(--sp-3); } .cal-nav > a:first-child { margin-left: calc(-1 * var(--sp-3)); } .cal-nav > a:last-child { margin-right: calc(-1 * var(--sp-3)); } }
+  /* More to tap beside a short name on a phone, out to the screen's edge and no further,
+     or the page scrolls sideways. A finger-sized target on any touch screen. */
+  @media (width < 40rem) { .cal-nav > a { padding-inline: var(--sp-2); } .cal-nav > a:first-child { margin-left: calc(-1 * var(--sp-2)); } .cal-nav > a:last-child { margin-right: calc(-1 * var(--sp-2)); } }
   @media (pointer: coarse) { .cal-nav > a { padding-block: 10px; margin-block: -10px; } }
 
   .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: var(--border-width) solid var(--border); border-radius: var(--radius); }
