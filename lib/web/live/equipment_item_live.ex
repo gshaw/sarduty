@@ -417,10 +417,7 @@ defmodule Web.EquipmentItemLive do
             <dd>
               <ul id="item-templates" class="link-list">
                 <li :for={template <- @templates}>
-                  <.a
-                    icon="circle-small"
-                    navigate={~p"/teams/#{@current_team}/templates/#{template.id}"}
-                  >{template.title}</.a>
+                  <.a navigate={~p"/teams/#{@current_team}/templates/#{template.id}"}>{template.title}</.a>
                 </li>
               </ul>
             </dd>

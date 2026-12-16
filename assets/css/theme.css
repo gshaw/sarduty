@@ -72,6 +72,9 @@
   --color-on-fill: var(--on-fill);
   --color-on-warning: var(--on-warning);
 
+  /* List Style Types */
+  --list-style-type-arrow: '→ ';
+
   /* Breakpoints */
   --breakpoint-*: initial; /* remove all breakpoints to only define md & lg */
   --breakpoint-md: 40rem; /* 640px */

@@ -93,7 +93,7 @@ defmodule Web.StyleGuideControllerTest do
            "StyleGuideHTML.icons/0 lists one row per file in assets/icons"
 
     # <.icon> refuses a name with no file. This is the other way: a file nothing uses, found
-    # as its name in quotes on a line that mentions an icon, or as its variable in the CSS.
+    # as its name in quotes on a line that mentions an icon.
     lines =
       for path <- Path.wildcard("lib/**/*.{ex,heex}"),
           not String.contains?(path, "style_guide"),
@@ -101,14 +101,7 @@ defmodule Web.StyleGuideControllerTest do
           line =~ "icon",
           do: line
 
-    css = for path <- Path.wildcard("assets/css/**/*.css"), do: File.read!(path)
-
-    unused =
-      Enum.reject(files, fn name ->
-        Enum.any?(lines, &(&1 =~ ~s("#{name}"))) or
-          Enum.any?(css, &(&1 =~ "var(--icon-#{name})"))
-      end)
-
+    unused = Enum.reject(files, fn name -> Enum.any?(lines, &(&1 =~ ~s("#{name}"))) end)
     assert unused == [], "Nothing uses these; delete them from assets/icons: #{inspect(unused)}"
   end
 
