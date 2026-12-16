@@ -28,11 +28,29 @@ defmodule App.Operation.SaveEquipmentItem do
 
     service = D4H.service(team)
 
-    with {:ok, values} <- EquipmentItemFormViewModel.validate(form, params, service),
+    with {:ok, values} <-
+           team |> changeset(item, form, params) |> Ecto.Changeset.apply_action(:insert),
          {:ok, kind} <- kind(team, form, params, values),
          {:ok, row} <-
            item |> plan(values, team.timezone, service, kind) |> unless_retired(team) do
       save(row, team, item, user, now)
+    end
+  end
+
+  @doc """
+  The form's changeset, as Add item and Change item check it while the person types and
+  when they save: the form's own checks, and a barcode only when it changed, and only if
+  no other item of the team has it (`EquipmentItem.claim_code/3`, #1224). An item that
+  keeps its barcode keeps it, even one D4H gave another item too.
+  """
+  def changeset(%Team{} = team, item, %EquipmentItemFormViewModel{} = form, params) do
+    changeset = EquipmentItemFormViewModel.changeset(form, params, D4H.service(team))
+
+    with code when is_binary(code) <- Ecto.Changeset.get_change(changeset, :barcode),
+         {:taken, holder} <- EquipmentItem.claim_code(team.id, code, item) do
+      Ecto.Changeset.add_error(changeset, :barcode, EquipmentItem.code_taken_text(holder))
+    else
+      _free -> changeset
     end
   end
 

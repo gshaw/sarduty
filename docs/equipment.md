@@ -223,6 +223,44 @@ barcodes" and the equipment page shows "Scan a barcode". Both use the door's
 - Barcodes come from SAR Duty's copy, so an item added in D4H in the last 10 minutes is
   not found until the next sync.
 
+## Labels
+
+Print labels (#1224), on Equipment, prints a sheet of codes for items' barcodes, for team
+admins on D4H and Records teams alike: it only ever becomes a barcode, which both take.
+A new team inventorying its gear labels each item, then scans the label as it adds it.
+"Label" is an item's own code; a "sticker" is a checklist's ([checklists.md](checklists.md)).
+
+- **A label** is the code's QR code on the left, the code large beside it, and the team's
+  name under it, Andrew's layout from his P-touch tests. The QR code holds the code and
+  nothing else, so a scanner types what the label says
+  ([DrawLabels](../lib/app/operation/draw_labels.ex), `priv/typst/item_labels.typ`, drawn
+  as checklist stickers are by `DrawStickers.draw/4`).
+- **The sheet** is one US Letter page of 30, 1 × 2⅝ in, 3 across and 10 down, where Avery
+  5160 puts them, printed at actual size. The page names Avery 5520, the weatherproof
+  laser stock of the same layout, for gear that lives in a truck (Gerry, 2026-12-14).
+- **Prefix and first number.** The prefix is never blank: it keeps a run apart from the
+  plain numbers a team may already have on its gear, as South Fraser does. The first
+  print suggests the team's initials and a hyphen, "CR-", and the first free number from
+  101; later ones carry on from the last run's prefix and number. The number keeps the
+  width typed, so 0101 prints 0101 to 0130.
+- **Print 30 labels reserves the codes** and downloads the PDF
+  ([ReserveLabels](../lib/app/operation/reserve_labels.ex)). It takes the next 30 free
+  codes, skipping any the team has reserved or any of its items has as a barcode, lost
+  and retired too, ignoring case and spaces at the ends (`EquipmentItem.code_key/1`, a
+  scan's own match). A reserved code is the team's until an item has it, printed or
+  not, so cancelling the download keeps it. Each code is unique on the team in the
+  database (`equipment_labels.code_key`), so two prints never share one.
+- **Printed** lists each run, newest first: its range, date, who printed it, and how
+  many of its codes are on items now, with Download again, which draws the same codes.
+- **One rule for a barcode** ([EquipmentItem.claim_code/3](../lib/app/model/equipment_item.ex)):
+  a code can't go on an item while another of the team's items, of any status, has it,
+  ignoring case and spaces at the ends. A free or reserved code can, and so can the
+  item's own. Add item and Change item ask it as the person types and on save, through
+  `SaveEquipmentItem.changeset/4`, and only for a barcode that changed, so an item that
+  keeps a duplicate D4H gave it still saves. The error names the item: "Radio 4 has
+  this barcode." A plain number like 1042 is a code like any other.
+- Not here: printing to a P-touch, a CSV of codes, other sheet sizes, or a blank prefix.
+
 ## Changing an item on a D4H team
 
 A team admin on a D4H team changes an item's status, barcode, and notes from Change item
@@ -240,7 +278,8 @@ and the form says so.
   change was that status sends nothing. [Retire and return](#retire-and-return) does
   what Status can't.
 - **Barcode** is what a scan matches ([Scanning barcodes](#scanning-barcodes)), so
-  giving an item one here makes it scannable after the next sync.
+  giving an item one here makes it scannable after the next sync. One another item has
+  is refused ([Labels](#labels)).
 - **Notes** keep their line breaks, and show on the item's page after Serial number.
   Emptying the box clears them, sent as null. History says "Notes changed", never what
   they say.

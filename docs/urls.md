@@ -55,7 +55,9 @@ enforces the top-level list and the held URLs.
   item: the item's Checks tab is `/equipment/:id/checks`, running one
   `/equipment/:id/checks/new`, the sticker's link, and a check's page
   `/equipment/:id/checks/:check_id`. Stickers print from `/checks/stickers/pdf` and an
-  item's from `/equipment/:id/sticker/pdf`.
+  item's from `/equipment/:id/sticker/pdf`. Print labels is `/equipment/labels`, and a
+  run's sheet `/equipment/labels/:id/pdf` (#1224); the router puts both before
+  `/equipment/:id`.
 - **Team pages live under `/teams/:subdomain`**, including the team's settings
   (`/teams/:subdomain/settings`, `/settings/admins`). General only shows the team, so
   its form is Change team, `/settings/edit`, its logo's `/settings/logo` (#1075), and

@@ -3,7 +3,7 @@
 // 5/32 in at the sides, 3/16 in between the columns. Each label's QR code is qr-N.svg,
 // N counting labels from 0 across every sheet.
 //
-// `data` is the dictionary DrawStickers writes as stickers.json.
+// `data` is the dictionary DrawStickers.draw/4 writes as data.json.
 
 #let ink = rgb(17, 24, 39)
 #let quiet = rgb(75, 85, 99)

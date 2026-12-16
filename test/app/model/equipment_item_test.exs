@@ -65,6 +65,45 @@ defmodule App.Model.EquipmentItemTest do
     assert found.("X\\") == [serial.id]
   end
 
+  describe "claim_code/3 (#1224 DW3)" do
+    setup do
+      %{team: team} = user_with_team_fixture()
+      %{team: team}
+    end
+
+    test "refuses a code another of the team's items has, of any status, ignoring case and spaces",
+         %{team: team} do
+      lost =
+        equipment_item_fixture(team, %{title: "Radio 4", barcode: " cr-0101", status: "lost"})
+
+      retired = equipment_item_fixture(team, %{barcode: "1042", status: "retired"})
+
+      assert {:taken, holder} = EquipmentItem.claim_code(team.id, "CR-0101 ")
+      assert holder.id == lost.id
+      assert EquipmentItem.code_taken_text(holder) == "Radio 4 has this barcode."
+      assert {:taken, %{id: id}} = EquipmentItem.claim_code(team.id, "1042")
+      assert id == retired.id
+    end
+
+    test "allows a free code, a reserved one, the item's own, and a blank one", %{team: team} do
+      item = equipment_item_fixture(team, %{barcode: "CR-0101"})
+      %{team: other} = user_with_team_fixture()
+      equipment_item_fixture(other, %{barcode: "CR-0102"})
+
+      assert EquipmentItem.claim_code(team.id, "CR-0102") == :ok
+      assert EquipmentItem.claim_code(team.id, "cr-0101", item) == :ok
+      assert EquipmentItem.claim_code(team.id, "  ") == :ok
+      assert EquipmentItem.claim_code(team.id, nil) == :ok
+    end
+
+    test "a plain number is a code like any other", %{team: team} do
+      equipment_item_fixture(team, %{barcode: "1042"})
+
+      assert {:taken, _holder} = EquipmentItem.claim_code(team.id, "1042")
+      assert EquipmentItem.claim_code(team.id, "01042") == :ok
+    end
+  end
+
   test "inside/2 finds the items inside at any depth, and stops on a loop (#1149)" do
     chain = for id <- 1..12, do: %EquipmentItem{d4h_equipment_id: id, d4h_container_id: id - 1}
     [top | _rest] = chain

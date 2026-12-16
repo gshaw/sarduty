@@ -29,21 +29,39 @@ defmodule App.Operation.DrawStickers do
   @doc "`{:ok, pdf}` or `{:error, reason}`, for `items`, as `sheets/2` lays them out."
   def call(%Team{} = team, items) do
     sheets = sheets(team, items)
-    labels = List.flatten(sheets)
+
+    draw(
+      "check_stickers.typ",
+      "sheets",
+      %{team: "#{team.name} · SAR Duty", sheets: sheets},
+      sheets |> List.flatten() |> Enum.map(& &1.url)
+    )
+  end
+
+  @doc """
+  `{:ok, pdf}` or `{:error, reason}`: `drawing`, a function of `template` in
+  `priv/typst`, run on `data`, with each of `qr_texts` as a QR code, `qr-N.svg`, N
+  counting from 0. Item labels draw with it too (App.Operation.DrawLabels).
+  """
+  def draw(template, drawing, data, qr_texts) do
+    template_path = Application.app_dir(:sarduty, "priv/typst/#{template}")
 
     files =
-      labels
-      |> Enum.with_index()
-      |> Map.new(fn {label, i} ->
-        {"qr-#{i}.svg", label.url |> EQRCode.encode() |> EQRCode.svg()}
-      end)
-      |> Map.put("stickers.typ", File.read!(template()))
-      |> Map.put(
-        "stickers.json",
-        Jason.encode!(%{team: "#{team.name} · SAR Duty", sheets: sheets})
-      )
+      qr_texts
+      |> qr_files()
+      |> Map.merge(%{
+        "drawing.typ" => File.read!(template_path),
+        "data.json" => Jason.encode!(data)
+      })
 
-    Typst.compile(~s|#import "stickers.typ": *\n#sheets(json("stickers.json"))\n|, files)
+    Typst.compile(~s|#import "drawing.typ": *\n##{drawing}(json("data.json"))\n|, files)
+  end
+
+  @doc "Pure. Each text's QR code as an SVG, by its file name, `qr-N.svg`."
+  def qr_files(qr_texts) do
+    qr_texts
+    |> Enum.with_index()
+    |> Map.new(fn {text, i} -> {"qr-#{i}.svg", text |> EQRCode.encode() |> EQRCode.svg()} end)
   end
 
   @doc """
@@ -59,6 +77,4 @@ defmodule App.Operation.DrawStickers do
 
   defp label(team, %EquipmentItem{} = item),
     do: %{name: item.title, url: Web.CheckSticker.url(team, item)}
-
-  defp template, do: Application.app_dir(:sarduty, "priv/typst/check_stickers.typ")
 end
