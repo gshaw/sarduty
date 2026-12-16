@@ -317,7 +317,7 @@ defmodule Web.EquipmentBatchRunLive do
         <p :if={@step == :serial} id="run-label" class="hint mb-2">Label {@label}</p>
         <.code_reader
           id="run-scanner"
-          label={if @step == :label, do: "Scan the team label", else: "Scan the serial number"}
+          label="Use camera"
           typing?={@typing?}
           scan_failed={@scan_failed}
           each_once

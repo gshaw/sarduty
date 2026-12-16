@@ -188,16 +188,18 @@ defmodule Web.EquipmentBatchReviewLive do
             of={row.draft.title}
             size={:sm}
           />
-          <.item_cell
-            item={%{id: row.draft.id, title: EquipmentBatchTree.counted_title(row.draft)}}
-            path={item_path(@current_team, @tree, row)}
-            link={row.path != nil}
-            status={false}
-          />
+          <div class="batch-name">
+            <.item_cell
+              item={%{id: row.draft.id, title: EquipmentBatchTree.counted_title(row.draft)}}
+              path={item_path(@current_team, @tree, row)}
+              link={row.path != nil}
+              status={false}
+            />
+          </div>
         </div>
         <p
           :for={text <- Map.get(@problems.drafts, row.draft.id, [])}
-          class="text-danger-text"
+          class="text-danger-text mb-0"
           style={indent(row.level)}
         >
           {text}

@@ -300,7 +300,7 @@ defmodule Web.EquipmentBatchCategoriesLive do
             value={pick(assigns, row)}
             options={options(@tree)}
             aria-label={"Category for #{row.title}"}
-            field_class="mb-0"
+            field_class="mb-0!"
           />
         </:col>
         <:col :let={row} label="Type" class="w-px whitespace-nowrap">
