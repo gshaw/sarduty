@@ -321,12 +321,12 @@ defmodule App.Model.EquipmentItem do
   can say why one cannot be added.
   """
   def find_by_code(team_id, code) do
-    case String.trim(code || "") do
+    case code_key(code) do
       "" ->
         nil
 
-      code ->
-        codes = code |> String.downcase() |> code_forms()
+      key ->
+        codes = code_forms(key)
 
         EquipmentItem
         |> where([i], i.team_id == ^team_id)
@@ -351,6 +351,41 @@ defmodule App.Model.EquipmentItem do
     do: if(String.match?(code, ~r/^\d+$/), do: [code, upc], else: [code])
 
   defp code_forms(code), do: [code]
+
+  @doc """
+  A code as a scan matches it: lowercase, without spaces at the ends. "" for none. A
+  label's key (EquipmentLabel) is this too, so a reserved code and an item's barcode
+  meet.
+  """
+  def code_key(code), do: (code || "") |> String.trim() |> String.downcase()
+
+  @doc """
+  Whether `code` can be `item`'s barcode (#1224), or a new item's when `item` is nil:
+  `:ok`, or `{:taken, holder}` when another of the team's items, of any status, has it,
+  ignoring case and spaces at the ends. A free or reserved code is ok, since a label is
+  printed to go on an item, and so is the item's own. Every way of giving an item a
+  barcode asks this, with `code_taken_text/1` for what to say.
+  """
+  def claim_code(team_id, code, item \\ nil) do
+    case code_key(code) do
+      "" -> :ok
+      key -> team_id |> code_holder_query(key, item) |> Repo.one() |> claimed()
+    end
+  end
+
+  defp code_holder_query(team_id, key, item) do
+    EquipmentItem
+    |> where([i], i.team_id == ^team_id and fragment("lower(trim(?))", i.barcode) == ^key)
+    |> then(fn query -> if item, do: where(query, [i], i.id != ^item.id), else: query end)
+    |> order_by([i], asc: i.status in ["retired", "lost"], asc: i.id)
+    |> limit(1)
+  end
+
+  defp claimed(nil), do: :ok
+  defp claimed(%EquipmentItem{} = holder), do: {:taken, holder}
+
+  @doc "What a form says when `claim_code/3` finds the code on `holder`."
+  def code_taken_text(%EquipmentItem{title: title}), do: "#{title} has this barcode."
 
   @doc """
   Up to `limit` in-service items whose title, barcode, or serial contains `text`, by

@@ -34,6 +34,8 @@ defmodule App.Model.RedactFieldsTest do
     {App.Model.DemoTeam, :code_misses} => "how many wrong codes were tried",
     {App.Model.CustomField, :value_units} => "a D4H field's unit, like km",
     {App.Model.EquipmentItem, :barcode} => "the label on a piece of equipment",
+    {App.Model.EquipmentLabel, :code} => "a printed label's code, for an item's barcode",
+    {App.Model.EquipmentLabel, :code_key} => "a printed label's code, as a scan matches it",
     {App.Model.Event, :ip_key} => "an event's IP, or its IPv6 /64, shown like `ip`",
     {App.Model.Form, :text} => "an organization's form: what it reads, never values",
     {App.Model.EquipmentItem, :custom_values} => "equipment's own fields",

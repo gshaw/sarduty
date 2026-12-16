@@ -381,6 +381,7 @@ defmodule Web.Router do
       live "/teams/:subdomain/templates/:id/fields/edit", TemplateFormLive, :fields
       live "/teams/:subdomain/equipment", EquipmentCollectionLive
       live "/teams/:subdomain/equipment/new", EquipmentItemFormLive, :new
+      live "/teams/:subdomain/equipment/labels", EquipmentLabelsLive
       live "/teams/:subdomain/equipment/settings", EquipmentSettingsLive, :brands
       live "/teams/:subdomain/equipment/settings/places", EquipmentSettingsLive, :places
       live "/teams/:subdomain/equipment/settings/categories", EquipmentSettingsLive, :categories
@@ -566,6 +567,8 @@ defmodule Web.Router do
       # Checklist stickers (#407): Print stickers on Checks, Print sticker on an item.
       get "/checks/stickers/pdf", CheckStickerController, :index
       get "/equipment/:id/sticker/pdf", CheckStickerController, :item
+      # Item labels (#1224): a run's sheet, on Print labels.
+      get "/equipment/labels/:id/pdf", EquipmentLabelController, :pdf
       post "/members/:id/view-as", ViewAsController, :create
       delete "/view-as", ViewAsController, :delete
       # Delete this demo, on a Try a demo team's banner (#857).

@@ -58,6 +58,7 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/equipment/:id/checks/new",
     "/teams/:subdomain/equipment/:id/checks/:check_id",
     "/teams/:subdomain/equipment/:id/sticker/pdf",
+    "/teams/:subdomain/equipment/labels/:id/pdf",
     "/teams/:subdomain/checks/:id",
     "/teams/:subdomain/checks/:id/edit",
     "/teams/:subdomain/equipment/:id/history",
@@ -201,6 +202,12 @@ defmodule Web.TeamScopingTest do
       item_place:
         Repo.insert!(%EquipmentPlace{team_id: other_team.id, d4h_location_id: 1, title: "Theirs"}),
       kind: Repo.insert!(%EquipmentKind{team_id: other_team.id, d4h_kind_id: 1, title: "Theirs"}),
+      label_run:
+        Repo.insert!(%App.Model.EquipmentLabelRun{
+          team_id: other_team.id,
+          prefix: "TH-",
+          first_number: "101"
+        }),
       template: template_fixture(other_team),
       chore_category: chore_category_fixture(other_team),
       field: custom_field_fixture(other_team),
@@ -395,6 +402,9 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/equipment/:id/sticker/pdf", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}/sticker/pdf"
+
+  defp path_for("/teams/:subdomain/equipment/labels/:id/pdf", s, o),
+    do: ~p"/teams/#{s}/equipment/labels/#{o.label_run.id}/pdf"
 
   defp path_for("/teams/:subdomain/checks/:id", s, o),
     do: ~p"/teams/#{s}/checks/#{o.checklist.id}"
