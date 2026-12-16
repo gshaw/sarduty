@@ -378,6 +378,21 @@ defmodule Web.EquipmentSettingsLiveTest do
     assert Repo.get!(EquipmentItem, item.id).location_title == "Bay 2"
   end
 
+  test "a place takes a 2-character name, and a blank one is refused",
+       %{conn: conn, team: team} do
+    bay = place(team, 2, "Truck bay")
+    RecordsStub.stub(fn "PATCH", "/equipment-locations/2", _body -> {200, %{"id" => 2}} end)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/places/#{bay.id}/edit")
+    html = lv |> form("#name-form", form: %{title: ""}) |> render_submit()
+    assert html =~ "Enter a name."
+    refute html =~ "3 to 80"
+
+    lv |> form("#name-form", form: %{title: "B1"}) |> render_submit()
+    assert_received {:records, "PATCH", "/equipment-locations/2", %{"title" => "B1"}}
+    assert_redirect(lv, ~p"/teams/#{team}/equipment/places/#{bay.id}")
+  end
+
   test "Categories lists each with its type and items, retired ones counted",
        %{conn: conn, team: team} do
     radio = kind(team, 1, "radio")

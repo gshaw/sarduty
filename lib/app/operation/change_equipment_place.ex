@@ -19,7 +19,7 @@ defmodule App.Operation.ChangeEquipmentPlace do
   def rename(%Team{} = team, %EquipmentPlace{} = place, params, %User{} = user, now) do
     true = place.team_id == team.id
 
-    with {:ok, %{title: title}, changeset} <- EquipmentNameFormViewModel.check(params) do
+    with {:ok, %{title: title}, changeset} <- EquipmentNameFormViewModel.check(params, :place) do
       place
       |> plan_rename(title, EquipmentSettings.lists(team))
       |> apply_rename(place, changeset, {team, user, now})

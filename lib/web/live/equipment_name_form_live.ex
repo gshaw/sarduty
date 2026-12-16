@@ -21,7 +21,7 @@ defmodule Web.EquipmentNameFormLive do
         {:ok, push_navigate(socket, to: ~p"/teams/#{team}/equipment/categories/#{record.id}")}
 
       true ->
-        form = %EquipmentNameFormViewModel{title: record && record.title}
+        form = %EquipmentNameFormViewModel{kind: kind(action), title: record && record.title}
 
         socket =
           socket
@@ -35,6 +35,9 @@ defmodule Web.EquipmentNameFormLive do
   defp find!(:place, team, id), do: EquipmentPlace.find!(team, id)
   defp find!(:category, team, id), do: EquipmentKind.find!(team, id)
   defp find!(:new_category, _team, _id), do: nil
+
+  defp kind(:place), do: :place
+  defp kind(_category), do: :category
 
   defp page_title(:new_category, nil), do: "Add category"
   defp page_title(_action, record), do: "Rename #{record.title}"
