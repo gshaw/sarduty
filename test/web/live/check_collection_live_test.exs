@@ -25,6 +25,7 @@ defmodule Web.CheckCollectionLiveTest do
     assert has_element?(lv, "#check-#{check.id}", "OK")
     refute has_element?(lv, "#checks-view-checklists")
     refute has_element?(lv, "#checklist-add")
+    refute has_element?(lv, "#checks-report")
     assert has_element?(lv, "#side-nav-checks[aria-current=page]")
 
     assert_error_sent 404, fn -> get(conn, ~p"/teams/#{team}/checks?view=problems") end
@@ -46,6 +47,20 @@ defmodule Web.CheckCollectionLiveTest do
     assert has_element?(lv, "#checklist-add")
     assert has_element?(lv, "#checks-print-stickers[href$='/checks/stickers/pdf']")
     assert has_element?(lv, "#checks-view-yours")
+
+    report = "/teams/#{team.subdomain}/reports/checks-done"
+
+    for view <- ~w(checklists problems) do
+      {:ok, lv, _html} = live(log_in_user(conn, user), ~p"/teams/#{team}/checks?view=#{view}")
+
+      assert has_element?(
+               lv,
+               "#checks-print-stickers + #checks-report[href='#{report}']",
+               "Checks done"
+             )
+
+      refute has_element?(lv, "#checks-report.button-primary")
+    end
   end
 
   describe "when checks are due (R38 to R43)" do

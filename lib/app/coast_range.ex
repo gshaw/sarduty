@@ -10,7 +10,7 @@ defmodule App.CoastRange do
   hours tags, tracking numbers, drafts, and a missing required field; attendance
   attended, absent, and signed up for the coming week; groups, with a Retiring one;
   qualifications and awards, some expiring, and the endorsements ID cards list;
-  equipment and its use; chores; an away member, a retired one, and one that isn't a
+  equipment and its use, with checklists run on it (#1241); chores; an away member, a retired one, and one that isn't a
   person; and the sample ID cards the verify site's /samples page shows (#854). Its
   incidents carry BCSARA's 27 incident fields with made-up values (#950), so a BC form
   tried here fills every line.
@@ -78,6 +78,10 @@ defmodule App.CoastRange do
 
   alias App.Model.Activity
   alias App.Model.Attendance
+  alias App.Model.Check
+  alias App.Model.CheckAnswer
+  alias App.Model.Checklist
+  alias App.Model.ChecklistItem
   alias App.Model.Chore
   alias App.Model.ChoreCategory
   alias App.Model.ChoreCategoryTag
@@ -87,6 +91,7 @@ defmodule App.CoastRange do
   alias App.Model.Endorsement
   alias App.Model.EndorsementQualification
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentProblem
   alias App.Model.EquipmentUsage
   alias App.Model.Group
   alias App.Model.GroupMember
@@ -266,6 +271,47 @@ defmodule App.CoastRange do
     9_800_006 => {nil, 3000, nil},
     9_800_009 => {nil, nil, 2500}
   }
+
+  # Name, how often, lines, readings, and the items it covers. Truck contents has no lines:
+  # it lists what's inside.
+  @checklists [
+    {"Truck pre-trip", :before_use,
+     [
+       "# Outside",
+       "Tires: pressure and tread",
+       "Lights, signals, and horn",
+       "# Inside",
+       "Seat belts",
+       "First aid kit sealed"
+     ], ["Odometer (km)"], [9_800_001]},
+    {"Radio check", :every_week, ["Battery holds a charge", "Antenna and clip", "Test call"], [],
+     [9_800_002, 9_800_005]},
+    {"Truck contents", :every_4_weeks, [], [], [9_800_001]},
+    {"Rope kit check", :every_3_months, ["Ropes: no cuts or glazing", "Carabiners lock"], [],
+     [9_800_006]},
+    {"GPS check", :any_time, ["Screen", "Battery"], [], [9_800_010]}
+  ]
+
+  # Days ago, oldest first, local hour, the item, its checklist, who did it, the readings,
+  # and each line that wasn't OK. A problem is its note and, once closed, how and how many
+  # days ago. Truck contents names every item it listed.
+  @checks [
+    {60, 10, 9_800_010, "GPS check", "Noor Aziz", [],
+     %{"Screen" => {:problem, "Screen is cracked.", {:retired, 45}}}},
+    {22, 19, 9_800_006, "Rope kit check", "Blake Morrison", [], %{}},
+    {16, 8, 9_800_001, "Truck pre-trip", "Cameron Ruiz", ["83870"], %{"Seat belts" => :skip}},
+    {9, 18, 9_800_001, "Truck pre-trip", "Harper Nguyen", ["84031"],
+     %{
+       "Lights, signals, and horn" => {:problem, "Left rear signal out.", {:fixed, 7}},
+       "First aid kit sealed" => {:problem, "Seal broken.", {:fixed, 9}}
+     }},
+    {6, 19, 9_800_001, "Truck contents", "Casey Dhillon", [],
+     [{9_800_002, :here}, {9_800_006, :here}, {9_800_011, {:missing, nil, nil}}]},
+    {4, 18, 9_800_002, "Radio check", "Priya Nair", [], %{}},
+    {4, 19, 9_800_005, "Radio check", "Priya Nair", [],
+     %{"Battery holds a charge" => {:problem, "Dead after an hour.", nil}}},
+    {2, 7, 9_800_001, "Truck pre-trip", "Cameron Ruiz", ["84212"], %{}}
+  ]
 
   # Each month's accepted chores: who, the day, minutes, and what.
   @chores [
@@ -523,6 +569,7 @@ defmodule App.CoastRange do
       attendances,
       equipment(today),
       equipment_usages(activities),
+      checklists(now, today),
       away_periods(today),
       chores(activities, today),
       staged(now),
@@ -1630,6 +1677,131 @@ defmodule App.CoastRange do
   defp with_costs(item) do
     {km, hour, use} = Map.get(@costs, item.d4h_equipment_id, {nil, nil, nil})
     %{item | cost_per_km_cents: km, cost_per_hour_cents: hour, cost_per_use_cents: use}
+  end
+
+  defp checklists(now, today),
+    do:
+      Enum.flat_map(@checklists, &checklist_rows(&1, now)) ++
+        (@checks |> Enum.with_index(1) |> Enum.flat_map(&check_rows(&1, today)))
+
+  defp checklist_rows({name, how_often, lines, readings, items}, now) do
+    set_at = now |> DateTime.add(-90, :day) |> usec()
+
+    checklist = %Checklist{
+      name: name,
+      lines: Enum.map(lines, &checklist_line/1),
+      readings: readings,
+      covers: :items,
+      contents: lines == [],
+      how_often: how_often,
+      how_often_set_at: set_at,
+      everyone: true,
+      inserted_at: set_at,
+      updated_at: set_at
+    }
+
+    covered =
+      for item <- items do
+        {:checklist_item, {name, item}, %ChecklistItem{},
+         checklist_id: {:checklist, name}, equipment_item_id: {:equipment_item, item}}
+      end
+
+    [{:checklist, name, checklist, []} | covered]
+  end
+
+  defp checklist_line("# " <> text), do: %{"text" => text, "heading" => true}
+  defp checklist_line(text), do: %{"text" => text, "heading" => false}
+
+  defp check_rows({{days, hour, item, name, member, values, answers}, n}, today) do
+    at = today |> Date.add(-days) |> local(hour) |> usec()
+    {_, _, lines, readings, _} = List.keyfind(@checklists, name, 0)
+
+    check = %Check{
+      checklist_name: name,
+      readings: Enum.zip_with(readings, values, &%{"name" => &1, "value" => &2}),
+      inserted_at: at,
+      updated_at: at
+    }
+
+    links = [
+      equipment_item_id: {:equipment_item, item},
+      checklist_id: {:checklist, name},
+      member_id: {:member, member}
+    ]
+
+    [{:check, n, check, links} | lines |> answered(answers) |> line_rows({n, item, at}, today)]
+  end
+
+  defp line_rows(answered, {n, item, at}, today) do
+    answered
+    |> Enum.with_index()
+    |> Enum.flat_map(fn {line, position} ->
+      answer_rows(line, {n, position}, item, at, today)
+    end)
+  end
+
+  # Each line as `{text, answer, the item inside it names}`, a heading with no answer.
+  defp answered([], contents) do
+    for {item, answer} <- contents do
+      {_, title, _, _, _, _} = List.keyfind(@equipment, item, 0)
+      {title, answer, item}
+    end
+  end
+
+  defp answered(lines, answers) do
+    for line <- lines do
+      case checklist_line(line) do
+        %{"heading" => true, "text" => text} -> {text, :heading, nil}
+        %{"text" => text} -> {text, Map.get(answers, text, :ok), nil}
+      end
+    end
+  end
+
+  defp answer_rows({text, {answer, note, closed}, inside}, {n, position} = key, item, at, today) do
+    problem =
+      close(
+        %EquipmentProblem{
+          line_text: if(inside, do: "Missing: #{text}", else: text),
+          line_key: Checklist.line_key(text),
+          note: note || "",
+          inserted_at: at,
+          updated_at: at
+        },
+        closed,
+        today
+      )
+
+    links = [check_id: {:check, n}, equipment_item_id: {:equipment_item, item}]
+    missing = if inside, do: [missing_item_id: {:equipment_item, inside}], else: []
+    row = %CheckAnswer{position: position, text: text, answer: answer, note: note}
+
+    [
+      {:equipment_problem, key, problem, links ++ missing},
+      {:check_answer, key, row,
+       [equipment_problem_id: {:equipment_problem, key}] ++ answer_links(n, inside)}
+    ]
+  end
+
+  defp answer_rows({text, :heading, nil}, {n, position} = key, _item, _at, _today) do
+    row = %CheckAnswer{position: position, text: text, heading: true}
+    [{:check_answer, key, row, answer_links(n, nil)}]
+  end
+
+  defp answer_rows({text, answer, inside}, {n, position} = key, _item, _at, _today) do
+    row = %CheckAnswer{position: position, text: text, answer: answer}
+    [{:check_answer, key, row, answer_links(n, inside)}]
+  end
+
+  defp answer_links(n, nil), do: [check_id: {:check, n}]
+
+  defp answer_links(n, inside),
+    do: [check_id: {:check, n}, contents_item_id: {:equipment_item, inside}]
+
+  defp close(problem, nil, _today), do: problem
+
+  defp close(problem, {how, days}, today) do
+    at = today |> Date.add(-days) |> local(20) |> usec()
+    %{problem | closed_at: at, closed_as: how, updated_at: at}
   end
 
   # The truck and a radio go to every incident, a rope kit to rope training, and throw

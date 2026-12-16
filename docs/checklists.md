@@ -95,7 +95,16 @@ nothing.
 - **A check keeps the name and lines it was saved with**, so a change to its checklist
   reaches only checks to come. Deleting a checklist leaves its checks and problems.
 - **Checks and problems go with their item**: deleting it, by Delete item or by the
-  sync, deletes them.
+  sync, deletes them. Delete item's confirm counts the checks that go, with Checklists on
+  or off.
+
+## Reports
+
+Three built-in reports, for team admins on a team with Checklists on (#1241), read the
+subjects `checks`, `check_lines`, and `problems` ([reports.md](reports.md)). Checks done
+is each check and what it found, and Checks' Checks done button opens it. Check log is
+every line with its answer. Check problems is each problem and how it closed. Download CSV
+has every row of each.
 
 ## Check several
 

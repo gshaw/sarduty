@@ -5,6 +5,8 @@ defmodule App.ReportTest do
   import ExUnit.CaptureLog
 
   alias App.Model.Activity
+  alias App.Model.CheckAnswer
+  alias App.Model.EquipmentProblem
   alias App.Model.Member
   alias App.Operation.CountTaxCreditHours
   alias App.Report
@@ -1674,6 +1676,175 @@ defmodule App.ReportTest do
 
       assert {:error, _error} =
                Report.check("select name from members where on_team('12mo')", team, %{}, @dec)
+    end
+  end
+
+  describe "checks, their lines, and problems (#1241)" do
+    setup do
+      team = team_fixture()
+      truck = equipment_item_fixture(team, %{title: "Truck 1"})
+      cameron = member_fixture(team, %{name: "Cameron Ruiz"})
+
+      checklist =
+        checklist_fixture(team, %{
+          name: "Truck pre-trip",
+          items: [truck],
+          lines: "# Outside\nTires\nLights\nSeat belts"
+        })
+
+      %{team: team, truck: truck, cameron: cameron, checklist: checklist}
+    end
+
+    test "each check is a row, with what it found", ctx do
+      %{team: team, truck: truck, cameron: cameron, checklist: checklist} = ctx
+      at = ~U[2026-06-14 18:00:00.000000Z]
+
+      check_fixture(truck, checklist, cameron, %{
+        at: at,
+        readings: [%{"name" => "Odometer (km)", "value" => "84212"}],
+        answers: %{"Lights" => {:problem, "Left rear out."}, "Seat belts" => {:skip, nil}}
+      })
+
+      checklist |> Ecto.Changeset.change(name: "Renamed") |> Repo.update!()
+
+      text =
+        "select checked_at, item, checklist, member, problem_count, skipped_count, readings from checks"
+
+      row = [
+        DateTime.truncate(at, :second),
+        truck.id,
+        "Truck pre-trip",
+        cameron.id,
+        1,
+        1,
+        "Odometer (km) 84,212"
+      ]
+
+      assert run!(text, team).rows == [row]
+
+      Repo.delete!(checklist)
+      assert run!(text, team).rows == [row]
+
+      Repo.delete!(cameron)
+      assert run!(text, team).rows == [List.replace_at(row, 3, nil)]
+    end
+
+    test "a retired item keeps its rows, and a deleted one's go", ctx do
+      %{team: team, truck: truck, cameron: cameron, checklist: checklist} = ctx
+      check_fixture(truck, checklist, cameron, %{answers: %{"Lights" => {:problem, "Out."}}})
+      truck = truck |> Ecto.Changeset.change(status: "retired") |> Repo.update!()
+
+      counts = fn ->
+        for subject <- ["checks", "check_lines", "problems"],
+            do: length(run!("select item from #{subject}", team).rows)
+      end
+
+      assert counts.() == [1, 3, 1]
+      Repo.delete!(truck)
+      assert counts.() == [0, 0, 0]
+    end
+
+    test "readings are in their order with commas, and blank with none", ctx do
+      %{team: team, truck: truck, cameron: cameron, checklist: checklist} = ctx
+
+      readings = [
+        %{"name" => "Odometer (km)", "value" => "84212"},
+        %{"name" => "Engine hours", "value" => "1204.5"}
+      ]
+
+      check_fixture(truck, checklist, cameron, %{
+        at: ~U[2026-06-14 18:00:00.000000Z],
+        readings: readings
+      })
+
+      check_fixture(truck, checklist, cameron, %{at: ~U[2026-06-13 18:00:00.000000Z]})
+
+      assert run!("select readings from checks order by checked_at desc", team).rows ==
+               [["Odometer (km) 84,212; Engine hours 1204.5"], [nil]]
+    end
+
+    test "each line is a row with its answer and note, and a heading is none", ctx do
+      %{team: team, truck: truck, cameron: cameron, checklist: checklist} = ctx
+      answers = %{"Lights" => {:problem, "Left rear out."}, "Seat belts" => {:skip, nil}}
+      check_fixture(truck, checklist, cameron, %{answers: answers})
+
+      result =
+        run!("select line, answer, note, member, item from check_lines order by id", team)
+
+      assert result.rows == [
+               ["Tires", "ok", nil, cameron.id, truck.id],
+               ["Lights", "problem", "Left rear out.", cameron.id, truck.id],
+               ["Seat belts", "skip", nil, cameron.id, truck.id]
+             ]
+
+      assert [["Seat belts"]] =
+               run!("select line from check_lines where answer = 'Skipped'", team).rows
+
+      assert Enum.map(Enum.at(result.columns, 1).choices, &elem(&1, 0)) ==
+               ["OK", "Problem", "Skipped", "Here", "Missing"]
+    end
+
+    test "a problem two checks report is one row, opened by the first", ctx do
+      %{team: team, truck: truck, cameron: cameron, checklist: checklist} = ctx
+      blake = member_fixture(team, %{name: "Blake Morrison"})
+      at = ~U[2026-06-12 18:00:00.000000Z]
+
+      check_fixture(truck, checklist, cameron, %{
+        at: at,
+        answers: %{"Lights" => {:problem, "Left rear out."}}
+      })
+
+      problem = Repo.one!(EquipmentProblem)
+      second = check_fixture(truck, checklist, blake, %{at: DateTime.add(at, 1, :day)})
+
+      CheckAnswer
+      |> where([a], a.check_id == ^second.id and a.text == "Lights")
+      |> Repo.update_all(set: [answer: :problem, equipment_problem_id: problem.id])
+
+      text =
+        "select line, note, checklist, member, opened_at, closed_at, closed_as, days_open from problems"
+
+      assert run!(text, team).rows == [
+               [
+                 "Lights",
+                 "Left rear out.",
+                 "Truck pre-trip",
+                 cameron.id,
+                 ~U[2026-06-12 18:00:00Z],
+                 nil,
+                 nil,
+                 3
+               ]
+             ]
+
+      assert run!("select problem_count from checks", team).rows == [[1], [1]]
+    end
+
+    # 23:30 on June 11 in Vancouver is June 12 in UTC.
+    test "days open are the team's days, to the day it closed or to today", ctx do
+      %{team: team, truck: truck, cameron: cameron, checklist: checklist} = ctx
+
+      check_fixture(truck, checklist, cameron, %{
+        at: ~U[2026-06-12 06:30:00.000000Z],
+        answers: %{"Lights" => {:problem, "Out."}}
+      })
+
+      days = fn closed_at, as ->
+        Repo.update_all(EquipmentProblem, set: [closed_at: closed_at, closed_as: as])
+        run!("select days_open, closed_as from problems", team).rows
+      end
+
+      assert days.(nil, nil) == [[4, nil]]
+      assert days.(~U[2026-06-12 06:45:00.000000Z], :fixed) == [[0, "fixed"]]
+      assert days.(~U[2026-06-14 18:00:00.000000Z], :retired) == [[3, "retired"]]
+    end
+
+    test "a report with no page still shows its first 5,000 rows", ctx do
+      %{team: team, truck: truck, cameron: cameron, checklist: checklist} = ctx
+      many_check_lines(check_fixture(truck, checklist, cameron), 5_001)
+
+      {:ok, view} = Report.page("select line from check_lines", team, %{}, @now)
+      assert {length(view.result.rows), view.result.more?} == {5_000, true}
     end
   end
 

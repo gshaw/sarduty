@@ -82,7 +82,7 @@ defmodule App.Report.Language do
      "One tile or one menu choice, under a switch or filter: the value in the address, its label, and what it keeps.",
      "select title, started_at\nfrom activities\norder by started_at desc\nfilter when 'When'\n  option future 'Future' where started_at >= NOW sort date\n  option past 'Past' where started_at <= NOW\nsort date 'Date' started_at"},
     {"each", "each field [where condition]",
-     "A menu choice for each value of the field, under a filter: each year, each of a choice's values, or each activity, by its title and day. The query's where and its own, in the parts that read no picked value, narrow a menu of activities. A required filter starts on the menu's first choice.",
+     "A menu choice for each value of the field, under a filter: each year, each of a choice's values, or each activity, member, or item, by its name, and an activity's day. The query's where and its own, in the parts that read no picked value, narrow a menu of activities. A required filter starts on the menu's first choice.",
      "select member, status, hours\nfrom attendance\nwhere activity.kind = 'Incident' and activity = :activity\nfilter activity 'Incident' required\n  each activity"},
     {"sort", "sort name 'Label' field [desc], …",
      "A column heading that sorts. Its label, or its first field, names the column.",
@@ -151,6 +151,10 @@ defmodule App.Report.Language do
     "qualifications" => "Each row is one of the team's qualifications.",
     "equipment" => "Each row is an item: equipment, a vehicle, or a supply.",
     "equipment_use" => "Each row is an item used on an activity.",
+    "checks" => "Each row is one run of a checklist on an item.",
+    "check_lines" => "Each row is one line of a check, with its answer. Headings have none.",
+    "problems" =>
+      "Each row is a problem a check found, until it's fixed or its item is retired. Two checks that find the same open problem share one row.",
     "groups" => "Each row is one of the team's groups.",
     "milestones" =>
       "Each row is a milestone a current member reached: hours, years on the team, or incidents, as the Milestones page lists them.",
@@ -345,7 +349,8 @@ defmodule App.Report.Language do
     Each field draws its own cell: a date as a date, an activity's kind as its coloured \
     square, a member as a link to their page. `format` picks another look for a column. \
     The first for each type is the field's own. Other types show one way. Download CSV \
-    keeps the values as they are.
+    keeps the values as they are, a date as its day, or as its day and time with \
+    `date_time`.
 
     | For | Format | Shows |
     | --- | ------ | ----- |
@@ -581,7 +586,7 @@ defmodule App.Report.Language do
     ## Limits
 
     - A report shows at most #{Format.count(Compiler.max_rows(), one: "%d row", many: "%d rows")}. With `page`, each \
-    page reads only its own rows, so there is no limit.
+    page reads only its own rows, so there is no limit. Download CSV has every row.
     - A pivot makes at most #{Format.count(Compiler.max_pivot(), one: "%d column", many: "%d columns")}.
     - A report stops after 2 seconds. Narrow it with `where`.\
     """

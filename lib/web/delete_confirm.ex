@@ -35,24 +35,27 @@ defmodule Web.DeleteConfirm do
     end
   end
 
-  def item(item, files \\ 0)
+  @doc "An item's own files go with it (#1184 R46), not its model's, and its checks (#1241)."
+  def item(item, files \\ 0, checks \\ 0) do
+    counts =
+      for {n, one, many} <- [{files, "file", "files"}, {checks, "check", "checks"}],
+          n > 0,
+          do: Format.count(n, one: "%d #{one}", many: "%d #{many}")
 
-  def item(item, 0) do
+    gone =
+      case counts do
+        [] -> "."
+        counts -> ", and its #{Format.and_list(counts)} #{verb(files + checks)} deleted."
+      end
+
     simple(
-      "Delete #{item.title}? Its activities lose it too. To keep its history, retire it instead.",
+      "Delete #{item.title}? Its activities lose it too#{gone} To keep its history, retire it instead.",
       "Delete item"
     )
   end
 
-  # Its files go with it (#1184 R46); its model's stay.
-  def item(item, files) do
-    files = Service.Format.count(files, one: "its %d file is", many: "its %d files are")
-
-    simple(
-      "Delete #{item.title}? Its activities lose it too, and #{files} deleted. To keep its history, retire it instead.",
-      "Delete item"
-    )
-  end
+  defp verb(1), do: "is"
+  defp verb(_count), do: "are"
 
   @doc "A brand no item has takes its unused models with it (#1149)."
   def brand(brand), do: simple("Delete #{brand.title}? Its unused models go too.", "Delete brand")

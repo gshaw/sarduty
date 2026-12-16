@@ -363,6 +363,35 @@ defmodule Web.EquipmentItemLiveTest do
       refute has_element?(lv, "#item-print-sticker")
     end
 
+    test "Delete item says the item's checks go too, with Checklists on or off", ctx do
+      %{team: team, truck: truck, checklist: checklist} = ctx
+      admin = App.AccountsFixtures.user_fixture()
+      manager_fixture(team, %{email: admin.email})
+      conn = log_in_user(build_conn(), admin)
+      member = member_fixture(team)
+      radio = equipment_item_fixture(team, %{title: "Radio 1"})
+
+      confirms? = fn item, gone ->
+        {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
+
+        text =
+          "Delete #{item.title}? Its activities lose it too#{gone} To keep its history, retire it instead."
+
+        has_element?(lv, ~s{#item-delete[data-confirm="#{text}"]})
+      end
+
+      App.Repo.delete_all(App.Model.Check)
+      assert confirms?.(truck, ".")
+      check_fixture(truck, checklist, member)
+      assert confirms?.(truck, ", and its 1 check is deleted.")
+      for _ <- 1..11, do: check_fixture(truck, checklist, member)
+      assert confirms?.(truck, ", and its 12 checks are deleted.")
+      for _ <- 1..3, do: record_file_fixture(truck)
+      team |> Ecto.Changeset.change(checklists_enabled: false) |> Repo.update!()
+      assert confirms?.(truck, ", and its 3 files and 12 checks are deleted.")
+      assert confirms?.(radio, ".")
+    end
+
     test "a check by a member who has since retired shows Retired", ctx do
       %{conn: conn, team: team, truck: truck, checklist: checklist} = ctx
       gone = member_fixture(team, %{name: "Noor Aziz", left_at: ~U[2026-01-01 00:00:00Z]})

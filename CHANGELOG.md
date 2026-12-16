@@ -12,6 +12,10 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 - Check several: on a check, scan one sticker after another, such as ten PFDs, and save
   a check for each in one go.
 - Checklists can be due every 2, 3, or 6 months, or every year, as D4H inspections are.
+- Reports on checks: with Checklists on, Reports has Checks done, Check log, and Check
+  problems, and Checks links to the first. Each downloads as a CSV, for an insurer or a
+  yearly vehicle review.
+- Download CSV on any report has every row now, not only the first 5,000.
 - Calendar: a month of activities at a glance, from Activities or the Dashboard, with
   counts that show only incidents, exercises, or events. A phone gets a month of dots
   over a list of days, and tapping a day goes to it.

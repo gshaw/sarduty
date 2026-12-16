@@ -9,8 +9,18 @@ defmodule App.Report.Result do
     a `DateTime`; hours are minutes; a list is its titles.
   - `totals`: the total row, nil without `totals`; a column that does not add up is nil
   - `more?`: whether rows past the most a report shows were left out
+  - `checks`: with a column that opens its row's check (App.Report.Field's `cell:
+    :check`), each row's `{item_id, check_id}`, in the rows' order; `[]` otherwise
+  - `noun`: the rows' own words, `{"check", "checks"}`, or nil to count by the first column
   - `values`: the values picked to run it (App.Report.Value)
   """
 
-  defstruct columns: [], rows: [], totals: nil, more?: false, values: [], subject: nil
+  defstruct columns: [],
+            rows: [],
+            totals: nil,
+            more?: false,
+            checks: [],
+            noun: nil,
+            values: [],
+            subject: nil
 end

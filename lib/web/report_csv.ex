@@ -1,8 +1,8 @@
 defmodule Web.ReportCSV do
   @moduledoc """
   A report's rows as CSV (#768): the same rows and columns as its page, unformatted, for a
-  spreadsheet or an agent. A record is its name, a date the team's day as 2026-03-01,
-  hours a decimal, a choice its label, and a list its titles split by semicolons. A place
+  spreadsheet or an agent. A record is its name, a date the team's day as 2026-03-01, or
+  2026-03-01 18:12 on the team's clock with `format … as date_time` (#1241), hours a decimal, a choice its label, and a list its titles split by semicolons. A place
   is two columns, Latitude and Longitude, which mapping apps read (#827).
   """
 
@@ -51,6 +51,9 @@ defmodule Web.ReportCSV do
 
   defp text(id, %{type: {:record, kind}}, records, _team),
     do: records |> Map.get(kind, %{}) |> Map.get(id) |> record_text() |> safe()
+
+  defp text(value, %{type: :date, format: "date_time"}, _records, team),
+    do: value |> DateTime.shift_zone!(team.timezone) |> Calendar.strftime("%Y-%m-%d %H:%M")
 
   defp text(value, %{type: :date}, _records, team),
     do: value |> DateTime.shift_zone!(team.timezone) |> DateTime.to_date() |> Date.to_iso8601()

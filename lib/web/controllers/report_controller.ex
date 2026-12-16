@@ -8,8 +8,8 @@ defmodule Web.ReportController do
   alias App.ViewData.Reports
 
   @doc """
-  A report's rows as CSV (#768), run with the picks in the URL, every page of them. A list
-  on the report engine, such as Activities, downloads the same way by its slug (#784).
+  A report's rows as CSV (#768), run with the picks in the URL, every row of every page,
+  past the most a page shows (#1241). A list on the report engine, such as Activities, downloads the same way by its slug (#784).
   """
   def csv(conn, %{"id" => id} = params) do
     team = conn.assigns.current_team
@@ -18,7 +18,7 @@ defmodule Web.ReportController do
     # The URL's picks, over the ones saved with the report, as its page runs it.
     given = Map.merge(report.values, Map.drop(params, ["subdomain", "id"]))
 
-    case Report.run(report.query, team, given, now) do
+    case Report.run(report.query, team, given, now, max_rows: :infinity) do
       {:ok, result} ->
         csv = Web.ReportCSV.build(result, ReportRecords.load(result, team, now), team)
 

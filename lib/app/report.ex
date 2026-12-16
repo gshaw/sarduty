@@ -25,10 +25,11 @@ defmodule App.Report do
   @doc """
   Runs `text` on `team`'s records: `{:ok, %App.Report.Result{}}`, or
   `{:error, %App.Report.Error{}}` for a mistake, checked before anything runs. `given`
-  holds picked values by name, and the page's picks: every row they keep, not a page.
+  holds picked values by name, and the page's picks: every row they keep, not a page, up
+  to the most a report shows. `max_rows: :infinity` takes that off, for Download CSV.
   """
-  def run(text, %Team{} = team, given \\ %{}, now \\ DateTime.utc_now()),
-    do: run_in(Context.new(team, now), text, given)
+  def run(text, %Team{} = team, given \\ %{}, now \\ DateTime.utc_now(), opts \\ []),
+    do: run_in(Context.new(team, now), text, given, opts)
 
   @doc """
   Runs `text` on Coast Range SAR, the made-up team in App.SampleRepo (#816), as run/4
@@ -42,11 +43,12 @@ defmodule App.Report do
     end
   end
 
-  defp run_in(context, text, given) do
+  defp run_in(context, text, given, opts \\ []) do
     with {:ok, query} <- parse(text, context),
          :ok <- check_page(query, context, given),
          {:ok, picks} <- resolve(query, given, context) do
-      with {:ok, plan} <- query |> Picks.plain(picks) |> Compiler.compile(context, picks.given),
+      with {:ok, plan} <-
+             query |> Picks.plain(picks) |> Compiler.compile(context, picks.given, opts),
            :ok <- Chart.check(query.chart, plan.columns) do
         Runner.run(plan, context.timezone, context.repo)
       end
@@ -465,7 +467,8 @@ defmodule App.Report do
     end)
   end
 
-  # A menu of activities runs long, 414 incidents on one team, so it's one to type into.
+  # A menu of activities, members, or items runs long, 414 incidents on one team, so it's
+  # one to type into.
   defp activity_menus(query, context),
     do:
       for(
@@ -666,7 +669,7 @@ defmodule App.Report do
         {"#{text} · #{Service.Format.date_short(started, context.timezone)}", to_string(id)}
       end)
 
-  defp record_choices(records, :member, _context),
+  defp record_choices(records, kind, _context) when kind in [:member, :item],
     do:
       records
       |> Enum.sort_by(fn {_id, name, _} -> String.downcase(name) end)

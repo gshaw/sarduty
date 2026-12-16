@@ -94,6 +94,15 @@ limit, which only times SQL.
 about it, and its organization, or none. They never read a logo, which only a letter
 prints.
 
+`checks`, `check_lines`, and `problems` (#1241) are one row for each check, each line of
+one, and each problem a check found. A check's `checklist` and a line's text are as they
+were saved, so a renamed or deleted checklist changes nothing. `problem_count` is
+`Check.answer_counts_query/1`, the twin of `Check.problem_count/1`, and `readings` is
+`Check.readings_dynamic/0`. Headings are no row. `days_open` counts the team's calendar
+days. The line over their rows counts them in their own words, "8 checks", for any report
+that doesn't group (`counts_rows?` on the subject), where other subjects count by the
+first column.
+
 A field with a `query` is a rule's own query of ids (#784): it's true for the rows the
 rule keeps, `id IN (that query)`, so a rule that's already a query needs no twin.
 `recent` is `Activity.finished_recently/3`, and `on_team(period)` is
@@ -155,8 +164,14 @@ member as `card`, a link to their ID card tab rather than their page. Other
 types show one way, and the compiler says so. Money, such as an item's `cost_per_km`,
 shows as dollars and cents (`Service.Format.money/1`, $0.67): D4H keeps it in whole
 cents, and the source divides by 100 (#950). The format rides on the result's column,
-and `<.report_table>` draws by it; Download CSV keeps the values as they are. A chart
-will be a format for a whole report.
+and `<.report_table>` draws by it; Download CSV keeps the values as they are, a date as
+its day, and only `date_time` adds the time: 2026-12-14 18:12 on the team's clock
+(#1241). A chart will be a format for a whole report.
+
+A check's `checked_at` and a problem's `opened_at` open the check, in any format, while
+the team has Checklists on (#1241). Their cell is `:check`, which has the compiler select
+the check's and its item's ids as two hidden columns, kept apart in the result's `checks`
+so a row still has one value a column. A report that groups has no one check to open.
 
 A `photo` (#1177) is a member's accepted ID card photo, through
 `/teams/:subdomain/members/:id/image`, the path `Web.MemberPhoto` gives with when SAR Duty
@@ -204,7 +219,7 @@ page 50
   values, a list's titles, or an activity by its id, such as attendance's `activity`:
   its label adds its day, newest first, and `activity = :activity` compares ids, never
   titles, which repeat. A member is by their id too, by name (#1187), as Milestones'
-  Member filter lists them. The parts of the query's `where` and the `each`'s that read no
+  Member filter lists them, and so is an item (#1241), as two trucks can share a title. The parts of the query's `where` and the `each`'s that read no
   picked value narrow a menu of activities or of a field's values, so
   `where activity.kind = 'Incident'` lists only incidents; a choice's values, Yes and No,
   and this year are always listed. A required filter with an `each` starts on its menu's
@@ -366,14 +381,17 @@ own report by its row's id, a number, and a built-in one by its slug, never a nu
 Every team sees every built-in, since Records serves custom fields as D4H does (#1003),
 except one marked `needs:`, which only a team with that feature on lists or opens
 (`BuiltIn.runs?/2`): `:id_cards` for Members without a photo (#1012),
-`:member_photos` for Members with a photo waiting (#1028), and `:photos`, either one,
-for Member photos (#1177).
+`:member_photos` for Members with a photo waiting (#1028), `:photos`, either one, for
+Member photos (#1177), and `:checklists` for Checks done, Check log, and Check problems
+(#1241).
 
 ## Limits
 
 5,000 rows, 12 pivot columns, and 2 seconds. A page shows at most 500 rows, and a report
-with `page` has no 5,000-row limit, since each page reads only its own. A run past 2 seconds is interrupted (the
-connection's timeout interrupts SQLite) and says to narrow the report.
+with `page` has no 5,000-row limit, since each page reads only its own. Download CSV has
+every row (`max_rows: :infinity`, #1241), up to the query's own `limit`, so a year of
+checks downloads whole. A run past 2 seconds is interrupted (the connection's timeout
+interrupts SQLite) and says to narrow the report.
 
 ## Coast Range SAR
 

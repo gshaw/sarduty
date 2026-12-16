@@ -2,7 +2,8 @@ defmodule App.Report.Formats do
   @moduledoc """
   How a report column can look (#804). Each field draws its own cell, the first format
   for its type; `format started_at as date_time` picks another. Pure. The CSV keeps the
-  values as they are, for a spreadsheet.
+  values as they are, for a spreadsheet: only `date_time` changes one, adding the time to
+  the day (#1241).
   """
 
   @dates [

@@ -153,4 +153,57 @@ defmodule Web.ReportControllerTest do
       conn |> log_in_user(user) |> get(~p"/teams/#{team}/reports/hours-by-member/csv")
     end
   end
+
+  describe "checks (#1241)" do
+    setup %{conn: conn} do
+      %{user: user, team: team} = user_with_team_fixture(%{team: %{checklists_enabled: true}})
+      item = equipment_item_fixture(team, %{title: "Truck 1"})
+      checklist = checklist_fixture(team, %{items: [item], lines: "Tires"})
+      # 18:12 on December 14 in Vancouver.
+      at = ~U[2026-12-15 01:12:00.000000Z]
+      check = check_fixture(item, checklist, member_fixture(team), %{at: at})
+      %{conn: log_in_user(conn, user), user: user, team: team, check: check, item: item}
+    end
+
+    defp csv_lines(ctx, query, params \\ %{}) do
+      {:ok, report} =
+        SaveReport.call(ctx.team, ctx.user, nil, %{"name" => "Mine", "query" => query})
+
+      get_lines(ctx, report.id, params)
+    end
+
+    defp get_lines(ctx, id, params) do
+      ctx.conn
+      |> get(~p"/teams/#{ctx.team}/reports/#{id}/csv?#{params}")
+      |> response(200)
+      |> String.split("\r\n", trim: true)
+    end
+
+    test "a date and time writes both on the team's clock, and any other date its day", ctx do
+      query = "select checked_at from checks"
+
+      assert csv_lines(ctx, query <> " format checked_at as date_time") == [
+               "Date",
+               "2026-12-14 18:12"
+             ]
+
+      assert csv_lines(ctx, query) == ["Date", "2026-12-14"]
+      assert csv_lines(ctx, query <> " format checked_at as month") == ["Date", "2026-12-14"]
+    end
+
+    test "every row goes in, past the most a page shows, and the query's own limit holds", ctx do
+      # The check's own line makes 5,001.
+      many_check_lines(ctx.check, 5_000)
+      other = equipment_item_fixture(ctx.team, %{title: "Radio 1"})
+      checklist = checklist_fixture(ctx.team, %{items: [other], lines: "Battery"})
+      check_fixture(other, checklist, member_fixture(ctx.team), %{at: ctx.check.inserted_at})
+
+      params = %{when: "2026", item: ctx.item.id, answer: "ok"}
+      assert [_header | lines] = get_lines(ctx, "check-log", params)
+      assert length(lines) == 5_001
+
+      assert [_header | ten] = csv_lines(ctx, "select line from check_lines limit 10")
+      assert length(ten) == 10
+    end
+  end
 end
