@@ -8,7 +8,7 @@
   .cal-nav > a:last-child { justify-self: end; }
   /* More to tap beside a short name on a phone, out to the screen's edge and no further,
      or the page scrolls sideways. A finger-sized target on any touch screen. */
-  @media (width < 40rem) { .cal-nav > a { padding-inline: var(--sp-2); } .cal-nav > a:first-child { margin-left: calc(-1 * var(--sp-2)); } .cal-nav > a:last-child { margin-right: calc(-1 * var(--sp-2)); } }
+  @media (width < 40rem) { .cal-nav { column-gap: var(--sp-1); } .cal-nav > a { padding-inline: var(--sp-2); } .cal-nav > a:first-child { margin-left: calc(-1 * var(--sp-2)); } .cal-nav > a:last-child { margin-right: calc(-1 * var(--sp-2)); } }
   @media (pointer: coarse) { .cal-nav > a { padding-block: 10px; margin-block: -10px; } }
 
   .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: var(--border-width) solid var(--border); border-radius: var(--radius); }
