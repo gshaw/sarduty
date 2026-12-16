@@ -10,6 +10,7 @@ defmodule App.Report.ListsTest do
   alias App.Report.Lists
 
   @now ~U[2026-06-15 19:00:00Z]
+  @today %{started_at: @now, finished_at: @now}
 
   defp page!(team, params) do
     {:ok, view} = Report.page(Lists.activities().query, team, params, @now)
@@ -39,9 +40,15 @@ defmodule App.Report.ListsTest do
   describe "Activities' chore activities (#575)" do
     setup do
       team = member_logins_team_fixture()
-      activity_fixture(team, %{title: "Board meeting", activity_kind: "event"})
-      activity_fixture(team, %{title: "Rope rescue night", activity_kind: "exercise"})
-      chore_activity_fixture(team, [90, 30])
+
+      activity_fixture(team, Map.merge(@today, %{title: "Board meeting", activity_kind: "event"}))
+
+      activity_fixture(
+        team,
+        Map.merge(@today, %{title: "Rope rescue night", activity_kind: "exercise"})
+      )
+
+      chore_activity_fixture(team, [90, 30], @today)
       %{team: team}
     end
 
@@ -59,7 +66,7 @@ defmodule App.Report.ListsTest do
     end
 
     test "sort by their members' total", %{team: team} do
-      chore_activity_fixture(team, [600], %{title: "Chores: Board work"})
+      chore_activity_fixture(team, [600], Map.put(@today, :title, "Chores: Board work"))
 
       assert titles(team, %{"activity" => "chores", "sort" => "hours"}) ==
                ["Chores: Board work", "Chores: Equipment maintenance"]
@@ -67,7 +74,7 @@ defmodule App.Report.ListsTest do
 
     test "only the team's own chore events count", %{team: team} do
       other = member_logins_team_fixture()
-      chore_activity_fixture(other, [60])
+      chore_activity_fixture(other, [60], @today)
 
       assert titles(team, %{"activity" => "chores"}) == ["Chores: Equipment maintenance"]
     end
@@ -79,7 +86,39 @@ defmodule App.Report.ListsTest do
     assert names == ~w(when status)
   end
 
-  test "Activities opens on Upcoming, soonest first; Past splits on when it finished (#835)" do
+  test "Activities opens on everything that starts by the 14th day ahead, newest first" do
+    team = team_fixture()
+
+    # @now is noon on June 15 in Vancouver, so the 14th day ahead is June 29, which ends
+    # at 07:00 UTC on June 30.
+    for {title, started_at, finished_at} <- [
+          {"AGM", ~U[2027-03-02 02:00:00Z], ~U[2027-03-02 04:00:00Z]},
+          {"15 days out", ~U[2026-06-30 07:00:00Z], ~U[2026-06-30 09:00:00Z]},
+          {"14 days out", ~U[2026-06-30 06:59:00Z], ~U[2026-06-30 09:00:00Z]},
+          {"Still running", ~U[2026-06-15 18:00:00Z], ~U[2026-06-15 20:00:00Z]},
+          {"Rope tech weekend", ~U[2026-05-25 16:00:00Z], ~U[2026-06-16 18:00:00Z]},
+          {"Old search", ~U[2019-05-10 16:00:00Z], ~U[2019-05-10 22:00:00Z]}
+        ] do
+      activity_fixture(team, %{title: title, started_at: started_at, finished_at: finished_at})
+    end
+
+    view = page!(team, %{})
+    assert hd(view.filters).picked == "soon"
+    assert view.sort == "date-"
+    assert view.params == %{}
+
+    assert hd(view.filters).options |> Enum.take(5) |> Enum.map(&elem(&1, 0)) ==
+             ["All", "Up to 2 weeks ahead", "Upcoming", "Past", "Last 30 days"]
+
+    assert titles(team, %{}) ==
+             ["14 days out", "Still running", "Rope tech weekend", "Old search"]
+
+    # Bookmarks from before #835 open on it too.
+    assert hd(page!(team, %{"when" => "current"}).filters).picked == "soon"
+    assert hd(page!(team, %{"when" => "future"}).filters).picked == "soon"
+  end
+
+  test "Activities' Upcoming is soonest first; Past splits on when it finished (#835)" do
     team = team_fixture()
 
     # @now is noon on June 15 in Vancouver, 07:00 UTC its midnight.
@@ -95,21 +134,13 @@ defmodule App.Report.ListsTest do
       activity_fixture(team, %{title: title, started_at: started_at, finished_at: finished_at})
     end
 
-    view = page!(team, %{})
-    assert hd(view.filters).picked == "upcoming"
-    assert view.sort == "date"
-    assert view.params == %{}
-
-    assert titles(team, %{}) == ["Rope tech weekend", "Morning drill", "Board meeting", "AGM"]
+    assert titles(team, %{"when" => "upcoming"}) ==
+             ["Rope tech weekend", "Morning drill", "Board meeting", "AGM"]
 
     assert titles(team, %{"when" => "past"}) ==
              ["Last night's drill", "Rope rescue night", "Old search"]
 
     assert length(titles(team, %{"when" => "all"})) == 7
-
-    # Bookmarks from before #835 open on Upcoming.
-    assert hd(page!(team, %{"when" => "current"}).filters).picked == "upcoming"
-    assert hd(page!(team, %{"when" => "future"}).filters).picked == "upcoming"
   end
 
   test "Activities' When options pick the sort that suits them" do
@@ -117,6 +148,7 @@ defmodule App.Report.ListsTest do
 
     for {when_, sort} <- [
           {"all", "date-"},
+          {"soon", "date-"},
           {"upcoming", "date"},
           {"recent", "date-"},
           {"past", "date-"}

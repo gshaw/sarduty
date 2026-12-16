@@ -6,6 +6,9 @@ defmodule Service.Period do
   - **Upcoming** and **Past**: an activity not finished before today, and one that was.
     Every activity is in one; today's stays Upcoming until midnight (#835). They are
     the activity list's `finished_at >= TODAY` and `finished_at < TODAY`.
+  - **Up to 2 weeks ahead**: every activity that starts by the end of the 14th day after
+    today, with no limit going back. The activity list opens on it, as
+    `started_at <= NEXT_N_DAYS:14`.
   - **Recent**: the last 30 days. The activity list's "Last 30 days" and the drafts count.
   - **The last n days**: today and the n days before it, whole days in the team's time
     zone (`Service.DayRange.last/3`). Recent, a filter's rolling period, the attendance

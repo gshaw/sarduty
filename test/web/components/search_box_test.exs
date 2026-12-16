@@ -106,6 +106,34 @@ defmodule Web.Components.SearchBoxTest do
       lv |> form("#search-form", %{q: "sam 1"}) |> render_change()
       refute has_element?(lv, "#search-more-member")
     end
+
+    test "the activities link lists past and far-off matches", %{conn: conn, team: team} do
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+      for days <- [-900, -30, -1, 1, 20, 300] do
+        start = DateTime.add(now, days, :day)
+
+        activity_fixture(team, %{
+          title: "Rope #{days}",
+          started_at: start,
+          finished_at: DateTime.add(start, 2, :hour)
+        })
+      end
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      lv |> form("#search-form", %{q: "rope"}) |> render_change()
+
+      {:ok, list, _html} =
+        lv
+        |> element("#search-more-activity", "All activities with “rope”")
+        |> render_click()
+        |> follow_redirect(conn)
+
+      for days <- [-900, 300],
+          do: assert(has_element?(list, "#activity_collection", "Rope #{days}"))
+
+      assert has_element?(list, "#activity-tile-all", "6")
+    end
   end
 
   test "a member finds members, activities, equipment, and pages (#440, #1184)",
