@@ -31,6 +31,8 @@ enforces the top-level list and the held URLs.
   it too, such as `/members/ask` (#766, #895, #920). The tab and its steps keep its filters
   in the query, `?group=`, `?status=` (the reply tile, such as `no-reply`), and `?q=`
   (the name search), so Cancel opens the tab as it was (#920).
+- **The Calendar is `/activities/calendar`** (#1237), for team admins and members, with
+  `?month=2026-12` for another month. The router puts it before `/activities/:id`.
 - **An activity's files are under its Files tab** (#1184): the tab is
   `/activities/:id/files`, with its choices in the query (`?sort=`, `?access=`,
   `?view=list`), where Add files adds in place, a file's page is `/files/:file_id`, and
