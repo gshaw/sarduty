@@ -865,7 +865,7 @@ defmodule Web.CheckRunLive do
     socket
     |> update(:labels, &Map.reject(&1, fn {_id, label} -> taken?.(label) end))
     |> update(:extras, &Enum.map(&1, fn extra -> drop_label(extra, taken?) end))
-    |> put_flash(:error, "#{holder.title} has #{code} now. Scan another label.")
+    |> put_flash(:error, "#{EquipmentItem.code_taken_text(holder)} Scan another label.")
   end
 
   defp refused(socket, {:closed, keys}, _checklist) do

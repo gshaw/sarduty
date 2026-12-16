@@ -198,18 +198,31 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
   def changeset(%__MODULE__{} = form, params \\ %{}, service \\ :records) do
     form
     |> cast(params, @fields)
-    |> validate_required([:title], message: "Enter a name.")
-    |> validate_length(:title, max: 100)
+    |> validate_details()
     |> validate_inclusion(:item_type, Enum.map(@types, &elem(&1, 1)))
     |> validate_inclusion(:status, @form_statuses, message: "Choose a status from the list.")
-    |> validate_length(:brand, max: 80)
-    |> validate_length(:model, max: 80)
     |> validate_model_brand(service)
-    |> validate_length(:barcode, max: 80)
-    |> validate_length(:serial, max: 100)
     |> validate_format(:place, ~r/^(Team|new|(EquipmentLocation|Equipment|Member):\d+)$/)
     |> validate_new_place()
     |> validate_notes_and_category(service)
+  end
+
+  @doc "What every form for an item checks of its name, brand, model, and codes: a batch's too (#1224)."
+  def validate_details(changeset) do
+    changeset
+    |> validate_required([:title], message: "Enter a name.")
+    |> validate_length(:title, max: 100)
+    |> validate_length(:brand, max: 80)
+    |> validate_length(:model, max: 80)
+    |> validate_length(:barcode, max: 80)
+    |> validate_length(:serial, max: 100)
+  end
+
+  @doc "The error on an item D4H adds with a model and no brand, which it finds the model under."
+  def validate_model_has_brand(changeset) do
+    if get_field(changeset, :model) && !get_field(changeset, :brand),
+      do: add_error(changeset, :brand, "Enter the model's brand."),
+      else: changeset
   end
 
   defp validate_notes_and_category(changeset, service) do
@@ -259,10 +272,9 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
   # D4H can hold a model with no brand, so a D4H team's Change item, which changes
   # neither, isn't checked. Its Add item finds the model under the brand, as Records does.
   defp validate_model_brand(changeset, service) do
-    if (service == :records or get_field(changeset, :adding)) && get_field(changeset, :model) &&
-         !get_field(changeset, :brand),
-       do: add_error(changeset, :brand, "Enter the model's brand."),
-       else: changeset
+    if service == :records or get_field(changeset, :adding),
+      do: validate_model_has_brand(changeset),
+      else: changeset
   end
 
   def validate(form, params, service \\ :records),

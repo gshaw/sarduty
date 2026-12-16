@@ -4,6 +4,7 @@ defmodule App.Model.EquipmentItem do
   import Service.Like, only: [like_any_case: 2]
 
   alias App.Field.TrimmedString
+  alias App.Model.EquipmentBatchItem
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentPlace
   alias App.Model.Member
@@ -134,6 +135,32 @@ defmodule App.Model.EquipmentItem do
       MapSet.union(seen, MapSet.new(next, & &1.d4h_equipment_id)),
       found ++ next
     )
+  end
+
+  @doc """
+  What the copy locates directly inside `item`, In service or Unserviceable, A to Z,
+  never deeper. A contents check lists these, and so does a batch (#1224).
+  """
+  def contents(%EquipmentItem{} = item) do
+    item.team_id
+    |> located_query()
+    |> where([i], i.d4h_container_id == ^item.d4h_equipment_id and i.id != ^item.id)
+    |> Repo.all()
+    |> NameSort.by_title()
+  end
+
+  @doc "What the copy locates at a place and in no item, by the rule contents/1 has."
+  def contents_at(%EquipmentPlace{} = place) do
+    place.team_id
+    |> located_query()
+    |> where([i], i.d4h_location_id == ^place.d4h_location_id)
+    |> Repo.all()
+  end
+
+  defp located_query(team_id) do
+    from i in EquipmentItem,
+      where: i.team_id == ^team_id and i.status in ["operational", "unserviceable"],
+      order_by: [asc: i.title, asc: i.id]
   end
 
   @doc "The item the copy has `item` directly inside, or nil."
@@ -368,12 +395,16 @@ defmodule App.Model.EquipmentItem do
     end
   end
 
-  # The reader gives a UPC-A as its 13-digit EAN, with a 0 in front, so a 12-digit
-  # barcode typed from the label still matches.
-  defp code_forms("0" <> upc = code) when byte_size(upc) == 12,
-    do: if(String.match?(code, ~r/^\d+$/), do: [code, upc], else: [code])
-
-  defp code_forms(code), do: [code]
+  # The reader gives a UPC-A as its 13-digit EAN, with a 0 in front, and either can be
+  # what someone typed, so each finds the other.
+  defp code_forms(key) do
+    cond do
+      not String.match?(key, ~r/\A\d+\z/) -> [key]
+      byte_size(key) == 12 -> [key, "0" <> key]
+      byte_size(key) == 13 and String.starts_with?(key, "0") -> [key, binary_slice(key, 1..-1//1)]
+      true -> [key]
+    end
+  end
 
   @doc """
   A code as a scan matches it: lowercase, without spaces at the ends. "" for none. A
@@ -382,33 +413,57 @@ defmodule App.Model.EquipmentItem do
   """
   def code_key(code), do: (code || "") |> String.trim() |> String.downcase()
 
+  @doc "One key for every form of a code `claim_code/3` takes as the same, a UPC as 12 digits."
+  def claim_key(code), do: code |> code_key() |> code_forms() |> Enum.min_by(&byte_size/1)
+
   @doc """
   Whether `code` can be `item`'s barcode (#1224), or a new item's when `item` is nil:
-  `:ok`, or `{:taken, holder}` when another of the team's items, of any status, has it,
-  ignoring case and spaces at the ends. A free or reserved code is ok, since a label is
-  printed to go on an item, and so is the item's own. Every way of giving an item a
-  barcode asks this, with `code_taken_text/1` for what to say.
+  `:ok`, or `{:taken, holder}` when another of the team's items, of any status, or a
+  draft in one of its batches that D4H doesn't have yet, has it, ignoring case and spaces
+  at the ends. A free or reserved code is ok, since a label is printed to go on an item,
+  and so is the item's own. `item` is an item or a batch's draft. Every way of giving
+  either a barcode asks this, with `code_taken_text/1` for what to say.
   """
   def claim_code(team_id, code, item \\ nil) do
-    case code_key(code) do
-      "" -> :ok
-      key -> team_id |> code_holder_query(key, item) |> Repo.one() |> claimed()
+    case code_holders(team_id, code, item) do
+      [] -> :ok
+      [holder | _rest] -> {:taken, holder}
     end
   end
 
-  defp code_holder_query(team_id, key, item) do
-    EquipmentItem
-    |> where([i], i.team_id == ^team_id and fragment("lower(trim(?))", i.barcode) == ^key)
-    |> then(fn query -> if item, do: where(query, [i], i.id != ^item.id), else: query end)
-    |> order_by([i], asc: i.status in ["retired", "lost"], asc: i.id)
-    |> limit(1)
+  @doc """
+  Everything that stops `claim_code/3` giving `item` the code, items before a draft and
+  those in use before the lost and retired. D4H can give 2 items one barcode.
+  """
+  def code_holders(team_id, code, item \\ nil) do
+    case code_key(code) do
+      "" -> []
+      key -> item_holders(team_id, key, item) ++ draft_holders(team_id, key, item)
+    end
   end
 
-  defp claimed(nil), do: :ok
-  defp claimed(%EquipmentItem{} = holder), do: {:taken, holder}
+  defp item_holders(team_id, key, item) do
+    EquipmentItem
+    |> where([i], i.team_id == ^team_id)
+    |> where([i], fragment("lower(trim(?))", i.barcode) in ^code_forms(key))
+    |> then(fn query ->
+      if is_struct(item, EquipmentItem), do: where(query, [i], i.id != ^item.id), else: query
+    end)
+    |> order_by([i], asc: i.status in ["retired", "lost"], asc: i.id)
+    |> Repo.all()
+  end
 
-  @doc "What a form says when `claim_code/3` finds the code on `holder`."
+  defp draft_holders(team_id, key, item) do
+    except = if is_struct(item, EquipmentBatchItem), do: item
+    team_id |> EquipmentBatchItem.holding(claim_key(key), except) |> List.wrap()
+  end
+
+  @doc """
+  What a form says when `claim_code/3` finds the code on `holder`. A draft isn't named:
+  it may be in a batch the person isn't in.
+  """
   def code_taken_text(%EquipmentItem{title: title}), do: "#{title} has this barcode."
+  def code_taken_text(%EquipmentBatchItem{}), do: "This barcode is already in use."
 
   @doc """
   Up to `limit` in-service items whose title, barcode, or serial contains `text`, by
