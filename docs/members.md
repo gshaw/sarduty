@@ -726,8 +726,8 @@ place pages stay team admins', so those links are plain text for a member, and s
 
 Checks (#407) follow it too: a member opens Checks on Yours, an item's Checks tab, a
 check's page, and the run page, which saves a check as their own member. The checklists,
-a checklist's page, and its form stay team admins', so a checklist's name is plain text
-for a member. See [checklists.md](checklists.md).
+a checklist's page, and its form stay team admins'. A checklist's name on an item's page
+runs it there, for a member and a team admin alike. See [checklists.md](checklists.md).
 
 Each guard gets a test: an element id that must be absent (`member-phone`), a member's
 URL params, and an event from a member that changes nothing.

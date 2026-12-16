@@ -24,6 +24,11 @@ nothing.
 - **A check's page**, `/equipment/:id/checks/:check_id` (`Web.CheckLive`), and the
   item's **Checks** tab, `/equipment/:id/checks`, for everyone on the team. The tab
   shows while a checklist covers the item or it has a check.
+- **Running a check without the sticker**: the item's sidebar lists the checklists that
+  cover it, and each name opens the run page on that checklist (`?checklist=`), for
+  team admins and members alike. It's the one place on the item that starts a check; a
+  button can't say which checklist it would open. Due for you and the Dashboard's To do
+  link the same way.
 
 ## Rules
 

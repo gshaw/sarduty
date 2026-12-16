@@ -274,17 +274,35 @@ defmodule Web.EquipmentItemLiveTest do
       }
     end
 
-    test "a member sees Run a check, the open problems, and the checks", ctx do
+    test "a member sees the open problems and the checks, and runs a checklist by its name",
+         ctx do
       %{conn: conn, team: team, truck: truck, check: check, checklist: checklist} = ctx
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
 
       assert has_element?(lv, "nav.tabs a[href$='/checks']", "Checks")
-      assert has_element?(lv, "#item-run-check", "Run a check")
       assert has_element?(lv, "#item-problems", "Left signal out")
       assert has_element?(lv, "#check-#{check.id}", "1 problem")
       assert has_element?(lv, "#check-#{check.id} td[data-label='Odometer (km)']", "128,655")
       assert has_element?(lv, "#item-checklist-#{checklist.id}", "Every week.")
-      refute has_element?(lv, "#item-checklist-#{checklist.id} a")
+
+      assert has_element?(
+               lv,
+               ~s{#item-checklist-#{checklist.id} a[href="/teams/#{team.subdomain}/equipment/#{truck.id}/checks/new?checklist=#{checklist.id}"]},
+               "Weekly truck check"
+             )
+    end
+
+    test "a checklist's name runs it from any tab, and opens the run page on that checklist",
+         ctx do
+      %{conn: conn, team: team, truck: truck, checklist: weekly} = ctx
+      quick = checklist_fixture(team, %{name: "Quick check", items: [truck], lines: "Fuel"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}")
+
+      {:ok, run, _html} =
+        lv |> element("#item-checklist-#{quick.id} a") |> render_click() |> follow_redirect(conn)
+
+      assert has_element?(run, "#check_checklist option[selected][value='#{quick.id}']")
+      refute has_element?(run, "#check_checklist option[selected][value='#{weekly.id}']")
     end
 
     test "a member gets no Mark fixed, and a mark-fixed event from one changes nothing", ctx do

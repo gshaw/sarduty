@@ -37,6 +37,9 @@ defmodule Web.EquipmentItemLive do
   # from members; the Equipment list, and brand and place pages, stay team admins', so
   # for a member those links are plain text. See docs/members.md.
   #
+  # A checklist's name in the sidebar runs it on this item, for everyone: the one way to
+  # start a check here, so nobody has to guess which checklist a button would open.
+  #
   # Files holds the item's own files and its model's, while the team has Files, with the
   # item's first photo at the top of the sidebar. A team admin adds them in place there
   # (Web.Components.FilesTab), and the tab follows a file added, checked, or deleted
@@ -403,8 +406,9 @@ defmodule Web.EquipmentItemLive do
             <dd>
               <ul id="item-checklists">
                 <li :for={checklist <- @checklists} id={"item-checklist-#{checklist.id}"}>
-                  <.a :if={@team_admin?} navigate={~p"/teams/#{@current_team}/checks/#{checklist.id}"}>{checklist.name}</.a>
-                  <span :if={!@team_admin?}>{checklist.name}</span>
+                  <.a navigate={
+                    ~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/new?#{[checklist: checklist.id]}"
+                  }>{checklist.name}</.a>
                   <span class="hint block">{sidebar_due(
                     checklist,
                     @checklist_due[checklist.id],
@@ -572,15 +576,6 @@ defmodule Web.EquipmentItemLive do
         </section>
 
         <section :if={@tab == :checks} id="item-checks-tab">
-          <.page_actions :if={@checklists != []} id="item-checks-actions" primary>
-            <:action
-              id="item-run-check"
-              navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/new"}
-            >
-              Run a check
-            </:action>
-          </.page_actions>
-
           <section :if={@problems != []} id="item-problems" class="mb-8">
             <h2 class="heading">Open problems</h2>
             <.row_count count={length(@problems)} noun="problems" />
