@@ -129,6 +129,18 @@ new kind of write is a new row action there, not a new call from a page or an op
   first. The rows hold the note's fields, so a deleted note's text stays in its set. The
   operation then writes the local copy, and the sync's next head check reads it back.
   An organization's note is never sent.
+- **An equipment batch is a set per write** (source `batches`, #1224): the place, groups,
+  and categories its items need (`create_equipment_place`, `create_equipment_group`,
+  `create_equipment_kind` with a `d4h_group_id`), each `create_equipment_item`, and each
+  photo (`attach_equipment_photo`), one row to a set, since each names the id D4H gave
+  the one before it. The photo goes to the applier as `photo:` and is never in a row.
+  [SendBatchStep](../lib/app/operation/send_batch_step.ex) saves the batch's step as
+  `sending`, with its row, before the call. D4H's answer then makes it added, refused (a
+  4xx, or D4H was never asked), or unknown (a 5xx, a timeout, or a send whose process
+  died), and a failed row carries its `%D4H.Error{}` in `answer` so the two are told
+  apart. No set here is ever applied twice: what's refused or missing goes in a new set
+  after a new review. History names it "SAR Duty (equipment batch)". See
+  [equipment.md](equipment.md#equipment-batches).
 - **D4H is read fresh before writing.** An attendance set reads the activity's rows and
   published flag. A row whose D4H status changed since it was proposed is skipped, not
   overwritten, and a create is skipped when D4H has a row for that member now, since D4H

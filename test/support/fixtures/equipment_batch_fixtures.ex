@@ -7,8 +7,10 @@ defmodule App.EquipmentBatchFixtures do
   alias App.Model.EquipmentBatch
   alias App.Model.EquipmentKind
   alias App.Model.EquipmentPlace
+  alias App.Operation.RunEquipmentBatch
   alias App.Operation.SaveEquipmentBatchItem
   alias App.Operation.SaveEquipmentBatchPhoto
+  alias App.Operation.SendEquipmentBatch
   alias App.Operation.StartEquipmentBatch
   alias App.Repo
   alias App.ViewData.EquipmentBatchTree
@@ -23,7 +25,11 @@ defmodule App.EquipmentBatchFixtures do
 
     team =
       team
-      |> Ecto.Changeset.change(equipment_batches_enabled: true, member_logins: true)
+      |> Ecto.Changeset.change(
+        equipment_batches_enabled: true,
+        member_logins: true,
+        d4h_access_key: "batch-key"
+      )
       |> Repo.update!()
 
     cameron = crew_fixture(team, "Cameron Ruiz")
@@ -142,6 +148,27 @@ defmodule App.EquipmentBatchFixtures do
   @doc "The batch as it is now, as a tree."
   def tree(team, batch),
     do: EquipmentBatchTree.load(team, Repo.get!(EquipmentBatch, batch.id))
+
+  @doc "Sends the batch as it is now, and waits for the send to finish."
+  def send_batch(%{team: team, admin: admin}, batch, reviewed \\ []) do
+    tree = tree(team, batch)
+    version = Keyword.get(reviewed, :version, tree.batch.version)
+    print = Keyword.get(reviewed, :fingerprint, EquipmentBatchTree.fingerprint(tree))
+    now = DateTime.utc_now()
+    result = SendEquipmentBatch.call(team, admin, tree.batch, version, print, now)
+    wait_for_send(tree.batch)
+    result
+  end
+
+  @doc "Waits for whatever is writing the batch to D4H to finish."
+  def wait_for_send(batch) do
+    with pid when is_pid(pid) <- RunEquipmentBatch.pid(batch) do
+      monitor = Process.monitor(pid)
+
+      receive do: ({:DOWN, ^monitor, :process, ^pid, _reason} -> :ok),
+              after: (5000 -> raise("still sending"))
+    end
+  end
 
   @doc "A photo as an upload leaves it."
   def prepared_photo(width \\ 40, height \\ 30) do

@@ -422,6 +422,23 @@ defmodule App.Adapter.D4H do
   end
 
   @doc """
+  Every document on one equipment item, its picture too, to see whether a photo got
+  there (#1224). Both lists are read whole, as fetch_record_documents/1 does.
+  """
+  def fetch_equipment_item_documents(context, d4h_equipment_id) do
+    for profile <- [true, false] do
+      fetch_all(context, "/documents", &D4H.Document.build/1,
+        target_resource_type: "Equipment",
+        target_resource_id: d4h_equipment_id,
+        profile: profile
+      )
+    end
+    |> Enum.concat()
+    |> Enum.uniq_by(& &1.d4h_document_id)
+    |> Enum.filter(&(&1.d4h_target_id in [nil, d4h_equipment_id]))
+  end
+
+  @doc """
   A document's file and its content type, as D4H sends it: the file itself, not a link.
   """
   def fetch_document(context, document_id) do
@@ -630,6 +647,13 @@ defmodule App.Adapter.D4H do
     locations = Map.new(places, &{&1.d4h_location_id, &1.title})
     fetch_all(context, "/equipment", &D4H.EquipmentItem.build(&1, kinds, locations))
   end
+
+  @doc """
+  The groups the team's kinds are in (#1224), those with none and its organization's too.
+  D4H calls them equipment categories. Never asked of SAR Duty Records, which has none.
+  """
+  def fetch_equipment_groups(context),
+    do: fetch_all(context, "/equipment-categories", &D4H.EquipmentGroup.build/1)
 
   def fetch_equipment_usages(context),
     do: fetch_all(context, "/equipment-usages", &D4H.EquipmentUsage.build/1)
@@ -1444,6 +1468,25 @@ defmodule App.Adapter.D4H do
     "measures" => :measures
   }
 
+  @doc """
+  Attaches a photo to an equipment item (#1224), for everyone who sees the item in D4H.
+  `file` is `%{title:, bytes:, profile?:}`, a JPEG; `profile?` makes it the item's picture.
+  `{:ok, %D4H.Document{}}`.
+  """
+  def upload_equipment_photo(context, d4h_equipment_id, file) do
+    form = [
+      title: file.title,
+      targetResourceType: "Equipment",
+      targetResourceId: to_string(d4h_equipment_id),
+      restricted: "UNRESTRICTED",
+      file: {file.bytes, filename: "photo.jpeg", content_type: "image/jpeg"}
+    ]
+
+    form = if file.profile?, do: [{:profile, "true"} | form], else: form
+
+    write(context, :post, "/documents", {:form, form}, &D4H.Document.build/1)
+  end
+
   # D4H takes the activity's type and id together, and refuses null for both (live test 9).
   defp safety_report_json(attrs) do
     json = rename(attrs, @safety_report_fields)
@@ -1605,6 +1648,8 @@ defmodule App.Adapter.D4H do
     "serial" => "serial",
     "expires_at" => "dateExpires",
     "notes" => "notes",
+    # How many of a supply one item is (#1224). D4H's add takes it, and no change does.
+    "quantity" => "quantity",
     # D4H's add needs the kind and the category it's filed under (#1149).
     "d4h_kind_id" => "kindId",
     "d4h_category_id" => "categoryId"
@@ -1720,6 +1765,30 @@ defmodule App.Adapter.D4H do
     write(context, :post, "/equipment-kinds", json, &D4H.EquipmentKind.build/1)
   end
 
+  @doc "Adds a kind in one of D4H's groups (#1224), which a D4H team's add needs."
+  def create_equipment_kind_in(context, d4h_group_id, title, item_type) do
+    json = %{
+      "title" => title,
+      "type" => String.upcase(item_type),
+      "categoryId" => d4h_group_id
+    }
+
+    write(context, :post, "/equipment-kinds", json, &D4H.EquipmentKind.build/1)
+  end
+
+  @doc """
+  Adds a group for kinds (#1224), what D4H calls an equipment category, or finds the
+  team's own with that title. `{:ok, d4h_group_id}`.
+  """
+  def create_equipment_group(context, title) do
+    own? = &(not D4H.EquipmentGroup.build(&1).organization_owned)
+    find_titled(context, "/equipment-categories", title, %{}, [], own?)
+  end
+
+  @doc "Adds an item place, or finds the team's with that title (#1224). `{:ok, d4h_location_id}`."
+  def create_equipment_place(context, title),
+    do: find_titled(context, "/equipment-locations", title, %{}, [])
+
   defp equipment_json(context, attrs) do
     json =
       attrs
@@ -1797,14 +1866,15 @@ defmodule App.Adapter.D4H do
   # Found ignoring case, or added with `extra`, so a retry after a failed item write finds
   # what the first try added. `params` narrows Records' list: its `title` matches part of
   # a title in any case (#1142), so a save fetches its few matches, not every brand.
-  defp find_titled(context, url, title, extra, params) do
+  defp find_titled(context, url, title, extra, params, usable? \\ fn _record -> true end) do
     found =
       context
-      |> fetch_all(url, &{&1["id"], &1["title"]}, params)
-      |> Enum.find(fn {_id, t} -> String.downcase(t || "") == String.downcase(title) end)
+      |> fetch_all(url, & &1, params)
+      |> Enum.filter(usable?)
+      |> Enum.find(&(String.downcase(&1["title"] || "") == String.downcase(title)))
 
     case found do
-      {id, _title} -> {:ok, id}
+      %{"id" => id} -> {:ok, id}
       nil -> write(context, :post, url, Map.put(extra, :title, title), & &1["id"])
     end
   rescue

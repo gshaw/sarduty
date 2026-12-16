@@ -17,6 +17,7 @@ defmodule App.Operation.ChangeEquipmentBatch do
   alias App.Model.EquipmentBatchItem
   alias App.Model.EquipmentBatchPhoto
   alias App.Model.Team
+  alias App.Operation.RunEquipmentBatch
   alias App.Repo
   alias App.ViewData.EquipmentBatchTree
 
@@ -52,13 +53,24 @@ defmodule App.Operation.ChangeEquipmentBatch do
   defp may_change(_batch, _who), do: {:error, :closed}
 
   defp bump!(batch),
-    do: batch |> Ecto.Changeset.change(version: batch.version + 1) |> Repo.update!()
+    do:
+      batch
+      |> Ecto.Changeset.change([version: batch.version + 1] ++ done(batch))
+      |> Repo.update!()
+
+  # Deleting the last item a send left out leaves a batch D4H has all of.
+  defp done(%{status: :needs_attention} = batch) do
+    if RunEquipmentBatch.status(batch) == :sent, do: [status: :sent], else: []
+  end
+
+  defp done(_batch), do: []
 
   @doc "What to say for an error `run/6` returns."
   def error_text(text) when is_binary(text), do: text
   def error_text(:gone), do: "You can't open this batch now."
   def error_text(:viewing_as), do: "You're viewing as a member, so nothing is saved."
   def error_text(:closed), do: "This batch is with a team admin now, so it can't change."
+  def error_text(:sending), do: "The batch is sending now."
   def error_text(:changed), do: "This item changed. Review it before you continue."
   def error_text(:batch_changed), do: "The batch changed. Review it again."
   def error_text(:deleted), do: "This item isn't in the batch now."

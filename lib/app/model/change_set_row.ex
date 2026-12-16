@@ -58,6 +58,7 @@ defmodule App.Model.ChangeSetRow do
         :delete_equipment_item,
         :retire_equipment_item,
         :return_equipment_item,
+        :attach_equipment_photo,
         :rename_equipment_brand,
         :merge_equipment_brand,
         :delete_equipment_brand,
@@ -66,6 +67,8 @@ defmodule App.Model.ChangeSetRow do
         :delete_equipment_model,
         :rename_equipment_place,
         :delete_equipment_place,
+        :create_equipment_place,
+        :create_equipment_group,
         :create_equipment_kind,
         :rename_equipment_kind,
         :delete_equipment_kind,
@@ -97,7 +100,8 @@ defmodule App.Model.ChangeSetRow do
     field :error, :string
     field :applied_at, :utc_datetime_usec
     # What D4H answered an applied write with, built by the adapter, for a caller that
-    # updates its copy from it (#1056). Never stored.
+    # updates its copy from it (#1056). On a failed one, the %D4H.Error{}, whose status
+    # says whether D4H refused it or may have it (#1224). Never stored.
     field :answer, :any, virtual: true
     timestamps(type: :utc_datetime_usec)
   end
@@ -127,6 +131,10 @@ defmodule App.Model.ChangeSetRow do
     answered = %{"brand" => answer.brand, "model" => answer.model}
     Map.merge(row.new_value, Map.take(answered, Map.keys(row.new_value)))
   end
+
+  # The document D4H made of a batch's photo (#1224), beside the item it's on.
+  defp answered_value(%ChangeSetRow{action: :attach_equipment_photo} = row, answer),
+    do: Map.put(row.new_value, "d4h_document_id", answer.d4h_document_id)
 
   defp answered_value(row, _answer), do: row.new_value
 
