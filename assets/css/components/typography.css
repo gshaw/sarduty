@@ -21,14 +21,14 @@
   @media (pointer: coarse) { .action-list, .link-list { --action-pad: calc((44px - var(--lh-md)) / 2); } }
   .action-list a, .link-list a { display: block; padding-block: var(--action-pad); }
   /* The arrow is Lucide's arrow-right, drawn like an <.icon> at 16px and sized and spaced
-     like .link-mark, so an arrow, a dot, and an action's own icon all start their text at
+     like .link-mark, so an arrow, a record's circle, and an action's own icon all start their text at
      the same place. It floats, so a space before the link text in a template starts the
      line and drops, rather than showing underlined after the arrow. A float is never
      underlined. */
   .action > a { display: inline-block; }
   .action-list a::before, .action > a::before { content: ''; float: left; width: 16px; height: 16px; margin-top: calc((var(--lh-md) - 16px) / 2); margin-right: 0.375em; background-color: var(--text); mask: var(--icon-arrow-right) no-repeat center / 100% 100%; -webkit-mask: var(--icon-arrow-right) no-repeat center / 100% 100%; }
-  /* A list of records in a sidebar value, such as an item's Templates, takes Lucide's dot
-     in the arrow's place (<.a icon="dot">): opening a record isn't an action. */
+  /* A list of records in a sidebar value, such as an item's Templates, takes Lucide's circle-small
+     in the arrow's place (<.a icon="circle-small">): opening a record isn't an action. */
   /* An action with its own icon, such as Add to calendar, puts it in the arrow's place:
      black like the arrow, never underlined, floated so a long label wraps under its
      words (<.a icon="…">). */
