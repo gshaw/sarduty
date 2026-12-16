@@ -64,7 +64,7 @@ refresh once a night as the safety net (#163).
   safety report, or member photo (`Team.to_do_changed/1`). The Dashboard reloads its top
   half on either, at most once a second, and its year's charts only after a sync. The
   Activities list reloads on any activity's change, at most once a second, with the
-  filters and page it has open, and so does the Calendar, on its month (#1237).
+  filters and page it has open, and so does the Calendar, on its month and kind (#1237).
 - A failed sync isn't retried, since the next is 10 minutes away. Honeybadger hears about
   it once, after an hour of failures. A missing or rejected key is left for the nightly
   refresh to report.
