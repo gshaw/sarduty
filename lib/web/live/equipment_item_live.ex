@@ -604,10 +604,7 @@ defmodule Web.EquipmentItemLive do
               class="table-striped table-stack"
             >
               <:col :let={problem} label="Problem" class="stack-title">
-                <.a navigate={
-                  ~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/#{problem.check_id}"
-                }>{problem.line_text}</.a>
-                <span class="hint block">{problem.note}</span>
+                <MarkFixed.problem problem={problem} team={@current_team} />
               </:col>
               <:col :let={problem} label="Date" class="w-px whitespace-nowrap">
                 <.date_cell value={problem.inserted_at} timezone={@current_team.timezone} />
@@ -627,15 +624,7 @@ defmodule Web.EquipmentItemLive do
                 align="right"
                 class="w-px whitespace-nowrap"
               >
-                <.button
-                  id={"problem-#{problem.id}-fix"}
-                  size={:sm}
-                  phx-click="ask-fix"
-                  phx-value-id={problem.id}
-                  phx-disable-with="Reading…"
-                >
-                  Mark fixed
-                </.button>
+                <MarkFixed.fix_button problem={problem} team={@current_team} />
               </:col>
             </.table>
             <MarkFixed.dialog fixing={@fixing} />

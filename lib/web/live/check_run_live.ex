@@ -2,9 +2,13 @@ defmodule Web.CheckRunLive do
   use Web,
       {:live_view_narrow_layout,
        access: :team,
-       view_events: ~w(pick answer all-ok validate scanned scan_failed remove toggle),
+       view_events:
+         ~w(pick answer all-ok validate scanned scan_failed remove toggle label undo-label
+            inside-next remove-extra something change-extra something-add something-cancel
+            cancel-upload remove-photo),
        member_events: ["save"]}
 
+  import Web.Components.FileDrop
   import Web.Components.Scanner
 
   alias App.Adapter.D4H
@@ -53,6 +57,12 @@ defmodule Web.CheckRunLive do
       today: Service.Period.today(now, team.timezone),
       scan_failed: false
     )
+    |> allow_upload(:photo,
+      accept: ~w(image/*),
+      max_entries: 1,
+      max_file_size: Service.MemberFile.max_bytes(),
+      auto_upload: true
+    )
     |> load_checklists(params["checklist"])
     |> then(&{:ok, &1})
   end
@@ -94,32 +104,44 @@ defmodule Web.CheckRunLive do
       entries: [entry(socket.assigns.item)],
       several?: false,
       opened: MapSet.new(),
-      picture: nil
+      picture: nil,
+      labels: %{},
+      labeling: nil,
+      extras: [],
+      something: nil,
+      inside_next: nil
     )
     |> load_contents()
   end
 
   defp load_contents(%{assigns: %{checklist: nil}} = socket),
-    do: assign(socket, contents: [], inside: %{}, own_check: MapSet.new(), scanned: MapSet.new())
+    do: assign(socket, contents: [], inside: %{}, own_check: %{}, scanned: MapSet.new())
 
   defp load_contents(socket) do
     %{checklist: checklist, item: item} = socket.assigns
     contents = Checklist.contents(checklist, item)
     inside = EquipmentItem.inside_counts(contents)
 
-    own_check =
-      for item <- contents,
-          is_map_key(inside, item.id),
-          item |> Checklist.covering() |> Enum.any?(& &1.contents),
-          into: MapSet.new(),
-          do: item.id
+    own_check = own_checks(contents, inside)
 
-    assign(socket,
-      contents: contents,
-      inside: inside,
-      own_check: own_check,
-      scanned: MapSet.new()
-    )
+    socket
+    |> assign(contents: contents, inside: inside, own_check: own_check, scanned: MapSet.new())
+    |> keep_fixes(Enum.map(contents, & &1.id), own_check)
+  end
+
+  defp own_checks(contents, inside) do
+    for item <- contents,
+        is_map_key(inside, item.id),
+        checklist = item |> Checklist.covering() |> Enum.find(& &1.contents),
+        into: %{},
+        do: {item.id, checklist.id}
+  end
+
+  defp keep_fixes(socket, listed, own_check) do
+    socket
+    |> update(:labels, &Map.take(&1, listed))
+    |> update(:inside_next, &if(is_map_key(own_check, &1), do: &1))
+    |> update(:labeling, &if(&1 in listed, do: &1))
   end
 
   # Notes, boxes, and readings are by position, as the form sends them.
@@ -192,27 +214,15 @@ defmodule Web.CheckRunLive do
      )}
   end
 
-  def handle_event("validate", params, socket), do: {:noreply, take_fields(socket, params)}
+  def handle_event("validate", params, socket),
+    do: {:noreply, socket |> take_fields(params) |> take_something(params)}
 
   def handle_event(
         "scanned",
         %{"code" => code},
         %{assigns: %{checklist: %{contents: true}}} = socket
-      ) do
-    case scan_barcode(socket.assigns, code) do
-      {:here, item} ->
-        {:noreply,
-         socket
-         |> update_entry(socket.assigns.item.id, fn entry ->
-           %{entry | answers: Map.put(entry.answers, {:item, item.id}, "here")}
-         end)
-         |> update(:scanned, &MapSet.put(&1, item.id))
-         |> scanned(:success, "#{item.title} is here.")}
-
-      {:error, text} ->
-        {:noreply, scanned(socket, :danger, text)}
-    end
-  end
+      ),
+      do: {:noreply, contents_scan(socket, String.trim(code))}
 
   def handle_event("scanned", %{"code" => code}, socket) do
     case scan(socket.assigns, code) do
@@ -243,34 +253,302 @@ defmodule Web.CheckRunLive do
      end)}
   end
 
-  def handle_event("save", params, socket) do
-    socket = take_fields(socket, params)
-
-    if socket.assigns.several?,
-      do: save_several(socket),
-      else: save_one(socket, hd(socket.assigns.entries))
+  def handle_event("label", %{"id" => id}, socket) do
+    id = String.to_integer(id)
+    {:noreply, update(socket, :labeling, &if(&1 == id, do: nil, else: id))}
   end
 
-  defp scan_barcode(%{current_team: team, contents: contents, item: own}, code) do
+  def handle_event("undo-label", %{"id" => id}, socket),
+    do: {:noreply, update(socket, :labels, &Map.delete(&1, String.to_integer(id)))}
+
+  def handle_event("inside-next", %{"id" => id}, socket) do
+    id = String.to_integer(id)
+    {:noreply, update(socket, :inside_next, &if(&1 == id, do: nil, else: id))}
+  end
+
+  def handle_event("remove-extra", %{"key" => key}, socket) do
+    key = String.to_integer(key)
+    {:noreply, update(socket, :extras, &Enum.reject(&1, fn extra -> extra.key == key end))}
+  end
+
+  def handle_event("something", _params, socket) do
+    something = %{key: nil, title: "", barcode: "", note: "", photo: nil, errors: %{}}
+    {:noreply, assign(socket, something: something, labeling: nil)}
+  end
+
+  def handle_event("change-extra", %{"key" => key}, socket) do
+    extra = Enum.find(socket.assigns.extras, &("#{&1.key}" == key))
+
+    something =
+      extra && extra |> Map.take([:key, :title, :photo]) |> Map.merge(form_values(extra))
+
+    {:noreply, assign(socket, something: something, labeling: nil)}
+  end
+
+  def handle_event("something-cancel", _params, socket),
+    do: {:noreply, socket |> cancel_photos() |> assign(something: nil)}
+
+  def handle_event("cancel-upload", %{"ref" => ref}, socket),
+    do: {:noreply, cancel_upload(socket, :photo, ref)}
+
+  def handle_event("remove-photo", _params, socket),
+    do: {:noreply, update(socket, :something, &(&1 && %{&1 | photo: nil}))}
+
+  def handle_event("something-add", _params, socket) do
+    socket = update(socket, :something, &(&1 && %{&1 | errors: %{}}))
+    {:noreply, socket |> take_photo() |> add_something()}
+  end
+
+  def handle_event("save", params, socket) do
+    socket = socket |> take_fields(params) |> take_something(params)
+
+    cond do
+      socket.assigns.something ->
+        {:noreply, something_error(socket, :open, "Select Add or Cancel first.")}
+
+      socket.assigns.several? ->
+        save_several(socket)
+
+      true ->
+        save_one(socket, hd(socket.assigns.entries))
+    end
+  end
+
+  defp contents_scan(socket, ""), do: socket
+
+  defp contents_scan(%{assigns: %{labeling: id}} = socket, code) when is_integer(id) do
+    item = Enum.find(socket.assigns.contents, &(&1.id == id))
+
+    case claim(socket.assigns, code, {:item, id}) do
+      :ok ->
+        socket
+        |> update(:labels, &Map.put(&1, id, code))
+        |> assign(labeling: nil)
+        |> answer_here(id)
+        |> scanned(:success, "#{code} is #{item.title}’s label.")
+
+      {:error, text} ->
+        scanned(socket, :danger, text)
+    end
+  end
+
+  defp contents_scan(%{assigns: %{something: %{} = something}} = socket, code) do
+    case claim(socket.assigns, code, {:extra, something.key}) do
+      :ok ->
+        name = if something.title == "", do: "the new item", else: something.title
+
+        socket
+        |> assign(something: %{something | barcode: code, errors: %{}})
+        |> scanned(:success, "#{code} is #{name}’s label.")
+
+      {:error, text} ->
+        scanned(socket, :danger, text)
+    end
+  end
+
+  defp contents_scan(socket, code) do
+    case scan_barcode(socket.assigns, code) do
+      {:here, item} -> scanned_here(socket, item)
+      {:also_here, found} -> add_also_here(socket, found)
+      {:inside, text} -> scanned(socket, :success, text)
+      {:error, text} -> scanned(socket, :danger, text)
+    end
+  end
+
+  defp scanned_here(socket, item) do
+    socket
+    |> answer_here(item.id)
+    |> update(:scanned, &MapSet.put(&1, item.id))
+    |> scanned(:success, "#{item.title} is here.")
+  end
+
+  defp add_also_here(socket, found) do
+    socket
+    |> update(:extras, &put_extra(&1, %{key: next_key(), kind: :also_here, item: found}))
+    |> scanned(:danger, also_here_text(socket.assigns.current_team, found))
+  end
+
+  defp answer_here(socket, id) do
+    update_entry(socket, socket.assigns.item.id, fn entry ->
+      %{entry | answers: Map.put(entry.answers, {:item, id}, "here")}
+    end)
+  end
+
+  defp also_here_text(team, found),
+    do:
+      "#{D4H.service_name(team)} has #{found.title} #{CheckText.where_it_is(found)}. It’s on the list as also here."
+
+  defp next_key, do: System.unique_integer([:positive])
+
+  defp claim(assigns, code, self) do
+    key = EquipmentItem.code_key(code)
+
+    item =
+      case self do
+        {:item, id} -> Enum.find(assigns.contents, &(&1.id == id))
+        _extra -> nil
+      end
+
+    case pending_holder(assigns, key, self) do
+      nil ->
+        case EquipmentItem.claim_code(assigns.current_team.id, code, item) do
+          :ok -> :ok
+          {:taken, holder} -> {:error, EquipmentItem.code_taken_text(holder)}
+        end
+
+      title ->
+        {:error, "#{title} has this label."}
+    end
+  end
+
+  defp pending_holder(%{labels: labels, contents: contents, extras: extras}, key, self) do
+    Enum.find_value(labels, fn {id, label} ->
+      {:item, id} != self and EquipmentItem.code_key(label) == key and
+        Enum.find_value(contents, &(&1.id == id && &1.title))
+    end) ||
+      Enum.find_value(extras, fn extra ->
+        extra.kind == :not_in_d4h and {:extra, extra.key} != self and
+          EquipmentItem.code_key(extra.barcode) == key and extra.title
+      end)
+  end
+
+  defp scan_barcode(%{current_team: team, contents: contents, labels: labels} = assigns, code) do
+    key = EquipmentItem.code_key(code)
+    labelled = Enum.find(contents, &(EquipmentItem.code_key(labels[&1.id]) == key))
     found = EquipmentItem.find_by_code(team.id, code)
 
     cond do
-      found == nil ->
-        {:error, "No item has the barcode #{String.trim(code)}."}
+      labelled -> {:here, labelled}
+      found == nil -> {:error, "No item has the barcode #{code}."}
+      listed = Enum.find(contents, &(&1.id == found.id)) -> {:here, listed}
+      true -> elsewhere(assigns, found)
+    end
+  end
 
-      listed = Enum.find(contents, &(&1.id == found.id)) ->
-        {:here, listed}
-
+  defp elsewhere(%{item: own, extras: extras}, found) do
+    cond do
       found.id == own.id ->
-        {:error, "That's #{own.title} itself."}
+        {:error, "That’s #{own.title} itself."}
 
       found.status not in Checklist.covered_statuses() ->
         {:error,
          "#{found.title} is #{String.downcase(EquipmentItem.status_label(found.status))}, so this check doesn't list it."}
 
+      Enum.any?(extras, &(&1.kind == :also_here and &1.item.id == found.id)) ->
+        {:error, "#{found.title} is on the list as also here."}
+
+      EquipmentItem.within?(found, own) ->
+        {:inside, "#{found.title} is #{CheckText.where_it_is(found)}."}
+
       true ->
-        {:error, found |> EquipmentList.row_of() |> EquipmentList.where_sentence()}
+        {:also_here, found}
     end
+  end
+
+  defp take_something(%{assigns: %{something: %{} = something}} = socket, %{"something" => sent}) do
+    values = %{
+      title: sent["title"] || "",
+      barcode: sent["barcode"] || "",
+      note: sent["note"] || ""
+    }
+
+    assign(socket, something: Map.merge(something, values))
+  end
+
+  defp take_something(socket, _params), do: socket
+
+  defp form_values(%{kind: :not_in_d4h} = extra),
+    do: %{barcode: extra.barcode || "", note: extra.note || "", errors: %{}}
+
+  defp cancel_photos(socket) do
+    Enum.reduce(socket.assigns.uploads.photo.entries, socket, &cancel_upload(&2, :photo, &1.ref))
+  end
+
+  # The photo is kept, re-encoded with its metadata gone, until the check saves.
+  defp take_photo(%{assigns: %{something: nil}} = socket), do: socket
+
+  defp take_photo(socket) do
+    if Enum.all?(socket.assigns.uploads.photo.entries, & &1.done?),
+      do: consume_photo(socket),
+      else: something_error(socket, :photo, "Wait for the photo to upload, or remove it.")
+  end
+
+  defp consume_photo(socket) do
+    taken =
+      consume_uploaded_entries(socket, :photo, fn %{path: path}, entry ->
+        {:ok, keep_photo(File.read!(path), entry.client_name)}
+      end)
+
+    case taken do
+      [] -> socket
+      [{:ok, photo}] -> update(socket, :something, &%{&1 | photo: photo})
+      [{:error, text}] -> something_error(socket, :photo, text)
+    end
+  end
+
+  defp keep_photo(bytes, name) do
+    with {:ok, %{content_type: "image/jpeg", bytes: jpeg}} <-
+           Service.MemberFile.prepare(bytes, name),
+         {:ok, thumb} <- Service.Image.jpeg(jpeg, 160) do
+      {:ok, %{bytes: jpeg, thumb: Base.encode64(thumb)}}
+    else
+      {:ok, _pdf} -> {:error, "Select a photo."}
+      {:error, text} when is_binary(text) -> {:error, text}
+      {:error, _reason} -> {:error, "SAR Duty cannot read this photo. Select another photo."}
+    end
+  end
+
+  defp something_error(socket, field, text),
+    do: update(socket, :something, &%{&1 | errors: Map.put(&1.errors, field, text)})
+
+  defp add_something(%{assigns: %{something: nil}} = socket), do: socket
+  defp add_something(%{assigns: %{something: %{errors: %{photo: _}}}} = socket), do: socket
+
+  defp add_something(socket) do
+    %{something: something, extras: extras} = socket.assigns
+    extra = something_extra(something)
+
+    case something_problem(socket.assigns, extra) do
+      nil -> assign(socket, extras: put_extra(extras, extra), something: nil)
+      {field, text} -> something_error(socket, field, text)
+    end
+  end
+
+  defp something_extra(something) do
+    %{
+      key: something.key || next_key(),
+      kind: :not_in_d4h,
+      title: String.trim(something.title),
+      barcode: blank_nil(something.barcode),
+      note: blank_nil(something.note),
+      photo: something.photo
+    }
+  end
+
+  defp blank_nil(text), do: if(String.trim(text) != "", do: String.trim(text))
+
+  defp something_problem(assigns, %{title: title} = extra) do
+    same? =
+      Enum.any?(assigns.extras, fn other ->
+        other.kind == :not_in_d4h and other.key != extra.key and
+          Checklist.line_key(other.title) == Checklist.line_key(title)
+      end)
+
+    cond do
+      title == "" -> {:title, "Enter its name."}
+      same? -> {:title, "#{title} is on the list already."}
+      extra.barcode -> label_problem(claim(assigns, extra.barcode, {:extra, extra.key}))
+      true -> nil
+    end
+  end
+
+  defp label_problem(:ok), do: nil
+  defp label_problem({:error, text}), do: {:barcode, text}
+
+  defp put_extra(extras, extra) do
+    if Enum.any?(extras, &(&1.key == extra.key)),
+      do: Enum.map(extras, &if(&1.key == extra.key, do: extra, else: &1)),
+      else: List.insert_at(extras, -1, extra)
   end
 
   defp scan(%{current_team: team, checklist: checklist, entries: entries, item: own}, code) do
@@ -379,9 +657,28 @@ defmodule Web.CheckRunLive do
 
   defp save_one(socket, entry) do
     case read(entry, socket.assigns.checklist, socket.assigns.contents) do
-      {:ok, form} -> {:noreply, call_one(socket, entry.item, form)}
-      {:error, errors} -> {:noreply, update_entry(socket, entry.item.id, &%{&1 | errors: errors})}
+      {:ok, form} ->
+        {:noreply, call_one(socket, entry.item, Map.merge(form, fixes(socket.assigns)))}
+
+      {:error, errors} ->
+        {:noreply, update_entry(socket, entry.item.id, &%{&1 | errors: errors})}
     end
+  end
+
+  defp fixes(%{labels: labels, extras: extras}) do
+    %{
+      labels: labels,
+      extras:
+        Enum.map(extras, fn
+          %{kind: :also_here, item: item} ->
+            %{kind: :also_here, found_id: item.id}
+
+          other ->
+            other
+            |> Map.take([:kind, :title, :barcode, :note])
+            |> Map.put(:photo, other.photo && other.photo.bytes)
+        end)
+    }
   end
 
   defp call_one(socket, item, form) do
@@ -389,25 +686,49 @@ defmodule Web.CheckRunLive do
       socket.assigns
 
     case SaveCheck.call(team, item, member, user, form, DateTime.utc_now()) do
-      {:ok, _check, not_taken} ->
+      {:ok, _check, not_sent} ->
         socket
-        |> saved_flash(not_taken)
-        |> push_navigate(to: ~p"/teams/#{team}/equipment/#{item.id}/checks")
+        |> saved_flash(not_sent)
+        |> push_navigate(to: after_save(socket.assigns))
 
       {:error, reason} ->
         refused(socket, reason, checklist)
     end
   end
 
-  defp saved_flash(socket, nil), do: put_flash(socket, :info, "Check saved.")
+  defp after_save(%{current_team: team, inside_next: id, own_check: own_check})
+       when is_integer(id),
+       do: ~p"/teams/#{team}/equipment/#{id}/checks/new?#{[checklist: own_check[id]]}"
 
-  defp saved_flash(socket, error) do
-    put_flash(
-      socket,
-      :error,
-      "Check saved, but #{socket.assigns.item.title} wasn't taken out of service. #{error}"
-    )
+  defp after_save(%{current_team: team, item: item}),
+    do: ~p"/teams/#{team}/equipment/#{item.id}/checks"
+
+  defp saved_flash(socket, not_sent) do
+    %{current_team: team, item: item} = socket.assigns
+
+    case not_sent_words(not_sent, item, team) do
+      [] ->
+        put_flash(socket, :info, "Check saved.")
+
+      [first | rest] ->
+        put_flash(socket, :error, Enum.join(["Check saved, but #{first}" | rest], " "))
+    end
   end
+
+  defp not_sent_words(not_sent, item, team) do
+    [
+      not_sent.status && "#{item.title} wasn't taken out of service. #{not_sent.status}",
+      not_sent.labels &&
+        "the new labels were not sent to #{D4H.service_name(team)}. #{not_sent.labels}",
+      not_sent.photos != [] &&
+        "SAR Duty could not keep the photo of #{Format.and_list(not_sent.photos)}."
+    ]
+    |> Enum.filter(&is_binary/1)
+    |> Enum.with_index()
+    |> Enum.map(fn {words, i} -> if i == 0, do: words, else: capitalize_first(words) end)
+  end
+
+  defp capitalize_first(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
 
   defp save_several(socket) do
     %{checklist: checklist, entries: entries} = socket.assigns
@@ -472,7 +793,7 @@ defmodule Web.CheckRunLive do
     count = saved |> length() |> Format.count(one: "Saved 1 check.", many: "Saved %d checks.")
 
     not_taken =
-      for {entry, {:ok, _check, error}} <- saved,
+      for {entry, {:ok, _check, %{status: error}}} <- saved,
           error != nil,
           do: "#{entry.item.title} wasn't taken out of service. #{error}"
 
@@ -537,11 +858,26 @@ defmodule Web.CheckRunLive do
     )
   end
 
+  defp refused(socket, {:taken, code, holder}, _checklist) do
+    key = EquipmentItem.code_key(code)
+    taken? = &(EquipmentItem.code_key(&1) == key)
+
+    socket
+    |> update(:labels, &Map.reject(&1, fn {_id, label} -> taken?.(label) end))
+    |> update(:extras, &Enum.map(&1, fn extra -> drop_label(extra, taken?) end))
+    |> put_flash(:error, "#{holder.title} has #{code} now. Scan another label.")
+  end
+
   defp refused(socket, {:closed, keys}, _checklist) do
     update_entry(socket, socket.assigns.item.id, fn entry ->
       failed_entry(entry, {:closed, keys}, nil)
     end)
   end
+
+  defp drop_label(%{kind: :not_in_d4h, barcode: code} = extra, taken?),
+    do: if(taken?.(code), do: %{extra | barcode: nil}, else: extra)
+
+  defp drop_label(extra, _taken?), do: extra
 
   def render(assigns) do
     assigns = assign(assigns, :own, Enum.find(assigns.entries, &(&1.item.id == assigns.item.id)))
@@ -660,11 +996,127 @@ defmodule Web.CheckRunLive do
               entry={@own}
               owner={@item}
               count={@inside[inside.id]}
-              own_check?={MapSet.member?(@own_check, inside.id)}
+              own_check?={is_map_key(@own_check, inside.id)}
               scanned?={MapSet.member?(@scanned, inside.id)}
+              label={@labels[inside.id]}
+              labeling?={@labeling == inside.id}
+              inside_next?={@inside_next == inside.id}
+              fixes?={@member != nil}
               team={@current_team}
               today={@today}
             />
+          </section>
+
+          <section :if={@checklist.contents and @extras != []} id="check-also" class="mb-6">
+            <h2 class="subheading">Also here</h2>
+            <p class="hint mb-4">
+              Here, but not on {D4H.service_name(@current_team)}’s list. A team admin sorts them out from Problems.
+            </p>
+            <div :for={extra <- @extras} id={"check-also-#{extra.key}"} class="mb-4">
+              <p class="label mb-1">{extra_title(extra)}</p>
+              <p id={"check-also-#{extra.key}-about"} class="hint">
+                {extra_words(extra, @current_team)}
+              </p>
+              <div class="flex gap-2 mt-2">
+                <.button
+                  :if={extra.kind == :not_in_d4h}
+                  id={"check-also-#{extra.key}-change"}
+                  type="button"
+                  size={:sm}
+                  phx-click="change-extra"
+                  phx-value-key={extra.key}
+                >
+                  Change
+                </.button>
+                <.button
+                  id={"check-also-#{extra.key}-remove"}
+                  type="button"
+                  size={:sm}
+                  phx-click="remove-extra"
+                  phx-value-key={extra.key}
+                >
+                  Remove
+                </.button>
+              </div>
+            </div>
+          </section>
+
+          <.button
+            :if={(@checklist.contents and @member) && !@something}
+            id="check-something-open"
+            type="button"
+            size={:sm}
+            class="mb-6"
+            phx-click="something"
+          >
+            Something else is here
+          </.button>
+
+          <section :if={@checklist.contents and @something} id="check-something" class="mb-6">
+            <h2 class="subheading">Something else is here</h2>
+            <p class="hint mb-4">
+              For an item {D4H.service_name(@current_team)} doesn’t have. A team admin adds it.
+            </p>
+            <.error :if={@something.errors[:open]} id="check-something-open-error">
+              {@something.errors[:open]}
+            </.error>
+            <.input
+              type="text"
+              name="something[title]"
+              id="something_title"
+              label="Name"
+              value={@something.title}
+              errors={List.wrap(@something.errors[:title])}
+            />
+            <.file_drop
+              id="something-photo"
+              upload={@uploads.photo}
+              label="Photo (optional)"
+              kinds="a photo"
+              button="Add photo"
+              errors={List.wrap(@something.errors[:photo])}
+            >
+              <:current :if={@something.photo}>
+                <div id="something-photo-kept" class="media">
+                  <img
+                    src={"data:image/jpeg;base64," <> @something.photo.thumb}
+                    alt=""
+                    class="file-drop-thumb"
+                  />
+                  <.a href="#" phx-click="remove-photo">Remove photo</.a>
+                </div>
+              </:current>
+            </.file_drop>
+            <.input
+              type="text"
+              name="something[barcode]"
+              id="something_barcode"
+              label="Label (optional)"
+              value={@something.barcode}
+              errors={List.wrap(@something.errors[:barcode])}
+            >
+              Scan a new label, or type its code.
+            </.input>
+            <.input
+              type="text"
+              name="something[note]"
+              id="something_note"
+              label="Note (optional)"
+              value={@something.note}
+            />
+            <div class="flex gap-2">
+              <.button id="check-something-add" type="button" size={:sm} phx-click="something-add">
+                Add
+              </.button>
+              <.button
+                id="check-something-cancel"
+                type="button"
+                size={:sm}
+                phx-click="something-cancel"
+              >
+                Cancel
+              </.button>
+            </div>
           </section>
 
           <.lines entry={@own} checklist={@checklist} own={@item} team={@current_team} today={@today} />
@@ -899,6 +1351,10 @@ defmodule Web.CheckRunLive do
   attr :count, :integer, default: nil
   attr :own_check?, :boolean, default: false
   attr :scanned?, :boolean, default: false
+  attr :label, :string, default: nil, doc: "its new label, sent when the check saves"
+  attr :labeling?, :boolean, default: false, doc: "whether the next scan is its label"
+  attr :inside_next?, :boolean, default: false
+  attr :fixes?, :boolean, default: false, doc: "whether the reader can label and check inside"
   attr :team, :map, required: true
   attr :today, :any, required: true
 
@@ -920,7 +1376,7 @@ defmodule Web.CheckRunLive do
     <fieldset id={"check-inside-#{@inside.id}"} class={["mb-4", @error && "field-error"]}>
       <legend class="label mb-1">{@inside.title}</legend>
       <p id={"check-inside-#{@inside.id}-about"} class="hint">
-        {inside_words(@inside, @count, @own_check?, @scanned?)}
+        {inside_words(@inside, @label, @count, @own_check?, @scanned?, @team)}
       </p>
       <p :if={@problem} class="hint">
         Missing since {day(@problem.inserted_at, @team, @today)}{if @problem.note != "",
@@ -942,6 +1398,48 @@ defmodule Web.CheckRunLive do
           {label}
         </.button>
       </div>
+      <div :if={@fixes? and (@own_check? or no_barcode?(@inside))} class="flex gap-2 mt-2">
+        <.button
+          :if={@own_check?}
+          id={"check-inside-#{@inside.id}-next"}
+          type="button"
+          size={:sm}
+          variant={if @inside_next?, do: :primary, else: :default}
+          aria-pressed={to_string(@inside_next?)}
+          phx-click="inside-next"
+          phx-value-id={@inside.id}
+        >
+          Check inside next
+        </.button>
+        <.button
+          :if={no_barcode?(@inside) and !@label}
+          id={"check-inside-#{@inside.id}-label"}
+          type="button"
+          size={:sm}
+          variant={if @labeling?, do: :primary, else: :default}
+          aria-pressed={to_string(@labeling?)}
+          phx-click="label"
+          phx-value-id={@inside.id}
+        >
+          Add label
+        </.button>
+        <.button
+          :if={@label}
+          id={"check-inside-#{@inside.id}-undo-label"}
+          type="button"
+          size={:sm}
+          phx-click="undo-label"
+          phx-value-id={@inside.id}
+        >
+          Undo label
+        </.button>
+      </div>
+      <p :if={@labeling?} id={"check-inside-#{@inside.id}-labeling"} class="hint mt-2">
+        Scan its new label.
+      </p>
+      <p :if={@inside_next?} id={"check-inside-#{@inside.id}-next-hint"} class="hint mt-2">
+        Its own check opens when you save this one.
+      </p>
       <div :if={@closed?} class="mt-2">
         <.error id={"check-inside-#{@inside.id}-closed"}>
           Marked fixed after you opened this check. If it's still missing, save again.
@@ -986,8 +1484,17 @@ defmodule Web.CheckRunLive do
     |> Kernel.<>("Scan a barcode or tap Here.")
   end
 
-  defp inside_words(inside, count, own_check?, scanned?) do
-    first =
+  defp no_barcode?(item), do: item.barcode in [nil, ""]
+
+  defp inside_words(inside, label, count, own_check?, scanned?, team) do
+    code =
+      cond do
+        label -> "#{label} · New label, sent to #{D4H.service_name(team)} when you save"
+        no_barcode?(inside) -> "No barcode"
+        true -> inside.barcode
+      end
+
+    count_words =
       cond do
         count && own_check? ->
           Format.count(count,
@@ -998,20 +1505,41 @@ defmodule Web.CheckRunLive do
         count ->
           Format.count(count, one: "1 item inside", many: "%d items inside")
 
-        inside.barcode not in [nil, ""] ->
-          inside.barcode
-
         true ->
-          "No barcode"
+          nil
       end
 
-    if scanned?, do: "#{first} · Scanned", else: first
+    [code, count_words, scanned? && "Scanned"]
+    |> Enum.filter(&is_binary/1)
+    |> Enum.join(" · ")
   end
 
-  defp problem_words(%{missing_item_id: nil, note: note}), do: sentence(note)
+  defp extra_title(%{kind: :also_here, item: item}), do: item.title
+  defp extra_title(%{title: title}), do: title
 
-  defp problem_words(%{line_text: text, note: note}),
-    do: [text, note] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.map_join(" ", &sentence/1)
+  defp extra_words(%{kind: :also_here, item: item}, team) do
+    [
+      if(!no_barcode?(item), do: item.barcode),
+      "#{D4H.service_name(team)} has it #{CheckText.where_it_is(item)}"
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" · ")
+  end
+
+  defp extra_words(%{kind: :not_in_d4h} = extra, team) do
+    ["Not in #{D4H.service_name(team)}", extra.barcode, extra.photo && "1 photo"]
+    |> Enum.filter(&is_binary/1)
+    |> Enum.join(" · ")
+  end
+
+  defp problem_words(problem) do
+    if EquipmentProblem.kind(problem) == :line,
+      do: sentence(problem.note),
+      else:
+        [problem.line_text, problem.note]
+        |> Enum.reject(&(&1 in [nil, ""]))
+        |> Enum.map_join(" ", &sentence/1)
+  end
 
   defp pressed_variant("missing", "missing"), do: :danger
   defp pressed_variant("problem", "problem"), do: :danger

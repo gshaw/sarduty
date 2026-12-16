@@ -9,7 +9,7 @@ defmodule App.Model.Check do
   alias App.Model.Team
   alias App.Repo
 
-  @problem_answers [:problem, :missing]
+  @problem_answers CheckAnswer.problem_answers()
 
   # One run of a checklist on one item (#407), by a member: the checklist's name and lines
   # as they read then, an answer for each line, and the readings written down, as

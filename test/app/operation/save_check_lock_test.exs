@@ -122,7 +122,7 @@ defmodule App.Operation.SaveCheckLockTest do
         %{}
       )
 
-    assert {{:ok, :returned}, {:ok, %Check{} = check, nil}} =
+    assert {{:ok, :returned}, {:ok, %Check{} = check, %{status: nil}}} =
              run_held(fix, fn -> save_task(ctx, form) end)
 
     assert_received {:sent, "PATCH", "/equipment/30", %{"status" => "OPERATIONAL"}}
