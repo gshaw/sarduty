@@ -269,6 +269,7 @@ defmodule Web.StyleGuideHTML do
       {"file",
        "A file in a file drop that is not a photo, an email's attachment, and a file with no picture"},
       {"calendar-plus", "Add to calendar, in the arrow's place"},
+      {"dot", "A record in a sidebar list, such as an item's Templates, in the arrow's place"},
       {"map-pin", "Open in Google Maps or Apple Maps, in the arrow's place"},
       {"monitor", "Theme: System"},
       {"sun", "Theme: Light"},
