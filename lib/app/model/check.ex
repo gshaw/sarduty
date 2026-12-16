@@ -82,7 +82,6 @@ defmodule App.Model.Check do
     |> Repo.one()
   end
 
-  @doc "How many checks of the item there are, for its delete's confirm."
   def count_for_item(%EquipmentItem{} = item) do
     Check
     |> where([c], c.equipment_item_id == ^item.id and c.team_id == ^item.team_id)

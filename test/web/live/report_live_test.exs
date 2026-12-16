@@ -7,7 +7,6 @@ defmodule Web.ReportLiveTest do
   alias App.Operation.SaveReport
   alias App.Report.BuiltIn
 
-  # Every switch a built-in report's `needs:` reads.
   @every_report %{member_photos_enabled: true, checklists_enabled: true}
 
   test "Reports lists the built-in reports, and each opens", %{conn: conn} do

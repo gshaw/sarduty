@@ -775,7 +775,6 @@ defmodule App.DataFixtures do
     check
   end
 
-  @doc "`n` more OK lines on a check, in one insert, for a report past its most rows."
   def many_check_lines(check, n) do
     rows =
       for i <- 1..n,

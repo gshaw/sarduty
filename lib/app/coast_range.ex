@@ -1679,7 +1679,6 @@ defmodule App.CoastRange do
     %{item | cost_per_km_cents: km, cost_per_hour_cents: hour, cost_per_use_cents: use}
   end
 
-  # Each checklist and the items it covers, then each check with its lines and problems.
   defp checklists(now, today),
     do:
       Enum.flat_map(@checklists, &checklist_rows(&1, now)) ++
