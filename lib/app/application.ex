@@ -26,6 +26,7 @@ defmodule App.Application do
       # order, so a job still draining at shutdown needs PubSub running. After the Repo,
       # which carries its messages between servers.
       {Phoenix.PubSub, [name: App.PubSub] ++ Application.get_env(:sarduty, App.PubSub, [])},
+      Web.EquipmentBatchPresence,
       App.Vault,
       {Oban, Application.fetch_env!(:sarduty, Oban)},
       # Work a page starts that must finish if the person leaves it, such as Add files.

@@ -12,7 +12,7 @@ prepareZXingModule({
 // Andrew wants any barcode read (2026-10-11).
 const FORMATS = ["AllReadable"]
 
-export async function read(image) {
-  const [found] = await readBarcodes(image, {formats: FORMATS, maxNumberOfSymbols: 1})
-  return found?.text || null
+export async function read(image, max) {
+  const found = await readBarcodes(image, {formats: FORMATS, maxNumberOfSymbols: max})
+  return [...new Set(found.map(({text}) => text).filter(Boolean))]
 }

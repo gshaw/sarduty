@@ -57,7 +57,9 @@ defmodule Web.Search do
       Web.EquipmentFileLive => "A file on an item: find the item, then its Files tab.",
       Web.EquipmentModelFileLive => "A file on a model: find an item that has the model.",
       Web.ChecklistLive => "A team's checklists are few, all on its Checks page.",
-      Web.CheckLive => "A check of an item: find the item, then its Checks tab."
+      Web.CheckLive => "A check of an item: find the item, then its Checks tab.",
+      Web.EquipmentBatchLive =>
+        "An item not sent yet, only its batch's crew sees: open it from Equipment's Batches."
     }
 
   @doc """

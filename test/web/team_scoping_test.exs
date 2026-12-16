@@ -61,6 +61,12 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/equipment/:id/problems/:problem_id/photo",
     "/teams/:subdomain/equipment/:id/sticker/pdf",
     "/teams/:subdomain/equipment/labels/:id/pdf",
+    # An equipment batch (#1224) is found through the team first. This team has them on.
+    # Web.EquipmentBatchAccessTest covers the batch's own pages and another batch's ids.
+    "/teams/:subdomain/equipment/batches/:batch_id/items/:id",
+    "/teams/:subdomain/equipment/batches/:batch_id/items/:id/edit",
+    "/teams/:subdomain/equipment/batches/:batch_id/existing/:id",
+    "/teams/:subdomain/equipment/batches/:batch_id/photos/:id",
     "/teams/:subdomain/checks/:id",
     "/teams/:subdomain/checks/:id/edit",
     "/teams/:subdomain/equipment/:id/history",
@@ -167,7 +173,8 @@ defmodule Web.TeamScopingTest do
         member_photos_enabled: true,
         safety_reports_enabled: true,
         files_enabled: true,
-        checklists_enabled: true
+        checklists_enabled: true,
+        equipment_batches_enabled: true
       )
       |> Repo.update!()
 
@@ -247,7 +254,40 @@ defmodule Web.TeamScopingTest do
         })
       )
 
+    other = Map.merge(other, batch_records(other_team, user))
+
     %{conn: log_in_user(conn, user), team: team, other: other}
+  end
+
+  # A batch on the other team, with an item and its photo. This team's own admin started
+  # it, so only the team in the address can be what refuses it.
+  defp batch_records(team, user) do
+    ids = %{team_id: team.id, user_id: user.id}
+
+    batch =
+      App.Model.EquipmentBatch
+      |> struct!(Map.merge(ids, %{name: "Theirs", start_kind: :new_place, start_title: "Theirs"}))
+      |> Repo.insert!()
+
+    ids = Map.put(ids, :equipment_batch_id, batch.id)
+
+    draft =
+      App.Model.EquipmentBatchItem
+      |> struct!(Map.merge(ids, %{title: "Theirs", run: "theirs"}))
+      |> Repo.insert!()
+
+    photo =
+      struct!(
+        App.Model.EquipmentBatchPhoto,
+        Map.merge(ids, %{
+          equipment_batch_item_id: draft.id,
+          file_token: "theirs",
+          position: 1,
+          state: :ready
+        })
+      )
+
+    %{batch: batch, batch_photo: Repo.insert!(photo)}
   end
 
   test "every team route with an id is covered here" do
@@ -432,6 +472,16 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/checks/:id/edit", s, o),
     do: ~p"/teams/#{s}/checks/#{o.checklist.id}/edit"
+
+  defp path_for("/teams/:subdomain/equipment/batches/:batch_id/existing/:id", s, o),
+    do: ~p"/teams/#{s}/equipment/batches/#{o.batch.id}/existing/#{o.item.id}"
+
+  defp path_for("/teams/:subdomain/equipment/batches/:batch_id/photos/:id", s, o),
+    do: ~p"/teams/#{s}/equipment/batches/#{o.batch.id}/photos/#{o.batch_photo.id}"
+
+  defp path_for("/teams/:subdomain/equipment/batches/:batch_id/items/:id" <> rest, s, o),
+    do:
+      "/teams/#{s}/equipment/batches/#{o.batch.id}/items/#{o.batch_photo.equipment_batch_item_id}#{rest}"
 
   defp path_for("/teams/:subdomain/equipment/:id/files", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}/files"

@@ -4,6 +4,12 @@
 // instead: Code 128, Code 39, UPC and EAN, and QR codes.
 // With data-continuous, as on Take attendance, it keeps scanning after a read
 // and skips the same card for a few seconds, so one card held up isn't recorded twice.
+// With data-each-once too, as on a batch's Scan more (#1224), every code is skipped until
+// it has been out of view that long, not only the last one read: an item's label and its
+// serial number are often in view together. It sends every new one in view at once, as
+// {codes}, and the page says which is which.
+// Once an item saves (the good tone), it sends nothing until that item's codes have left
+// the view: the maker's part number beside them, read late, isn't the next one's label.
 // With data-override-input, each read also sends that input's value, so the time box on
 // Take attendance counts even if the phone never sent a change for it.
 // With data-autostart, the camera opens as the page loads, as /verify does after
@@ -22,17 +28,22 @@
 // an iPad at the door doesn't sleep and stop the camera.
 const PAUSE_MS = 1500
 const SAME_CARD_MS = 5000
+// A code in view isn't read in every frame, so it has left only after this long unread.
+const LEFT_VIEW_MS = 1000
 // The aim square's share of the picture's short side, as .scanner-aim in scanner.css,
 // and how much more than it is read, so a card held a little off still reads. The read
 // area is centred, and covers the square set a little above the centre.
 const AIM = 0.56
 const AIM_MARGIN = 1.3
+// How many codes in view a reader with data-each-once reads: a label, a serial number, and
+// a few more the maker printed beside it.
+const EACH_ONCE_CODES = 6
 
 // Each reader is its own chunk, so a page downloads only the one it uses. A reader takes
-// the camera's picture and answers the text it found, or nothing.
+// the camera's picture and how many codes to look for, and answers the texts it found.
 const READERS = {
   qr: () =>
-    import("../vendor/jsqr").then(({default: jsQR}) => ({data, width, height}) => jsQR(data, width, height)?.data),
+    import("../vendor/jsqr").then(({default: jsQR}) => ({data, width, height}) => [jsQR(data, width, height)?.data].filter(Boolean)),
   barcode: () => import("./barcode_reader").then(module => module.read),
 }
 
@@ -55,12 +66,20 @@ export const QRScanner = {
     this.aim = this.el.querySelector("[data-scan-aim]")
     this.canvas = document.createElement("canvas")
     this.state = this.el.querySelector("[data-scan-state]")
+    this.seen = new Map()
     this.el.querySelector("[data-scan-start]").addEventListener("click", () => this.start())
     this.el.querySelector("[data-scan-stop]").addEventListener("click", () => this.stop())
     this.flip = this.el.querySelector("[data-scan-flip]")
     this.flip.querySelector("button").addEventListener("click", () => this.switchCamera())
     this.onVisibility = () => document.hidden && this.stop()
     document.addEventListener("visibilitychange", this.onVisibility)
+    this.sent = []
+    this.saved = {codes: [], at: 0}
+    this.handleEvent("scan-sound", ({sound}) => {
+      if (sound !== "ok") return
+      this.saved = {codes: this.sent, at: Date.now()}
+      this.sent = []
+    })
     if ("autostart" in this.el.dataset) this.start()
   },
 
@@ -154,9 +173,22 @@ export const QRScanner = {
     return {x: Math.round((width - size) / 2), y: Math.round((height - size) / 2), width: size, height: size}
   },
 
-  pushScanned(code) {
+  pushScanned(codes) {
+    if ("eachOnce" in this.el.dataset) {
+      this.sent.push(...codes)
+      this.pushEvent("scanned", {codes})
+      return
+    }
+    const [code] = codes
     const input = document.getElementById(this.el.dataset.overrideInput || "")
     this.pushEvent("scanned", input ? {code, override: input.value} : {code})
+  },
+
+  savedInView(codes, now) {
+    const still = codes.filter(code => this.saved.codes.includes(code))
+    still.forEach(code => this.seen.set(code, now))
+    if (still.length > 0) this.saved.at = now
+    return now - this.saved.at < LEFT_VIEW_MS
   },
 
   // The barcode reader answers later, so a tick checks the camera is still the one it
@@ -171,9 +203,10 @@ export const QRScanner = {
       this.canvas.height = height
       const context = this.canvas.getContext("2d", {willReadFrequently: true})
       context.drawImage(this.video, x, y, width, height, 0, 0, width, height)
-      let found
+      const eachOnce = "eachOnce" in this.el.dataset
+      let codes
       try {
-        found = await this.decode(context.getImageData(0, 0, width, height))
+        codes = await this.decode(context.getImageData(0, 0, width, height), eachOnce ? EACH_ONCE_CODES : 1)
       } catch (_error) {
         // The barcode reader's .wasm file did not load.
         this.stop()
@@ -181,21 +214,25 @@ export const QRScanner = {
         return
       }
       if (this.stream !== stream) return
-      if (found) {
+      if (codes.length > 0) {
         if (!("continuous" in this.el.dataset)) {
           this.stop()
-          this.pushScanned(found)
+          this.pushScanned(codes)
           return
         }
         const now = Date.now()
-        if (found !== this.lastRead || now - this.lastReadAt > SAME_CARD_MS) {
-          this.pushScanned(found)
-          this.lastRead = found
-          this.lastReadAt = now
+        if (eachOnce && this.savedInView(codes, now)) {
+          this.frame = requestAnimationFrame(() => this.tick())
+          return
+        }
+        const fresh = codes.filter(code => now - (this.seen.get(code) ?? -Infinity) > SAME_CARD_MS)
+        if (fresh.length > 0 && !eachOnce) this.seen.clear()
+        codes.forEach(code => this.seen.set(code, now))
+        if (fresh.length > 0) {
+          this.pushScanned(fresh)
           this.frame = setTimeout(() => this.tick(), PAUSE_MS)
           return
         }
-        this.lastReadAt = now
       }
     }
     this.frame = requestAnimationFrame(() => this.tick())

@@ -8,11 +8,14 @@ defmodule Web.EquipmentCollectionLive do
   import Web.Components.StatSwitch
 
   alias App.Adapter.D4H
+  alias App.Model.EquipmentBatch
   alias App.Model.EquipmentItem
   alias App.Model.Member
   alias App.Model.Standing
   alias App.Model.Team
+  alias App.Operation.RunEquipmentBatch
   alias App.ViewData.EquipmentList
+  alias Web.BatchPages
 
   # The team's equipment, copied from D4H or SAR Duty Records (#271), in one table on every
   # tile, grouped by where it is. A long list opens collapsed, so the page starts as its
@@ -30,12 +33,25 @@ defmodule Web.EquipmentCollectionLive do
         place_options:
           EquipmentList.place_options(rows, Team.retiring?(socket.assigns.current_team)),
         category_options: [{"All", ""} | EquipmentList.categories(rows)],
+        batches?: EquipmentBatch.on?(socket.assigns.current_team),
+        batches: batches(socket.assigns.current_team),
         scan_message: nil,
         scan_failed: false
       )
 
     {:ok, socket}
   end
+
+  # One a send left :sending when it died is settled here too, so it never reads Sending
+  # with nothing running.
+  defp batches(team) do
+    if EquipmentBatch.on?(team),
+      do: team |> EquipmentBatch.get_all() |> Enum.map(&settled/1),
+      else: []
+  end
+
+  defp settled(%{status: :sending} = batch), do: RunEquipmentBatch.settle(batch)
+  defp settled(batch), do: batch
 
   def handle_params(params, _uri, socket) do
     fields = read_fields(params)
@@ -184,6 +200,13 @@ defmodule Web.EquipmentCollectionLive do
       <:action id="equipment-add" navigate={~p"/teams/#{@current_team}/equipment/new"}>
         Add item
       </:action>
+      <:action
+        :if={@batches?}
+        id="equipment-add-batch"
+        navigate={~p"/teams/#{@current_team}/equipment/batches/new"}
+      >
+        Add batch
+      </:action>
       <:action id="equipment-labels" navigate={~p"/teams/#{@current_team}/equipment/labels"}>
         Print labels
       </:action>
@@ -325,6 +348,19 @@ defmodule Web.EquipmentCollectionLive do
     >
       Change the search or the filters.
     </.empty_state>
+
+    <section :if={@batches != []} id="equipment-batches" class="mt-12">
+      <h2 class="heading">Batches</h2>
+      <.row_count count={length(@batches)} noun="batches" id="equipment-batches-count" />
+      <.table id="equipment-batches-table" rows={@batches} row_id={&"batch-#{&1.id}"}>
+        <:col :let={batch} label="Name">
+          <.a navigate={BatchPages.list_path(@current_team, batch)}>{batch.name}</.a>
+        </:col>
+        <:col :let={batch} label="Status" class="w-px whitespace-nowrap">
+          {EquipmentBatch.status_label(batch.status)}
+        </:col>
+      </.table>
+    </section>
     """
   end
 

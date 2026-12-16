@@ -113,4 +113,28 @@ defmodule App.ViewModel.EquipmentBatchItemFormViewModel do
 
   defp no_code(changeset, field, text),
     do: if(get_field(changeset, field), do: add_error(changeset, field, text), else: changeset)
+
+  @doc """
+  `params` typed over `opened`, once someone else has changed it to `saved`: fields only
+  they changed take what they saved, and a field both changed keeps what's typed here.
+  `{params, clashes}`, each clash `{field, value}` as they saved it, so neither change is
+  lost without a word.
+  """
+  def merge(params, %__MODULE__{} = opened, %__MODULE__{} = saved) do
+    opened = words(opened)
+    saved = words(saved)
+    changed = for {field, value} <- saved, value != opened[field], do: field
+    mine = Enum.reject(changed, &(Map.get(params, &1, opened[&1]) == opened[&1]))
+
+    {Map.merge(params, Map.take(saved, changed -- mine)), clashes(params, saved, mine)}
+  end
+
+  defp clashes(params, saved, mine),
+    do: for(field <- Enum.sort(mine), params[field] != saved[field], do: {field, saved[field]})
+
+  defp words(form),
+    do:
+      form
+      |> Map.from_struct()
+      |> Map.new(fn {field, value} -> {to_string(field), to_string(value)} end)
 end

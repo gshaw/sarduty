@@ -26,6 +26,11 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 - Print labels: Equipment prints a sheet of 30 barcode labels for your gear, each a QR
   code and its code, on Avery 5160. The codes are yours until an item has them, and an
   item can't take a barcode another item has.
+- ⭐ Equipment batches: load a truck from several phones at once. Turn it on under
+  Features, start a batch at the hall, and ask members to help. They add each
+  compartment, case, and item with its label, serial number, and photos, and scan a row
+  of radios two codes at a time. A team admin reviews the whole truck and sends it to
+  D4H in one go, each item inside the one that holds it. For teams on D4H, in beta.
 
 ## Dec 7–13
 

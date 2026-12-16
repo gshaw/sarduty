@@ -60,6 +60,13 @@ enforces the top-level list and the held URLs.
   item's from `/equipment/:id/sticker/pdf`. Print labels is `/equipment/labels`, and a
   run's sheet `/equipment/labels/:id/pdf` (#1224); the router puts both before
   `/equipment/:id`.
+- **A batch is under Equipment** (#1224): `/equipment/batches/new`, then
+  `/equipment/batches/:batch_id` for where it starts, `/items/:id` for a draft,
+  `/existing/:id` for an item the team has, and `/items/new`, `/items/:id/edit`, `/scan`,
+  and `/scan-more`, with the place they add to in the query, `?in=draft-3` or
+  `?in=item-12`, local ids both. A team admin's are `/categories`, `/review`, and
+  `/results`. A draft's photo is `/photos/:id`. `?resume=true` on the batch opens where
+  the person last worked, so the Dashboard and Equipment can link it.
 - **Team pages live under `/teams/:subdomain`**, including the team's settings
   (`/teams/:subdomain/settings`, `/settings/admins`). General only shows the team, so
   its form is Change team, `/settings/edit`, its logo's `/settings/logo` (#1075), and

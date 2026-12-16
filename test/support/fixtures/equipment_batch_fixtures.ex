@@ -89,7 +89,15 @@ defmodule App.EquipmentBatchFixtures do
     params = if is_binary(params), do: %{"title" => params}, else: params
 
     {:ok, draft} =
-      SaveEquipmentBatchItem.add(team, who, batch.id, place, params, DateTime.utc_now(), opts)
+      SaveEquipmentBatchItem.add_with_photos(
+        team,
+        who,
+        batch.id,
+        place,
+        params,
+        DateTime.utc_now(),
+        opts
+      )
 
     draft
   end

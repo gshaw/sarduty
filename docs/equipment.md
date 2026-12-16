@@ -50,6 +50,9 @@ Andrew answered our questions by email on 2026-10-11:
 
 ## The equipment page
 
+On a D4H team with Equipment batches on, Add batch and the team's batches are here too
+([Equipment batches](#equipment-batches)).
+
 One table on every tile: the items grouped by place, a title row each with its count, and
 the chain of items holding each one. Over 50 items with no search or filter, the groups
 open collapsed, so the page starts as a list of places. A search or a filter shows its
@@ -286,6 +289,32 @@ team admin turns it on. [Contents checks](checklists.md) keep the truck right af
   the review lists it with both places, and a team admin moves it in D4H.
 - **Photos wait in the file store**, with or without Files ([files.md](files.md)), and go
   only once the virus check has passed them.
+
+### A batch's pages
+
+Every page finds the batch through [BatchPages](../lib/web/batch_pages.ex), which 404s for
+anyone outside it, checks them again before each event, and reads the batch again when
+anyone changes it, so every phone shows what the others add.
+
+- **Add batch**, on Equipment, takes a name, where it starts, and the members to ask.
+  Equipment then lists Batches with their status: a draft opens where that person last
+  worked, the rest open their results.
+- **One place at a time** ([EquipmentBatchLive](../lib/web/live/equipment_batch_live.ex)),
+  on a phone: what's directly inside, each with Open, and who has a branch open now
+  ([EquipmentBatchPresence](../lib/web/equipment_batch_presence.ex)). It locks nothing.
+  Mark packed helps the crew keep track, and a send doesn't need it: adding, moving, or
+  deleting something in a packed item opens it again.
+- **Save and open** is an add's first button, since a truck and a case are filled next.
+  Save and scan more starts a run: a label, then a serial number or Skip, saves 1 item
+  named by counting on from the last, with the one good tone. The camera gives every code
+  in view: one the team printed is the label, whichever is read first, and when it can't
+  tell, it asks for only one. A code it can't use stops
+  the run until the person answers, so nothing half-read saves.
+- **Choose categories** puts a run of like items on 1 row. It saves only the rows it
+  showed, so an item scanned meanwhile is left as it is. D4H's groups aren't in the
+  copy, so they're read when someone adds a category.
+- **Review** shows everything a send adds, and stops when someone changes the batch until
+  it's read again. **Results** follows the send, and finds what D4H never answered for.
 
 ### Sending a batch
 

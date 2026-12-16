@@ -37,11 +37,16 @@ defmodule App.Operation.SendEquipmentBatch do
   while the send goes on, or `{:error, reason}` for ChangeEquipmentBatch.error_text/1.
   """
   def call(team, who, %EquipmentBatch{} = batch, version, fingerprint, now) do
-    RunEquipmentBatch.start(
-      batch,
-      fn -> claim(team, who, batch, {version, fingerprint}, now) end,
-      fn batch -> send_batch(team, who.user, batch, fingerprint) end
-    )
+    result =
+      RunEquipmentBatch.start(
+        batch,
+        fn -> claim(team, who, batch, {version, fingerprint}, now) end,
+        fn batch -> send_batch(team, who.user, batch, fingerprint) end
+      )
+
+    # Its crew isn't asked to add to it now.
+    with {:ok, _batch} <- result, do: Team.to_do_changed(team.id)
+    result
   end
 
   defp claim(team, who, batch, reviewed, now) do
@@ -198,7 +203,6 @@ defmodule App.Operation.SendEquipmentBatch do
   defp group_id(_send, %{group_d4h_id: id}) when is_integer(id), do: id
   defp group_id(send, %{group_id: id}), do: Map.fetch!(send.setups, id)
 
-  # The row Add item plans (#1149), with how many a supply is.
   defp item_row(send, draft) do
     values = %EquipmentItemFormViewModel{
       title: draft.title,

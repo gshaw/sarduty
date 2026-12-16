@@ -43,6 +43,22 @@ defmodule Web.ChecklistFormLiveTest do
     assert has_element?(lv, "#checklist-contents", "what D4H says is directly inside each item")
   end
 
+  test "a batch's Set up contents checks fills it in with the team's own items (#1224)", ctx do
+    %{conn: conn, team: team} = ctx
+    case_item = equipment_item_fixture(team, %{title: "Radio case"})
+    theirs = equipment_item_fixture(team_fixture(), %{title: "Not ours"})
+    items = "#{case_item.id},#{theirs.id},x"
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/checks/new?#{[contents: true, items: items]}")
+    assert has_element?(lv, "label", "Lines (optional)")
+    assert render(lv) =~ "Radio case"
+    refute render(lv) =~ "Not ours"
+
+    lv |> form("#checklist-form", checklist: %{name: "Radio case contents"}) |> render_submit()
+    assert [%Checklist{contents: true} = checklist] = Checklist.get_all(team)
+    assert [%{equipment_item_id: id}] = Repo.preload(checklist, :checklist_items).checklist_items
+    assert id == case_item.id
+  end
+
   test "a team admin adds a checklist for a category, then changes and deletes it", ctx do
     %{conn: conn, team: team} = ctx
     truck = Repo.insert!(%EquipmentKind{team_id: team.id, d4h_kind_id: 77, title: "Truck"})

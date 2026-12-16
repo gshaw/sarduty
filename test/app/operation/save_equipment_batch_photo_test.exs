@@ -90,7 +90,13 @@ defmodule App.Operation.SaveEquipmentBatchPhotoTest do
 
     assert SaveEquipmentBatchPhoto.add(team, crew, batch.id, draft.id, prepared, now) == failed
 
-    assert SaveEquipmentBatchItem.add(team, crew, batch.id, :start, %{"title" => "Saw"}, now,
+    assert SaveEquipmentBatchItem.add_with_photos(
+             team,
+             crew,
+             batch.id,
+             :start,
+             %{"title" => "Saw"},
+             now,
              photos: [prepared]
            ) == failed
 

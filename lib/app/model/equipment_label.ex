@@ -40,4 +40,17 @@ defmodule App.Model.EquipmentLabel do
   a shared code even without it.
   """
   def hold!(team_id), do: Lock.hold!("equipment_labels:#{team_id}")
+
+  @doc "Those of `codes` the team has reserved, as they were read."
+  def reserved(team_id, codes) do
+    keys = Enum.map(codes, &EquipmentItem.code_key/1)
+
+    labels =
+      from l in EquipmentLabel,
+        where: l.team_id == ^team_id and l.code_key in ^keys,
+        select: l.code_key
+
+    reserved = Repo.all(labels)
+    Enum.filter(codes, &(EquipmentItem.code_key(&1) in reserved))
+  end
 end

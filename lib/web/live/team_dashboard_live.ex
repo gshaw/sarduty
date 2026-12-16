@@ -13,6 +13,7 @@ defmodule Web.TeamDashboardLive do
   alias App.Model.Attendance
   alias App.Model.Certificate
   alias App.Model.Chore
+  alias App.Model.EquipmentBatch
   alias App.Model.Member
   alias App.Model.MemberCard
   alias App.Model.MemberPhoto
@@ -137,7 +138,8 @@ defmodule Web.TeamDashboardLive do
         items = [
           safety_reports: declined_safety_reports(team, member),
           sign: sign(member, team, now),
-          checks: checks_due(team, member, now)
+          checks: checks_due(team, member, now),
+          batches: EquipmentBatch.asked(team, member)
         ]
 
         assign(socket, to_do: MemberToDo.items(nil, false, [], items))
@@ -174,7 +176,8 @@ defmodule Web.TeamDashboardLive do
         if(Team.chores?(team), do: Chore.get_all_for_member(member, status: :declined), else: []),
       certificates:
         if(Team.certificates?(team), do: Certificate.get_open_for_member(member), else: []),
-      safety_reports: declined_safety_reports(team, member)
+      safety_reports: declined_safety_reports(team, member),
+      batches: EquipmentBatch.asked(team, member)
     ]
   end
 
@@ -787,6 +790,15 @@ defmodule Web.TeamDashboardLive do
       <span class="hint block">
         {Enum.join(Enum.reject([@one.title, @where], &is_nil/1), " · ")}. Scan its sticker, or start it here.
       </span>
+    </li>
+    """
+  end
+
+  defp to_do_item(%{item: %{key: :batch}} = assigns) do
+    ~H"""
+    <li id={"to-do-batch-#{@item.batch.id}"} class="py-3">
+      <.a navigate={Web.BatchPages.resume_path(@team, @item.batch)} class="font-semibold">Add items to {@item.batch.name}</.a>
+      <span class="hint block">A team admin sends it when everyone is done.</span>
     </li>
     """
   end

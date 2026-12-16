@@ -16,12 +16,13 @@ defmodule App.Operation.SaveEquipmentBatchPhoto do
   alias App.Repo
   alias App.ViewData.EquipmentBatchTree
 
-  @doc "`{:ok, %{files:, thumb:}}`, or `{:error, text}` for a file that isn't a photo."
+  @doc "`{:ok, %{files:, thumb:}}`, or `{:error, text}` for one it can't keep."
   def prepare(bytes, name) do
     if Service.MemberFile.type(bytes) in [:image, :heic] do
-      with {:ok, %{kind: :photo, files: files}} <- Service.RecordFile.prepare(bytes, name),
-           {:ok, thumb} <- Service.Image.jpeg(files.tile, 160),
-           do: {:ok, %{files: files, thumb: Base.encode64(thumb)}}
+      with {:ok, %{kind: :photo, files: files}} <- Service.RecordFile.prepare(bytes, name) do
+        {:ok, thumb} = Service.Image.jpeg(files.tile, 160)
+        {:ok, %{files: files, thumb: Base.encode64(thumb)}}
+      end
     else
       {:error, "Select a photo."}
     end
