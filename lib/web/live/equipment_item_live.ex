@@ -37,8 +37,9 @@ defmodule Web.EquipmentItemLive do
   # from members; the Equipment list, and brand and place pages, stay team admins', so
   # for a member those links are plain text. See docs/members.md.
   #
-  # A checklist's name in the sidebar runs it on this item, for everyone: the one way to
-  # start a check here, so nobody has to guess which checklist a button would open.
+  # The Checks tab lists the checklists that cover the item first, each with Run check,
+  # so nobody has to guess which checklist a button would open; a team admin also gets
+  # Change checklist.
   #
   # Files holds the item's own files and its model's, while the team has Files, with the
   # item's first photo at the top of the sidebar. A team admin adds them in place there
@@ -159,12 +160,8 @@ defmodule Web.EquipmentItemLive do
     )
   end
 
-  defp sidebar_due(checklist, nil, _today),
-    do: "#{Checklist.how_often_label(checklist.how_often)}."
-
-  defp sidebar_due(checklist, due, today),
-    do:
-      "#{Checklist.how_often_label(checklist.how_often)}. #{Service.Format.due_words(due, today)}"
+  defp next_due(nil, _today), do: nil
+  defp next_due(due, today), do: Service.Format.next_due(due, today)
 
   defp out_of_service_by(team, %EquipmentItem{status: "unserviceable"} = item) do
     case ChangeHistory.last_status_change(team, item) do
@@ -401,23 +398,6 @@ defmodule Web.EquipmentItemLive do
             <dt>Expires</dt>
             <dd>{Service.Format.date_long(@item.expires_at, @current_team.timezone)}</dd>
           </div>
-          <div :if={@checklists != []}>
-            <dt>Checklists</dt>
-            <dd>
-              <ul id="item-checklists">
-                <li :for={checklist <- @checklists} id={"item-checklist-#{checklist.id}"}>
-                  <.a navigate={
-                    ~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/new?#{[checklist: checklist.id]}"
-                  }>{checklist.name}</.a>
-                  <span class="hint block">{sidebar_due(
-                    checklist,
-                    @checklist_due[checklist.id],
-                    @today
-                  )}</span>
-                </li>
-              </ul>
-            </dd>
-          </div>
           <div :if={@templates != []}>
             <dt>Templates</dt>
             <dd>
@@ -576,6 +556,50 @@ defmodule Web.EquipmentItemLive do
         </section>
 
         <section :if={@tab == :checks} id="item-checks-tab">
+          <section :if={@checklists != []} id="item-checklists" class="mb-8">
+            <h2 class="heading">Checklists</h2>
+            <.row_count count={length(@checklists)} noun="checklists" />
+            <.table
+              id="item-checklists-table"
+              rows={@checklists}
+              row_id={&"item-checklist-#{&1.id}"}
+              class="table-striped table-stack"
+            >
+              <:col :let={checklist} label="Checklist" class="stack-title">
+                <.a
+                  :if={@team_admin?}
+                  navigate={~p"/teams/#{@current_team}/checks/#{checklist.id}"}
+                >{checklist.name}</.a>
+                <span :if={!@team_admin?}>{checklist.name}</span>
+              </:col>
+              <:col :let={checklist} label="How often" class="w-1/6">
+                {Checklist.how_often_label(checklist.how_often)}
+              </:col>
+              <:col :let={checklist} label="Next due" class="w-1/6">
+                {next_due(@checklist_due[checklist.id], @today)}
+              </:col>
+              <:col :let={checklist} label="" align="right" class="w-px whitespace-nowrap">
+                <.button
+                  id={"item-checklist-#{checklist.id}-run"}
+                  size={:sm}
+                  navigate={
+                    ~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/new?#{[checklist: checklist.id]}"
+                  }
+                >
+                  Run check
+                </.button>
+                <.button
+                  :if={@team_admin?}
+                  id={"item-checklist-#{checklist.id}-edit"}
+                  size={:sm}
+                  navigate={~p"/teams/#{@current_team}/checks/#{checklist.id}/edit"}
+                >
+                  Change checklist
+                </.button>
+              </:col>
+            </.table>
+          </section>
+
           <section :if={@problems != []} id="item-problems" class="mb-8">
             <h2 class="heading">Open problems</h2>
             <.row_count count={length(@problems)} noun="problems" />
