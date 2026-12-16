@@ -1,8 +1,12 @@
 /* The Calendar (#1237, activity_calendar_live.ex): a month as a grid of days, and on a
    phone a month of dots over a list of the days with something on. */
 @layer components {
-  .cal-nav { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-6); margin: var(--sp-6) 0 var(--sp-3); }
-  /* A finger-sized target on touch screens, without moving the text. */
+  /* The links keep their places from month to month, however long the names are. */
+  .cal-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--sp-2); max-width: 30rem; margin: var(--sp-6) 0 var(--sp-3); }
+  .cal-nav > a:first-child { justify-self: start; }
+  .cal-nav > a:last-child { justify-self: end; }
+  /* Chevrons alone on a phone, and a finger-sized target on any touch screen. */
+  @media (width < 40rem) { .cal-nav > a { padding-inline: var(--sp-3); } .cal-nav > a:first-child { margin-left: calc(-1 * var(--sp-3)); } .cal-nav > a:last-child { margin-right: calc(-1 * var(--sp-3)); } }
   @media (pointer: coarse) { .cal-nav > a { padding-block: 10px; margin-block: -10px; } }
 
   .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: var(--border-width) solid var(--border); border-radius: var(--radius); }

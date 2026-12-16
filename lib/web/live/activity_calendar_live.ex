@@ -1,7 +1,8 @@
 defmodule Web.ActivityCalendarLive do
   @moduledoc """
   A month of the team's activities as a paper calendar (#1237), for team admins and
-  members. Both layouts are in the page and CSS shows one: the grid from 640px, and a
+  members. It and Activities' table are two views of one page, with the same title and
+  buttons. Both layouts are in the page and CSS shows one: the grid from 640px, and a
   month of dots over a list of days on a phone.
   """
   use Web, {:live_view_app_layout, access: :team}
@@ -43,7 +44,7 @@ defmodule Web.ActivityCalendarLive do
     weeks = ActivityCalendar.weeks(activities, month, today(team), team.timezone)
 
     assign(socket,
-      page_title: Format.month_year_long(month),
+      page_title: "#{Format.month_year_long(month)} · Activities",
       month: month,
       weekdays: weeks |> hd() |> Enum.map(&Format.weekday_short(&1.date)),
       weeks: weeks,
@@ -53,11 +54,7 @@ defmodule Web.ActivityCalendarLive do
 
   def render(assigns) do
     ~H"""
-    <.breadcrumbs>
-      <:item label="Activities" path={~p"/teams/#{@current_team}/activities"} />
-      <:item label="Calendar" />
-    </.breadcrumbs>
-    <h1 class="title">{@page_title}</h1>
+    <h1 class="title">Activities</h1>
     <.page_actions id="calendar-actions" primary>
       <:action
         :if={@team_admin?}
@@ -66,14 +63,21 @@ defmodule Web.ActivityCalendarLive do
       >
         Add activity
       </:action>
+      <:action id="activity-table" navigate={~p"/teams/#{@current_team}/activities"}>
+        Table
+      </:action>
     </.page_actions>
 
     <nav class="cal-nav" aria-label="Months">
       <.a id="month-before" patch={month_path(@current_team, @month, -1)}><.icon
         name="chevron-left"
         size={:sm}
-      />{month_name(@month, -1)}</.a>
-      <.a id="month-after" patch={month_path(@current_team, @month, 1)}>{month_name(@month, 1)}<.icon
+      /><span class="max-md:sr-only">{month_name(@month, -1)}</span></.a>
+      <h2 class="heading mb-0">{Format.month_year_long(@month)}</h2>
+      <.a id="month-after" patch={month_path(@current_team, @month, 1)}><span class="max-md:sr-only">{month_name(
+        @month,
+        1
+      )}</span><.icon
         name="chevron-right"
         size={:sm}
       /></.a>
