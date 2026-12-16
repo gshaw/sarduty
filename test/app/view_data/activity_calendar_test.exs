@@ -13,7 +13,6 @@ defmodule App.ViewData.ActivityCalendarTest do
   defp utc(naive),
     do: naive |> DateTime.from_naive!(@zone) |> DateTime.shift_zone!("Etc/UTC")
 
-  # The days with something on, as {day, [id for a first day, {:later, id} for the rest]}.
   defp days(activities, month) do
     for day <- month |> weeks(activities) |> List.flatten(), day.entries != [] do
       {day.date.day,
