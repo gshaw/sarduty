@@ -281,6 +281,55 @@ defmodule App.Adapter.D4HTest do
     assert D4H.fetch_document(context(), 7) == {:ok, "%PDF", "application/pdf"}
   end
 
+  describe "what an equipment batch adds (#1224)" do
+    defp batch_stub(answer) do
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        path = String.replace_prefix(conn.request_path, "/v3/team/1", "")
+        if body != "", do: send(test, {conn.method, path, Jason.decode!(body)})
+        Req.Test.json(conn, answer)
+      end)
+    end
+
+    test "reads the groups, with whose each is" do
+      batch_stub(%{
+        "results" => [
+          %{"id" => 1, "title" => "Storage", "owner" => %{"resourceType" => "Team"}},
+          %{"id" => 2, "title" => "Vehicles", "owner" => %{"resourceType" => "Organisation"}}
+        ],
+        "totalSize" => 2
+      })
+
+      assert [
+               %{d4h_group_id: 1, title: "Storage", organization_owned: false},
+               %{d4h_group_id: 2, organization_owned: true}
+             ] = D4H.fetch_equipment_groups(context())
+    end
+
+    test "adds a group, a category in one, and an item with how many it is" do
+      batch_stub(%{"id" => 9, "title" => "Storage", "results" => [], "totalSize" => 0})
+      assert {:ok, 9} = D4H.create_equipment_group(context(), "Storage")
+      assert_received {"POST", "/equipment-categories", %{"title" => "Storage"}}
+
+      assert {:ok, %{d4h_kind_id: 9}} =
+               D4H.create_equipment_kind_in(context(), 9, "Case", "equipment")
+
+      assert_received {"POST", "/equipment-kinds",
+                       %{"title" => "Case", "type" => "EQUIPMENT", "categoryId" => 9}}
+
+      assert {:ok, 9} = D4H.create_equipment_place(context(), "Annex")
+      assert_received {"POST", "/equipment-locations", %{"title" => "Annex"}}
+
+      attrs = %{"title" => "AA batteries", "quantity" => 24, "d4h_kind_id" => 3}
+      assert {:ok, _item} = D4H.create_equipment_item(context(), attrs)
+
+      assert_received {"POST", "/equipment",
+                       %{"ref" => "AA batteries", "quantity" => 24, "kindId" => 3}}
+    end
+  end
+
   test "uploads a certificate to an award, seen only by the team's admins" do
     Req.Test.stub(App.Adapter.D4H, fn conn ->
       assert {conn.method, conn.request_path} == {"POST", "/v3/team/1/documents"}

@@ -77,7 +77,8 @@ defmodule App.ViewData.ChangeHistory do
     :create_equipment_item,
     :update_equipment_item,
     :retire_equipment_item,
-    :return_equipment_item
+    :return_equipment_item,
+    :attach_equipment_photo
   ]
 
   @doc """
@@ -594,6 +595,9 @@ defmodule App.ViewData.ChangeHistory do
     )
   end
 
+  def describe_row(%ChangeSetRow{action: :attach_equipment_photo}, _page, _tz),
+    do: "Photo added"
+
   def describe_row(%ChangeSetRow{action: :return_equipment_item}, _page, _tz),
     do: "Returned to service"
 
@@ -850,6 +854,7 @@ defmodule App.ViewData.ChangeHistory do
   def source_label(:chores), do: "chores"
   def source_label(:certificates), do: "certificates"
   def source_label(:checks), do: "checks"
+  def source_label(:batches), do: "equipment batch"
 
   defp qualification(%D4HChange{label: label}) when is_binary(label), do: label
   defp qualification(_c), do: "A qualification"

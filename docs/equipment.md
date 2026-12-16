@@ -261,6 +261,62 @@ A new team inventorying its gear labels each item, then scans the label as it ad
   this barcode." A plain number like 1042 is a code like any other.
 - Not here: printing to a P-touch, a CSV of codes, other sheet sizes, or a blank prefix.
 
+## Equipment batches
+
+A batch (#1224) is how a team loads a truck once: a crew records its compartments,
+cases, and items on their phones in one shared draft, and a team admin reviews it and
+sends it. On a D4H team only, behind Equipment batches on Features (Beta), off until a
+team admin turns it on. [Contents checks](checklists.md) keep the truck right after.
+
+- **Drafts are SAR Duty's until they're sent.** A batch starts at an item place, an item
+  the team has, or a place it adds, and each draft is inside another draft, an item the
+  team has, or the start ([EquipmentBatchTree](../lib/app/view_data/equipment_batch_tree.ex)).
+  Moving one changes only its own parent, so everything inside goes with it. Drafts are
+  never in `equipment_items`, and name D4H records by D4H's ids, so a refresh can't
+  break one.
+- **Who can change it.** The crew, members picked when it starts who can log in, and any
+  team admin; each change checks them again
+  ([ChangeEquipmentBatch](../lib/app/operation/change_equipment_batch.ex)). Only a team
+  admin picks categories, reviews, sends, or recovers. Nobody changes a batch that is
+  sending, and only a team admin one that needs attention.
+- **One barcode, one item.** A draft claims its code through
+  `EquipmentItem.claim_code/3`, like Add item, so a code on an item or on a draft in any
+  batch is taken. Deleting or undoing the draft frees it.
+- **An item found somewhere else is flagged, not moved.** D4H's API can't move an item, so
+  the review lists it with both places, and a team admin moves it in D4H.
+- **Photos wait in the file store**, with or without Files ([files.md](files.md)), and go
+  only once the virus check has passed them.
+
+### Sending a batch
+
+[SendEquipmentBatch](../lib/app/operation/send_equipment_batch.ex) runs apart from the
+page, one send to a batch at a time
+([RunEquipmentBatch](../lib/app/operation/run_equipment_batch.ex)):
+
+1. It claims the batch as it was reviewed, by its `version` and a `fingerprint` of what
+   the review showed from the copy.
+2. It reads all of the team's equipment from D4H and copies it, then checks the batch
+   against it: a code on a new item, a category renamed, a place gone. If that changes
+   what the review showed, or D4H can't be read whole, nothing is sent.
+3. It adds the new place, groups, and categories its items need, using a place or group
+   D4H already has by that name, as when another batch added it first. Then the items from
+   the outside in, each inside the id D4H gave its parent, with its `quantity`, which D4H
+   takes on an add only. Then each photo, by its item's id, the first as its picture.
+   Every write is its own change set ([change-sets.md](change-sets.md)).
+4. The first setup or item D4H refuses, or doesn't answer for, stops the rest of the
+   items. A photo that doesn't go stops nothing. The batch then needs attention, and what
+   D4H has never changes here again.
+
+**Nothing is sent twice by guessing.** A 4xx is a refusal, so the item is fixed, reviewed,
+and sent with what's left. With no answer D4H may have it, so it can't be sent until a
+team admin finds it ([RecoverEquipmentBatch](../lib/app/operation/recover_equipment_batch.ex)):
+D4H is read again, and the item is the one it has now, first seen after the send began, in
+the same place under the same name or with its barcode; or, with none, the team admin says
+it's missing. A photo is sent again only when D4H's files on its item don't have one with
+its title, "Radio 5 · Photo 1"
+([RetryBatchPhoto](../lib/app/operation/retry_batch_photo.ex)). A send whose process died
+is settled from its change set rows the next time anyone opens the batch.
+
 ## Changing an item on a D4H team
 
 A team admin on a D4H team changes an item's status, barcode, and notes from Change item

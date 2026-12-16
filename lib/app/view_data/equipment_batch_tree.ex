@@ -236,12 +236,22 @@ defmodule App.ViewData.EquipmentBatchTree do
       %{outcome: outcome} when outcome in [:sending, :unknown] ->
         {:error, "Find this item in #{service(tree)} first."}
 
-      _draft ->
-        :ok
+      draft ->
+        if gone?(tree, draft),
+          do: {:error, "That place is gone. Choose another."},
+          else: :ok
     end
   end
 
   defp holds(_tree, _place), do: :ok
+
+  # An item the batch added that the copy doesn't have now: someone deleted it since, so
+  # nothing goes in it.
+  defp gone?(tree, %{outcome: :added, d4h_id: id}), do: not is_map_key(tree.copy, id)
+  defp gone?(_tree, _draft), do: false
+
+  defp in_gone?(tree, %{parent_id: id}) when is_integer(id), do: gone?(tree, draft(tree, id))
+  defp in_gone?(_tree, _draft), do: false
 
   defp moves_into_itself?(tree, place, draft) do
     {:ok, chain} = chain(tree, place)
@@ -328,6 +338,26 @@ defmodule App.ViewData.EquipmentBatchTree do
   def counted_title(%{title: title}), do: title
 
   @doc """
+  Where the batch starts in D4H: `{:place, d4h_location_id}` or `{:item, d4h_id}`, the
+  id nil for a place D4H doesn't have yet.
+  """
+  def start_place(%{batch: %{start_kind: :new_place}} = tree) do
+    place = Enum.find(tree.setups, &(&1.kind == :place))
+    {:place, place && place.d4h_id}
+  end
+
+  def start_place(%{batch: batch}), do: {batch.start_kind, batch.start_d4h_id}
+
+  @doc "Draft `draft`'s parent in D4H, as start_place/1 gives it, its id nil for one unsent."
+  def d4h_place(tree, %EquipmentBatchItem{} = draft) do
+    case EquipmentBatchItem.place(draft) do
+      :start -> start_place(tree)
+      {:draft, id} -> {:item, draft(tree, id).d4h_id}
+      {:item, id} -> {:item, id}
+    end
+  end
+
+  @doc """
   The setups a send adds before its items, in order: the new place, then each group and
   category its unsent items need and D4H doesn't have yet.
   """
@@ -399,7 +429,8 @@ defmodule App.ViewData.EquipmentBatchTree do
         category == nil && "Choose a category.",
         EquipmentItem.claim_code(tree.team.id, draft.barcode, draft) != :ok &&
           "This barcode is already in use.",
-        not place?(tree, {:draft, draft.id}) && "Its place is gone. Move it.",
+        (not place?(tree, {:draft, draft.id}) or in_gone?(tree, draft)) &&
+          "Its place is gone. Move it.",
         (draft.model != nil and draft.brand == nil) && "Enter the model's brand.",
         Enum.any?(draft.photos, &(&1.state == :checking)) &&
           "A photo is still being checked for viruses."
