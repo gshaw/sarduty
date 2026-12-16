@@ -287,7 +287,9 @@ defmodule Web.Search do
   def more_path(:member, team, query),
     do: ~p"/teams/#{team}/members?#{[q: query, standing: "all"]}"
 
-  def more_path(:activity, team, query), do: ~p"/teams/#{team}/activities?#{[q: query]}"
+  def more_path(:activity, team, query),
+    do: ~p"/teams/#{team}/activities?#{[q: query, when: "all"]}"
+
   def more_path(:equipment, team, query), do: ~p"/teams/#{team}/equipment?#{[q: query]}"
   def more_path(:qualification, team, query), do: ~p"/teams/#{team}/qualifications?#{[q: query]}"
   def more_path(_kind, _team, _query), do: nil

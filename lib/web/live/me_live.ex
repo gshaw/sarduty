@@ -229,7 +229,7 @@ defmodule Web.MeLive do
         Activities you attend show here after SAR Duty refreshes.
         <:action>
           <p class="action">
-            <.a id="coming-up-link" navigate={~p"/teams/#{@team}/activities"}>Activities coming up</.a>
+            <.a id="coming-up-link" navigate={~p"/teams/#{@team}/activities?when=upcoming"}>Activities coming up</.a>
           </p>
         </:action>
       </.empty_state>

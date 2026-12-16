@@ -459,7 +459,7 @@ defmodule Web.TeamDashboardLive do
         </li>
       </ul>
       <footer class="action">
-        <.a navigate={~p"/teams/#{@team}/activities"}>All upcoming activities</.a>
+        <.a navigate={~p"/teams/#{@team}/activities?when=upcoming"}>All upcoming activities</.a>
       </footer>
     </section>
     """

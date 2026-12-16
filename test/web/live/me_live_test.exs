@@ -81,6 +81,12 @@ defmodule Web.MeLiveTest do
       lv = open(conn, ~p"/teams/#{team}/me")
 
       assert has_element?(lv, "#no-activities", "No activities yet")
+
+      assert has_element?(
+               lv,
+               ~s{#coming-up-link[href="/teams/#{team.subdomain}/activities?when=upcoming"]}
+             )
+
       refute has_element?(lv, "#year-stats")
       assert has_element?(lv, "#no-qualifications", "No qualifications yet")
       assert has_element?(lv, "#no-milestones", "No milestones yet")

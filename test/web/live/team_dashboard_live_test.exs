@@ -171,6 +171,13 @@ defmodule Web.TeamDashboardLiveTest do
 
     refute has_element?(lv, "#coming-up-#{soon.id}")
     refute has_element?(lv, "#coming-up-list", "Too far off")
+
+    assert has_element?(
+             lv,
+             ~s{#coming-up footer a[href="/teams/#{team.subdomain}/activities?when=upcoming"]},
+             "All upcoming activities"
+           )
+
     refute has_element?(lv, "#next-up", "Another team's")
   end
 

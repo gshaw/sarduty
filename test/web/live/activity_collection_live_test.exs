@@ -4,6 +4,14 @@ defmodule Web.ActivityCollectionLiveTest do
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
+  defp listed(lv) do
+    lv
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("#activity_collection .with-badge a")
+    |> Enum.map(&(&1 |> LazyHTML.text() |> String.replace(~r/\A\s*A\d+: /, "") |> String.trim()))
+  end
+
   test "renders activities collection", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
 
@@ -127,14 +135,14 @@ defmodule Web.ActivityCollectionLiveTest do
     refute has_element?(lv, "#activity-tile-chores")
   end
 
-  test "opens on Upcoming, soonest first, and Past lists the rest newest first (#835)",
+  test "opens on Up to 2 weeks ahead, and When picks Upcoming or Past, each in its order (#835)",
        %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     now = DateTime.utc_now() |> DateTime.truncate(:second)
     days = fn n -> DateTime.add(now, n * 86_400, :second) end
 
     for {title, start, finish} <- [
-          {"Next year", 300, 300},
+          {"AGM", 300, 300},
           {"Board meeting", 4, 4},
           {"Rope tech weekend", -20, 1},
           {"Rope rescue night", -3, -3},
@@ -145,28 +153,55 @@ defmodule Web.ActivityCollectionLiveTest do
 
     {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/activities")
 
-    html = lv |> element("#activity_collection") |> render()
-    refute html =~ "Rope rescue night"
-    refute html =~ "Old search"
+    assert has_element?(
+             lv,
+             "#activity-filters .filter-menu option[selected]",
+             "Up to 2 weeks ahead"
+           )
 
-    assert :binary.match(html, "Rope tech weekend") < :binary.match(html, "Board meeting")
-    assert :binary.match(html, "Board meeting") < :binary.match(html, "Next year")
+    refute has_element?(lv, "#activity-filters .filter-menu.is-on")
+
+    assert listed(lv) ==
+             ["Board meeting", "Rope rescue night", "Rope tech weekend", "Old search"]
+
+    lv |> form("#activity-filters", values: %{when: "upcoming"}) |> render_change()
+    assert listed(lv) == ["Rope tech weekend", "Board meeting", "AGM"]
 
     lv |> form("#activity-filters", values: %{when: "past"}) |> render_change()
+    assert listed(lv) == ["Rope rescue night", "Old search"]
+  end
 
-    html = lv |> element("#activity_collection") |> render()
-    refute html =~ "Rope tech weekend"
-    assert :binary.match(html, "Rope rescue night") < :binary.match(html, "Old search")
+  test "the Incidents tile counts every incident it lists, with When untouched", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    for {title, days} <- [{"Overdue kayaker", -900}, {"Missing hiker", -2}] do
+      start = DateTime.add(now, days, :day)
+
+      activity_fixture(team, %{
+        title: title,
+        activity_kind: "incident",
+        started_at: start,
+        finished_at: DateTime.add(start, 4, :hour)
+      })
+    end
+
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/activities")
+    assert has_element?(lv, "#activity-tile-incident", "2")
+
+    lv |> element("#activity-tile-incident") |> render_click()
+    assert_patch(lv, ~p"/teams/#{team}/activities?activity=incident")
+    assert listed(lv) == ["Missing hiker", "Overdue kayaker"]
   end
 
   test "the sorted column header says which way it sorts", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     activity_fixture(team)
 
-    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/activities?sort=date-")
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/activities?sort=date")
 
-    assert has_element?(lv, ~s|th[aria-sort="descending"]|, "Date")
-    # Upcoming starts soonest first, so its link leaves the sort out.
+    assert has_element?(lv, ~s|th[aria-sort="ascending"]|, "Date")
+    # The list starts newest first, so its link leaves the sort out.
     assert has_element?(lv, ~s|th[aria-sort] a[href="/teams/#{team.subdomain}/activities"]|)
   end
 

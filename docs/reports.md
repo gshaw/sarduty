@@ -180,7 +180,8 @@ search title, ref_id, tags
 switch activity 'Kind'
   option incident 'Incidents' where kind = 'incident'
   option exercise 'Exercises' where kind = 'exercise'
-filter when 'When'
+filter when 'When' default soon
+  option soon 'Up to 2 weeks ahead' where started_at <= NEXT_N_DAYS:14 sort date desc
   option upcoming 'Upcoming' where finished_at >= TODAY sort date
   option past 'Past' where finished_at < TODAY sort date desc
   each year(started_at) where year(started_at) = :when
@@ -318,6 +319,9 @@ same rows and reads 3,559 activities in a quarter of the time (#784).
 `LAST_N_DAYS:n` is today and the n days before it, whole days in the team's time zone:
 `Service.DayRange.last/3`, the app's one rule for "the last n days" (#784). Activities'
 Last 30 days, Members' Period, and the attendance check mean the same.
+
+`NEXT_N_DAYS:n` is today and the n days after it, and `<=` adds everything before them.
+Activities opens on Up to 2 weeks ahead, `started_at <= NEXT_N_DAYS:14`.
 
 ### A period
 

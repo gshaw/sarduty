@@ -23,7 +23,8 @@ defmodule App.Report.Lists do
         option exercise 'Exercises' where kind = 'exercise' and chore = false
         option event 'Events' where kind = 'event' and chore = false
         option chores 'Chores' where chore = true
-      filter when 'When' default upcoming
+      filter when 'When' default soon
+        option soon 'Up to 2 weeks ahead' where started_at <= NEXT_N_DAYS:14 sort date desc
         option upcoming 'Upcoming' where finished_at >= TODAY sort date
         option past 'Past' where finished_at < TODAY sort date desc
         option recent 'Last 30 days' where recent = true sort date desc
