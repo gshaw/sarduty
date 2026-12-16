@@ -9,7 +9,8 @@ defmodule App.Report.Catalog do
   `Attendance.status_word_dynamic/1`, `standing` is `Standing.dynamic/1`, `counted` is
   `Member.counted_dynamic/0`, and `not_seen(days)` is `Member.not_seen_query/4`. A field
   with a `query` is that rule's own query of ids (#784), such as `recent`, which is
-  `Activity.finished_recently/3`. `milestones` is `Milestone.query/3`'s SQL (#1187).
+  `Activity.finished_recently/3`. `milestones` is `Milestone.query/3`'s SQL (#1187), and
+  a check's `problem_count` is `Check.answer_counts_query/1`'s (#1241).
   `tax_credit_hours` is `CountTaxCreditHours.by_year/3`,
   the hours the letters print (#918). Each subject's `source` scopes its rows to the team
   before a query's `where` runs.
@@ -19,7 +20,10 @@ defmodule App.Report.Catalog do
 
   alias App.Model.Activity
   alias App.Model.Attendance
+  alias App.Model.Check
+  alias App.Model.CheckAnswer
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentProblem
   alias App.Model.EquipmentUsage
   alias App.Model.Group
   alias App.Model.GroupMember
@@ -44,8 +48,8 @@ defmodule App.Report.Catalog do
   alias App.Report.Subject
   alias App.ViewModel.EquipmentItemFormViewModel
 
-  @subjects ~w(activities attendance members awards qualifications equipment equipment_use groups
-               milestones tax_credit_hours team organization)
+  @subjects ~w(activities attendance members awards qualifications equipment equipment_use checks
+               check_lines problems groups milestones tax_credit_hours team organization)
 
   @doc "The subjects' names, in the order the editor lists them."
   def names, do: @subjects
@@ -229,6 +233,105 @@ defmodule App.Report.Catalog do
     }
   end
 
+  def subject("checks") do
+    %Subject{
+      name: "checks",
+      label: "Checks",
+      one: "check",
+      many: "checks",
+      counts_rows?: true,
+      source: &checks/1,
+      parents: check_parents(),
+      fields: [
+        id(),
+        %{
+          date(:checked_at, "Date")
+          | about: "When it was saved. It opens the check.",
+            cell: :check
+        },
+        parent("item", "Item", :item),
+        text(:checklist, "Checklist", "The checklist's name when the check was saved."),
+        parent("member", "Member", :member),
+        number(:problem_count, "Problems", "How many lines were answered Problem or Missing."),
+        number(:skipped_count, "Skipped", "How many lines were answered Skipped."),
+        text(
+          :readings,
+          "Readings",
+          "The readings written down: Odometer (km) 84,212; Engine hours 1,204."
+        )
+      ]
+    }
+  end
+
+  def subject("check_lines") do
+    %Subject{
+      name: "check_lines",
+      label: "Check lines",
+      one: "line",
+      many: "lines",
+      counts_rows?: true,
+      source: &check_lines/1,
+      parents: check_parents(),
+      fields: [
+        id(),
+        %{date(:checked_at, "Date") | about: "When its check was saved."},
+        parent("item", "Item", :item),
+        text(:checklist, "Checklist", "The checklist's name when the check was saved."),
+        parent("member", "Member", :member),
+        text(:line, "Line", "The line's text when the check was saved."),
+        %Field{
+          name: "answer",
+          label: "Answer",
+          type: :choice,
+          column: :answer,
+          choices: fn _ -> check_answers() end
+        },
+        text(:note, "Note")
+      ]
+    }
+  end
+
+  def subject("problems") do
+    %Subject{
+      name: "problems",
+      label: "Problems",
+      one: "problem",
+      many: "problems",
+      counts_rows?: true,
+      source: &problems/1,
+      parents: check_parents(),
+      fields: [
+        id(),
+        %{
+          date(:opened_at, "Opened")
+          | about: "When the check that found it was saved. It opens that check.",
+            cell: :check
+        },
+        parent("item", "Item", :item),
+        text(:line, "Problem", "The line it was found on."),
+        text(:note, "Note", "What's wrong."),
+        text(:checklist, "Checklist", "The checklist of the check that found it."),
+        %{parent("member", "Member", :member) | about: "Who did the check that found it."},
+        %{date(:closed_at, "Closed") | about: "When it closed. Empty while it's open."},
+        %Field{
+          name: "closed_as",
+          label: "Closed as",
+          type: :choice,
+          column: :closed_as,
+          about: "Fixed, or Retired when its item was. Empty while it's open.",
+          choices: fn _ -> [{"Fixed", "fixed"}, {"Retired", "retired"}] end
+        },
+        %Field{
+          name: "days_open",
+          label: "Days open",
+          type: :number,
+          about: "Whole days from Opened to Closed, or to today while it's open.",
+          sql: &days_open_sql/3
+        }
+      ]
+    }
+  end
+
   def subject("groups") do
     %Subject{
       name: "groups",
@@ -340,6 +443,9 @@ defmodule App.Report.Catalog do
   end
 
   def subject(_name), do: nil
+
+  defp check_parents,
+    do: %{"item" => {"equipment", :equipment_item_id}, "member" => {"members", :member_id}}
 
   defp activity_fields do
     [
@@ -779,6 +885,15 @@ defmodule App.Report.Catalog do
       {"No reply", "no_reply"}
     ]
 
+  defp check_answers,
+    do: [
+      {"OK", "ok"},
+      {"Problem", "problem"},
+      {"Skipped", "skip"},
+      {"Here", "here"},
+      {"Missing", "missing"}
+    ]
+
   # Away's text names its period; a report's choice is Away alone. A member reads Away as
   # Active (Standing.visible/2), so to them there is no Away (#784).
   defp standings(context) do
@@ -1104,6 +1219,69 @@ defmodule App.Report.Catalog do
     )
   end
 
+  # `check_id` is for the date's link (App.Report.Compiler), in problems/1 too.
+  defp checks(%Context{team: team}) do
+    %Source{
+      query: where(Check, [c], c.team_id == ^team.id),
+      joins: %{
+        answers:
+          &join(&1, :left, [c], t in subquery(Check.answer_counts_query(team)),
+            as: :answers,
+            on: t.check_id == c.id
+          )
+      },
+      needs: %{problem_count: [:answers], skipped_count: [:answers]},
+      fields: %{
+        id: dynamic([c], c.id),
+        check_id: dynamic([c], c.id),
+        equipment_item_id: dynamic([c], c.equipment_item_id),
+        member_id: dynamic([c], c.member_id),
+        checked_at: dynamic([c], c.inserted_at),
+        checklist: dynamic([c], c.checklist_name),
+        problem_count: dynamic([answers: t], coalesce(t.problems, 0)),
+        skipped_count: dynamic([answers: t], coalesce(t.skipped, 0)),
+        readings: Check.readings_dynamic()
+      }
+    }
+  end
+
+  defp check_lines(%Context{team: team}) do
+    from(a in CheckAnswer,
+      join: c in assoc(a, :check),
+      where: a.team_id == ^team.id and c.team_id == ^team.id and not a.heading,
+      select: %{
+        id: a.id,
+        equipment_item_id: c.equipment_item_id,
+        member_id: c.member_id,
+        checked_at: c.inserted_at,
+        checklist: c.checklist_name,
+        line: a.text,
+        answer: a.answer,
+        note: a.note
+      }
+    )
+  end
+
+  # A Missing answer's problem keeps an empty note when nobody wrote one.
+  defp problems(%Context{team: team}) do
+    from(p in EquipmentProblem,
+      join: c in assoc(p, :check),
+      where: p.team_id == ^team.id and c.team_id == ^team.id,
+      select: %{
+        id: p.id,
+        check_id: p.check_id,
+        equipment_item_id: p.equipment_item_id,
+        member_id: c.member_id,
+        opened_at: p.inserted_at,
+        line: p.line_text,
+        note: fragment("NULLIF(?, '')", p.note),
+        checklist: c.checklist_name,
+        closed_at: p.closed_at,
+        closed_as: p.closed_as
+      }
+    )
+  end
+
   defp groups(%Context{team: team, now: now}) do
     current =
       from(gm in GroupMember,
@@ -1244,6 +1422,19 @@ defmodule App.Report.Catalog do
        table,
        ".\"id\") AS t)"
      ], Enum.concat(params, [Date.to_iso8601(context.today)])}
+  end
+
+  defp days_open_sql(table, [], %Context{timezone: timezone, today: today}) do
+    opened = table |> SQL.column(:opened_at) |> LocalTime.args(timezone)
+    closed = table |> SQL.column(:closed_at) |> LocalTime.args(timezone)
+
+    {[
+       "CAST(julianday(COALESCE(date(",
+       closed,
+       "), ?)) - julianday(date(",
+       opened,
+       ")) AS INTEGER)"
+     ], [Date.to_iso8601(today)]}
   end
 
   # A member's attended activities or minutes in a period, with a tag: 0 for none.

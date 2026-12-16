@@ -9,6 +9,8 @@ defmodule App.Model.Check do
   alias App.Model.Team
   alias App.Repo
 
+  @problem_answers [:problem, :missing]
+
   # One run of a checklist on one item (#407), by a member: the checklist's name and lines
   # as they read then, an answer for each line, and the readings written down, as
   # `%{"name" => _, "value" => _}`. A later change to the checklist reaches only checks to
@@ -80,6 +82,47 @@ defmodule App.Model.Check do
     |> Repo.one()
   end
 
+  @doc "How many checks of the item there are, for its delete's confirm."
+  def count_for_item(%EquipmentItem{} = item) do
+    Check
+    |> where([c], c.equipment_item_id == ^item.id and c.team_id == ^item.team_id)
+    |> Repo.aggregate(:count)
+  end
+
   def problem_count(%Check{answers: answers}),
-    do: Enum.count(answers, &(&1.answer in [:problem, :missing]))
+    do: Enum.count(answers, &(&1.answer in @problem_answers))
+
+  @doc """
+  problem_count/1 in SQL, for reports (#1241): the `problems` and `skipped` answers of each
+  of the team's checks, by `check_id`.
+  """
+  def answer_counts_query(%Team{} = team) do
+    CheckAnswer
+    |> where([a], a.team_id == ^team.id)
+    |> group_by([a], a.check_id)
+    |> select([a], %{
+      check_id: a.check_id,
+      problems: filter(count(a.id), a.answer in @problem_answers),
+      skipped: filter(count(a.id), a.answer == :skip)
+    })
+  end
+
+  @doc """
+  A check's readings as one text, "Odometer (km) 84,212; Engine hours 1204.5", in their
+  order, or nil for none: each value as `Web.CheckText.reading/1` writes it.
+  """
+  def readings_dynamic do
+    dynamic(
+      [c],
+      fragment(
+        """
+        (SELECT group_concat((r.value ->> 'name') || ' ' ||
+          CASE WHEN r.value ->> 'value' GLOB '*[^-0-9]*' THEN r.value ->> 'value'
+          ELSE printf('%,d', r.value ->> 'value') END, '; ' ORDER BY r.key)
+        FROM json_each(?) AS r)
+        """,
+        c.readings
+      )
+    )
+  end
 end

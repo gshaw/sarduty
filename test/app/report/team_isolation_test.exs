@@ -18,6 +18,7 @@ defmodule App.Report.TeamIsolationTest do
 
   @now ~U[2026-06-15 19:00:00Z]
   @fuzzed 150
+  @words [:title, :name, :code, :checklist_name, :text, :line_text]
 
   # A menu of each list of titles the catalog reads, which no built-in report shows.
   @menus [
@@ -49,8 +50,8 @@ defmodule App.Report.TeamIsolationTest do
   end
 
   # Coast Range SAR again under another name, so every subject has rows on both teams,
-  # and Silver Basin SAR. The twin's titles and names are its own, so a menu of another
-  # team's titles shows, and so are its card codes, which are unique across teams.
+  # and Silver Basin SAR. The twin's titles, names, and checks' words are its own, so a
+  # menu of another team's shows, and so are its card codes, which are unique across teams.
   defp add_second_team do
     [{:team, key, team, []} | rows] = CoastRange.build(@now)
     twin = %{team | name: "Coast Range Twin", subdomain: "coasttwin", d4h_team_id: 990_001}
@@ -60,7 +61,7 @@ defmodule App.Report.TeamIsolationTest do
 
   defp twin({kind, key, row, links}) do
     row =
-      Enum.reduce([:title, :name, :code], row, fn field, row ->
+      Enum.reduce(@words, row, fn field, row ->
         case Map.get(row, field) do
           "" <> text -> Map.put(row, field, "Twin " <> text)
           _other -> row

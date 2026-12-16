@@ -48,19 +48,21 @@ defmodule App.DataFixtures do
 
   require Ecto.Query
 
-  # ID cards are on, as for every team that signed up before the switch; pass
-  # `id_cards_enabled: false` for a team an admin hasn't turned them on for.
+  # The Features switches. The first three are on, like a team that uses them, though each
+  # is off on a new team; the rest are off, and a test that needs one turns it on.
+  @features %{
+    id_cards_enabled: true,
+    whiteboard_enabled: true,
+    travel_enabled: true,
+    every_member_card: false,
+    member_photos_enabled: false,
+    files_enabled: false,
+    checklists_enabled: false
+  }
+
   def team_fixture(attrs \\ %{}) do
     unique = System.unique_integer([:positive])
-    # On, like a team that uses them; each is off on a new team.
-    {id_cards_enabled, attrs} = Map.pop(attrs, :id_cards_enabled, true)
-    {whiteboard_enabled, attrs} = Map.pop(attrs, :whiteboard_enabled, true)
-    {travel_enabled, attrs} = Map.pop(attrs, :travel_enabled, true)
-    {every_member_card, attrs} = Map.pop(attrs, :every_member_card, false)
-    # Off, as on a new team: the Photos tests turn it on (#1028).
-    {member_photos_enabled, attrs} = Map.pop(attrs, :member_photos_enabled, false)
-    {files_enabled, attrs} = Map.pop(attrs, :files_enabled, false)
-
+    {features, attrs} = Map.split(attrs, Map.keys(@features))
     name = Map.get(attrs, :name, "Team #{unique}")
 
     params =
@@ -82,14 +84,7 @@ defmodule App.DataFixtures do
 
     params
     |> Team.insert!()
-    |> Ecto.Changeset.change(
-      id_cards_enabled: id_cards_enabled,
-      whiteboard_enabled: whiteboard_enabled,
-      travel_enabled: travel_enabled,
-      every_member_card: every_member_card,
-      member_photos_enabled: member_photos_enabled,
-      files_enabled: files_enabled
-    )
+    |> Ecto.Changeset.change(Map.merge(@features, features))
     |> Repo.update!()
   end
 
@@ -778,6 +773,23 @@ defmodule App.DataFixtures do
         do: check_answer_fixture(check, line, position, answers)
 
     check
+  end
+
+  @doc "`n` more OK lines on a check, in one insert, for a report past its most rows."
+  def many_check_lines(check, n) do
+    rows =
+      for i <- 1..n,
+          do: %{
+            team_id: check.team_id,
+            check_id: check.id,
+            position: 1_000 + i,
+            heading: false,
+            text: "Line #{i}",
+            answer: :ok,
+            out_of_service: false
+          }
+
+    rows |> Enum.chunk_every(1_000) |> Enum.each(&Repo.insert_all(CheckAnswer, &1))
   end
 
   defp check_answer_fixture(check, %{"heading" => true, "text" => text}, position, _answers) do

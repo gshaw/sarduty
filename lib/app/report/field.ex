@@ -31,7 +31,9 @@ defmodule App.Report.Field do
     coloured marker, and the Activity cell beside it leaves its own out (#784); `:email`,
     `:phone`, and `:address` draw as a member's page does, with Copy, Call and Text, and
     Open in maps (#827); `:link` opens the link it holds; `:html` is HTML, such as an
-    activity's description, read back as its text (Service.DescriptionHTML.text/1).
+    activity's description, read back as its text (Service.DescriptionHTML.text/1);
+    `:check` is a date that opens its row's check, whose source selects `check_id` and
+    `equipment_item_id` (#1241).
   """
 
   @enforce_keys [:name, :label, :type]
