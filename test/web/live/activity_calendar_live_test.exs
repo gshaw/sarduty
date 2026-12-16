@@ -37,7 +37,7 @@ defmodule Web.ActivityCalendarLiveTest do
     test "is this one, with today marked, for a team admin, who has Add activity", ctx do
       {:ok, lv, _html} = open(ctx.conn, ctx.team)
 
-      assert has_element?(lv, "h1", "December 2026")
+      assert has_element?(lv, "h2", "December 2026")
       assert page_title(lv) =~ "December 2026"
       assert has_element?(lv, "#cal-2026-12-15.is-today")
       assert has_element?(lv, "#dots-2026-12-15.is-today")
@@ -46,24 +46,31 @@ defmodule Web.ActivityCalendarLiveTest do
                lv,
                ~s{#activity-add.btn-primary[href="/teams/#{ctx.team.subdomain}/activities/new"]}
              )
+
+      assert has_element?(
+               lv,
+               ~s{#activity-add + #activity-table.btn-secondary[href="/teams/#{ctx.team.subdomain}/activities"]},
+               "Table"
+             )
     end
 
     test "is this one for a member, with no Add activity", _ctx do
       %{user: user, team: team} = member_with_login_fixture()
       {:ok, lv, _html} = build_conn() |> log_in_user(user) |> open(team)
 
-      assert has_element?(lv, "h1", "December 2026")
+      assert has_element?(lv, "h2", "December 2026")
       refute has_element?(lv, "#activity-add")
+      assert has_element?(lv, "#activity-table.btn-primary", "Table")
     end
 
     test "links to the months before and after, naming a year that differs", ctx do
       {:ok, lv, _html} = open(ctx.conn, ctx.team, %{month: "2026-12"})
-      assert lv |> element("#month-before") |> render() =~ "November</a>"
+      assert lv |> element("#month-before") |> render() =~ ~r/>November</
       assert has_element?(lv, "#month-after", "January 2027")
 
       lv |> element("#month-after") |> render_click()
       assert_patch(lv, ~p"/teams/#{ctx.team}/activities/calendar?month=2027-01")
-      assert has_element?(lv, "h1", "January 2027")
+      assert has_element?(lv, "h2", "January 2027")
       assert page_title(lv) =~ "January 2027"
       refute has_element?(lv, ".is-today")
       assert has_element?(lv, "#month-before", "December 2026")
@@ -98,6 +105,27 @@ defmodule Web.ActivityCalendarLiveTest do
     assert has_element?(lv, "#cal-2026-12-08", "Rope practice")
     assert count(lv, "#calendar-grid .cal-act") == 1
     assert count(lv, "#days .cal-act") == 1
+  end
+
+  test "a tile counts the month's activities of its kind and shows only those", ctx do
+    on(ctx.team, "Class", ~N[2026-12-08 09:00:00], ~N[2026-12-10 17:00:00])
+    event = %{activity_kind: "event"}
+    on(ctx.team, "Trail safety booth", ~N[2026-12-19 10:00:00], ~N[2026-12-19 14:00:00], event)
+    {:ok, lv, _html} = open(ctx.conn, ctx.team)
+
+    assert has_element?(lv, "#calendar-tile-all[aria-current] .stat-switch-value", "2")
+    assert has_element?(lv, "#calendar-tile-exercise .stat-switch-value", "1")
+    assert has_element?(lv, "#calendar-tile-incident.is-zero")
+
+    lv |> element("#calendar-tile-event") |> render_click()
+    assert_patch(lv, ~p"/teams/#{ctx.team}/activities/calendar?month=2026-12&activity=event")
+    assert count(lv, "#calendar-grid .cal-act") == 1
+    assert has_element?(lv, "#cal-2026-12-19", "Trail safety booth")
+    assert has_element?(lv, "#calendar-tile-all .stat-switch-value", "2")
+
+    lv |> element("#month-after") |> render_click()
+    assert has_element?(lv, "#calendar-tile-event[aria-current]")
+    assert has_element?(lv, "#days-empty", "No events in January 2027.")
   end
 
   test "a long activity from last month is on this one from the 1st", ctx do
@@ -188,7 +216,7 @@ defmodule Web.ActivityCalendarLiveTest do
       end)
 
       assert has_element?(lv, "#cal-2027-01-12", "Copied from D4H")
-      assert has_element?(lv, "h1", "January 2027")
+      assert has_element?(lv, "h2", "January 2027")
     end
 
     test "in a burst reloads once", %{lv: lv} = ctx do

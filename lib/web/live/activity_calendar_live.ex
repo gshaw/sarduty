@@ -7,6 +7,8 @@ defmodule Web.ActivityCalendarLive do
   """
   use Web, {:live_view_app_layout, access: :team}
 
+  import Web.Components.StatSwitch
+
   alias App.Model.Activity
   alias App.Model.Team
   alias App.ViewData.ActivityCalendar
@@ -15,6 +17,16 @@ defmodule Web.ActivityCalendarLive do
 
   @most_dots 4
 
+  # Activities' tiles, without Chores: a chore activity isn't on the calendar. `activity`
+  # is the table's own name for this filter in the URL.
+  @kinds [
+    {nil, "All", "activities"},
+    {"incident", "Incidents", "incidents"},
+    {"exercise", "Exercises", "exercises"},
+    {"event", "Events", "events"}
+  ]
+  @kind_values for {kind, _label, _noun} <- @kinds, do: kind
+
   def mount(_params, _session, socket) do
     if connected?(socket),
       do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(socket.assigns.current_team.id))
@@ -22,8 +34,13 @@ defmodule Web.ActivityCalendarLive do
     {:ok, assign(socket, reload_pending?: false)}
   end
 
-  def handle_params(params, _uri, socket),
-    do: {:noreply, load(socket, month!(params["month"], socket.assigns.current_team))}
+  def handle_params(params, _uri, socket) do
+    month = month!(params["month"], socket.assigns.current_team)
+    {:noreply, load(socket, month, kind!(params["activity"]))}
+  end
+
+  defp kind!(kind) when kind in @kind_values, do: kind
+  defp kind!(_param), do: raise(Web.Status.NotFound)
 
   defp month!(nil, team), do: team |> today() |> Date.beginning_of_month()
 
@@ -38,19 +55,32 @@ defmodule Web.ActivityCalendarLive do
 
   defp today(team), do: Period.today(Service.Clock.utc_now(), team.timezone)
 
-  defp load(socket, month) do
+  defp load(socket, month, kind) do
     team = socket.assigns.current_team
     activities = ActivityCalendar.load(team, month)
-    weeks = ActivityCalendar.weeks(activities, month, today(team), team.timezone)
+    shown = Enum.filter(activities, &of_kind?(&1, kind))
+    weeks = ActivityCalendar.weeks(shown, month, today(team), team.timezone)
 
     assign(socket,
       page_title: "#{Format.month_year_long(month)} · Activities",
       month: month,
+      kind: kind,
+      tiles: tiles(activities),
       weekdays: weeks |> hd() |> Enum.map(&Format.weekday_short(&1.date)),
       weeks: weeks,
       days: weeks |> List.flatten() |> Enum.reject(&(&1.entries == []))
     )
   end
+
+  defp tiles(activities) do
+    for {kind, label, _noun} <- @kinds,
+        do: %{kind: kind, label: label, count: Enum.count(activities, &of_kind?(&1, kind))}
+  end
+
+  defp of_kind?(_activity, nil), do: true
+  defp of_kind?(activity, kind), do: activity.activity_kind == kind
+
+  defp noun(kind), do: @kinds |> List.keyfind!(kind, 0) |> elem(2)
 
   def render(assigns) do
     ~H"""
@@ -68,13 +98,26 @@ defmodule Web.ActivityCalendarLive do
       </:action>
     </.page_actions>
 
+    <.stat_switch id="calendar-switch" label="Activities">
+      <:view
+        :for={tile <- @tiles}
+        id={"calendar-tile-#{tile.kind || "all"}"}
+        patch={calendar_path(@current_team, @month, tile.kind)}
+        current={tile.kind == @kind}
+        count={tile.count}
+        marker={tile.kind}
+      >
+        {tile.label}
+      </:view>
+    </.stat_switch>
+
     <nav class="cal-nav" aria-label="Months">
-      <.a id="month-before" patch={month_path(@current_team, @month, -1)}><.icon
+      <.a id="month-before" patch={calendar_path(@current_team, Date.shift(@month, month: -1), @kind)}><.icon
         name="chevron-left"
         size={:sm}
       /><span class="max-md:sr-only">{month_name(@month, -1)}</span></.a>
       <h2 class="heading mb-0">{Format.month_year_long(@month)}</h2>
-      <.a id="month-after" patch={month_path(@current_team, @month, 1)}><span class="max-md:sr-only">{month_name(
+      <.a id="month-after" patch={calendar_path(@current_team, Date.shift(@month, month: 1), @kind)}><span class="max-md:sr-only">{month_name(
         @month,
         1
       )}</span><.icon
@@ -112,7 +155,7 @@ defmodule Web.ActivityCalendarLive do
       </div>
       <div id="days" class="days">
         <p :if={@days == []} id="days-empty" class="days-empty">
-          No activities in {Format.month_year_long(@month)}.
+          No {noun(@kind)} in {Format.month_year_long(@month)}.
         </p>
         <div
           :for={day <- @days}
@@ -205,9 +248,10 @@ defmodule Web.ActivityCalendarLive do
 
   defp month_name(month, by), do: month |> Date.shift(month: by) |> Format.month_in_year(month)
 
-  defp month_path(team, month, by) do
-    month = month |> Date.shift(month: by) |> Calendar.strftime("%Y-%m")
-    ~p"/teams/#{team}/activities/calendar?month=#{month}"
+  defp calendar_path(team, month, kind) do
+    month = Calendar.strftime(month, "%Y-%m")
+    query = if kind, do: %{month: month, activity: kind}, else: %{month: month}
+    ~p"/teams/#{team}/activities/calendar?#{query}"
   end
 
   # A burst of replies after an Ask is one reload (#1183).
@@ -225,7 +269,9 @@ defmodule Web.ActivityCalendarLive do
   def handle_info(:to_do_changed, socket), do: {:noreply, socket}
 
   def handle_info(:reload_activities, socket),
-    do: {:noreply, socket |> assign(reload_pending?: false) |> load(socket.assigns.month)}
+    do:
+      {:noreply,
+       socket |> assign(reload_pending?: false) |> load(socket.assigns.month, socket.assigns.kind)}
 
   @reload_after Application.compile_env(:sarduty, [__MODULE__, :reload_after_ms], 1000)
 
