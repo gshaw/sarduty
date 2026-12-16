@@ -25,7 +25,8 @@ nothing.
   item's **Checks** tab, `/equipment/:id/checks`, for everyone on the team. The tab
   shows while a checklist covers the item or it has a check.
 - **Running a check without the sticker**: the item's sidebar lists the checklists that
-  cover it, and each name opens the run page on that checklist (`?checklist=`). The
+  cover it, each with the arrow Actions use, and each name opens the run page on that checklist
+  (`?checklist=`). The
   Checks tab lists them first too, each with How often, Next due, and Run check; there a
   team admin's name opens the checklist's page, which has Change checklist. Due for you
   and the Dashboard's To do link the same way.

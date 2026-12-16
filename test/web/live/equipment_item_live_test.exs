@@ -306,7 +306,8 @@ defmodule Web.EquipmentItemLiveTest do
       %{conn: conn, team: team, truck: truck, checklist: checklist} = ctx
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}")
 
-      assert has_element?(lv, "#item-sidebar-checklist-#{checklist.id}", "Every week.")
+      assert has_element?(lv, "#item-sidebar-checklists.action-list")
+      refute has_element?(lv, "#item-sidebar-checklist-#{checklist.id}", "Every week")
 
       assert has_element?(
                lv,

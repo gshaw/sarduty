@@ -37,7 +37,8 @@ defmodule Web.EquipmentItemLive do
   # from members; the Equipment list, and brand and place pages, stay team admins', so
   # for a member those links are plain text. See docs/members.md.
   #
-  # A checklist's name in the sidebar runs it on this item, for everyone, and the Checks
+  # A checklist's name in the sidebar runs it on this item, for everyone, so it's an
+  # action with the arrow; the Checks
   # tab lists the same checklists first, each with Run check, so nobody has to guess which
   # checklist a button would open.
   #
@@ -162,13 +163,6 @@ defmodule Web.EquipmentItemLive do
 
   defp run_path(team, item, checklist),
     do: ~p"/teams/#{team}/equipment/#{item.id}/checks/new?#{[checklist: checklist.id]}"
-
-  defp sidebar_due(checklist, nil, _today),
-    do: "#{Checklist.how_often_label(checklist.how_often)}."
-
-  defp sidebar_due(checklist, due, today),
-    do:
-      "#{Checklist.how_often_label(checklist.how_often)}. #{Service.Format.due_words(due, today)}"
 
   defp next_due(nil, _today), do: nil
   defp next_due(due, today), do: Service.Format.next_due(due, today)
@@ -411,14 +405,9 @@ defmodule Web.EquipmentItemLive do
           <div :if={@checklists != []}>
             <dt>Checklists</dt>
             <dd>
-              <ul id="item-sidebar-checklists">
+              <ul id="item-sidebar-checklists" class="action-list">
                 <li :for={checklist <- @checklists} id={"item-sidebar-checklist-#{checklist.id}"}>
                   <.a navigate={run_path(@current_team, @item, checklist)}>{checklist.name}</.a>
-                  <span class="hint block">{sidebar_due(
-                    checklist,
-                    @checklist_due[checklist.id],
-                    @today
-                  )}</span>
                 </li>
               </ul>
             </dd>
@@ -426,7 +415,7 @@ defmodule Web.EquipmentItemLive do
           <div :if={@templates != []}>
             <dt>Templates</dt>
             <dd>
-              <ul>
+              <ul id="item-templates" class="list-disc pl-4">
                 <li :for={template <- @templates}>
                   <.a navigate={~p"/teams/#{@current_team}/templates/#{template.id}"}>{template.title}</.a>
                 </li>
