@@ -37,9 +37,9 @@ defmodule Web.EquipmentItemLive do
   # from members; the Equipment list, and brand and place pages, stay team admins', so
   # for a member those links are plain text. See docs/members.md.
   #
-  # The Checks tab lists the checklists that cover the item first, each with Run check,
-  # so nobody has to guess which checklist a button would open; a team admin also gets
-  # Change checklist.
+  # A checklist's name in the sidebar runs it on this item, for everyone, and the Checks
+  # tab lists the same checklists first, each with Run check, so nobody has to guess which
+  # checklist a button would open.
   #
   # Files holds the item's own files and its model's, while the team has Files, with the
   # item's first photo at the top of the sidebar. A team admin adds them in place there
@@ -159,6 +159,16 @@ defmodule Web.EquipmentItemLive do
       today: Service.Period.today(now, team.timezone)
     )
   end
+
+  defp run_path(team, item, checklist),
+    do: ~p"/teams/#{team}/equipment/#{item.id}/checks/new?#{[checklist: checklist.id]}"
+
+  defp sidebar_due(checklist, nil, _today),
+    do: "#{Checklist.how_often_label(checklist.how_often)}."
+
+  defp sidebar_due(checklist, due, today),
+    do:
+      "#{Checklist.how_often_label(checklist.how_often)}. #{Service.Format.due_words(due, today)}"
 
   defp next_due(nil, _today), do: nil
   defp next_due(due, today), do: Service.Format.next_due(due, today)
@@ -398,6 +408,21 @@ defmodule Web.EquipmentItemLive do
             <dt>Expires</dt>
             <dd>{Service.Format.date_long(@item.expires_at, @current_team.timezone)}</dd>
           </div>
+          <div :if={@checklists != []}>
+            <dt>Checklists</dt>
+            <dd>
+              <ul id="item-sidebar-checklists">
+                <li :for={checklist <- @checklists} id={"item-sidebar-checklist-#{checklist.id}"}>
+                  <.a navigate={run_path(@current_team, @item, checklist)}>{checklist.name}</.a>
+                  <span class="hint block">{sidebar_due(
+                    checklist,
+                    @checklist_due[checklist.id],
+                    @today
+                  )}</span>
+                </li>
+              </ul>
+            </dd>
+          </div>
           <div :if={@templates != []}>
             <dt>Templates</dt>
             <dd>
@@ -582,19 +607,9 @@ defmodule Web.EquipmentItemLive do
                 <.button
                   id={"item-checklist-#{checklist.id}-run"}
                   size={:sm}
-                  navigate={
-                    ~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/new?#{[checklist: checklist.id]}"
-                  }
+                  navigate={run_path(@current_team, @item, checklist)}
                 >
                   Run check
-                </.button>
-                <.button
-                  :if={@team_admin?}
-                  id={"item-checklist-#{checklist.id}-edit"}
-                  size={:sm}
-                  navigate={~p"/teams/#{@current_team}/checks/#{checklist.id}/edit"}
-                >
-                  Change checklist
                 </.button>
               </:col>
             </.table>

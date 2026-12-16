@@ -282,7 +282,6 @@ defmodule Web.EquipmentItemLiveTest do
       assert has_element?(lv, "#item-checklist-#{checklist.id}", "Weekly truck check")
       assert has_element?(lv, "#item-checklist-#{checklist.id}", "Every week")
       refute has_element?(lv, "#item-checklist-#{checklist.id} td a", "Weekly truck check")
-      refute has_element?(lv, "#item-checklist-#{checklist.id}-edit")
       assert has_element?(lv, "#item-problems", "Left signal out")
       assert has_element?(lv, "#check-#{check.id}", "1 problem")
       assert has_element?(lv, "#check-#{check.id} td[data-label='Odometer (km)']", "128,655")
@@ -303,17 +302,16 @@ defmodule Web.EquipmentItemLiveTest do
       refute has_element?(run, "#check_checklist option[selected][value='#{weekly.id}']")
     end
 
-    test "a team admin gets Change checklist", ctx do
-      %{team: team, truck: truck, checklist: checklist} = ctx
-      admin = App.AccountsFixtures.user_fixture()
-      manager_fixture(team, %{email: admin.email})
-      conn = log_in_user(build_conn(), admin)
-      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
+    test "a checklist's name in the sidebar runs it, from any tab", ctx do
+      %{conn: conn, team: team, truck: truck, checklist: checklist} = ctx
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}")
+
+      assert has_element?(lv, "#item-sidebar-checklist-#{checklist.id}", "Every week.")
 
       assert has_element?(
                lv,
-               ~s{#item-checklist-#{checklist.id}-edit[href="/teams/#{team.subdomain}/checks/#{checklist.id}/edit"]},
-               "Change checklist"
+               ~s{#item-sidebar-checklist-#{checklist.id} a[href="/teams/#{team.subdomain}/equipment/#{truck.id}/checks/new?checklist=#{checklist.id}"]},
+               "Weekly truck check"
              )
     end
 
