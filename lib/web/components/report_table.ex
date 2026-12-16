@@ -3,7 +3,8 @@ defmodule Web.Components.ReportTable do
   A report's rows (#768), each cell drawn by its column's format (App.Report.Formats,
   #804): a member, an activity, an item, a qualification, and a group link to their
   pages, or are their names; a date, hours, and numbers go through Service.Format. A
-  report with `totals` ends in a Total row.
+  check's date, and a problem's, opens the check while the team has checklists (#1241).
+  A report with `totals` ends in a Total row.
   """
   use Web, :function_component
 
@@ -14,6 +15,7 @@ defmodule Web.Components.ReportTable do
   import Web.Components.Phone
   import Web.Components.Table
 
+  alias App.Model.Team
   alias App.Report.Runner
   alias App.Report.Value
   alias Service.Format
@@ -32,7 +34,7 @@ defmodule Web.Components.ReportTable do
   def report_table(assigns) do
     assigns =
       assign(assigns,
-        rows: rows(assigns.result),
+        rows: rows(assigns.result, checks(assigns.result, assigns.team)),
         columns: Enum.with_index(assigns.result.columns),
         kind?: Enum.any?(assigns.result.columns, &(&1[:format] == "marker"))
       )
@@ -59,6 +61,7 @@ defmodule Web.Components.ReportTable do
           value={Enum.at(row.cells, i)}
           column={column}
           total={row.total}
+          check={row.check}
           first={i == 0}
           records={@records}
           team={@team}
@@ -70,16 +73,26 @@ defmodule Web.Components.ReportTable do
     """
   end
 
-  defp rows(result) do
+  defp rows(result, checks) do
     rows =
       result.rows
+      |> Enum.zip(checks)
       |> Enum.with_index()
-      |> Enum.map(fn {cells, i} -> %{key: i, cells: cells, total: false} end)
+      |> Enum.map(fn {{cells, check}, i} ->
+        %{key: i, cells: cells, check: check, total: false}
+      end)
 
     if result.totals,
-      do: Enum.concat(rows, [%{key: "total", cells: result.totals, total: true}]),
+      do: Enum.concat(rows, [%{key: "total", cells: result.totals, check: nil, total: true}]),
       else: rows
   end
+
+  # Each row's check, or nil for each while its page isn't there to open.
+  defp checks(%{checks: [_ | _] = checks}, team) do
+    if Team.checklists?(team), do: checks, else: Enum.map(checks, fn _ -> nil end)
+  end
+
+  defp checks(%{rows: rows}, _team), do: Enum.map(rows, fn _ -> nil end)
 
   @doc "A column's heading: its label, or the name of the record a pivot column is for."
   def label(%{label: nil, pivot_type: {:record, kind}, pivot: id}, records),
@@ -99,6 +112,7 @@ defmodule Web.Components.ReportTable do
   attr :value, :any, required: true
   attr :column, :map, required: true
   attr :total, :boolean, required: true
+  attr :check, :any, required: true, doc: "the row's check as `{item_id, check_id}`, or nil"
   attr :first, :boolean, required: true
   attr :records, :map, required: true
   attr :team, :any, required: true
@@ -112,6 +126,16 @@ defmodule Web.Components.ReportTable do
     do: ~H"<strong>{value_text(@value, @column, @team)}</strong>"
 
   defp report_cell(%{value: nil} = assigns), do: ~H""
+
+  defp report_cell(%{column: %{cell: :check}, check: {item_id, check_id}} = assigns) do
+    assigns =
+      assign(assigns,
+        path: ~p"/teams/#{assigns.team}/equipment/#{item_id}/checks/#{check_id}",
+        text: date_text(assigns)
+      )
+
+    ~H"<.a navigate={@path}>{@text}</.a>"
+  end
 
   defp report_cell(%{column: %{type: {:record, kind}, format: "text"}} = assigns) do
     assigns =
@@ -159,7 +183,7 @@ defmodule Web.Components.ReportTable do
     do: ~H"<.date_cell value={@value} timezone={@team.timezone} />"
 
   defp report_cell(%{column: %{type: :date, format: "days_ago"}} = assigns),
-    do: ~H"{Format.days_ago(@value, @now, @team.timezone)}"
+    do: ~H"{date_text(assigns)}"
 
   # Contact details draw as on a member's page (#827).
   defp report_cell(%{column: %{cell: :email}} = assigns),
@@ -207,6 +231,11 @@ defmodule Web.Components.ReportTable do
   end
 
   defp report_cell(assigns), do: ~H"{value_text(@value, @column, @team)}"
+
+  defp date_text(%{column: %{format: "days_ago"}} = assigns),
+    do: Format.days_ago(assigns.value, assigns.now, assigns.team.timezone)
+
+  defp date_text(assigns), do: value_text(assigns.value, assigns.column, assigns.team)
 
   attr :kind, :atom, required: true
   attr :record, :map, required: true

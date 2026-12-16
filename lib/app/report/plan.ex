@@ -9,7 +9,9 @@ defmodule App.Report.Plan do
   - `pivot`: nil, or `%{type, choices}` for the pivot column after the keys
   - `order`: with a pivot, `[{combine, direction}]` for the hidden order columns last
   - `limit` and `offset`: applied after the pivot; without one, in SQL
-  - `max_rows`: rows past it are left out, and the result says so
+  - `max_rows`: rows past it are left out, and the result says so; nil leaves out none
+  - `checks?`: whether each row ends in two hidden columns, its check's item and the check
+  - `noun`: App.Report.Result's
   """
 
   defstruct [
@@ -19,11 +21,13 @@ defmodule App.Report.Plan do
     :limit,
     :offset,
     :max_rows,
+    :noun,
     params: [],
     columns: [],
     keys: 0,
     order: [],
     values: [],
-    totals: false
+    totals: false,
+    checks?: false
   ]
 end

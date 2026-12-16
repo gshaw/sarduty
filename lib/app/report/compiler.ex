@@ -28,7 +28,7 @@ defmodule App.Report.Compiler do
 
   @max_rows 5_000
   @max_pivot 12
-  @by_id [:activity, :member]
+  @by_id [:activity, :member, :item]
 
   @doc "The most rows a report shows."
   def max_rows, do: @max_rows
@@ -39,9 +39,13 @@ defmodule App.Report.Compiler do
   @doc """
   `{:ok, %Plan{}}`, or `{:error, %Error{}}` for the first mistake. `given` holds the
   picked values by name, as text; a value not given gets its default (App.Report.Value).
+  With `max_rows: :infinity` it gives every row, past the most a page shows, for Download
+  CSV (#1241): the query's own limit still holds.
   """
-  def compile(%Query{} = query, %Context{} = context, given \\ %{}),
-    do: with_subject(query, context, given, &plan(query, &1))
+  def compile(%Query{} = query, %Context{} = context, given \\ %{}, opts \\ []) do
+    max_rows = Keyword.get(opts, :max_rows, @max_rows)
+    with_subject(query, context, given, &plan(query, Map.put(&1, :max_rows, max_rows)))
+  end
 
   @doc """
   `{:ok, [%{text, type}]}`, one for each item in select, for a query checked as `compile/3`
@@ -135,8 +139,9 @@ defmodule App.Report.Compiler do
   value. It gives `{:ok, {:choices, [{label, value}]}}` for a field that holds a few, such
   as a choice or a list's titles, `{:ok, {:sql, {sql, params}, type}}` for the SQL that
   reads the rest, blanks and all: App.Report.Runner.values/3 leaves them out, or
-  `{:ok, {:records, {sql, params}, kind}}` for an activity, such as attendance's, or a
-  member: each one's id, its title or name, and an activity's start, in no order.
+  `{:ok, {:records, {sql, params}, kind}}` for an activity, such as attendance's, a
+  member, or an item: each one's id, its title or name, and an activity's start, in no
+  order.
   """
   def values(%Query{} = query, expr, where \\ nil, %Context{} = context) do
     with_subject(query, context, %{}, fn st ->
@@ -188,7 +193,7 @@ defmodule App.Report.Compiler do
     {:records, query, :activity}
   end
 
-  defp each_values(%{type: {:record, :member}} = e, w, _expr, st) do
+  defp each_values(%{type: {:record, kind}} = e, w, _expr, st) when kind in [:member, :item] do
     query =
       SQL.join([
         {["SELECT "], []},
@@ -198,7 +203,7 @@ defmodule App.Report.Compiler do
         {" GROUP BY 1", []}
       ])
 
-    {:records, query, :member}
+    {:records, query, kind}
   end
 
   defp each_values(_e, _w, expr, _st),
@@ -231,9 +236,9 @@ defmodule App.Report.Compiler do
   defp conjuncts(ast), do: [ast]
 
   @doc """
-  The path that reads an activity's or a member's id when `expr` names one, such as
-  attendance's `activity`: `["activity", "id"]`, or `["id"]` for an activity's own title.
-  Nil for anything else, or a mistake, which the query's own check names.
+  The path that reads an activity's, a member's, or an item's id when `expr` names one,
+  such as attendance's `activity`: `["activity", "id"]`, or `["id"]` for an activity's
+  own title. Nil for anything else, or a mistake, which the query's own check names.
   """
   def id_path(%Query{} = query, {:field, _path, [], _line} = expr, %Context{} = context) do
     case with_subject(query, context, %{}, fn st -> {:ok, Expr.compile(expr, st)} end) do
@@ -269,8 +274,26 @@ defmodule App.Report.Compiler do
   defp plan(query, st) do
     parts = parts(query, st)
     check(query, parts)
-    {:ok, build(query, parts, st)}
+    {:ok, build(query, with_check_ids(parts, query), st)}
   end
+
+  # A column that opens its row's check needs the check's id, and its item's for the
+  # page's address: two hidden columns after the shown ones. A group has no one check.
+  defp with_check_ids(parts, query) do
+    if not grouped?(query, parts) and Enum.any?(parts.select, &(cell(&1) == :check)),
+      do: %{parts | check_ids: Enum.map([:equipment_item_id, :check_id], &own_column/1)},
+      else: parts
+  end
+
+  defp own_column(name),
+    do: %{
+      sql: nil |> SQL.table() |> SQL.column(name),
+      params: [],
+      agg: false,
+      parents: [],
+      values: [],
+      reads: [{nil, name}]
+    }
 
   defp parts(query, st) do
     %{
@@ -278,7 +301,8 @@ defmodule App.Report.Compiler do
       where: query.where && Expr.condition(query.where, st),
       group: Enum.map(query.group_by, &Expr.compile(&1, st)),
       pivot: Enum.map(query.pivot, &Expr.compile(&1, st)),
-      order: Enum.map(query.order_by, fn {ast, dir} -> {Expr.compile(ast, st), dir} end)
+      order: Enum.map(query.order_by, fn {ast, dir} -> {Expr.compile(ast, st), dir} end),
+      check_ids: []
     }
   end
 
@@ -435,10 +459,18 @@ defmodule App.Report.Compiler do
         |> Enum.map(&column(&1, labels, formats, st)),
       values: used |> Enum.flat_map(& &1.values) |> Enum.uniq_by(& &1.name),
       totals: query.totals,
-      max_rows: if(query.limit && !pivot?, do: nil, else: @max_rows)
+      checks?: parts.check_ids != [],
+      noun: if(st.subject.counts_rows? and not grouped?(query, parts), do: noun(st.subject)),
+      max_rows: max_rows(query, pivot?, st)
     }
     |> with_pivot(query, parts, st)
   end
+
+  defp noun(%Subject{one: one, many: many}), do: {one, many}
+
+  defp max_rows(_query, _pivot?, %{max_rows: :infinity}), do: nil
+  defp max_rows(%{limit: limit}, false, _st) when limit != nil, do: nil
+  defp max_rows(_query, _pivot?, %{max_rows: max_rows}), do: max_rows
 
   # With a pivot, the order and limit wait for the pivot's columns.
   defp sql(query, parts, st, used) do
@@ -452,13 +484,21 @@ defmodule App.Report.Compiler do
       where,
       grouped?(query, parts) && group_by(parts.group ++ parts.pivot),
       !pivot? && order_by(parts.order),
-      !pivot? && limit_offset(query)
+      !pivot? && limit_offset(query, st)
     ])
   end
 
   defp used(parts) do
     orders = Enum.map(parts.order, &elem(&1, 0))
-    List.flatten([parts.select, List.wrap(parts.where), parts.group, parts.pivot, orders])
+
+    List.flatten([
+      parts.select,
+      List.wrap(parts.where),
+      parts.group,
+      parts.pivot,
+      orders,
+      parts.check_ids
+    ])
   end
 
   defp with_pivot(plan, _query, %{pivot: []}, _st), do: plan
@@ -519,8 +559,11 @@ defmodule App.Report.Compiler do
 
   defp select_list(parts, pivot?) do
     shown = Enum.with_index(parts.select, fn e, i -> SQL.as(Expr.id_sql(e), "c#{i}") end)
-    SQL.join(shown ++ if(pivot?, do: hidden(parts), else: []), ", ")
+    SQL.join(shown ++ if(pivot?, do: hidden(parts), else: check_ids(parts)), ", ")
   end
+
+  defp check_ids(%{check_ids: ids}),
+    do: Enum.with_index(ids, fn e, i -> SQL.as({e.sql, e.params}, "k#{i}") end)
 
   # With a pivot, the group keys, the pivot, and the order follow the shown columns.
   defp hidden(parts) do
@@ -586,9 +629,13 @@ defmodule App.Report.Compiler do
   defp direction({dir, :nulls_first}), do: direction(dir) <> " NULLS FIRST"
   defp direction({dir, :nulls_last}), do: direction(dir) <> " NULLS LAST"
 
-  # One more row than a report shows, to tell when there are more.
-  defp limit_offset(query),
-    do: {" LIMIT ? OFFSET ?", [query.limit || @max_rows + 1, query.offset || 0]}
+  # One more row than a report shows, to tell when there are more. SQLite has no offset
+  # without a limit, and reads -1 as none.
+  defp limit_offset(query, st),
+    do: {" LIMIT ? OFFSET ?", [query.limit || all_rows(st.max_rows), query.offset || 0]}
+
+  defp all_rows(:infinity), do: -1
+  defp all_rows(max_rows), do: max_rows + 1
 
   defp fail(line, message), do: Expr.fail(line, message)
 end

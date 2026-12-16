@@ -230,7 +230,13 @@ defmodule Web.Components.ReportPage do
   defp default?("page", value, _defaults), do: to_string(value) == "1"
   defp default?(name, value, defaults), do: Map.get(defaults, name) == to_string(value)
 
-  @doc ~s(How many rows: "7 members" when the first column is a record, "12 rows" otherwise.)
+  @doc """
+  How many rows: "8 checks" in the subject's own words when it has them (#1241), "7
+  members" when the first column is a record, "12 rows" otherwise.
+  """
+  def count(%View{result: %{noun: {one, many}}, total: total}),
+    do: Format.count(total, one: "%d #{one}", many: "%d #{many}")
+
   def count(%View{result: result, total: total}) do
     case result.columns do
       [%{type: {:record, kind}} | _] ->

@@ -57,8 +57,8 @@ defmodule App.Report.Runner do
   end
 
   @doc """
-  The activities an each's SQL gives (App.Report.Compiler.values/4): each one's id, its
-  title, and its start, with no blank title.
+  The records an each's SQL gives (App.Report.Compiler.values/4): each one's id, its
+  title or name, and an activity's start, with no blank title.
   """
   def records({sql, params}, repo) do
     case query(repo, sql, params) do
@@ -88,9 +88,10 @@ defmodule App.Report.Runner do
 
   defp shape(%Plan{pivot: nil} = plan, rows, _timezone) do
     types = decode_types(plan.columns)
-    {rows, more?} = rows |> Enum.map(&decode_row(&1, types)) |> cap(plan.max_rows)
+    {rows, more?} = cap(rows, plan.max_rows)
     columns = Enum.map(plan.columns, &Map.put(&1, :pivot, nil))
-    {:ok, result(plan, columns, rows, more?)}
+    result = result(plan, columns, Enum.map(rows, &decode_row(&1, types)), more?)
+    {:ok, %{result | checks: checks(plan, rows)}}
   end
 
   defp shape(%Plan{} = plan, rows, timezone) do
@@ -108,6 +109,11 @@ defmodule App.Report.Runner do
       {:ok, pivot(plan, rows, pivots, timezone)}
     end
   end
+
+  defp checks(%Plan{checks?: false}, _rows), do: []
+
+  defp checks(%Plan{columns: columns}, rows),
+    do: Enum.map(rows, &(&1 |> Enum.drop(length(columns)) |> List.to_tuple()))
 
   # A row with a pivot: its shown cells, its group keys, its pivot value, and its order
   # values, in that order.
@@ -292,6 +298,7 @@ defmodule App.Report.Runner do
       rows: rows,
       totals: if(plan.totals, do: totals(columns, rows)),
       more?: more?,
+      noun: plan.noun,
       values: plan.values,
       subject: plan.subject.name
     }
@@ -328,6 +335,7 @@ defmodule App.Report.Runner do
   defp decode_types(columns),
     do: Enum.map(columns, &if(&1[:cell] == :html, do: :html, else: &1.type))
 
+  # The hidden columns after the shown ones have no type, so they drop off here.
   defp decode_row(row, types),
     do: row |> Enum.zip(types) |> Enum.map(fn {v, t} -> decode(v, t) end)
 
