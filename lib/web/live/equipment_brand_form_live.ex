@@ -18,7 +18,10 @@ defmodule Web.EquipmentBrandFormLive do
       {:ok, push_navigate(socket, to: brand_path(team, brand, record))}
     else
       changeset =
-        EquipmentNameFormViewModel.changeset(%EquipmentNameFormViewModel{title: record.title})
+        EquipmentNameFormViewModel.changeset(%EquipmentNameFormViewModel{
+          kind: socket.assigns.live_action,
+          title: record.title
+        })
 
       socket =
         socket
@@ -74,7 +77,10 @@ defmodule Web.EquipmentBrandFormLive do
 
   def handle_event("validate", %{"form" => params}, socket) do
     changeset =
-      %EquipmentNameFormViewModel{title: socket.assigns.record.title}
+      %EquipmentNameFormViewModel{
+        kind: socket.assigns.live_action,
+        title: socket.assigns.record.title
+      }
       |> EquipmentNameFormViewModel.changeset(params)
       |> Map.put(:action, :validate)
 

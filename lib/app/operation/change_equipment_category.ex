@@ -24,7 +24,7 @@ defmodule App.Operation.ChangeEquipmentCategory do
   the service's answer couldn't be read; `{:error, changeset}`; or `{:error, text}`.
   """
   def add(%Team{} = team, params, %User{} = user, now) do
-    with {:ok, values, changeset} <- EquipmentNameFormViewModel.check(params) do
+    with {:ok, values, changeset} <- EquipmentNameFormViewModel.check(params, :category) do
       values
       |> plan_add(EquipmentSettings.lists(team), D4H.service(team))
       |> apply_add(changeset, {team, user, now})
@@ -72,7 +72,7 @@ defmodule App.Operation.ChangeEquipmentCategory do
   def rename(%Team{} = team, %EquipmentKind{} = kind, params, %User{} = user, now) do
     true = kind.team_id == team.id
 
-    with {:ok, %{title: title}, changeset} <- EquipmentNameFormViewModel.check(params) do
+    with {:ok, %{title: title}, changeset} <- EquipmentNameFormViewModel.check(params, :category) do
       kind
       |> plan_rename(title, EquipmentSettings.lists(team))
       |> apply_rename(kind, changeset, {team, user, now})
