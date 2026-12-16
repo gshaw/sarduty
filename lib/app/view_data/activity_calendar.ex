@@ -15,9 +15,10 @@ defmodule App.ViewData.ActivityCalendar do
   @full_day_seconds 24 * 60 * 60
 
   @doc """
-  The team's activities that start in `month`, its first day, or run into it. Drafts are
-  in, as on Activities. Ones with logged time stay out (#848): D4H dates them the 1st,
-  where they'd read as an event nobody went to.
+  The team's activities that are on a day of `month`, its first day: those that start in
+  it, and those of 24 hours or more that run into it. Drafts are in, as on Activities.
+  Ones with logged time stay out (#848): D4H dates them the 1st, where they'd read as an
+  event nobody went to.
   """
   def load(%Team{} = team, %Date{} = month) do
     start = DayRange.start_of_day(month, team.timezone)
@@ -29,6 +30,7 @@ defmodule App.ViewData.ActivityCalendar do
     |> where([a], a.started_at < ^finish)
     |> where([a], a.started_at >= ^start or a.finished_at > ^start)
     |> Repo.all()
+    |> Enum.filter(&(DateTime.compare(&1.started_at, start) != :lt or full_day?(&1)))
     |> Activity.put_logged_minutes(team.id)
     |> Enum.reject(&Activity.logged?/1)
   end
@@ -72,9 +74,12 @@ defmodule App.ViewData.ActivityCalendar do
   end
 
   # One that ends at midnight isn't on the day that midnight starts.
-  defp last_day(%{started_at: started_at, finished_at: finished_at}, first, timezone) do
-    if DateTime.diff(finished_at, started_at) >= @full_day_seconds,
-      do: finished_at |> DateTime.add(-1) |> Convert.local_date(timezone),
+  defp last_day(activity, first, timezone) do
+    if full_day?(activity),
+      do: activity.finished_at |> DateTime.add(-1) |> Convert.local_date(timezone),
       else: first
   end
+
+  defp full_day?(activity),
+    do: DateTime.diff(activity.finished_at, activity.started_at) >= @full_day_seconds
 end

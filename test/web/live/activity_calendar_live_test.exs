@@ -88,6 +88,12 @@ defmodule Web.ActivityCalendarLiveTest do
     end
   end
 
+  test "a kind that isn't on it is a 404", ctx do
+    assert_error_sent 404, fn ->
+      get(ctx.conn, ~p"/teams/#{ctx.team}/activities/calendar?activity=chore")
+    end
+  end
+
   test "drafts are on it; chores, deleted activities, and other teams' aren't", ctx do
     on(ctx.team, "Rope practice", ~N[2026-12-08 19:00:00], ~N[2026-12-08 21:00:00])
 
@@ -113,6 +119,8 @@ defmodule Web.ActivityCalendarLiveTest do
     on(ctx.team, "Class", ~N[2026-12-08 09:00:00], ~N[2026-12-10 17:00:00])
     event = %{activity_kind: "event"}
     on(ctx.team, "Trail safety booth", ~N[2026-12-19 10:00:00], ~N[2026-12-19 14:00:00], event)
+    # Overnight into December, so it's on November 30 only.
+    on(ctx.team, "Night search", ~N[2026-11-30 20:00:00], ~N[2026-12-01 03:30:00])
     {:ok, lv, _html} = open(ctx.conn, ctx.team)
 
     assert has_element?(lv, "#calendar-tile-all[aria-current] .stat-switch-value", "2")
