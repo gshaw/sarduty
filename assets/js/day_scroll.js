@@ -4,7 +4,12 @@ export const DayScroll = {
   mounted() {
     this.el.addEventListener("click", event => {
       const day = event.target.closest("[data-day]")
-      if (day) document.getElementById(day.dataset.day).scrollIntoView()
+      if (!day) return
+
+      const row = document.getElementById(day.dataset.day)
+      row.scrollIntoView()
+      // A short list can't scroll, so the colour is what shows which day was tapped.
+      row.animate({backgroundColor: ["var(--shade-1)", "transparent"]}, {duration: 1500, easing: "ease-in"})
     })
   },
 }

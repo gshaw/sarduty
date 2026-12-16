@@ -33,9 +33,14 @@
   .cal .cal-act { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; font-size: var(--fs-sm); line-height: var(--lh-sm); }
   .cal-act.is-later, .cal .cal-act.is-later { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: var(--sp-1); max-width: 26rem; margin-bottom: var(--sp-4); text-align: center; }
+  .dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-1); margin-bottom: var(--sp-4); text-align: center; }
   .dots-head { padding-bottom: var(--sp-1); color: var(--text-muted); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; }
   .dots-day { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 44px; padding-top: 4px; }
+  /* A day with something on is a grey tile, as the counts above are, so it reads as a
+     button without a pointer to hover with. */
+  button.dots-day { border-radius: var(--radius); background: var(--surface-alt); cursor: pointer; }
+  @media (hover: hover) { button.dots-day:hover { background: var(--border-subtle); } }
+  button.dots-day:active { background: var(--border-subtle); }
   .dots-day.is-other { color: var(--text-muted); opacity: 0.5; }
   .dots-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; font-size: var(--fs-sm); }
   .dots-day.is-today .dots-num { background: var(--primary); color: var(--on-fill); font-weight: 600; }
