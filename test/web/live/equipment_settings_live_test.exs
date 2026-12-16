@@ -153,7 +153,7 @@ defmodule Web.EquipmentSettingsLiveTest do
     assert_redirect(lv, ~p"/teams/#{team}/equipment/brands/#{motorola.id}")
 
     {:ok, page, _html} = live(conn, ~p"/teams/#{team}/equipment/brands/#{motorola.id}")
-    assert has_element?(page, "#brand-count", "3")
+    assert texts(page, "#models tr td:nth-child(2)") == ["3", "Unused"]
     assert texts(page, "#models tr td:first-child") == ["APX 900", "APX 6000"]
   end
 

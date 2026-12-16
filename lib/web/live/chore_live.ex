@@ -68,11 +68,15 @@ defmodule Web.ChoreLive do
       </dd>
       <div :if={@others != []}>
         <dt>Others on this chore</dt>
-        <dd id="chore-others">
-          <span :for={other <- @others} id={"chore-other-#{other.id}"} class="block">
-            <.a navigate={~p"/teams/#{@current_team}/chores/#{other.id}"}>{other.member.name}</.a>
-            · {status_word(other)}
-          </span>
+        <dd>
+          <ul id="chore-others" class="link-list">
+            <li :for={other <- @others} id={"chore-other-#{other.id}"}>
+              <span class="with-badge">
+                <.a navigate={~p"/teams/#{@current_team}/chores/#{other.id}"}>{other.member.name}</.a>
+                <span class="hint">{status_word(other)}</span>
+              </span>
+            </li>
+          </ul>
         </dd>
       </div>
       <dt>Status</dt>

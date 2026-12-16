@@ -817,7 +817,7 @@ defmodule Web.ActivityLive do
       <div :if={@safety_reports != []}>
         <dt>Safety reports</dt>
         <dd>
-          <ul id="activity-safety-reports">
+          <ul id="activity-safety-reports" class="link-list">
             <li :for={report <- @safety_reports} id={"activity-safety-report-#{report.id}"}>
               <span class="with-badge">
                 <.a navigate={~p"/teams/#{@activity.team}/safety-reports/#{report.id}"}>{SafetyReport.title(

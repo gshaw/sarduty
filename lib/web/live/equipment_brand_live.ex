@@ -44,10 +44,6 @@ defmodule Web.EquipmentBrandLive do
 
     <div class="content-wrapper">
       <aside class="content-1/3">
-        <dl id="brand-details">
-          <dt>Items</dt>
-          <dd id="brand-count">{Service.Format.number(@row.count)}</dd>
-        </dl>
         <dl :if={!@brand.organization_owned}>
           <dt>Actions</dt>
           <dd>
