@@ -182,7 +182,6 @@ defmodule Web.ActivityCalendarLive do
   attr :month, Date, required: true
   attr :shown, Date, required: true
 
-  # Short on a phone, where a screen reader still gets the full name.
   defp month_name(assigns) do
     ~H"""
     <span class="md:hidden" aria-hidden="true">{Format.month_short(@month)}</span><span class="max-md:sr-only">{Format.month_in_year(

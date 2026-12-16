@@ -1,8 +1,7 @@
 /* The Calendar (#1237, activity_calendar_live.ex): a month as a grid of days, and on a
    phone a month of dots over a list of the days with something on. */
 @layer components {
-  /* The month is centred over the calendar, with the months before and after at its edges,
-     so the links keep their places however long the names are. */
+  /* The links keep their places however long the names are. */
   .cal-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--sp-2); margin: var(--sp-6) 0 var(--sp-3); }
   .cal-nav > a:first-child { justify-self: start; }
   .cal-nav > a:last-child { justify-self: end; }
