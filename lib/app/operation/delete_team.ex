@@ -37,7 +37,10 @@ defmodule App.Operation.DeleteTeam do
                   attention_snoozes certificates change_set_rows check_answers checklist_items
                   checklists checks change_sets chore_categories
                   chore_events chores custom_fields custom_field_bundles d4h_changes d4h_file_copies demo_teams
-                  endorsements equipment_brands equipment_items equipment_labels
+                  endorsements equipment_batches equipment_batch_flags
+                  equipment_batch_items equipment_batch_members equipment_batch_photos
+                  equipment_batch_positions equipment_batch_setups
+                  equipment_brands equipment_items equipment_labels
                   equipment_label_runs equipment_problems equipment_kinds
                   equipment_models equipment_places equipment_retired_reasons
                   equipment_usages events forms group_membership_changes group_rules groups

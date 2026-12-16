@@ -19,6 +19,9 @@ defmodule App.Operation.SetTeamFeature do
     files. Off hides every file and deletes none.
   - `:checklists` (#407), which needs no member logins: with them off, only team admins
     run checks. Off hides every checklist and check and deletes none.
+  - `:equipment_batches` (#1224), which needs no member logins: with them off, a team
+    admin works alone. Never on a SAR Duty Records team, whose equipment is here. Off
+    hides every batch and deletes none.
   """
 
   alias App.Accounts.User
@@ -42,7 +45,8 @@ defmodule App.Operation.SetTeamFeature do
     travel: :travel_enabled,
     member_photos: :member_photos_enabled,
     files: :files_enabled,
-    checklists: :checklists_enabled
+    checklists: :checklists_enabled,
+    equipment_batches: :equipment_batches_enabled
   }
 
   def features, do: Map.keys(@fields)

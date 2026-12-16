@@ -2,6 +2,7 @@ defmodule App.Model.EquipmentLabel do
   use App, :model
 
   alias App.Lock
+  alias App.Model.EquipmentBatchItem
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentLabel
   alias App.Model.EquipmentLabelRun
@@ -18,7 +19,7 @@ defmodule App.Model.EquipmentLabel do
 
   @doc """
   The keys of every code the team can't print again: those it has reserved, and the
-  barcode of each of its items, lost and retired too.
+  barcode of each of its items, lost and retired too, and of each draft in a batch.
   """
   def taken_keys(team_id) do
     reserved =
@@ -29,7 +30,8 @@ defmodule App.Model.EquipmentLabel do
         where: i.team_id == ^team_id and not is_nil(i.barcode),
         select: i.barcode
 
-    MapSet.new(Repo.all(reserved) ++ Enum.map(Repo.all(barcodes), &EquipmentItem.code_key/1))
+    codes = Repo.all(barcodes) ++ EquipmentBatchItem.barcodes(team_id)
+    MapSet.new(Repo.all(reserved) ++ Enum.map(codes, &EquipmentItem.code_key/1))
   end
 
   @doc """

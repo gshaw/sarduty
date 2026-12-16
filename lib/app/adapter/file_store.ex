@@ -31,6 +31,7 @@ defmodule App.Adapter.FileStore do
     safety_report: %{folder: "safety-report", owner: :teams, token: true, expires: nil},
     member_photo: %{folder: "member-photo", owner: :teams, token: true, expires: nil},
     problem_photo: %{folder: "problem-photo", owner: :teams, token: true, expires: nil},
+    batch_photo: %{folder: "batch-photo", owner: :teams, token: true, expires: nil},
     record_file: %{folder: "files", owner: :teams, token: true, expires: nil},
     integration_test: %{folder: "integration-test", owner: :site, token: true, expires: "2d"}
   }
