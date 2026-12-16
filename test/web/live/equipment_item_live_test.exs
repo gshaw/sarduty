@@ -274,17 +274,48 @@ defmodule Web.EquipmentItemLiveTest do
       }
     end
 
-    test "a member sees Run a check, the open problems, and the checks", ctx do
+    test "a member sees the checklists, the open problems, and the checks", ctx do
       %{conn: conn, team: team, truck: truck, check: check, checklist: checklist} = ctx
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
 
       assert has_element?(lv, "nav.tabs a[href$='/checks']", "Checks")
-      assert has_element?(lv, "#item-run-check", "Run a check")
+      assert has_element?(lv, "#item-checklist-#{checklist.id}", "Weekly truck check")
+      assert has_element?(lv, "#item-checklist-#{checklist.id}", "Every week")
+      refute has_element?(lv, "#item-checklist-#{checklist.id} td a", "Weekly truck check")
       assert has_element?(lv, "#item-problems", "Left signal out")
       assert has_element?(lv, "#check-#{check.id}", "1 problem")
       assert has_element?(lv, "#check-#{check.id} td[data-label='Odometer (km)']", "128,655")
-      assert has_element?(lv, "#item-checklist-#{checklist.id}", "Every week.")
-      refute has_element?(lv, "#item-checklist-#{checklist.id} a")
+      refute has_element?(lv, "#item-checks-tab a", "Run a check")
+      refute has_element?(lv, "#item-checks-tab a", "Change checklist")
+    end
+
+    test "Run check opens the run page on that checklist", ctx do
+      %{conn: conn, team: team, truck: truck, checklist: weekly} = ctx
+      quick = checklist_fixture(team, %{name: "Quick check", items: [truck], lines: "Fuel"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
+
+      {:ok, run, _html} =
+        lv
+        |> element("#item-checklist-#{quick.id}-run")
+        |> render_click()
+        |> follow_redirect(conn)
+
+      assert has_element?(run, "#check_checklist option[selected][value='#{quick.id}']")
+      refute has_element?(run, "#check_checklist option[selected][value='#{weekly.id}']")
+    end
+
+    test "a checklist's name in the sidebar runs it, from any tab", ctx do
+      %{conn: conn, team: team, truck: truck, checklist: checklist} = ctx
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}")
+
+      assert has_element?(lv, "#item-sidebar-checklists.action-list")
+      refute has_element?(lv, "#item-sidebar-checklist-#{checklist.id}", "Every week")
+
+      assert has_element?(
+               lv,
+               ~s{#item-sidebar-checklist-#{checklist.id} a[href="/teams/#{team.subdomain}/equipment/#{truck.id}/checks/new?checklist=#{checklist.id}"]},
+               "Weekly truck check"
+             )
     end
 
     test "a member gets no Mark fixed, and a mark-fixed event from one changes nothing", ctx do
@@ -298,14 +329,29 @@ defmodule Web.EquipmentItemLiveTest do
       refute Repo.reload!(problem).closed_at
     end
 
-    test "a team admin gets Mark fixed on the tab", ctx do
-      %{team: team, truck: truck} = ctx
+    test "a team admin gets Mark fixed on the tab, and the checklist's page by its name", ctx do
+      %{team: team, truck: truck, checklist: checklist} = ctx
       [problem] = EquipmentProblem.open_for_item(truck)
       admin = App.AccountsFixtures.user_fixture()
       manager_fixture(team, %{email: admin.email})
       conn = log_in_user(build_conn(), admin)
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
       assert has_element?(lv, "#problem-#{problem.id}-fix", "Mark fixed")
+
+      assert has_element?(
+               lv,
+               "#item-checklist-#{checklist.id} td a[href='/teams/#{team.subdomain}/checks/#{checklist.id}']",
+               "Weekly truck check"
+             )
+
+      assert has_element?(lv, "#item-checklist-#{checklist.id}-run", "Run check")
+      refute has_element?(lv, "#item-checks-tab a", "Change checklist")
+
+      assert has_element?(
+               lv,
+               ~s{#item-sidebar-checklist-#{checklist.id} a[href="/teams/#{team.subdomain}/equipment/#{truck.id}/checks/new?checklist=#{checklist.id}"]},
+               "Weekly truck check"
+             )
 
       assert has_element?(
                lv,

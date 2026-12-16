@@ -37,6 +37,9 @@ defmodule Web.EquipmentItemLive do
   # from members; the Equipment list, and brand and place pages, stay team admins', so
   # for a member those links are plain text. See docs/members.md.
   #
+  # A checklist's name in the sidebar runs it rather than opening the checklist, since
+  # members doing truck checks start from the item.
+  #
   # Files holds the item's own files and its model's, while the team has Files, with the
   # item's first photo at the top of the sidebar. A team admin adds them in place there
   # (Web.Components.FilesTab), and the tab follows a file added, checked, or deleted
@@ -156,12 +159,11 @@ defmodule Web.EquipmentItemLive do
     )
   end
 
-  defp sidebar_due(checklist, nil, _today),
-    do: "#{Checklist.how_often_label(checklist.how_often)}."
+  defp run_path(team, item, checklist),
+    do: ~p"/teams/#{team}/equipment/#{item.id}/checks/new?#{[checklist: checklist.id]}"
 
-  defp sidebar_due(checklist, due, today),
-    do:
-      "#{Checklist.how_often_label(checklist.how_often)}. #{Service.Format.due_words(due, today)}"
+  defp next_due(nil, _today), do: nil
+  defp next_due(due, today), do: Service.Format.next_due(due, today)
 
   defp out_of_service_by(team, %EquipmentItem{status: "unserviceable"} = item) do
     case ChangeHistory.last_status_change(team, item) do
@@ -401,15 +403,9 @@ defmodule Web.EquipmentItemLive do
           <div :if={@checklists != []}>
             <dt>Checklists</dt>
             <dd>
-              <ul id="item-checklists">
-                <li :for={checklist <- @checklists} id={"item-checklist-#{checklist.id}"}>
-                  <.a :if={@team_admin?} navigate={~p"/teams/#{@current_team}/checks/#{checklist.id}"}>{checklist.name}</.a>
-                  <span :if={!@team_admin?}>{checklist.name}</span>
-                  <span class="hint block">{sidebar_due(
-                    checklist,
-                    @checklist_due[checklist.id],
-                    @today
-                  )}</span>
+              <ul id="item-sidebar-checklists" class="action-list">
+                <li :for={checklist <- @checklists} id={"item-sidebar-checklist-#{checklist.id}"}>
+                  <.a navigate={run_path(@current_team, @item, checklist)}>{checklist.name}</.a>
                 </li>
               </ul>
             </dd>
@@ -417,7 +413,7 @@ defmodule Web.EquipmentItemLive do
           <div :if={@templates != []}>
             <dt>Templates</dt>
             <dd>
-              <ul>
+              <ul id="item-templates" class="link-list">
                 <li :for={template <- @templates}>
                   <.a navigate={~p"/teams/#{@current_team}/templates/#{template.id}"}>{template.title}</.a>
                 </li>
@@ -572,14 +568,39 @@ defmodule Web.EquipmentItemLive do
         </section>
 
         <section :if={@tab == :checks} id="item-checks-tab">
-          <.page_actions :if={@checklists != []} id="item-checks-actions" primary>
-            <:action
-              id="item-run-check"
-              navigate={~p"/teams/#{@current_team}/equipment/#{@item.id}/checks/new"}
+          <section :if={@checklists != []} id="item-checklists" class="mb-8">
+            <h2 class="heading">Checklists</h2>
+            <.row_count count={length(@checklists)} noun="checklists" />
+            <.table
+              id="item-checklists-table"
+              rows={@checklists}
+              row_id={&"item-checklist-#{&1.id}"}
+              class="table-striped table-stack"
             >
-              Run a check
-            </:action>
-          </.page_actions>
+              <:col :let={checklist} label="Checklist" class="stack-title">
+                <.a
+                  :if={@team_admin?}
+                  navigate={~p"/teams/#{@current_team}/checks/#{checklist.id}"}
+                >{checklist.name}</.a>
+                <span :if={!@team_admin?}>{checklist.name}</span>
+              </:col>
+              <:col :let={checklist} label="How often" class="w-1/6">
+                {Checklist.how_often_label(checklist.how_often)}
+              </:col>
+              <:col :let={checklist} label="Next due" class="w-1/6">
+                {next_due(@checklist_due[checklist.id], @today)}
+              </:col>
+              <:col :let={checklist} label="" align="right" class="w-px whitespace-nowrap">
+                <.button
+                  id={"item-checklist-#{checklist.id}-run"}
+                  size={:sm}
+                  navigate={run_path(@current_team, @item, checklist)}
+                >
+                  Run check
+                </.button>
+              </:col>
+            </.table>
+          </section>
 
           <section :if={@problems != []} id="item-problems" class="mb-8">
             <h2 class="heading">Open problems</h2>
