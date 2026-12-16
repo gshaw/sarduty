@@ -5,9 +5,8 @@ defmodule App.ViewModel.EquipmentNameFormViewModel do
 
   @types [{"Equipment", "equipment"}, {"Vehicle", "vehicle"}, {"Supply", "supply"}]
 
-  # Renaming a brand, model, item place, or category, or adding a category with its type
-  # (#1149). `kind` says which. D4H takes brand, model, and category names of 3 to 80
-  # characters, and a place's of 1 or more.
+  # D4H takes brand, model, and category names of 3 to 80 characters, and a place's of 1
+  # or more.
   @primary_key false
   embedded_schema do
     field :kind, Ecto.Enum, values: [:brand, :model, :place, :category]
