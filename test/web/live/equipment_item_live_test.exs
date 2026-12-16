@@ -285,6 +285,8 @@ defmodule Web.EquipmentItemLiveTest do
       assert has_element?(lv, "#item-problems", "Left signal out")
       assert has_element?(lv, "#check-#{check.id}", "1 problem")
       assert has_element?(lv, "#check-#{check.id} td[data-label='Odometer (km)']", "128,655")
+      refute has_element?(lv, "#item-checks-tab a", "Run a check")
+      refute has_element?(lv, "#item-checks-tab a", "Change checklist")
     end
 
     test "Run check opens the run page on that checklist", ctx do
@@ -327,14 +329,29 @@ defmodule Web.EquipmentItemLiveTest do
       refute Repo.reload!(problem).closed_at
     end
 
-    test "a team admin gets Mark fixed on the tab", ctx do
-      %{team: team, truck: truck} = ctx
+    test "a team admin gets Mark fixed on the tab, and the checklist's page by its name", ctx do
+      %{team: team, truck: truck, checklist: checklist} = ctx
       [problem] = EquipmentProblem.open_for_item(truck)
       admin = App.AccountsFixtures.user_fixture()
       manager_fixture(team, %{email: admin.email})
       conn = log_in_user(build_conn(), admin)
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{truck.id}/checks")
       assert has_element?(lv, "#problem-#{problem.id}-fix", "Mark fixed")
+
+      assert has_element?(
+               lv,
+               "#item-checklist-#{checklist.id} td a[href='/teams/#{team.subdomain}/checks/#{checklist.id}']",
+               "Weekly truck check"
+             )
+
+      assert has_element?(lv, "#item-checklist-#{checklist.id}-run", "Run check")
+      refute has_element?(lv, "#item-checks-tab a", "Change checklist")
+
+      assert has_element?(
+               lv,
+               ~s{#item-sidebar-checklist-#{checklist.id} a[href="/teams/#{team.subdomain}/equipment/#{truck.id}/checks/new?checklist=#{checklist.id}"]},
+               "Weekly truck check"
+             )
 
       assert has_element?(
                lv,

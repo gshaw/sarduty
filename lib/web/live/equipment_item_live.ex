@@ -38,9 +38,8 @@ defmodule Web.EquipmentItemLive do
   # for a member those links are plain text. See docs/members.md.
   #
   # A checklist's name in the sidebar runs it on this item, for everyone, so it's an
-  # action with the arrow; the Checks
-  # tab lists the same checklists first, each with Run check, so nobody has to guess which
-  # checklist a button would open.
+  # action with the arrow; the Checks tab lists the same checklists first, each with Run
+  # check, so nobody has to guess which checklist a button would open.
   #
   # Files holds the item's own files and its model's, while the team has Files, with the
   # item's first photo at the top of the sidebar. A team admin adds them in place there
