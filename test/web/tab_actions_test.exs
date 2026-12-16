@@ -12,7 +12,9 @@ defmodule Web.TabActionsTest do
     "add-photo" =>
       "the ID card tab's next step with no photo, among the card's buttons, and in Actions too",
     "file-open" =>
-      "a PDF's page on a phone, which shows no frame: Open, under its first page, opens the PDF itself"
+      "a PDF's page on a phone, which shows no frame: Open, under its first page, opens the PDF itself",
+    ~S"item-checklist-#{checklist.id}-run" =>
+      "a table row's own button: each checklist on an item's Checks tab runs on the item, and its name in the sidebar does too"
   }
 
   test "a record page opens a page from a tab with a link, not a button" do
@@ -38,7 +40,7 @@ defmodule Web.TabActionsTest do
     do: source =~ ~r/class="action-list"|<\.member_page\b|def members_tab\b/
 
   defp button_id(tag) do
-    case Regex.run(~r/\bid="([^"]+)"/, tag) do
+    case Regex.run(~r/\bid=\{?"([^"]+)"/, tag) do
       [_, id] -> id
       nil -> String.replace(tag, ~r/\s+/, " ")
     end
