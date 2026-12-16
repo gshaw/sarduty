@@ -415,7 +415,7 @@ defmodule Web.EquipmentItemLive do
           <div :if={@templates != []}>
             <dt>Templates</dt>
             <dd>
-              <ul id="item-templates" class="list-disc pl-4">
+              <ul id="item-templates" class="link-list">
                 <li :for={template <- @templates}>
                   <.a navigate={~p"/teams/#{@current_team}/templates/#{template.id}"}>{template.title}</.a>
                 </li>

@@ -17,13 +17,19 @@
      Each link fills its row, arrow included, so the whole row takes a tap.
      Touch screens get 44px rows. The negative margin keeps the outer
      spacing as it was. */
-  .action-list { --action-pad: var(--sp-1); margin-block: calc(-1 * var(--action-pad)); }
-  @media (pointer: coarse) { .action-list { --action-pad: calc((44px - var(--lh-md)) / 2); } }
-  .action-list a { display: block; padding-block: var(--action-pad); }
+  .action-list, .link-list { --action-pad: var(--sp-1); margin-block: calc(-1 * var(--action-pad)); }
+  @media (pointer: coarse) { .action-list, .link-list { --action-pad: calc((44px - var(--lh-md)) / 2); } }
+  .action-list a, .link-list a { display: block; padding-block: var(--action-pad); }
   /* The arrow floats, so a space before the link text in a template starts the line and
-     drops, rather than showing underlined after the arrow. A float is never underlined. */
+     drops, rather than showing underlined after the arrow. A float is never underlined.
+     Its box has a set width: Plex has no arrow, so the system font draws it, and a list
+     of records' dot must start its text where the arrow's does. */
   .action > a { display: inline-block; }
-  .action-list a::before, .action > a::before { content: var(--list-style-type-arrow); float: left; white-space: pre; color: var(--text); }
+  .action-list a::before, .action > a::before { content: var(--list-style-type-arrow); float: left; width: 1em; white-space: pre; color: var(--text); }
+  /* A list of records in a sidebar value, such as an item's Templates: each link a row
+     with a dot in the arrow's box, drawn as heavy as the arrow, since Plex's bullet is
+     lighter. Opening a record isn't an action, so no arrow. */
+  .link-list a::before { content: ''; float: left; width: 1em; height: var(--lh-md); background: radial-gradient(circle at 0.35em 52%, var(--text) 0.16em, transparent calc(0.16em + 0.5px)); }
   /* An action with its own icon, such as Add to calendar, puts it in the arrow's place:
      black like the arrow, never underlined, floated so a long label wraps under its
      words (<.a icon="…">). */
