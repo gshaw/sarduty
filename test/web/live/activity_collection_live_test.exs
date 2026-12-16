@@ -24,6 +24,25 @@ defmodule Web.ActivityCollectionLiveTest do
     assert page_title(lv) =~ "Activities"
   end
 
+  test "Calendar is gray after a team admin's Add activity, and a member's blue button (#1237)",
+       %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/activities")
+
+    assert has_element?(lv, "#activity-add.btn-primary")
+
+    assert has_element?(
+             lv,
+             ~s{#activity-add + #activity-calendar.btn-secondary[href="/teams/#{team.subdomain}/activities/calendar"]},
+             "Calendar"
+           )
+
+    %{user: user, team: team} = member_with_login_fixture()
+    {:ok, lv, _html} = build_conn() |> log_in_user(user) |> live(~p"/teams/#{team}/activities")
+
+    assert has_element?(lv, "#activity-calendar.btn-primary", "Calendar")
+  end
+
   test "leaves out activities deleted in D4H", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     listed = activity_fixture(team, %{title: "Rope rescue night"})
