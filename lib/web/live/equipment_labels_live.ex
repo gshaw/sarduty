@@ -108,7 +108,7 @@ defmodule Web.EquipmentLabelsLive do
     <.form for={@form} id="labels-form" phx-change="change" phx-submit="print" class="measure">
       <div class="grid md:grid-cols-2 gap-x-6">
         <.input field={@form[:prefix]} label="Prefix" autocomplete="off">
-          Sets these apart from codes already on your gear.
+          Keeps these apart from older labels.
         </.input>
         <.input
           field={@form[:first_number]}
@@ -116,7 +116,7 @@ defmodule Web.EquipmentLabelsLive do
           inputmode="numeric"
           autocomplete="off"
         >
-          Leading zeros stay: 0101 prints 0101 on.
+          Leading zeros stay, as in 0101.
         </.input>
       </div>
 
