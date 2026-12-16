@@ -96,6 +96,17 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/equipment/:id/checks",
     "/teams/:subdomain/equipment/:id/checks/new",
     "/teams/:subdomain/equipment/:id/checks/:check_id",
+    # An equipment batch (#1224): the members it was started with add items, on their
+    # phones, until it's sent. Nobody else on the team opens one, and its photos are read
+    # through it.
+    "/teams/:subdomain/equipment/batches/:batch_id",
+    "/teams/:subdomain/equipment/batches/:batch_id/existing/:id",
+    "/teams/:subdomain/equipment/batches/:batch_id/items/:id",
+    "/teams/:subdomain/equipment/batches/:batch_id/items/:id/edit",
+    "/teams/:subdomain/equipment/batches/:batch_id/items/new",
+    "/teams/:subdomain/equipment/batches/:batch_id/photos/:id",
+    "/teams/:subdomain/equipment/batches/:batch_id/scan",
+    "/teams/:subdomain/equipment/batches/:batch_id/scan-more",
     # The Members tab's steps (#895): its LiveView, so a member opening one lands on the
     # tab, as nothing on it is offered to them.
     "/teams/:subdomain/activities/:id/members/ask",
@@ -177,6 +188,8 @@ defmodule Web.RouterTest do
 
   defp member_route?(%{plug: Web.SafetyReportController, plug_opts: action}),
     do: action in [:file, :document]
+
+  defp member_route?(%{plug: Web.EquipmentBatchPhotoController}), do: true
 
   defp member_route?(%{plug: plug}),
     do: plug in [Web.MeController, Web.ActivityCalendarController]

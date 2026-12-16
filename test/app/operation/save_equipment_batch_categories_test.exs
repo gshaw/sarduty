@@ -50,7 +50,11 @@ defmodule App.Operation.SaveEquipmentBatchCategoriesTest do
 
     scanned = draft_fixture(team, crew, batch, :start, "Radio 7")
 
-    assert save(context, %{a.id => {1, "kind:1"}, b.id => {1, "kind:2"}}) == {:ok, 2}
+    assert save(context, %{
+             a.id => {1, %{"category" => "kind:1"}},
+             b.id => {1, %{"category" => "kind:2"}}
+           }) == {:ok, 2}
+
     tree = tree(team, batch)
 
     title = fn draft ->
@@ -68,14 +72,21 @@ defmodule App.Operation.SaveEquipmentBatchCategoriesTest do
     [a, b] =
       for title <- ["Radio 5", "Radio 6"], do: draft_fixture(team, crew, batch, :start, title)
 
-    {:ok, 1} = save(context, %{a.id => {1, "kind:1"}})
+    {:ok, 1} = save(context, %{a.id => {1, %{"category" => "kind:1"}}})
 
-    assert save(context, %{a.id => {1, "kind:2"}, b.id => {1, "kind:2"}}) ==
+    assert save(context, %{
+             a.id => {1, %{"category" => "kind:2"}},
+             b.id => {1, %{"category" => "kind:2"}}
+           }) ==
              {:error, :batch_changed}
 
-    assert save(context, %{b.id => {1, "kind:2"}, 0 => {1, "kind:2"}}) == {:error, :batch_changed}
+    assert save(context, %{
+             b.id => {1, %{"category" => "kind:2"}},
+             0 => {1, %{"category" => "kind:2"}}
+           }) == {:error, :batch_changed}
+
     assert Repo.reload!(b).d4h_kind_id == nil
-    assert save(context, %{b.id => {1, "kind:2"}}, crew) == {:error, :gone}
+    assert save(context, %{b.id => {1, %{"category" => "kind:2"}}}, crew) == {:error, :gone}
   end
 
   test "adds a group once and puts categories in it (DW10)", context do

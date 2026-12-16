@@ -3,6 +3,7 @@ defmodule Web.Settings.FeaturesLive do
 
   import Web.Components.TeamSettingsTabs
 
+  alias App.Adapter.D4H
   alias App.Model.Team
   alias App.Operation.AskForPhoto
   alias App.Operation.IssueEveryMemberCard
@@ -19,7 +20,8 @@ defmodule Web.Settings.FeaturesLive do
   # learns of it while it's tried. Every member gets a card (#893) sits under ID cards,
   # for a team admin. Member photos (#1028), Files (#1184), and Checklists (#407) need no
   # member logins.
-  # Safety reports (#841) aren't offered on SAR Duty Records, which has none.
+  # Safety reports (#841) and Equipment batches (#1224) aren't offered on SAR Duty
+  # Records: it has no reports, and its items are here already.
   def mount(_params, _session, socket) do
     socket
     |> assign(
@@ -189,6 +191,7 @@ defmodule Web.Settings.FeaturesLive do
   defp on?(team, :member_photos), do: team.member_photos_enabled
   defp on?(team, :files), do: team.files_enabled
   defp on?(team, :checklists), do: team.checklists_enabled
+  defp on?(team, :equipment_batches), do: team.equipment_batches_enabled
   defp on?(team, :safety_reports), do: team.safety_reports_enabled
 
   defp message(%{member_logins: true}, :member_logins),
@@ -209,6 +212,11 @@ defmodule Web.Settings.FeaturesLive do
   defp message(_team, :files), do: "Files turned off."
   defp message(%{checklists_enabled: true}, :checklists), do: "Checklists turned on."
   defp message(_team, :checklists), do: "Checklists turned off."
+
+  defp message(%{equipment_batches_enabled: true}, :equipment_batches),
+    do: "Equipment batches turned on."
+
+  defp message(_team, :equipment_batches), do: "Equipment batches turned off."
 
   defp message(%{safety_reports_enabled: true}, :safety_reports),
     do: "Safety reports turned on."
@@ -243,6 +251,20 @@ defmodule Web.Settings.FeaturesLive do
         >
           Checklists for equipment, run on a phone from a sticker on each item. Team admins
           mark problems fixed. Still in beta, so how it works will change.
+        </.switch>
+
+        <.switch
+          :if={!D4H.records?(@current_team)}
+          id="feature-equipment-batches"
+          label="Equipment batches"
+          beta
+          checked={@current_team.equipment_batches_enabled}
+          phx-click="set"
+          phx-value-feature="equipment_batches"
+        >
+          Load a truck or a room from several phones, then send every item to {D4H.service_name(
+            @current_team
+          )} at once. Members a team admin picks add items. Only a team admin sends them. Still in beta, so how it works will change.
         </.switch>
 
         <.switch

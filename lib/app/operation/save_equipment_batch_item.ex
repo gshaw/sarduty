@@ -16,27 +16,34 @@ defmodule App.Operation.SaveEquipmentBatchItem do
 
   @doc """
   Adds an item in `place`. `{:ok, draft}`; `{:error, changeset}` for the form; or
-  `{:error, reason}` for `ChangeEquipmentBatch.error_text/1`. Nothing is added when a
-  photo didn't store.
+  `{:error, reason}` for `ChangeEquipmentBatch.error_text/1`.
 
-  In `opts`: `photos:`, as `SaveEquipmentBatchPhoto.prepare/2` made them, the item's
-  picture first; `like:`, the id of the draft this one repeats, which puts both in one
-  run.
+  In `opts`: `like:`, the id of the draft this one repeats, which puts both in one run.
   """
-  def add(team, who, batch_id, place, params, now, opts \\ []) do
-    SaveEquipmentBatchPhoto.with_stored(team, Keyword.get(opts, :photos, []), fn tokens ->
-      added = {who, opts[:like], now}
-
-      ChangeEquipmentBatch.run(
+  def add(team, who, batch_id, place, params, now, opts \\ []),
+    do:
+      add_stored(
         team,
         who,
         batch_id,
-        :crew,
-        now,
-        &add_to(&1, place, params, tokens, added)
+        &add_to(&1, place, params, [], {who, opts[:like], now}),
+        now
       )
+
+  @doc """
+  The same, with `photos:` in `opts`, as `SaveEquipmentBatchPhoto.prepare/2` made them, the
+  item's picture first. Nothing is added when a photo didn't store.
+  """
+  def add_with_photos(team, who, batch_id, place, params, now, opts) do
+    added = {who, opts[:like], now}
+
+    SaveEquipmentBatchPhoto.with_stored(team, Keyword.get(opts, :photos, []), fn tokens ->
+      add_stored(team, who, batch_id, &add_to(&1, place, params, tokens, added), now)
     end)
   end
+
+  defp add_stored(team, who, batch_id, add, now),
+    do: ChangeEquipmentBatch.run(team, who, batch_id, :crew, now, add)
 
   defp add_to(tree, place, params, tokens, added) do
     with {:ok, values} <- values(tree, nil, %EquipmentBatchItemFormViewModel{}, params),

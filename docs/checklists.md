@@ -148,6 +148,9 @@ compartments' category and gets every compartment. Its typed lines are optional.
   OK, Problem, or Skip as on any checklist.
 - **One level only.** A kit inside is one line, with "12 items inside, on its own check"
   when a contents checklist covers it. Never flattened: a truck would be 100 to 327 lines.
+- **Set up contents checks**, on an equipment batch's results
+  ([equipment.md](equipment.md#equipment-batches)), opens Add checklist with the items
+  the batch filled picked and the box checked.
 - **Here or Missing** on each. All here marks Here on every contents line, and OK on
   every typed line, not answered yet.
 - **Missing is a problem on the container**, "Missing: Headlamp 7", with an optional

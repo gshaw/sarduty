@@ -13,38 +13,72 @@ defmodule App.Operation.SaveEquipmentBatchCategories do
   alias App.Repo
   alias App.ViewData.EquipmentBatchTree
   alias App.ViewModel.EquipmentBatchCategoryFormViewModel
+  alias App.ViewModel.EquipmentBatchItemFormViewModel
 
   @doc """
-  Saves the rows the page showed: `choices` is `%{draft_id => {version, value}}`, `value`
-  a category as the item form has it. `:batch_changed`, with nothing saved, when someone
-  changed or deleted one of them since. A draft added since keeps what it has.
+  Saves the rows the page showed: `choices` is `%{draft_id => {version, params}}`, where
+  `params` is the item form's `"category"` and, for a supply counted here, `"quantity"`.
+  `{:ok, count}` changed; `:batch_changed`, with nothing saved, when someone changed or
+  deleted one of them since; or `{:error, {:invalid, %{draft_id => text}}}` for
+  quantities that can't be saved. A draft added since keeps what it has.
   """
   def call(team, who, batch_id, choices, now),
     do: ChangeEquipmentBatch.run(team, who, batch_id, :admin, now, &save_reviewed(&1, choices))
 
   defp save_reviewed(tree, choices) do
     rows =
-      for {id, {version, value}} <- choices,
-          do: {EquipmentBatchTree.draft(tree, id), version, value}
+      for {id, {version, params}} <- choices,
+          do: {EquipmentBatchTree.draft(tree, id), version, params}
 
-    if Enum.all?(rows, fn {draft, version, _value} -> draft && draft.version == version end),
+    if Enum.all?(rows, fn {draft, version, _params} -> draft && draft.version == version end),
       do: save(tree, rows),
       else: {:error, :batch_changed}
   end
 
   defp save(tree, rows) do
-    changed =
-      for {draft, _version, value} <- rows,
+    rows =
+      for {draft, _version, params} <- rows,
           EquipmentBatchItem.open?(draft),
-          fields = SaveEquipmentBatchItem.category_fields(tree, value),
-          fields != Map.take(draft, [:category_id, :d4h_kind_id]) do
-        draft
-        |> Ecto.Changeset.change(fields)
-        |> Ecto.Changeset.change(version: draft.version + 1, outcome: :unsent, failure: nil)
-        |> Repo.update!()
-      end
+          do: {draft, changes(tree, draft, params)}
 
-    {:ok, length(changed)}
+    case for({draft, {:error, text}} <- rows, into: %{}, do: {draft.id, text}) do
+      errors when errors == %{} -> {:ok, rows |> Enum.map(&update!/1) |> Enum.sum()}
+      errors -> {:error, {:invalid, errors}}
+    end
+  end
+
+  defp changes(tree, draft, params) do
+    fields = SaveEquipmentBatchItem.category_fields(tree, params["category"])
+
+    case quantity(tree, draft, params) do
+      {:ok, quantity} -> {:ok, Map.put(fields, :quantity, quantity)}
+      error -> error
+    end
+  end
+
+  # A category on its own never touches the count: the review says when they don't fit.
+  defp quantity(tree, draft, %{"quantity" => _entered} = params) do
+    form = EquipmentBatchItemFormViewModel.from_draft(draft)
+
+    case SaveEquipmentBatchItem.changeset(tree, draft, form, params) do
+      %{valid?: true} = changeset -> {:ok, Ecto.Changeset.get_field(changeset, :quantity)}
+      %{errors: [{_field, {text, _opts}} | _rest]} -> {:error, text}
+    end
+  end
+
+  defp quantity(_tree, draft, _params), do: {:ok, draft.quantity}
+
+  defp update!({draft, {:ok, fields}}) do
+    if fields == Map.take(draft, Map.keys(fields)) do
+      0
+    else
+      draft
+      |> Ecto.Changeset.change(fields)
+      |> Ecto.Changeset.change(version: draft.version + 1, outcome: :unsent, failure: nil)
+      |> Repo.update!()
+
+      1
+    end
   end
 
   @doc """
