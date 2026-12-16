@@ -244,7 +244,8 @@ and the form says so.
   form decides what carries over, with no checkboxes: one per field would add 8 controls
   to a form most people fill in once.
 - **Delete item** is in Actions on both kinds of team (#1149): D4H's API deletes items.
-  Its confirm says to retire the item instead to keep its history.
+  Its confirm counts the item's own files and checks, which go too, and says to retire the
+  item instead to keep its history.
 
 ## Equipment settings
 

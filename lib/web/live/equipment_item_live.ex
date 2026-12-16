@@ -465,7 +465,7 @@ defmodule Web.EquipmentItemLive do
                   href="#"
                   phx-click="delete"
                   phx-disable-with="Deleting…"
-                  {Web.DeleteConfirm.item(@item, RecordFile.count_on(@item))}
+                  {Web.DeleteConfirm.item(@item, RecordFile.count_on(@item), Check.count_for_item(@item))}
                 >Delete item</.a>
               </li>
             </ul>
