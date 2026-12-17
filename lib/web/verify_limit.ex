@@ -40,12 +40,12 @@ defmodule Web.VerifyLimit do
   def miss(_ip, nil), do: :ok
 
   def miss(ip, _code) do
-    if ip |> key() |> RateLimit.inc(@scale) == @limit do
+    if ip |> key() |> RateLimit.inc(@scale, @limit) == @limit do
       Logger.warning("Verify limit reached: #{@limit} failed checks from #{ip}")
       Event.record!(:verify_limit_reached, ip: ip)
     end
 
-    if RateLimit.inc(@site_key, @site_scale) == @site_limit, do: alarm()
+    if RateLimit.inc(@site_key, @site_scale, @site_limit) == @site_limit, do: alarm()
 
     :ok
   end

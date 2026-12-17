@@ -1,9 +1,39 @@
 defmodule App.RateLimit do
   @moduledoc """
-  Hammer's in-memory counters. Production is one Fly machine, so ETS is enough.
+  Counts tries per key in fixed windows, in the database, so every server adds to one
+  count and a deploy doesn't reset it. A key that names a person holds a hash
+  (App.Model.Event.who/1), never their email or phone number: the table is in every backup.
   """
 
-  use Hammer, backend: :ets
+  alias App.Model.RateCount
+  alias Service.Clock
+
+  @doc "The key's count in the current window of `scale` milliseconds."
+  def get(key, scale), do: RateCount.get(key, window_end(scale))
+
+  @doc """
+  Adds one to the key's count and returns it, each number to one caller only. The count
+  stops at `last`, the highest one the caller acts on: from there this returns `last + 1`
+  and only reads, so a flood doesn't hold SQLite's one writer.
+  """
+  def inc(key, scale, last) do
+    expires_at = window_end(scale)
+
+    if RateCount.get(key, expires_at) < last do
+      RateCount.add(key, expires_at, last) || last + 1
+    else
+      last + 1
+    end
+  end
+
+  # Windows start at multiples of `scale` since 1970, so servers agree on them.
+  defp window_end(scale) do
+    now = DateTime.to_unix(Clock.utc_now(), :millisecond)
+
+    ((div(now, scale) + 1) * scale)
+    |> DateTime.from_unix!(:millisecond)
+    |> DateTime.truncate(:second)
+  end
 
   @doc """
   The part of a client IP that per-IP limits count against. An IPv4 address counts on

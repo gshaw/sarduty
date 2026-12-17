@@ -30,7 +30,6 @@ defmodule App.Application do
       # order, so a job still draining at shutdown needs PubSub running.
       {Phoenix.PubSub, name: App.PubSub},
       App.Vault,
-      {App.RateLimit, clean_period: :timer.minutes(1)},
       {Oban, Application.fetch_env!(:sarduty, Oban)},
       # Work a page starts that must finish if the person leaves it, such as Add files.
       {Task.Supervisor, name: App.TaskSupervisor},

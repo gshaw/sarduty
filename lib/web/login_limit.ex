@@ -10,7 +10,8 @@ defmodule Web.LoginLimit do
   one account makes guessing an 8-digit code across new ones hopeless, and 50 on one IP
   (IPv6 by its /64). Both those caps and the daily text cap count rows in the events
   table (App.Model.Event, by `who` and `ip_key`, #975), so a deploy doesn't reset them.
-  The 15-minute request caps are flood control and stay in memory.
+  The 15-minute request caps are flood control and count in App.RateLimit, by the same
+  hash.
 
   A browser that has logged in to the account before (Web.UserAuth.known_browser?/2)
   skips the per-account count, so nobody can lock a person out of their own browsers by
@@ -45,36 +46,40 @@ defmodule Web.LoginLimit do
     hash = Event.who(who)
     attrs = [email_or_phone: who, data: %{via: via}]
 
-    # One writer at a time, so two requests at once can't both be the 30th text.
-    {:ok, result} =
-      Repo.transaction(fn ->
-        result = check(who, hash, ip)
+    # The flood caps come before the transaction, which takes SQLite's write lock: past
+    # them, a request only reads.
+    case check_flood(who, hash, ip) do
+      :ok ->
+        # One writer at a time, so two requests at once can't both be the 30th text.
+        {:ok, send?} =
+          Repo.transaction(fn -> who |> check_texts(hash, ip) |> record(source, attrs) end)
 
-        case result do
-          :ok -> SecurityEvent.record(source, :login_code_requested, attrs)
-          :limit_reached -> SecurityEvent.record(source, :login_code_limited, attrs)
-          :limited -> :ok
-        end
+        send?
 
-        result
-      end)
-
-    result == :ok
-  end
-
-  # `:ok` within every cap, `:limit_reached` for the request that first goes over one,
-  # and `:limited` after that.
-  defp check(who, hash, ip) do
-    case check_flood(who, ip) do
-      :ok -> check_texts(who, hash, ip)
-      over -> over
+      over ->
+        record(over, source, attrs)
     end
   end
 
-  defp check_flood(who, ip) do
-    {key, limit} = request_key(who)
-    who_count = RateLimit.inc(key, @scale)
-    ip_count = RateLimit.inc("login:ip:#{RateLimit.ip_key(ip)}", @scale)
+  # Records what a check found, and returns whether to send the code.
+  defp record(:ok, source, attrs) do
+    SecurityEvent.record(source, :login_code_requested, attrs)
+    true
+  end
+
+  defp record(:limit_reached, source, attrs) do
+    SecurityEvent.record(source, :login_code_limited, attrs)
+    false
+  end
+
+  defp record(:limited, _source, _attrs), do: false
+
+  # `:ok` within both caps, `:limit_reached` for the request that first goes over one,
+  # and `:limited` after that.
+  defp check_flood(who, hash, ip) do
+    {key, limit} = request_key(who, hash)
+    who_count = RateLimit.inc(key, @scale, limit + 1)
+    ip_count = RateLimit.inc("login:ip:#{RateLimit.ip_key(ip)}", @scale, @ip_limit + 1)
 
     cond do
       who_count <= limit and ip_count <= @ip_limit ->
@@ -172,6 +177,6 @@ defmodule Web.LoginLimit do
 
   defp day_ago, do: DateTime.add(DateTime.utc_now(), -1, :day)
 
-  defp request_key({:phone, phone}), do: {"login:phone:#{phone}", @phone_limit}
-  defp request_key(email), do: {"login:email:#{Service.Email.normalize(email)}", @email_limit}
+  defp request_key({:phone, _phone}, hash), do: {"login:phone:#{hash}", @phone_limit}
+  defp request_key(_email, hash), do: {"login:email:#{hash}", @email_limit}
 end

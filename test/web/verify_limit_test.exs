@@ -5,6 +5,7 @@ defmodule Web.VerifyLimitTest do
 
   alias App.Model.Event
   alias App.Model.MemberCard
+  alias App.Model.RateCount
   alias App.RateLimit
   alias Web.VerifyLimit
 
@@ -31,14 +32,13 @@ defmodule Web.VerifyLimitTest do
 
   describe "the site-wide alarm" do
     setup do
-      on_exit(fn -> RateLimit.set(@site_key, @hour, 0) end)
       team = team_fixture()
       card = member_card_fixture(member_fixture(team))
       %{team: team, card: MemberCard.find_by_code(card.code)}
     end
 
     test "goes off at 500 misses across IPs, and never blocks an IP" do
-      RateLimit.set(@site_key, @hour, 498)
+      count_site_misses(498)
       VerifyLimit.miss("test-#{System.unique_integer([:positive])}", "ZZZZZZZZ")
       refute VerifyLimit.alarm?()
 
@@ -51,7 +51,7 @@ defmodule Web.VerifyLimitTest do
     end
 
     test "while it's up, records a card found from an IP that missed", %{team: team, card: card} do
-      RateLimit.set(@site_key, @hour, 500)
+      count_site_misses(500)
       guesser = "test-#{System.unique_integer([:positive])}"
       VerifyLimit.miss(guesser, "ZZZZZZZZ")
       VerifyLimit.hit(guesser, card)
@@ -65,15 +65,17 @@ defmodule Web.VerifyLimitTest do
 
     test "records no card found from an IP with no misses, or with the alarm down",
          %{card: card} do
-      RateLimit.set(@site_key, @hour, 500)
+      count_site_misses(500)
       VerifyLimit.hit("test-#{System.unique_integer([:positive])}", card)
 
-      RateLimit.set(@site_key, @hour, 0)
+      Repo.delete_all(RateCount)
       ip = "test-#{System.unique_integer([:positive])}"
       VerifyLimit.miss(ip, "ZZZZZZZZ")
       VerifyLimit.hit(ip, card)
 
       refute Event.get_last(:verify_guess_found)
     end
+
+    defp count_site_misses(n), do: for(_ <- 1..n, do: RateLimit.inc(@site_key, @hour, 500))
   end
 end

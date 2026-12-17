@@ -90,7 +90,7 @@ defmodule Web.WalletController do
 
     for message <- params["logs"] |> List.wrap() |> Enum.take(@log_messages),
         is_binary(message),
-        RateLimit.inc(key, :timer.hours(1)) <= @log_ip_limit do
+        RateLimit.inc(key, :timer.hours(1), @log_ip_limit) <= @log_ip_limit do
       Logger.warning("Wallet: #{String.slice(message, 0, @log_length)}")
     end
 
