@@ -322,34 +322,29 @@ defmodule Web.EquipmentItemLive do
       <:item label="Equipment" path={@team_admin? && ~p"/teams/#{@current_team}/equipment"} />
       <:item label={@item.title} />
     </.breadcrumbs>
-    <h1 class="title">{@item.title}</h1>
+    <.record_head
+      id="item"
+      title={@item.title}
+      photo={@photo}
+      team={@current_team}
+      on={on(@item)}
+    />
 
     <div class="content-wrapper">
       <aside class="content-1/3">
-        <.link
-          :if={@photo}
-          id="item-photo"
-          class="item-photo"
-          navigate={page_path(@current_team, on(@item), @photo)}
-          aria-label={@photo.name}
-        >
-          <img
-            src={file_path(@current_team, on(@item), @photo, :show)}
-            alt=""
-            width={@photo.width}
-            height={@photo.height}
-          />
-        </.link>
         <dl id="item-details">
           <dt>Status</dt>
-          <dd>
-            {EquipmentItem.status_label(@item.status)}
+          <dd id="item-status">
+            <.item_status item={@item} />
+            <span :if={@item.status == "operational"}>{EquipmentItem.status_label(@item.status)}</span>
             <span :if={@out_of_service_by} id="item-status-hint" class="hint block">
               {CheckText.out_of_service_since(@out_of_service_by, @current_team)}
             </span>
           </dd>
           <dt>Where</dt>
-          <dd id="item-where">{EquipmentList.where(@row)}</dd>
+          <dd id="item-where">
+            <.where_cell row={@row} team={@current_team} team_admin?={@team_admin?} />
+          </dd>
           <div :if={@item.status == "retired" && @item.retired_at}>
             <dt>Retired on</dt>
             <dd id="item-retired-on">
@@ -377,11 +372,8 @@ defmodule Web.EquipmentItemLive do
           <div :if={@item.model}>
             <dt>Model</dt>
             <dd id="item-model">
-              <.a
-                :if={@brand && @team_admin?}
-                navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}
-              >{@item.model}</.a>
-              <span :if={!(@brand && @team_admin?)}>{@item.model}</span>
+              <.a :if={@model} navigate={~p"/teams/#{@current_team}/equipment/models/#{@model.id}"}>{@item.model}</.a>
+              <span :if={!@model}>{@item.model}</span>
             </dd>
           </div>
           <div :if={@item.barcode}>
@@ -446,7 +438,7 @@ defmodule Web.EquipmentItemLive do
                   href="#"
                   phx-click="return"
                   phx-disable-with="Returning…"
-                  data-confirm={"Return #{@item.title} to service? It comes back In service, with the team."}
+                  data-confirm={"Return #{@item.title} to service? It comes back In service, with no location."}
                   data-confirm-button="Return to service"
                 >Return to service</.a>
               </li>

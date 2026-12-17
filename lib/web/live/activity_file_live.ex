@@ -1,12 +1,13 @@
 defmodule Web.ActivityFileLive do
-  use Web, {:live_view_app_layout, access: :team, member_events: ["delete"]}
+  use Web,
+      {:live_view_app_layout,
+       access: :team, member_events: ["ask-rename", "cancel-rename", "rename", "delete"]}
 
   import Web.Components.FilePage
   import Web.Components.Files
 
   alias App.Model.Activity
   alias App.Model.RecordFile
-  alias App.Operation.DeleteFile
   alias Web.ActivityLive
   alias Web.Components.FilePage
 
@@ -15,7 +16,9 @@ defmodule Web.ActivityFileLive do
   # (RecordFile.find_visible!/4); for anyone else it is not found, so a member can't
   # tell a Team admins only file from no file. Previous and Next step through every file
   # of the activity the viewer sees, newest first, whatever the tab was showing. The page
-  # is Web.Components.FilePage's; Delete file is the one event a member sends.
+  # is Web.Components.FilePage's; a member sends Rename file and Delete file.
+  def mount(_params, _session, socket), do: {:ok, FilePage.follow(socket)}
+
   def handle_params(%{"id" => activity_id, "file_id" => file_id}, _uri, socket) do
     %{current_team: team, team_admin?: team_admin?} = socket.assigns
     activity = ActivityLive.fetch_activity(team, activity_id)
@@ -26,29 +29,34 @@ defmodule Web.ActivityFileLive do
     viewer = %{team_admin?: team_admin?}
     file = RecordFile.find_visible!(team, activity.id, file_id, viewer)
     files = RecordFile.for_activity(activity, viewer)
-    index = Enum.find_index(files, &(&1.id == file.id))
-    now = DateTime.utc_now()
 
-    {:noreply,
-     assign(socket,
-       page_title: file.name,
-       activity: activity,
-       file: file,
-       files: files,
-       index: index,
-       added_by: added_by([file], team, now)[file.id],
-       may_delete?: DeleteFile.may?(file, FilePage.who(socket.assigns)),
-       delete_confirm: Web.DeleteConfirm.file(file)
-     )}
+    {:noreply, socket |> assign(activity: activity) |> FilePage.show(file, files)}
   end
 
   defp integer?(id), do: match?({_integer, ""}, Integer.parse(id))
 
   def handle_event("access", _params, socket), do: {:noreply, FilePage.access(socket)}
+  def handle_event("ask-rename", _params, socket), do: {:noreply, FilePage.ask_rename(socket)}
+
+  def handle_event("cancel-rename", _params, socket),
+    do: {:noreply, FilePage.cancel_rename(socket)}
+
+  def handle_event("rename", params, socket), do: {:noreply, FilePage.rename(socket, params)}
 
   def handle_event("delete", _params, socket) do
     %{current_team: team, activity: activity} = socket.assigns
     {:noreply, FilePage.delete(socket, tab_path(team, on(activity)))}
+  end
+
+  def handle_info(message, socket) do
+    %{current_team: team, activity: activity, file: file} = socket.assigns
+
+    if FilePage.changed?(file, message) do
+      files = RecordFile.for_activity(activity, FilePage.who(socket.assigns))
+      {:noreply, FilePage.refresh(socket, files, tab_path(team, on(activity)))}
+    else
+      {:noreply, socket}
+    end
   end
 
   def render(assigns) do
@@ -71,6 +79,7 @@ defmodule Web.ActivityFileLive do
       team_admin?={@team_admin?}
       may_delete?={@may_delete?}
       delete_confirm={@delete_confirm}
+      renaming={@renaming}
     />
     """
   end

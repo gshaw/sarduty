@@ -18,6 +18,7 @@ defmodule App.Operation.SaveChecklist do
   alias App.Model.Group
   alias App.Model.Team
   alias App.Repo
+  alias Service.NameSort
 
   # D4H's step text limit, so a later send to D4H's inspections needs no cuts.
   @max_line 100
@@ -251,7 +252,7 @@ defmodule App.Operation.SaveChecklist do
     |> where([m], m.team_id == ^team.id)
     |> Repo.all()
     |> Enum.map(&Map.put(&1, :label, model_label(brands[&1.d4h_brand_id], &1.title)))
-    |> Enum.sort_by(&{String.downcase(&1.label), &1.id})
+    |> Enum.sort_by(&{NameSort.key(&1.label), &1.id})
   end
 
   defp model_label(brand, model), do: EquipmentItem.model_label(%{brand: brand, model: model})
@@ -259,8 +260,8 @@ defmodule App.Operation.SaveChecklist do
   defp items(team) do
     EquipmentItem
     |> where([i], i.team_id == ^team.id and i.status in ^Checklist.covered_statuses())
-    |> order_by([i], asc: i.title, asc: i.id)
     |> Repo.all()
+    |> NameSort.by_title()
   end
 
   @doc "Adds or changes `checklist` from the form's `params`. `{:ok, checklist}` or `{:error, changeset}`."

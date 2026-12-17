@@ -12,10 +12,9 @@ defmodule Web.EquipmentBrandFormLive do
   def mount(%{"id" => id}, _session, socket) do
     team = socket.assigns.current_team
     record = find!(socket.assigns.live_action, team, id)
-    brand = brand(team, record)
 
     if record.organization_owned do
-      {:ok, push_navigate(socket, to: brand_path(team, brand, record))}
+      {:ok, push_navigate(socket, to: record_path(team, record))}
     else
       changeset =
         EquipmentNameFormViewModel.changeset(%EquipmentNameFormViewModel{
@@ -25,7 +24,7 @@ defmodule Web.EquipmentBrandFormLive do
 
       socket =
         socket
-        |> assign(page_title: "Rename #{record.title}", record: record, brand: brand)
+        |> assign(page_title: "Rename #{record.title}", record: record, brand: brand(record))
         |> assign_form(changeset)
 
       {:ok, socket}
@@ -35,20 +34,23 @@ defmodule Web.EquipmentBrandFormLive do
   defp find!(:brand, team, id), do: EquipmentBrand.find!(team, id)
   defp find!(:model, team, id), do: EquipmentModel.find!(team, id)
 
-  defp brand(_team, %EquipmentBrand{} = brand), do: brand
+  defp brand(%EquipmentBrand{} = brand), do: brand
+  defp brand(%EquipmentModel{} = model), do: EquipmentBrand.for_model(model)
 
-  defp brand(team, %EquipmentModel{} = model),
-    do: EquipmentBrand.get_by_d4h_id(team, model.d4h_brand_id)
-
-  defp brand_path(team, nil, _record), do: ~p"/teams/#{team}/equipment/settings"
-  defp brand_path(team, brand, _record), do: ~p"/teams/#{team}/equipment/brands/#{brand.id}"
+  defp record_path(team, %EquipmentBrand{id: id}), do: ~p"/teams/#{team}/equipment/brands/#{id}"
+  defp record_path(team, %EquipmentModel{id: id}), do: ~p"/teams/#{team}/equipment/models/#{id}"
 
   def render(assigns) do
     ~H"""
     <.breadcrumbs>
       <:item label="Equipment" path={~p"/teams/#{@current_team}/equipment"} />
       <:item label="Equipment settings" path={~p"/teams/#{@current_team}/equipment/settings"} />
-      <:item :if={@brand} label={@brand.title} path={brand_path(@current_team, @brand, @record)} />
+      <:item :if={@brand} label={@brand.title} path={record_path(@current_team, @brand)} />
+      <:item
+        :if={@live_action == :model}
+        label={@record.title}
+        path={record_path(@current_team, @record)}
+      />
       <:item label="Rename" />
     </.breadcrumbs>
     <h1 class="title">{@page_title}</h1>
@@ -62,7 +64,7 @@ defmodule Web.EquipmentBrandFormLive do
       <input :if={@warning} type="hidden" name="warned_id" value={@warned_id} />
       <.form_actions>
         <.button variant={:success} phx-disable-with="Saving…">{save_label(@live_action, @warning)}</.button>
-        <.button id="rename-cancel" navigate={brand_path(@current_team, @brand, @record)}>
+        <.button id="rename-cancel" navigate={record_path(@current_team, @record)}>
           Cancel
         </.button>
       </.form_actions>
@@ -142,12 +144,9 @@ defmodule Web.EquipmentBrandFormLive do
     do: {:noreply, socket |> assign_form(socket.assigns.form.source) |> put_flash(:error, text)}
 
   defp done(socket, message, saved) do
-    team = socket.assigns.current_team
-    brand = brand(team, saved) || socket.assigns.brand
-
     socket
     |> put_flash(:info, message)
-    |> push_navigate(to: brand_path(team, brand, saved))
+    |> push_navigate(to: record_path(socket.assigns.current_team, saved))
   end
 
   defp assign_form(socket, changeset) do

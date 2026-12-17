@@ -26,6 +26,10 @@ defmodule Web.Components.Table do
     each title row collapses its group, and `collapse_all/1` does every group.
     """
 
+  attr :collapsed, :boolean,
+    default: false,
+    doc: "the groups open collapsed, for a long list nobody has searched or filtered"
+
   attr :row_id, :any, default: nil, doc: "the function for generating the row id"
 
   attr :row_class, :any,
@@ -66,7 +70,8 @@ defmodule Web.Components.Table do
         assign(assigns, row_id: assigns.row_id || fn {id, _item} -> id end)
       end
 
-    assigns = assign(assigns, :toggles?, length(assigns.groups || []) > 1)
+    toggles? = length(assigns.groups || []) > 1
+    assigns = assign(assigns, toggles?: toggles?, collapsed?: toggles? and assigns.collapsed)
 
     ~H"""
     <div class="table-wrap">
@@ -74,6 +79,7 @@ defmodule Web.Components.Table do
         id={@groups && @id}
         class={["table", @class]}
         phx-hook={@groups && "TableGroups"}
+        data-collapsed={@groups && to_string(@collapsed)}
       >
         <thead>
           <tr :if={@header_row != []} class="table-header-row">
@@ -106,7 +112,7 @@ defmodule Web.Components.Table do
         <tbody
           :for={group <- @groups || []}
           id={"#{@id}-#{group.id}"}
-          class={group[:muted] && "is-muted"}
+          class={[group[:muted] && "is-muted", @collapsed? && "is-collapsed"]}
         >
           <tr class="table-group-row">
             <th colspan={length(@col)} scope="rowgroup">
@@ -114,7 +120,7 @@ defmodule Web.Components.Table do
                 :if={@toggles?}
                 type="button"
                 class="table-group-toggle"
-                aria-expanded="true"
+                aria-expanded={to_string(!@collapsed?)}
                 aria-controls={"#{@id}-#{group.id}"}
               >
                 <span class="icon icon-chevron-down icon-sm" />{group.title}
@@ -137,6 +143,7 @@ defmodule Web.Components.Table do
   end
 
   attr :table, :string, required: true, doc: "the grouped table's id"
+  attr :collapsed, :boolean, default: false, doc: "as the table's"
 
   @doc """
   Collapses every group of a grouped table, or expands them once all are collapsed. It is
@@ -148,6 +155,7 @@ defmodule Web.Components.Table do
       type="button"
       class="link collapse-all"
       data-collapse-all={@table}
+      data-all-collapsed={to_string(@collapsed)}
       phx-click={Phoenix.LiveView.JS.dispatch("table-groups:all", to: "##{@table}")}
     >
       <span class="collapse-all-collapse">Collapse all</span><span class="collapse-all-expand">Expand all</span>

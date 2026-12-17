@@ -4,10 +4,7 @@ defmodule Web.EquipmentBrandLive do
   import Web.Components.Equipment
 
   alias App.Model.EquipmentBrand
-  alias App.Model.EquipmentModel
-  alias App.Model.RecordFile
   alias App.Operation.ChangeEquipmentBrand
-  alias App.Operation.ChangeEquipmentModel
   alias App.ViewData.EquipmentList
   alias App.ViewData.EquipmentSettings
 
@@ -28,8 +25,7 @@ defmodule Web.EquipmentBrandLive do
         lists.items
         |> EquipmentList.rows()
         |> Enum.filter(&MapSet.member?(items, &1.item.id)),
-      delete_blocker: ChangeEquipmentBrand.delete_blocker(brand, lists),
-      model_files: RecordFile.counts_on_models(brand.team_id)
+      delete_blocker: ChangeEquipmentBrand.delete_blocker(brand, lists)
     )
   end
 
@@ -54,17 +50,14 @@ defmodule Web.EquipmentBrandLive do
                   navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}/edit"}
                 >Rename brand</.a>
               </li>
-              <li :if={@delete_blocker == nil}>
+              <li :if={@delete_blocker != :owned}>
                 <.a
                   id="brand-delete"
                   href="#"
                   phx-click="delete"
                   phx-disable-with="Deleting…"
-                  {Web.DeleteConfirm.brand(@brand)}
+                  {if @delete_blocker, do: [], else: Web.DeleteConfirm.brand(@brand)}
                 >Delete brand</.a>
-              </li>
-              <li :if={@delete_blocker == :in_use} id="brand-delete-blocked" class="text-text-muted">
-                Delete brand: only with no items
               </li>
             </ul>
           </dd>
@@ -81,29 +74,12 @@ defmodule Web.EquipmentBrandLive do
             row_id={&"model-#{&1.model.id}"}
             class="table-striped"
           >
-            <:col :let={entry} label="Model">{entry.model.title}</:col>
+            <:col :let={entry} label="Model">
+              <.a navigate={~p"/teams/#{@current_team}/equipment/models/#{entry.model.id}"}>{entry.model.title}</.a>
+            </:col>
             <:col :let={entry} label="Items" align="right" class="w-px whitespace-nowrap">
               <.badge :if={entry.count == 0}>Unused</.badge>
               <span :if={entry.count > 0}>{Service.Format.number(entry.count)}</span>
-            </:col>
-            <:col :let={entry} label="" class="w-px whitespace-nowrap">
-              <span :if={!entry.model.organization_owned} class="inline-flex gap-3">
-                <.a
-                  id={"model-#{entry.model.id}-rename"}
-                  aria-label={"Rename #{entry.model.title}"}
-                  navigate={~p"/teams/#{@current_team}/equipment/models/#{entry.model.id}/edit"}
-                >Rename</.a>
-                <.a
-                  :if={entry.count == 0}
-                  id={"model-#{entry.model.id}-delete"}
-                  aria-label={"Delete #{entry.model.title}"}
-                  href="#"
-                  phx-click="delete-model"
-                  phx-value-id={entry.model.id}
-                  phx-disable-with="Deleting…"
-                  {Web.DeleteConfirm.model(entry.model, Map.get(@model_files, entry.model.id, 0))}
-                >Delete</.a>
-              </span>
             </:col>
           </.table>
           <p :if={@row.models == []} class="hint">No models of this brand.</p>
@@ -111,7 +87,13 @@ defmodule Web.EquipmentBrandLive do
 
         <section id="brand-items">
           <h2 class="heading">Items</h2>
-          <.items_table :if={@item_rows != []} id="items" rows={@item_rows} team={@current_team} />
+          <.items_table
+            :if={@item_rows != []}
+            id="items"
+            rows={@item_rows}
+            team={@current_team}
+            team_admin?={@team_admin?}
+          />
           <p :if={@item_rows == []} class="hint">No items have this brand.</p>
         </section>
       </main>
@@ -131,16 +113,6 @@ defmodule Web.EquipmentBrandLive do
 
       {:error, text} ->
         {:noreply, socket |> reload() |> put_flash(:error, text)}
-    end
-  end
-
-  def handle_event("delete-model", %{"id" => id}, socket) do
-    %{current_team: team, current_user: user} = socket.assigns
-    model = EquipmentModel.find!(team, id)
-
-    case ChangeEquipmentModel.delete(team, model, user, DateTime.utc_now()) do
-      :ok -> {:noreply, socket |> reload() |> put_flash(:info, "Deleted #{model.title}.")}
-      {:error, text} -> {:noreply, socket |> reload() |> put_flash(:error, text)}
     end
   end
 

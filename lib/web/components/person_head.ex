@@ -3,7 +3,8 @@ defmodule Web.Components.PersonHead do
   A member's name at the top of their page: a round photo, or their initials when D4H has
   none, their standing when they aren't active, and one line of facts. The team member
   page and Your membership both open with it, and a team's Dashboard does too, with its
-  logo in place of the photo. See /styles/person-head.
+  logo in place of the photo. An equipment item's and a model's page with a photo open
+  with it through `Web.Components.Files.record_head/1`. See /styles/person-head.
   """
   use Web, :function_component
 
@@ -15,7 +16,7 @@ defmodule Web.Components.PersonHead do
   attr :photo, :string, default: nil, doc: "the photo's path; a 404 leaves the initials"
   attr :standing, :any, default: :active, doc: "from App.Model.Standing.today/3"
   attr :facts, :list, default: [], doc: "short strings for the line under the name"
-  slot :picture, doc: "in place of the photo, such as a team's logo"
+  slot :picture, doc: "in place of the photo, such as a team's logo or an item's photo"
   slot :line, doc: "in place of the facts, when the line holds more than words"
   slot :actions, doc: "buttons on the right"
 

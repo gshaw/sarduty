@@ -45,6 +45,10 @@
       underlined in primary and has <code>aria-sort</code>.
     </li>
     <li>
+      Names that teams number, such as equipment, sort by the number's value and ignore case: Radio 2, then Radio 10.
+      <code>Service.NameSort</code> does it.
+    </li>
+    <li>
       Actions in a row are small buttons or links, in the last column, aligned to its trailing edge: <code>align="right"</code>.
     </li>
     <li>
@@ -170,6 +174,8 @@
           />
         <% "group_cell" -> %>
           <.group_cell group={%{id: 1, title: "Rope team"}} team={sample_team()} />
+        <% "where_cell" -> %>
+          <.where_cell row={SampleData.sample_where()} team={sample_team()} team_admin? />
         <% "date_cell" -> %>
           <.date_cell activity={hd(activities())} timezone={sample_team().timezone} times />
         <% "expires_cell" -> %>
@@ -318,8 +324,13 @@
     <li>Rows in groups are not striped: the title rows already break them up.</li>
     <li>
       Put Collapse all last on the line above the table, after the count and Clear search:
-      the filter bar's <code>summary_end</code>. Every group opens expanded, and nothing
-      remembers which were collapsed.
+      the filter bar's <code>summary_end</code>.
+    </li>
+    <li>
+      Groups open expanded. A list that can pass 50 rows opens collapsed when it does, with
+      no search or filter on (<code>collapsed</code>), so the page starts as its groups and
+      their counts. A search or a filter always shows its results open. The browser tab
+      remembers what people opened in a long list, so Back lands on it as they left it.
     </li>
   </ul>
 

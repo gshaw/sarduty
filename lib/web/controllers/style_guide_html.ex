@@ -510,12 +510,11 @@ defmodule Web.StyleGuideHTML do
 
   attr :id, :string, required: true
   attr :upload, :map, required: true
-  attr :class, :any, default: nil
 
   @doc "The Files tab's top, with the parts Web.Components.FilesTab renders, for /styles/file-drop."
   def list_drop_demo(assigns) do
     ~H"""
-    <.list_drop id={@id} upload={@upload} class={@class}>
+    <.list_drop id={@id} upload={@upload}>
       <.add_files id={@id} upload={@upload} team_admin?={true} />
       <.file_grid
         id={"#{@id}-grid"}

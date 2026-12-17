@@ -70,17 +70,14 @@ defmodule Web.EquipmentPlaceLive do
                   @live_action
                 )}</.a>
               </li>
-              <li :if={@blocker == nil}>
+              <li>
                 <.a
                   id="record-delete"
                   href="#"
                   phx-click="delete"
                   phx-disable-with="Deleting…"
-                  {confirm(@live_action, @record)}
+                  {if @blocker, do: [], else: confirm(@live_action, @record)}
                 >Delete {noun(@live_action)}</.a>
-              </li>
-              <li :if={@blocker == :in_use} id="record-delete-blocked" class="text-text-muted">
-                Delete {noun(@live_action)}: only with no items
               </li>
             </ul>
           </dd>
@@ -89,7 +86,14 @@ defmodule Web.EquipmentPlaceLive do
       <main class="content-2/3">
         <section id="record-items">
           <h2 class="heading">Items</h2>
-          <.items_table :if={@item_rows != []} id="items" rows={@item_rows} team={@current_team} />
+          <.items_table
+            :if={@item_rows != []}
+            id="items"
+            rows={@item_rows}
+            team={@current_team}
+            under={if @live_action == :place, do: :place}
+            team_admin?={@team_admin?}
+          />
           <p :if={@item_rows == []} class="hint">
             No items {if @live_action == :place, do: "are in this place", else: "have this category"}.
           </p>

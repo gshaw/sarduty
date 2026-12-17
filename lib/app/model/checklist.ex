@@ -11,6 +11,7 @@ defmodule App.Model.Checklist do
   alias App.Model.Group
   alias App.Model.Team
   alias App.Repo
+  alias Service.NameSort
 
   # A checklist (#407): lines a member answers on a phone, for the items it covers. It
   # covers a D4H category or model, matched by the copy's ids so an item added later gets
@@ -113,7 +114,7 @@ defmodule App.Model.Checklist do
 
   @doc "The items `checklist` covers now, A to Z."
   def covered_items(%Checklist{} = checklist),
-    do: checklist |> covered_items_query() |> Repo.all()
+    do: checklist |> covered_items_query() |> Repo.all() |> NameSort.by_title()
 
   @doc "The items each of `checklists` covers now, by checklist id, A to Z."
   def covered_items_by_id(checklists),
@@ -123,7 +124,6 @@ defmodule App.Model.Checklist do
     EquipmentItem
     |> where([i], i.team_id == ^checklist.team_id and i.status in ^covered_statuses())
     |> covered_by(checklist)
-    |> order_by([i], asc: i.title, asc: i.id)
   end
 
   defp covered_by(query, %Checklist{covers: :kind, d4h_kind_id: nil}), do: where(query, false)
@@ -213,8 +213,8 @@ defmodule App.Model.Checklist do
     EquipmentItem
     |> where([i], i.team_id == ^item.team_id and i.d4h_container_id == ^item.d4h_equipment_id)
     |> where([i], i.status in ^covered_statuses() and i.id != ^item.id)
-    |> order_by([i], asc: i.title, asc: i.id)
     |> Repo.all()
+    |> NameSort.by_title()
   end
 
   def contents(%Checklist{}, %EquipmentItem{}), do: []

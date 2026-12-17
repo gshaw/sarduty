@@ -18,6 +18,7 @@ defmodule App.ViewData.EquipmentSettings do
   alias App.Model.Team
   alias App.Repo
   alias App.ViewData.EquipmentList
+  alias Service.NameSort
 
   @doc """
   What the brand and model plans read: `%{brands:, models:, items:}`, the team's whole
@@ -37,24 +38,12 @@ defmodule App.ViewData.EquipmentSettings do
     do: schema |> where([r], r.team_id == ^team.id) |> order_by([r], asc: r.id) |> Repo.all()
 
   @doc """
-  Sorted by name ignoring case, numbers by their value, as every table here lists them:
-  APX 900 before APX 6000.
-  """
-  def by_name(records), do: Enum.sort_by(records, &{name_key(&1.title), &1.id})
-
-  defp name_key(title) do
-    ~r/\d+/
-    |> Regex.split(String.downcase(title || ""), include_captures: true)
-    |> Enum.map(&if(&1 =~ ~r/^\d+$/, do: String.to_integer(&1), else: &1))
-  end
-
-  @doc """
   The Brands and models table: a row per brand, `%{brand:, count:, models:}`, with
   `models` each `%{model:, count:}`, all by name.
   """
   def brand_rows(%{brands: brands} = lists) do
     brands
-    |> by_name()
+    |> NameSort.by_title()
     |> Enum.map(&brand_row(&1, lists))
   end
 
@@ -67,7 +56,7 @@ defmodule App.ViewData.EquipmentSettings do
       models:
         models
         |> Enum.filter(&(&1.d4h_brand_id == brand.d4h_brand_id))
-        |> by_name()
+        |> NameSort.by_title()
         |> Enum.map(&%{model: &1, count: Map.get(model_counts, &1.d4h_model_id, 0)})
     }
   end
@@ -91,7 +80,7 @@ defmodule App.ViewData.EquipmentSettings do
     used = MapSet.new(items, & &1.d4h_location_id)
 
     places
-    |> by_name()
+    |> NameSort.by_title()
     |> Enum.map(fn place ->
       %{
         place: place,
@@ -114,10 +103,19 @@ defmodule App.ViewData.EquipmentSettings do
     counts = Enum.frequencies_by(items, & &1.d4h_kind_id)
 
     kinds
-    |> by_name()
+    |> NameSort.by_title()
     |> Enum.map(&%{kind: &1, count: Map.get(counts, &1.d4h_kind_id, 0)})
   end
 
   def category_items(%EquipmentKind{} = kind, items),
     do: Enum.filter(items, &(&1.d4h_kind_id == kind.d4h_kind_id))
+
+  @doc """
+  Why a brand, model, place, or category that `count` items have can't be deleted, then
+  `fix`, what to do instead.
+  """
+  def in_use_text(title, count, fix) do
+    items = Service.Format.count(count, one: "%d item", many: "%d items")
+    "#{title} has #{items}, so it cannot be deleted. #{fix}"
+  end
 end

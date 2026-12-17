@@ -12,6 +12,7 @@ defmodule App.Operation.DrawStickers do
   alias App.Model.Checklist
   alias App.Model.EquipmentItem
   alias App.Model.Team
+  alias Service.NameSort
   alias Service.Typst
 
   @per_sheet 10
@@ -46,13 +47,12 @@ defmodule App.Operation.DrawStickers do
   end
 
   @doc """
-  Pure. The labels, `%{name:, url:}`, in sheets of 10: each item once, A to Z, ignoring
-  case. The url is the sticker's link (`Web.CheckSticker.url/2`).
+  Pure. The labels, `%{name:, url:}`, in sheets of 10: each item once, A to Z. The url is the sticker's link (`Web.CheckSticker.url/2`).
   """
   def sheets(%Team{} = team, items) do
     items
     |> Enum.uniq_by(& &1.id)
-    |> Enum.sort_by(&{String.downcase(&1.title), &1.id})
+    |> NameSort.by_title()
     |> Enum.map(&label(team, &1))
     |> Enum.chunk_every(@per_sheet)
   end

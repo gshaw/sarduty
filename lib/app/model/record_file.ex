@@ -21,10 +21,11 @@ defmodule App.Model.RecordFile do
   # variant under `file_token`. A photo is kept as three JPEGs, `original`, `show`, and
   # `tile`; a PDF as it came, `original`, and when SAR Duty could draw it, a picture of
   # its first page, `tile` (`preview`). `name` is what it was picked as, with `.jpeg` for
-  # a photo that wasn't a JPEG. Any other type is kept as it came, `original`, and is
-  # only ever downloaded. `member` is who added it, or nil for a team admin with no
-  # member row, and `added_by_user` their login. `d4h_document_id` is the D4H document a
-  # file was copied from, whose Added is when D4H got it.
+  # a photo that wasn't a JPEG, until someone renames it (App.Operation.RenameFile). Any
+  # other type is kept as it came, `original`, and is only ever downloaded. `member` is
+  # who added it, or nil for a team admin with no member row, and `added_by_user` their
+  # login. `d4h_document_id` is the D4H document a file was copied from, whose Added is
+  # when D4H got it.
   #
   # `checking` is on until the store's virus check finds every variant clean
   # (App.Operation.CheckFile, Part 2). Until then nobody sees the file but whoever added
@@ -149,8 +150,8 @@ defmodule App.Model.RecordFile do
 
   @doc """
   The files on the record that `user` added and the virus check hasn't passed yet,
-  newest first (#1184 R33): an activity's, or with the item's `model`, an item's and
-  its model's. A copy from D4H is nobody's until it's clean.
+  newest first (#1184 R33): an activity's, a model's, or with the item's `model`, an
+  item's and its model's. A copy from D4H is nobody's until it's clean.
   """
   def checking_on(record, model \\ nil, user)
 
@@ -169,6 +170,9 @@ defmodule App.Model.RecordFile do
     do: where(RecordFile, [f], f.team_id == ^team_id and f.activity_id == ^activity_id)
 
   defp record_query(%EquipmentItem{} = item, model), do: item_query(item, model)
+
+  defp record_query(%EquipmentModel{id: model_id, team_id: team_id}, _model),
+    do: where(RecordFile, [f], f.team_id == ^team_id and f.equipment_model_id == ^model_id)
 
   @doc """
   Pure. Whether the file is `who`'s own: the member who added it, or for a team admin
@@ -248,17 +252,41 @@ defmodule App.Model.RecordFile do
     end
   end
 
+  @doc "The model's own files `viewer` sees, newest first, as for_item/3 gives an item's."
+  def for_model(%EquipmentModel{} = model, viewer) do
+    model
+    |> record_query(nil)
+    |> visible(viewer)
+    |> order_by([f], desc: f.inserted_at, desc: f.id)
+    |> preload([:member, :added_by_user, :equipment_model])
+    |> Repo.all()
+  end
+
+  @doc """
+  One of the model's files `viewer` sees, with who added it and the model. Raises when
+  there is none, so the page or the route is not found.
+  """
+  def find_visible_on_model!(%EquipmentModel{} = model, id, viewer) do
+    model
+    |> record_query(nil)
+    |> where([f], f.id == ^id)
+    |> visible(viewer)
+    |> preload([:member, :added_by_user, :equipment_model])
+    |> Repo.one!()
+  end
+
   @doc """
   The item's photo for the top of its page (#1184 R42): of its own photos every member
   sees, the one added first, else its model's, picked the same way, else nil.
   """
   def item_photo(%EquipmentItem{} = item, model) do
     own = first_photo(where(RecordFile, [f], f.equipment_item_id == ^item.id), item.team_id)
-
-    own ||
-      (model &&
-         first_photo(where(RecordFile, [f], f.equipment_model_id == ^model.id), item.team_id))
+    own || (model && model_photo(model))
   end
+
+  @doc "The model's photo for the top of its page, picked as item_photo/2 picks an item's."
+  def model_photo(%EquipmentModel{} = model),
+    do: first_photo(where(RecordFile, [f], f.equipment_model_id == ^model.id), model.team_id)
 
   defp first_photo(query, team_id) do
     query
@@ -283,16 +311,6 @@ defmodule App.Model.RecordFile do
       |> count_rows()
 
   defp count_rows(query), do: Repo.aggregate(query, :count)
-
-  @doc "How many files each of the team's models has, by its id, without those with none."
-  def counts_on_models(team_id) do
-    RecordFile
-    |> where([f], f.team_id == ^team_id and not is_nil(f.equipment_model_id))
-    |> group_by([f], f.equipment_model_id)
-    |> select([f], {f.equipment_model_id, count(f.id)})
-    |> Repo.all()
-    |> Map.new()
-  end
 
   @doc """
   Deletes the files `query` finds, their rows and their stored variants queued to go
@@ -375,4 +393,7 @@ defmodule App.Model.RecordFile do
 
   def access_changeset(%RecordFile{} = file, admins_only) when is_boolean(admins_only),
     do: change(file, admins_only: admins_only)
+
+  def name_changeset(%RecordFile{} = file, name) when is_binary(name),
+    do: change(file, name: name)
 end

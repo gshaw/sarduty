@@ -299,7 +299,7 @@ fi
   `mt-5`, `mt-10`, or `text-zinc-600`, builds nothing, and
   `test/web/design_system_test.exs` fails on it.
 - **A table uses the standard columns** (#740): Member, Activity, Item, Qualification,
-  Group, Date, Expires, Hours, and Last attended, each a cell in
+  Group, Where, Date, Expires, Hours, and Last attended, each a cell in
   [Web.Components.Columns](lib/web/components/columns.ex) under that label. A member
   column on a page members can open passes standings from
   `Standing.visible_by_member/4`; a team admin page can pass `Standing.by_member/3`.

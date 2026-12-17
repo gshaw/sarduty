@@ -1,5 +1,7 @@
 /* File drop: the box (<.file_drop>) and on a list (<.list_drop>). LiveView adds
-   phx-drop-target-active while a file is over either. See /styles/file-drop. */
+   phx-drop-target-active to the box while a file is over it, and the FileDrop hook adds
+   is-dropping to the root element while files are over a page whose list takes them. See
+   /styles/file-drop. */
 @layer components {
   .file-drop {
     display: grid;
@@ -13,7 +15,7 @@
     text-align: center;
   }
   .file-drop-icon { display: block; line-height: 0; color: var(--text-muted); }
-  :is(.file-drop, .list-drop).phx-drop-target-active { border-color: var(--primary); background: var(--shade-1); }
+  .file-drop.phx-drop-target-active { border-color: var(--primary); background: var(--shade-1); }
   .file-drop.phx-drop-target-active .file-drop-icon { color: var(--primary); }
   .file-drop.is-invalid { border-color: var(--danger-text); }
 
@@ -25,13 +27,16 @@
   .file-drop-thumb { width: 96px; max-height: 96px; object-fit: contain; border: 1px solid var(--border-subtle); }
   .file-drop-doc { line-height: 0; color: var(--text-muted); }
 
-  /* On a list: no edge until files are over it, then the box's dashed one, outside the
-     list so nothing in it moves, and a pill that says what letting go does. A long list
-     runs past the screen, so the pill sits in the middle of the screen, not the list. */
-  .list-drop { border-radius: var(--radius); }
-  .list-drop.phx-drop-target-active { outline: var(--border-width) dashed var(--primary); outline-offset: var(--sp-2); }
+  /* On a list the whole page takes the drop: no edge until files are over it, then the
+     box's dashed one, outside the page so nothing in it moves and inside its 8px gutter,
+     and a pill that says what letting go does. A page runs past the screen, so the pill
+     sits in the middle of the screen. .drop-page is a page in the style guide. */
+  .is-dropping :is(main[role="main"], .drop-page) { border-radius: var(--radius); background: var(--shade-1); outline: var(--border-width) dashed var(--primary); outline-offset: var(--sp-1); }
+  /* A short page's edge still reaches the foot of the window, under the bar and over the
+     page's bottom margin. */
+  :root.is-dropping main[role="main"] { min-height: calc(100dvh - var(--sp-16) - var(--sp-8)); }
   .list-drop-hint { display: none; position: fixed; inset: 0; z-index: 30; justify-content: center; align-items: center; pointer-events: none; }
-  .list-drop.phx-drop-target-active > .list-drop-hint { display: flex; }
+  .is-dropping .list-drop-hint { display: flex; }
   .list-drop-pill { display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); border-radius: 999px; background: var(--primary); color: var(--on-fill); font-weight: 600; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
   .no-drop-words { display: none; }
 

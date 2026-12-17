@@ -84,19 +84,18 @@ clean at once. Files added before the check aren't checked.
 ## Adding files
 
 Any member who opens an activity adds files to it, attended or not, a coming one too;
-only a team admin adds to an equipment item (`AddFiles.check/2`). An activity with
-logged time, or one D4H deleted, takes none.
+only a team admin adds to an equipment item or a model (`AddFiles.check/2`). An activity
+with logged time, or one D4H deleted, takes none.
 
-An activity's or an equipment item's files are added on its Files tab
+An activity's, an equipment item's, or a model's files are added on its Files tab
 ([Web.Components.FilesTab](../lib/web/components/files_tab.ex)), in place: Add files
-opens the file picker, and files dropped on the tab or pasted on the page are added the
+opens the file picker, and files dropped or pasted anywhere on the page are added the
 same way (/styles/file-drop). Each uploads into the grid with Cancel, is checked on
 arrival (`Service.RecordFile.check/1`) so one SAR Duty can't keep is refused by name,
-and goes in with `App.Operation.AddFiles` the moment it's up, one file at a time,
-under `App.TaskSupervisor`, so leaving the page never loses one. Then the
-virus check above; the tab shows the file once it's clean, with no reload, since every
-change to a file tells the team's open pages (`RecordFile.changed/1`). Up to 20 at a
-time, 25 MB each.
+and goes in with `App.Operation.AddFiles` the moment it's up, one file at a time, under
+`App.TaskSupervisor`, so leaving the page never loses one. Then the virus check above;
+the tab shows the file once it's clean, with no reload, since every change to a file
+tells the team's open pages (`RecordFile.changed/1`). Up to 20 at a time, 25 MB each.
 
 A PDF's page shows it in a frame, the browser's own viewer, with the PDF's faded first
 page over it until the viewer has the file (the PdfFrame hook). Chrome's frame fires
@@ -106,6 +105,15 @@ starts with the whole file, the file comes once, and the cover fades as the view
 Chrome's viewer then names a PDF with no title of its own by that address, not its file
 name; the Download bar under the frame has the name. A phone shows no frame and
 downloads none.
+
+## Renaming a file
+
+Rename file, in Actions on every file's page, is for whoever may delete the file
+(`DeleteFile.may?/2`). `App.Operation.RenameFile` changes the row's `name` alone: the
+ending stays, since the bytes are what they were, and the key and the address never held
+the name. Its ETag does, so a browser with a copy downloads it under the new name. A
+certificate's or a safety report's files have no Rename: they go to D4H under the name
+they came with.
 
 ## Rules
 

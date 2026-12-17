@@ -399,6 +399,8 @@ defmodule Web.ActivityFilesLiveTest do
       assert has_element?(lv, ~s|.breadcrumbs a[href="#{tab(ctx.team, ctx.activity)}"]|, "Files")
       assert has_element?(lv, "#file-position", "2 of 14")
 
+      assert has_element?(lv, "#file-on-label", "Activity")
+
       assert has_element?(
                lv,
                ~s|#file-on[href="#{overview(ctx.team, ctx.activity)}"]|,
@@ -460,6 +462,65 @@ defmodule Web.ActivityFilesLiveTest do
       flash = assert_redirect(lv, tab(ctx.team, ctx.activity))
       assert flash["info"] == "Deleted IMG_2.jpeg."
       refute Repo.get(RecordFile, theirs_file.id)
+    end
+
+    test "Rename file: whoever may delete it, with its ending and its address kept", ctx do
+      file = pdf(ctx, 1, %{name: "scan0042.PDF"})
+      {:ok, open, _html} = live(ctx.as_noor, page(ctx.team, file))
+      refute has_element?(open, "#file-rename")
+      render_hook(open, "ask-rename", %{})
+      refute has_element?(open, "dialog[data-confirm-event=rename]")
+      render_hook(open, "rename", %{"name" => "Forged"})
+      assert Repo.reload!(file).name == "scan0042.PDF"
+
+      {:ok, lv, _html} = live(ctx.as_cam, page(ctx.team, file))
+      lv |> element("#file-rename", "Rename file") |> render_click()
+      dialog = "dialog[data-confirm-event=rename]"
+      assert has_element?(lv, "#{dialog} h2", "Rename this file")
+      assert has_element?(lv, "#{dialog} #file-name[value=scan0042][required]")
+      assert has_element?(lv, "#file-name-hint", "It keeps its ending, .PDF.")
+
+      render_hook(lv, "rename", %{"name" => "  "})
+      assert has_element?(lv, "#{dialog} #file-name-error", "Enter a name")
+      assert has_element?(lv, "#{dialog} #file-name[value='']")
+      render_hook(lv, "cancel-rename", %{})
+      refute has_element?(lv, dialog)
+      assert Repo.reload!(file).name == "scan0042.PDF"
+
+      lv |> element("#file-rename") |> render_click()
+      render_hook(lv, "rename", %{"name" => "Throw bag drills"})
+      refute has_element?(lv, dialog)
+      assert has_element?(lv, "#flash-info", "Renamed to Throw bag drills.PDF.")
+      assert has_element?(lv, "h1", "Throw bag drills.PDF")
+      assert page_title(lv) =~ "Throw bag drills.PDF"
+      assert lv |> element("#file-delete") |> render() =~ "Delete Throw bag drills.PDF?"
+
+      # Noor's page was open on it, and its address still works.
+      render(open)
+      assert has_element?(open, "h1", "Throw bag drills.PDF")
+      {:ok, _lv, html} = live(ctx.as_noor, page(ctx.team, file))
+      assert html =~ "Throw bag drills.PDF"
+
+      conn = get(ctx.as_noor, route(ctx.team, file, "?download=1"))
+
+      assert get_resp_header(conn, "content-disposition") == [
+               ~s(attachment; filename="Throw bag drills.PDF")
+             ]
+    end
+
+    test "an open page follows the file: one deleted or hidden elsewhere goes to the list",
+         ctx do
+      file = photo(ctx, 1)
+      hidden = photo(ctx, 2)
+      {:ok, lv, _html} = live(ctx.as_noor, page(ctx.team, file))
+      {:ok, other, _html} = live(ctx.as_noor, page(ctx.team, hidden))
+
+      {:ok, _file} = SetFileAccess.call(ctx.team, hidden, true)
+      :ok = DeleteFile.call(ctx.team, file, %{team_admin?: true})
+
+      flash = assert_redirect(lv, tab(ctx.team, ctx.activity))
+      assert flash["info"] == "IMG_1.jpeg is no longer here."
+      assert_redirect(other, tab(ctx.team, ctx.activity))
     end
 
     test "a member's own file set Team admins only since can't be deleted by them", ctx do
@@ -694,6 +755,21 @@ defmodule Web.ActivityFilesLiveTest do
       assert get_resp_header(conn, "etag") == []
     end
 
+    test "a renamed file's ETag changes, so a copy kept under the old name goes", ctx do
+      file = pdf(ctx, 1)
+      conn = get(ctx.as_noor, route(ctx.team, file, "?download=1"))
+      [etag] = get_resp_header(conn, "etag")
+      file |> RecordFile.name_changeset("Throw bags.pdf") |> Repo.update!()
+
+      conn =
+        ctx.as_noor
+        |> put_req_header("if-none-match", etag)
+        |> get(route(ctx.team, file, "?download=1"))
+
+      assert conn.status == 200
+      refute get_resp_header(conn, "etag") == [etag]
+    end
+
     test "another team's file id, or another activity's, is not found on every files route",
          ctx do
       file = photo(ctx, 1)
@@ -792,10 +868,10 @@ defmodule Web.ActivityFilesLiveTest do
         # The whole tab takes a drop, and the hint says so where a drop works.
         assert has_element?(
                  lv,
-                 "#activity-files-tab[phx-drop-target][phx-hook=FileDrop][data-many]"
+                 "#activity-files-tab[phx-hook=FileDrop][data-upload=files][data-many]"
                )
 
-        assert has_element?(lv, "#files-hint .drop-words", "Or drop them on this tab.")
+        assert has_element?(lv, "#files-hint .drop-words", "Or drop them anywhere on this page.")
         assert has_element?(lv, "#files-hint", "Up to 20 at a time, 25 MB each.")
         assert has_element?(lv, "#files-none .drop-words", "Drop photos and documents here")
         assert has_element?(lv, "#files-add-form input[type=file][name=files][multiple]")

@@ -375,9 +375,7 @@ defmodule Web.ActivityFormLive do
           else: []
         ),
       items:
-        template.template_items
-        |> Enum.filter(&EquipmentItem.usable?(&1.equipment_item))
-        |> Enum.sort_by(&String.downcase(&1.equipment_item.title)),
+        template |> Template.items() |> Enum.filter(&EquipmentItem.usable?(&1.equipment_item)),
       tags: Template.tags(template),
       groups: Template.groups(template)
     }

@@ -269,7 +269,7 @@ defmodule Web.CheckRunLive do
          "#{found.title} is #{String.downcase(EquipmentItem.status_label(found.status))}, so this check doesn't list it."}
 
       true ->
-        {:error, "#{found.title} is in #{EquipmentList.where_of(found)}."}
+        {:error, found |> EquipmentList.row_of() |> EquipmentList.where_sentence()}
     end
   end
 

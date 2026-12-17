@@ -37,6 +37,7 @@ defmodule App.ViewData.TeamDashboardViewData do
   alias App.ViewData.ReportRecords
   alias App.ViewData.TeamAttention
   alias App.ViewModel.TaxCreditLetterFilterViewModel
+  alias Service.NameSort
 
   # NextUp shows an activity this close to starting, or this long into one still running.
   @next_up_hours 12
@@ -169,7 +170,7 @@ defmodule App.ViewData.TeamDashboardViewData do
           |> Enum.map(& &1.equipment_item)
           |> Enum.filter(&(&1.status == "unserviceable"))
           |> Enum.uniq_by(& &1.id)
-          |> Enum.sort_by(&String.downcase(&1.title))
+          |> NameSort.by_title()
           |> Enum.map(& &1.title)
       }
     end

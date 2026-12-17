@@ -254,6 +254,7 @@ and must not be used for it.
 | safety report                       | incident report, accident report, H&S report   | A report of an injury, an illness, loss, damage, or a near miss. D4H calls the module Health and Safety. |
 | equipment                           | gear, assets, inventory                        | What a team owns and logs in D4H: vehicles, radios, supplies.                                            |
 | item                                | asset, piece, unit                             | One piece of equipment in D4H. A truck is an item, and so is a drawer in it.                             |
+| no location                         | the team, unassigned, unknown                  | Where an item is when it has no place, no member, and isn't inside an item. D4H says "Team".             |
 | checklist                           | inspection, pre-trip form, template            | The lines a member answers for an item, such as Weekly truck check. A team admin adds it on Checks.      |
 | check                               | inspection, run, walkaround                    | One run of a checklist on one item, by a member: OK, Problem, or Skip for each line.                     |
 | problem                             | fault, defect, repair, issue                   | What a check found wrong on an item. It stays open until a team admin marks it fixed.                    |

@@ -5,7 +5,7 @@ defmodule Web.Components.Columns do
 
   A record column is a record's name linked to its page, with the badge for its state:
   Member, Activity, Item, Qualification, and Group. A value column is one formatter and
-  one alignment: Date, Expires, Hours (right), and Last attended.
+  one alignment: Where, Date, Expires, Hours (right), and Last attended.
   Web.StandardColumnsTest fails on one built by hand. /styles/table shows them all.
   """
   use Web, :function_component
@@ -17,6 +17,7 @@ defmodule Web.Components.Columns do
   alias App.Model.Activity
   alias App.Model.EquipmentItem
   alias App.Operation.BuildGroupRulePreview
+  alias App.ViewData.EquipmentList
   alias Service.Format
   alias Web.Components.ActivityPanel
 
@@ -112,17 +113,20 @@ defmodule Web.Components.Columns do
 
   attr :item, :map, required: true
 
-  # Red for unserviceable or lost, grey for the rest; nothing when operational.
-  defp item_status(%{item: %{status: "operational"}} = assigns), do: ~H""
+  @doc """
+  An item's status badge, in its row and on its page: red for unserviceable or lost, grey
+  for retired, and nothing when operational.
+  """
+  def item_status(%{item: %{status: "operational"}} = assigns), do: ~H""
 
-  defp item_status(%{item: %{status: status}} = assigns)
-       when status in ["unserviceable", "lost"] do
+  def item_status(%{item: %{status: status}} = assigns)
+      when status in ["unserviceable", "lost"] do
     ~H"""
     <.badge kind={:danger}>{EquipmentItem.status_label(@item.status)}</.badge>
     """
   end
 
-  defp item_status(assigns) do
+  def item_status(assigns) do
     ~H"""
     <.badge>{EquipmentItem.status_label(@item.status)}</.badge>
     """
@@ -154,6 +158,55 @@ defmodule Web.Components.Columns do
     <span :if={!@link}>{@group.title}</span>
     """
   end
+
+  attr :row, :map, required: true, doc: "from EquipmentList.rows/1 or held_rows/1"
+  attr :team, :any, required: true
+
+  attr :under, :atom,
+    values: [nil, :place, :holder],
+    default: nil,
+    doc: "what the page or the table's heading already names, so the cell leaves it out"
+
+  attr :team_admin?, :boolean, default: false, doc: "links the place: its page is team admins'"
+
+  @doc """
+  Where: an item's place, or "With" who has it, then each item it's inside, such as
+  "Hall › Truck 1". Each links to its page, the place for team admins only. An item's own
+  page shows it too.
+  """
+  def where_cell(assigns) do
+    %{row: row, team: team, under: under, team_admin?: team_admin?} = assigns
+
+    parts =
+      for {{text, record}, index} <- row |> where_parts(under) |> Enum.with_index() do
+        %{
+          before: if(index > 0, do: " › ", else: held_with(record, under)),
+          text: text,
+          path: record_path(team, record, team_admin?)
+        }
+      end
+
+    assigns = assign(assigns, :parts, parts)
+
+    ~H"""
+    <span :for={part <- @parts}>{part.before}<.a :if={part.path} navigate={part.path}>{part.text}</.a><span :if={
+      !part.path
+    }>{part.text}</span></span>
+    """
+  end
+
+  defp held_with({:member, _id}, nil), do: "With "
+  defp held_with(_record, _under), do: nil
+
+  defp where_parts(row, nil), do: EquipmentList.where_parts(row)
+  defp where_parts(%{holder: nil} = row, :place), do: EquipmentList.inside_parts(row)
+  defp where_parts(row, :place), do: EquipmentList.where_parts(row)
+  defp where_parts(row, :holder), do: EquipmentList.inside_parts(row)
+
+  defp record_path(team, {:member, id}, _admin?), do: ~p"/teams/#{team}/members/#{id}"
+  defp record_path(team, {:item, id}, _admin?), do: ~p"/teams/#{team}/equipment/#{id}"
+  defp record_path(team, {:place, id}, true), do: ~p"/teams/#{team}/equipment/places/#{id}"
+  defp record_path(_team, _place_or_none, _admin?), do: nil
 
   attr :value, :any, default: nil, doc: "a DateTime, shown in `timezone`, or a Date"
 

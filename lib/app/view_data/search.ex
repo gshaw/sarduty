@@ -27,6 +27,7 @@ defmodule App.ViewData.Search do
   alias App.Model.Template
   alias App.Repo
   alias Service.Like
+  alias Service.NameSort
 
   @kinds [
     :member,
@@ -187,7 +188,7 @@ defmodule App.ViewData.Search do
     sorted =
       hits
       |> Enum.map(&Map.put(&1, :score, score(&1.title, Map.get(&1, :keys, []), terms)))
-      |> Enum.sort_by(&{-&1.score, tiebreak(kind, &1, now), String.downcase(&1.title)})
+      |> Enum.sort_by(&{-&1.score, tiebreak(kind, &1, now), NameSort.key(&1.title)})
 
     %{
       kind: kind,

@@ -5,6 +5,7 @@ defmodule App.Model.EquipmentKind do
   alias App.Model.EquipmentKind
   alias App.Model.Team
   alias App.Repo
+  alias Service.NameSort
 
   # A copy of one of the team's D4H equipment kinds (#1149), which the app calls
   # categories, kept by the sync with the items. D4H files each kind under a category of
@@ -20,12 +21,12 @@ defmodule App.Model.EquipmentKind do
     timestamps(type: :utc_datetime_usec)
   end
 
-  @doc "The team's categories by name, ignoring case."
+  @doc "The team's categories by name."
   def get_all(%Team{} = team) do
     EquipmentKind
     |> where([k], k.team_id == ^team.id)
     |> Repo.all()
-    |> Enum.sort_by(&{String.downcase(&1.title || ""), &1.id})
+    |> NameSort.by_title()
   end
 
   @doc "One of the team's, by its local id, as a page's route names it."
