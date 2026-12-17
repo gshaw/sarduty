@@ -91,9 +91,9 @@ lives there, so there is no Erlang cluster:
 
 Staging is the same release on the same servers, at `staging.sarduty.com`, with its own
 database, files bucket and secrets. A `PHX_HOST` that starts with `staging.` turns it on
-(`App.Staging`). The database's name has to
-have `staging` in it too, and production's can't, or the app doesn't start. It holds a copy
-of production, so it is as private as production.
+(`App.Staging`). The database's name has to have `staging` in it too, and production's
+can't, or the app doesn't start. It holds a copy of production, so it is as private as
+production.
 
 - **It sends only to the people in `STAGING_SEND_TO`**, emails and E.164 numbers split by
   commas. An email with anyone else on it, and every other text, goes to the Outbox
@@ -111,11 +111,15 @@ of production, so it is as private as production.
 - **ID card checks don't work there**: `verify.staging.sarduty.com` has no certificate.
 - **Passkeys don't work there**, since they belong to `sarduty.com`. Log in with a code.
 
-[bin/copy-production](../bin/copy-production) fills it from the file `bin/prod backup` makes
-on `main`, as often as wanted. Each time replaces all of staging in one transaction. Every
+[bin/copy-production](../bin/copy-production) fills it from Litestream's copy of production,
+as often as wanted, without asking the server. Each time replaces all of staging in one transaction. Every
 row is read back and compared, and `CLOAK_KEY` has to open the copied access keys, or
 nothing is copied. Logins stay behind, and so do the jobs waiting in production, which would
 otherwise run twice.
+
+Production's own copy, once, goes into a database the app has never run on: within ten
+minutes of starting, its schedule adds rows, and the copy refuses a table with rows. Run it
+in a container of the release that was started without the app, then start the app.
 
 ## Database and backups
 

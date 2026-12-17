@@ -155,8 +155,11 @@ defmodule App.SQLiteCopyTest do
       UPDATE teams SET d4h_access_key = '#{Base.encode64(other)}';
       """)
 
+      old = App.DataFixtures.team_fixture()
+
       assert_raise RuntimeError, ~r/CLOAK_KEY/, fn -> App.Release.copy_sqlite(Repo, path) end
-      assert Repo.aggregate(Team, :count) == 0
+      assert Team |> Repo.all() |> Enum.map(& &1.id) == [old.id]
+      assert App.DataFixtures.team_fixture().id == old.id + 1
     end
   end
 

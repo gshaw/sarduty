@@ -70,7 +70,7 @@ defmodule App.SQLiteCopy do
     total = tables |> Enum.map(& &1.rows) |> Enum.sum()
 
     extra =
-      if extra == [], do: "", else: "Only in Postgres, left as is: #{Enum.join(extra, ", ")}\n"
+      if extra == [], do: "", else: "Only in Postgres: #{Enum.join(extra, ", ")}\n"
 
     skipped = if skipped == [], do: "", else: "Left behind: #{Enum.join(skipped, ", ")}\n"
     total = "#{length(tables)} tables, #{total} rows, all equal\n"
@@ -112,8 +112,7 @@ defmodule App.SQLiteCopy do
   defp copy_tables(repo, db, tables) do
     repo.query!("SET CONSTRAINTS ALL DEFERRED")
     rows = Map.new(tables, fn {name, columns} -> {name, copy_table(repo, db, name, columns)} end)
-    # Checked here, so a row that points nowhere stops it before the sequences, which no
-    # rollback puts back.
+    # A row that points nowhere stops it here, before the rest of the work.
     repo.query!("SET CONSTRAINTS ALL IMMEDIATE", [], timeout: :infinity)
     rows
   end
@@ -419,7 +418,8 @@ defmodule App.SQLiteCopy do
     Map.new(rows, fn [table, column, sequence, start] ->
       %{rows: [[highest]]} = repo.query!("SELECT max(#{quoted(column)}) FROM #{quoted(table)}")
       next = Enum.max([start, (highest || 0) + 1, Map.get(given, table, 0) + 1])
-      repo.query!("SELECT setval($1::text::regclass, $2, false)", [sequence, next])
+      # Not setval, which a rollback doesn't undo. The name comes from Postgres, quoted.
+      repo.query!("ALTER SEQUENCE #{sequence} RESTART WITH #{next}")
       {table, next}
     end)
   end

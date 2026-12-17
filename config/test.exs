@@ -18,6 +18,8 @@ config :sarduty, App.Repo,
   username: System.get_env("PGUSER", System.get_env("USER")),
   password: System.get_env("PGPASSWORD"),
   pool_size: 10,
+  # On a busy Mac a test can wait longer than the default 50 ms for a connection.
+  queue_target: 5_000,
   pool: Ecto.Adapters.SQL.Sandbox,
   # `mix test` migrates first, and the :warning level below isn't applied until the app
   # starts, so each migration query would print at :debug.
