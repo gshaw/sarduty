@@ -20,8 +20,8 @@ export PORT=$port
 export SECRET_KEY_BASE=$(openssl rand -base64 48)
 export CLOAK_KEY=$(openssl rand -base64 32)
 export RELEASE_COOKIE=$(openssl rand -hex 16)
-export CLOUDFLARE_ACCOUNT_ID=ci
-export CLOUDFLARE_EMAIL_TOKEN=ci
+export TRIAL=on
+export TRIAL_KEY=ci
 export MAPBOX_ACCESS_TOKEN=ci
 
 "$release" start > "$dir/release.log" 2>&1 &

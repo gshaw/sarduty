@@ -164,8 +164,18 @@ if config_env() == :prod do
       }
     ]
 
-  config :sarduty, App.Mailer,
-    adapter: App.Adapter.CloudflareEmail,
-    account_id: System.fetch_env!("CLOUDFLARE_ACCOUNT_ID"),
-    api_token: System.fetch_env!("CLOUDFLARE_EMAIL_TOKEN")
+  # This branch is the trial and nothing else (App.Trial).
+  if System.get_env("TRIAL") != "on",
+    do: raise("The trial needs TRIAL=on. Never deploy it as production.")
+
+  config :sarduty, :trial_key, System.fetch_env!("TRIAL_KEY")
+  config :sarduty, App.Mailer, adapter: App.Adapter.Outbox
+
+  # Made up, so a text login can be tried: with deliver off a text goes to the Outbox.
+  config :sarduty, App.Adapter.Twilio,
+    account_sid: "trial",
+    api_key_sid: "trial",
+    api_key_secret: "trial",
+    from_number: "+16045550100",
+    deliver: false
 end

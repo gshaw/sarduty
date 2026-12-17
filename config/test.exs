@@ -39,6 +39,8 @@ config :sarduty, :sample_now, ~U[2026-11-17 00:00:00Z]
 config :sarduty, App.Adapter.FileStore,
   dir: Path.join(System.tmp_dir!(), "sarduty-test-files-#{System.pid()}")
 
+config :sarduty, :trial_key, "test-trial-key"
+
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
 config :sarduty, Web.Endpoint,

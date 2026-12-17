@@ -32,11 +32,23 @@ defmodule Web.Layouts do
         </script>
       </head>
       <body>
+        <.trial_banner />
         <div class="toolbar-anchor" aria-hidden="true"></div>
         {@inner_content}
         <.confirm_dialog />
       </body>
     </html>
+    """
+  end
+
+  @doc "On every page of the trial (App.Trial)."
+  def trial_banner(assigns) do
+    ~H"""
+    <div id="trial-banner" class="px-4 pt-4">
+      <.banner kind={:warning} title="This is a trial, not the real SAR Duty">
+        Nothing you change here reaches your team or D4H. Email and texts stay in the <.a href="/dev/outbox">Outbox</.a>.
+      </.banner>
+    </div>
     """
   end
 

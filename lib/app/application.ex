@@ -10,6 +10,7 @@ defmodule App.Application do
   # credo:disable-for-next-line Credo.Check.Readability.ImplTrue
   @impl true
   def start(_type, _args) do
+    App.Trial.start()
     App.Release.migrate()
     App.SampleRepo.prepare()
 
@@ -25,7 +26,7 @@ defmodule App.Application do
       # which carries its messages between servers.
       {Phoenix.PubSub, [name: App.PubSub] ++ Application.get_env(:sarduty, App.PubSub, [])},
       App.Vault,
-      {Oban, Application.fetch_env!(:sarduty, Oban)},
+      {Oban, :sarduty |> Application.fetch_env!(Oban) |> App.Trial.oban()},
       # Work a page starts that must finish if the person leaves it, such as Add files.
       {Task.Supervisor, name: App.TaskSupervisor},
       # Start to serve requests, typically the last entry

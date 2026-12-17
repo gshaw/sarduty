@@ -17,6 +17,9 @@ config :sarduty, Web.Endpoint,
     exclude: [paths: ["/health"], hosts: ["localhost", "127.0.0.1"]]
   ]
 
+# The trial keeps email and texts in the Outbox, as a dev server does (App.Trial).
+config :sarduty, dev_routes: true
+
 # Do not print debug messages in production
 config :logger, level: :info
 
