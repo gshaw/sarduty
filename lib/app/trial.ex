@@ -30,8 +30,7 @@ defmodule App.Trial do
 
   @doc "Oban's config with nothing on a schedule and no D4H sync or refresh."
   def oban(config) do
-    config
-    |> Keyword.delete(:cron)
-    |> Keyword.update!(:queues, &Keyword.drop(&1, [:sync, :refresh]))
+    queues = config[:queues] && Keyword.drop(config[:queues], [:sync, :refresh])
+    config |> Keyword.delete(:cron) |> Keyword.put(:queues, queues)
   end
 end
