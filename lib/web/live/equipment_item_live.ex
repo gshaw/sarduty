@@ -435,7 +435,7 @@ defmodule Web.EquipmentItemLive do
                   href="#"
                   phx-click="return"
                   phx-disable-with="Returning…"
-                  data-confirm={"Return #{@item.title} to service? It comes back In service, with the team."}
+                  data-confirm={"Return #{@item.title} to service? It comes back In service, with no location."}
                   data-confirm-button="Return to service"
                 >Return to service</.a>
               </li>

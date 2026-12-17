@@ -68,9 +68,14 @@ defmodule App.ViewData.EquipmentListTest do
     assert EquipmentList.where(gps) == "With Sam Ortiz"
   end
 
-  test "an item in no place is with the team" do
-    rope = items() |> EquipmentList.rows() |> Enum.find(&(&1.item.id == 7))
-    assert EquipmentList.where(rope) == "The team"
+  test "where an item is, as a sentence, and No location for one in no place" do
+    rows = items() |> EquipmentList.rows() |> Map.new(&{&1.item.id, &1})
+    assert EquipmentList.where(rows[7]) == "No location"
+    assert EquipmentList.where_sentence(rows[7]) == "Loose rope has no location."
+    assert EquipmentList.where_sentence(rows[5]) == "GPS 2 is with Sam Ortiz."
+
+    assert EquipmentList.where_sentence(rows[4]) ==
+             "Radio 7 is in Yard › SOUTH FRASER 2 › 02 DRAWER #1."
   end
 
   test "the filters keep what they say, and search reads titles" do

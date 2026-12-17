@@ -136,7 +136,7 @@ defmodule Web.EquipmentRetireLiveTest do
         assert has_element?(
                  lv,
                  "#retire-inside-warning",
-                 "The 3 items inside it move out, to the team. They keep their status."
+                 "The 3 items inside it move out, with no location. They keep their status."
                )
 
         {:ok, lv, _html} = live(conn, retire_path(team, drawer))
@@ -144,7 +144,7 @@ defmodule Web.EquipmentRetireLiveTest do
         assert has_element?(
                  lv,
                  "#retire-inside-warning",
-                 "The 2 items inside it move out, to the team. They keep their status."
+                 "The 2 items inside it move out, with no location. They keep their status."
                )
 
         lone = equipment_item_fixture(team, %{d4h_equipment_id: 44, d4h_container_id: 43})
@@ -158,7 +158,7 @@ defmodule Web.EquipmentRetireLiveTest do
         assert has_element?(
                  lv,
                  "#retire-inside-warning",
-                 "The 1 item inside it moves out, to the team. It keeps its status."
+                 "The 1 item inside it moves out, with no location. It keeps its status."
                )
 
         {:ok, lv, _html} = live(conn, retire_path(team, lone))
@@ -184,13 +184,13 @@ defmodule Web.EquipmentRetireLiveTest do
         assert to == ~p"/teams/#{team}/equipment/#{gps.id}"
 
         {:ok, page, _html} = live(conn, ~p"/teams/#{team}/equipment/#{gps.id}")
-        assert has_element?(page, "#item-where", "The team")
+        assert has_element?(page, "#item-where", "No location")
         assert has_element?(page, "#item-retired-on", "December 3, 2026")
         assert has_element?(page, "#item-retired-reason", "Damage beyond repair")
         refute has_element?(page, "#item-retire")
 
         link = page |> element("#item-return") |> render()
-        assert link =~ "Return Old GPS to service? It comes back In service, with the team."
+        assert link =~ "Return Old GPS to service? It comes back In service, with no location."
 
         page |> element("#item-return") |> render_click()
         assert_received {:records, "POST", "/equipment/32/retire", %{"direction" => "UNRETIRE"}}

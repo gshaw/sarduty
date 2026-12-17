@@ -106,6 +106,9 @@ D4H can put an item's location at a member, and the copy keeps it as
   only what an item is inside, "First aid kit 6 › Splint pouch", as it does in a D4H
   location, and goes when nothing is inside another item
   ([EquipmentList.held_rows/1](../lib/app/view_data/equipment_list.ex)).
+- **No location** is an item with no place, no member, and nothing holding it, which D4H
+  stores as with the team. Every page says it that way, never "The team", which reads like
+  a place (2026-12-17).
 - **Where links** the items something is inside and the member who has it, on every table
   and on an item's page ([Columns.where_cell/1](../lib/web/components/columns.ex)). A
   place is text: its page is Equipment settings', for team admins, and holds nothing more
@@ -326,7 +329,7 @@ Retire item and Return to service are in an item's Actions on both kinds of team
   does. SAR Duty Records keeps no repairs yet, so has none to delete.
 - **Return to service** is D4H's unretire: In service, still with the team, with the
   date and reason cleared. A confirm comes first.
-- A retired item's page says Retired on and Reason, and its Where reads "The team".
+- A retired item's page says Retired on and Reason, and its Where reads "No location".
 - Each is one `retire_equipment_item` or `return_equipment_item` row. The sync then
   copies the item back, and its own write isn't recorded again as a change seen in D4H.
 
@@ -351,7 +354,7 @@ else to keep its items, so its Change item has every field
   model, category, where it is, barcode, serial, expiry, and notes. An item's type is set
   directly, which only Records takes. Category is required (#1149), from the team's
   categories; a team with none adds one in Equipment settings first.
-- **Where it is**: the team, one of the places items already sit in, inside another
+- **Where it is**: No location, one of the places items already sit in, inside another
   item, with a member, or a new place by name. The adapter finds a location with that
   title, ignoring case, or adds it, so a retry never makes a second. An item cannot go
   inside itself or anything inside it; the form leaves those out and Records refuses

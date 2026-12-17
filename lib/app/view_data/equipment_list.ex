@@ -78,11 +78,8 @@ defmodule App.ViewData.EquipmentList do
   @doc """
   Where a row's item is, outermost first, as `{text, record}`: its place or who holds it,
   then each item it's inside. `record` is what the text names, `{:member, id}` or
-  `{:item, id}`, or nil for a place, and for "The team", an item in no place.
+  `{:item, id}`, or nil for a place and for "No location".
   """
-  def where_parts(%{holder: nil, place: @no_location} = row),
-    do: [{"The team", nil} | inside_parts(row)]
-
   def where_parts(%{holder: nil} = row), do: [{row.place, nil} | inside_parts(row)]
   def where_parts(row), do: [{row.holder, {:member, row.holder_id}} | inside_parts(row)]
 
@@ -101,12 +98,26 @@ defmodule App.ViewData.EquipmentList do
   end
 
   @doc "Where one item is, as where/1 says it, read with the team's other items."
-  def where_of(%EquipmentItem{} = item) do
+  def where_of(%EquipmentItem{} = item), do: item |> row_of() |> then(&(&1 && where(&1)))
+
+  @doc "A row for one item, read with the team's other items, or nil once it's gone."
+  def row_of(%EquipmentItem{} = item) do
     item.team_id
     |> EquipmentItem.get_all()
     |> rows()
     |> Enum.find(&(&1.item.id == item.id))
-    |> then(&(&1 && where(&1)))
+  end
+
+  @doc """
+  Where a row's item is, as a sentence: "Radio 4 is in Hall › Truck 1.", "Radio 4 is with
+  Sam Rivera.", or "Radio 4 has no location."
+  """
+  def where_sentence(%{item: item} = row) do
+    case {row, where(row)} do
+      {_row, @no_location} -> "#{item.title} has no location."
+      {%{holder: nil}, where} -> "#{item.title} is in #{where}."
+      {_held, "With " <> where} -> "#{item.title} is with #{where}."
+    end
   end
 
   @doc "The rows `show` and the search text `q` keep. `now` decides what expires soon."

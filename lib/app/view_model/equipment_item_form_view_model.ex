@@ -118,8 +118,8 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
   def place(%EquipmentItem{}), do: "Team"
 
   @doc """
-  The place select's options, grouped: the team, its locations, the items `item` could
-  go inside, and its members, then a new location.
+  The place select's options, grouped: no location, which D4H stores as with the team, the
+  team's places, the items `item` could go inside, and its members, then a new place.
   """
   def places(items, members, item) do
     groups =
@@ -132,7 +132,7 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
         &(elem(&1, 1) == [])
       )
 
-    [{"The team", "Team"} | groups] ++ [{"A new place…", "new"}]
+    [{"No location", "Team"} | groups] ++ [{"A new place…", "new"}]
   end
 
   @doc """

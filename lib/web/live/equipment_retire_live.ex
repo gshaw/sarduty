@@ -76,8 +76,8 @@ defmodule Web.EquipmentRetireLive do
     items = Service.Format.count(count, one: "%d item", many: "%d items")
 
     if count == 1,
-      do: "The #{items} inside it moves out, to the team. It keeps its status.",
-      else: "The #{items} inside it move out, to the team. They keep their status."
+      do: "The #{items} inside it moves out, with no location. It keeps its status.",
+      else: "The #{items} inside it move out, with no location. They keep their status."
   end
 
   def handle_event("validate", %{"form" => params}, socket) do
