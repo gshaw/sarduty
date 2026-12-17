@@ -254,9 +254,8 @@ defmodule Web.Components.FilePage do
               <li>
                 <.a
                   id="file-download"
-                  icon="download"
                   href={file_path(@team, @on, @file, :original, download: true)}
-                >Download</.a>
+                >Download file</.a>
               </li>
               <li :if={@may_delete?}>
                 <.a

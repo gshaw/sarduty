@@ -48,6 +48,18 @@ defmodule Web.ActionOrderTest do
     assert bare == [], "Add the record's noun, as in Delete activity:\n" <> Enum.join(bare, "\n")
   end
 
+  test "every Actions link keeps the arrow, with no icon of its own" do
+    icons =
+      for path <- Path.wildcard("lib/**/*.{ex,heex}"),
+          [list] <- Regex.scan(~r/>Actions<\/dt>.*?<\/ul>/s, File.read!(path)),
+          list =~ ~r/\sicon=/,
+          do: path
+
+    assert icons == [],
+           "An icon takes the arrow's place only on a link on its own (/styles/typography):\n" <>
+             Enum.join(icons, "\n")
+  end
+
   defp rank(text) do
     Enum.find_value(@ranks, 6, fn {pattern, rank} -> Regex.match?(pattern, text) && rank end)
   end
