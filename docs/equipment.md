@@ -66,7 +66,7 @@ app's one expiry rule.
 
 An item's Files tab (#1184 Part 3) holds its own photos and PDFs and its model's, such
 as a manual every item of the model shares. Only team admins add them. The item's first
-photo every member sees, else its model's, shows at the top of its sidebar. Files go with
+photo every member sees, else its model's, leads the page's title, 64px tall. Files go with
 their record: deleting an item, or a model, deletes their files, also when D4H stops
 listing them, and a model merge moves the files to the model that stays. Members open an
 item's page, its Fields and Files tabs, and its files, but not Equipment itself.

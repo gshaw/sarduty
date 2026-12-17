@@ -322,17 +322,16 @@ defmodule Web.EquipmentItemLive do
       <:item label="Equipment" path={@team_admin? && ~p"/teams/#{@current_team}/equipment"} />
       <:item label={@item.title} />
     </.breadcrumbs>
-    <h1 class="title">{@item.title}</h1>
+    <.record_head
+      id="item"
+      title={@item.title}
+      photo={@photo}
+      team={@current_team}
+      on={on(@item)}
+    />
 
     <div class="content-wrapper">
       <aside class="content-1/3">
-        <.record_photo
-          :if={@photo}
-          id="item-photo"
-          photo={@photo}
-          team={@current_team}
-          on={on(@item)}
-        />
         <dl id="item-details">
           <dt>Status</dt>
           <dd>

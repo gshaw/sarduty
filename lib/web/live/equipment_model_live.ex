@@ -109,17 +109,10 @@ defmodule Web.EquipmentModelLive do
       />
       <:item label={@model.title} />
     </.breadcrumbs>
-    <h1 class="title">{@name}</h1>
+    <.record_head id="model" title={@name} photo={@photo} team={@current_team} on={on(@model)} />
 
     <div class="content-wrapper">
       <aside class="content-1/3">
-        <.record_photo
-          :if={@photo}
-          id="model-photo"
-          photo={@photo}
-          team={@current_team}
-          on={on(@model)}
-        />
         <dl :if={@brand} id="model-details">
           <dt>Brand</dt>
           <dd id="model-brand">

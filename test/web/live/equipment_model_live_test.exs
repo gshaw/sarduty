@@ -130,7 +130,11 @@ defmodule Web.EquipmentModelLiveTest do
 
       {:ok, lv, _html} = live(ctx.admin, page(ctx.team, ctx.heartstart))
       photo = file_page(ctx.team, ctx.heartstart, first)
-      assert has_element?(lv, ~s|#model-photo[href="#{photo}"] img[src*="size=show"]|)
+
+      assert has_element?(
+               lv,
+               ~s|#model-head #model-photo[href="#{photo}"] img[src*="size=tile"]|
+             )
 
       assert has_element?(lv, "#items-#{ctx.aed1.id}", "Hall")
       assert has_element?(lv, "#items-#{ctx.aed2.id}")

@@ -24,6 +24,7 @@ defmodule Web.Components.Files do
     only: [icon: 1, badge: 1, busy_photo: 1, button: 1, input: 1, spinner: 1]
 
   import Web.Components.PageActions
+  import Web.Components.PersonHead, only: [person_head: 1]
   import Web.Components.Table
 
   alias App.Adapter.D4H
@@ -440,29 +441,37 @@ defmodule Web.Components.Files do
   end
 
   attr :id, :string, required: true
-  attr :photo, RecordFile, required: true
+  attr :title, :string, required: true
+  attr :photo, :any, required: true, doc: "a RecordFile, or nil or false for none"
   attr :team, Team, required: true
   attr :on, :any, required: true, doc: "on/1's, where the photo shows"
 
   @doc """
-  The photo at the top of an item's or a model's page (RecordFile.item_photo/2 and
-  model_photo/1), which opens its page.
+  The title of an item's or a model's page, its photo (RecordFile.item_photo/2 and
+  model_photo/1) leading it as a team's logo does, and opening the photo's page. With no
+  photo, only the title.
   """
-  def record_photo(assigns) do
+  def record_head(assigns) do
     ~H"""
-    <.link
-      id={@id}
-      class="item-photo"
-      navigate={page_path(@team, @on, @photo)}
-      aria-label={@photo.name}
-    >
-      <img
-        src={file_path(@team, @on, @photo, :show)}
-        alt=""
-        width={@photo.width}
-        height={@photo.height}
-      />
-    </.link>
+    <.person_head :if={@photo} id={"#{@id}-head"} class="team-head mb-6" name={@title}>
+      <:picture>
+        <.link
+          id={"#{@id}-photo"}
+          class="record-head-photo"
+          navigate={page_path(@team, @on, @photo)}
+          aria-label={@photo.name}
+        >
+          <img
+            class="team-head-logo"
+            src={file_path(@team, @on, @photo, :tile)}
+            alt=""
+            width={@photo.width}
+            height={@photo.height}
+          />
+        </.link>
+      </:picture>
+    </.person_head>
+    <h1 :if={!@photo} class="title">{@title}</h1>
     """
   end
 
