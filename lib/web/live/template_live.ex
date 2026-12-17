@@ -10,7 +10,6 @@ defmodule Web.TemplateLive do
   alias App.Model.Template
   alias App.Operation.SaveTemplate
   alias App.ViewModel.ActivityFormViewModel
-  alias Service.NameSort
 
   # A template's page (#307): what it adds to an activity, all on one page, laid out like
   # the activity: the activity details beside Kind (#746), the description first, tags
@@ -34,7 +33,7 @@ defmodule Web.TemplateLive do
         hours_tags: Activity.hours_tags(team),
         member_counts: GroupMember.counts(team.id),
         fields?: fields != [],
-        items: Enum.sort_by(template.template_items, &NameSort.key(&1.equipment_item.title)),
+        items: Template.items(template),
         field_rows:
           CustomField.rows(fields, template.custom_values, team.timezone, restricted: true)
       )

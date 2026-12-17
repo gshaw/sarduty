@@ -11,6 +11,7 @@ defmodule App.Model.Template do
   alias App.Model.TemplateTag
   alias App.Repo
   alias App.Validate
+  alias Service.NameSort
 
   # A named set of equipment items, each with default hours, tags, and groups whose
   # members it adds, that a team admin applies to an activity in one step (#271, #162). Templates are SAR Duty's
@@ -132,6 +133,10 @@ defmodule App.Model.Template do
     |> Repo.get_by!(id: id, team_id: team.id)
     |> Repo.preload(@preloads)
   end
+
+  @doc "The template's items, each with its hours, by the item's name."
+  def items(%Template{template_items: template_items}),
+    do: Enum.sort_by(template_items, &NameSort.key(&1.equipment_item.title))
 
   @doc "The template's tags by title."
   def tags(%Template{template_tags: template_tags}),
