@@ -5,8 +5,6 @@
 # What each one does: docs/external-services.md.
 
 [env]
-# Where the D4H refresh saves team logos.
-TEAM_LOGO_PATH = "/path/to/team-logos"
 # Optional: map images, the mileage report and place search. Required in production.
 # MAPBOX_ACCESS_TOKEN = "pk.e---"
 # Optional: send real mail from dev instead of /dev/mailbox. Set all three; without

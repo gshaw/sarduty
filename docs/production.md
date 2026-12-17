@@ -54,9 +54,9 @@ reviewed in its PR like any code, before it ever runs.
 ## backup and console
 
 `backup` has the app write a consistent copy of the database (`App.Ops.Backup`), then
-`bin/prod` tars it with the team logos over `fly ssh`, encrypts it to the backup key's
-public half, and saves it in `backups/`. No plain copy lands on disk, and it needs no
-setup beyond `age`, which mise installs.
+`bin/prod` tars it over `fly ssh`, encrypts it to the backup key's public half, and saves
+it in `backups/`. No plain copy lands on disk, and it needs no setup beyond `age`, which
+mise installs.
 
 `console` records that a shell opened, then opens one on the machine. It's for people,
 when no task does the job: rolling back a migration, reading `repo_slow.log`, or letting

@@ -1,15 +1,15 @@
 defmodule App.Ops.Backup do
   @moduledoc """
   Writes a consistent copy of the database to /tmp/backup.db with VACUUM INTO, for
-  `bin/prod backup`, which then tars it with the team logos over `fly ssh`, encrypts it
-  to the backup age key, and removes it. Tarring the live file could catch the WAL
-  mid-write, and the image has no sqlite3.
+  `bin/prod backup`, which then tars it over `fly ssh`, encrypts it to the backup age
+  key, and removes it. Tarring the live file could catch the WAL mid-write, and the
+  image has no sqlite3.
   """
 
   use App.Ops.Task,
     name: "backup",
     usage: "backup",
-    summary: "An encrypted copy of the database and logos, in backups/."
+    summary: "An encrypted copy of the database, in backups/."
 
   alias App.Repo
 

@@ -122,7 +122,7 @@ case $task:$status in
     mkdir -p "$ROOT/backups"
     file="$ROOT/backups/data_backup_$(date +%F-%H%M).tar.gz.age"
     if fly ssh console -a "$APP" -q \
-      -C "sh -c 'tar cz -C / $SNAPSHOT mnt/sarduty/team-logos && rm /$SNAPSHOT'" |
+      -C "sh -c 'tar cz -C / $SNAPSHOT && rm /$SNAPSHOT'" |
       age -r "$BACKUP_RECIPIENT" > "$file"; then
       echo "$file"
     else

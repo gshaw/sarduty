@@ -7,7 +7,6 @@ defmodule App.Operation.LoadImage do
 
   alias App.Adapter.D4H
   alias App.Adapter.FileStore
-  alias App.Adapter.VolumeLogo
   alias App.Model.Member
   alias App.Model.Organization
   alias App.Model.Team
@@ -86,8 +85,7 @@ defmodule App.Operation.LoadImage do
   The team's own logo, shaped, or `:error` when it has none, the file store can't give
   it, or it won't decode.
   """
-  def own_logo(%Team{logo_at: nil} = team, shape),
-    do: team |> VolumeLogo.read() |> shape_own_logo(team, shape)
+  def own_logo(%Team{logo_at: nil}, _shape), do: :error
 
   # Read and shaped once per logo, then from memory, since passes and every form on an
   # activity use it. Keyed by logo_at, so a new logo is read anew, on every server. It
@@ -103,15 +101,9 @@ defmodule App.Operation.LoadImage do
   end
 
   defp fetch_team_logo(team, shape, cache_key) do
-    with {:ok, png} <- team |> original_logo() |> shape_own_logo(team, shape) do
-      :persistent_term.put(cache_key, {team.logo_at, png})
-      {:ok, png}
-    end
-  end
-
-  defp shape_own_logo(saved, team, shape) do
-    with {:ok, bytes} <- saved,
+    with {:ok, bytes} <- original_logo(team),
          {:ok, png} <- shape_logo(bytes, shape) do
+      :persistent_term.put(cache_key, {team.logo_at, png})
       {:ok, png}
     else
       {:error, :not_found} ->
@@ -131,14 +123,8 @@ defmodule App.Operation.LoadImage do
   reason}`. A team with no `logo_at` never reads the file store, so a sample team
   (App.SampleRepo), whose id is a real team's too, never gets that team's logo.
   """
-  def original_logo(%Team{logo_at: nil} = team), do: VolumeLogo.read(team)
-
-  # Only a missing file goes to the volume. Any other error means the store may have a
-  # newer logo, and the volume's would be cached under its URL for a year.
-  def original_logo(%Team{} = team) do
-    with {:error, :not_found} <- team |> Team.logo_key() |> FileStore.get(),
-         do: VolumeLogo.read(team)
-  end
+  def original_logo(%Team{logo_at: nil}), do: {:error, :not_found}
+  def original_logo(%Team{} = team), do: team |> Team.logo_key() |> FileStore.get()
 
   @doc """
   The organization's logo from the file store, shaped like a team's, or nil when it has

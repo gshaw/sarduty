@@ -56,10 +56,8 @@ and nothing new joins them: a new `:binary` schema field fails
 `App.Adapter.FileStorePayloadTest`.
 
 A team's logo is the bytes D4H or Records has, saved by the refresh and by Change logo
-(`RefreshD4HData.save_logo/3`), so `logo.png` may hold a JPEG. Team logos were on the
-Fly volume before #109. Until `bin/prod fix copy-team-logos` has run, one the store
-doesn't have is read from there ([App.Adapter.VolumeLogo](../lib/app/adapter/volume_logo.ex)).
-Whether a team has a logo is `Team.has_logo?/1`, which never asks the store.
+(`RefreshD4HData.save_logo/3`), so `logo.png` may hold a JPEG. Whether a team
+has a logo is `Team.has_logo?/1`, which never asks the store.
 
 ## The buckets
 
