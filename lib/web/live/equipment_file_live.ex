@@ -73,7 +73,7 @@ defmodule Web.EquipmentFileLive do
       files={@files}
       index={@index}
       on_text={on_text(@file, @item)}
-      on_path={!@file.equipment_model && ~p"/teams/#{@current_team}/equipment/#{@item.id}"}
+      on_path={on_path(@current_team, @file, @item)}
       added_by={@added_by}
       team_admin?={@team_admin?}
       may_delete?={@may_delete?}
@@ -83,8 +83,14 @@ defmodule Web.EquipmentFileLive do
     """
   end
 
-  defp on_text(%RecordFile{equipment_model: %EquipmentModel{title: title}}, _item),
-    do: "Every #{title}"
+  # A model's file is the model's, though it opens under the item here.
+  defp on_text(%RecordFile{equipment_model: %EquipmentModel{}}, item),
+    do: EquipmentItem.model_label(item)
 
   defp on_text(_file, item), do: item.title
+
+  defp on_path(team, %RecordFile{equipment_model: %EquipmentModel{id: id}}, _item),
+    do: ~p"/teams/#{team}/equipment/models/#{id}"
+
+  defp on_path(team, _file, item), do: ~p"/teams/#{team}/equipment/#{item.id}"
 end

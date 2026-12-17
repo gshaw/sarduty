@@ -121,8 +121,10 @@ defmodule Web.EquipmentFilesLiveTest do
       manual = pdf(ctx.f550, 1, "Manual.pdf")
 
       {:ok, lv, _html} = live(ctx.admin, page(ctx.team, ctx.truck2, manual))
-      assert text(lv, "#file-on") == "Every F-550"
-      refute has_element?(lv, "a#file-on")
+      assert text(lv, "#file-on-label") == "Model"
+      assert text(lv, "#file-on") == "Ford F-550"
+      model = ~p"/teams/#{ctx.team}/equipment/models/#{ctx.f550.id}"
+      assert has_element?(lv, ~s|a#file-on[href="#{model}"]|)
 
       assert lv |> element("#file-delete") |> render() =~
                "Delete Manual.pdf? All 2 F-550 items lose it. It is gone for good."
@@ -151,6 +153,7 @@ defmodule Web.EquipmentFilesLiveTest do
                ~s|a#file-on[href="/teams/#{ctx.team.subdomain}/equipment/#{ctx.truck1.id}"]|
              )
 
+      assert text(lv, "#file-on-label") == "Item"
       assert text(lv, "#file-position") == "2 of 2"
       assert has_element?(lv, ~s|#file-previous[href="#{page(ctx.team, ctx.truck1, manual)}"]|)
 

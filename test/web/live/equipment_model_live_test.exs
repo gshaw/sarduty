@@ -233,6 +233,7 @@ defmodule Web.EquipmentModelLiveTest do
       assert has_element?(lv, "#file-position", "1 of 2")
       assert has_element?(lv, ~s|#file-next[href="#{file_page(ctx.team, ctx.heartstart, old)}"]|)
       model = page(ctx.team, ctx.heartstart)
+      assert has_element?(lv, "#file-on-label", "Model")
       assert has_element?(lv, ~s|#file-on[href="#{model}"]|, "Philips HeartStart")
       assert has_element?(lv, ~s|.breadcrumbs a[href="#{model}"]|, "HeartStart")
       assert has_element?(lv, ~s|.breadcrumbs a[href="#{back}"]|, "Files")

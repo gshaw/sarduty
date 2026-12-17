@@ -399,6 +399,8 @@ defmodule Web.ActivityFilesLiveTest do
       assert has_element?(lv, ~s|.breadcrumbs a[href="#{tab(ctx.team, ctx.activity)}"]|, "Files")
       assert has_element?(lv, "#file-position", "2 of 14")
 
+      assert has_element?(lv, "#file-on-label", "Activity")
+
       assert has_element?(
                lv,
                ~s|#file-on[href="#{overview(ctx.team, ctx.activity)}"]|,

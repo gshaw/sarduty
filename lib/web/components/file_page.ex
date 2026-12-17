@@ -168,8 +168,8 @@ defmodule Web.Components.FilePage do
   attr :file, RecordFile, required: true
   attr :files, :list, required: true, doc: "every file of the record the viewer sees"
   attr :index, :integer, required: true, doc: "the file's place in `files`"
-  attr :on_text, :string, required: true, doc: "On: the record's name"
-  attr :on_path, :string, default: nil, doc: "where On opens, or nil for plain text"
+  attr :on_text, :string, required: true, doc: "the name of the record the file is on"
+  attr :on_path, :string, required: true, doc: "that record's page"
   attr :added_by, :string, default: nil
   attr :team_admin?, :boolean, required: true
   attr :may_delete?, :boolean, required: true, doc: "DeleteFile.may?/2, and to rename it"
@@ -220,11 +220,8 @@ defmodule Web.Components.FilePage do
       </main>
       <aside class="file-page-side">
         <dl id="file-facts">
-          <dt>On</dt>
-          <dd>
-            <.a :if={@on_path} id="file-on" navigate={@on_path}>{@on_text}</.a>
-            <span :if={!@on_path} id="file-on">{@on_text}</span>
-          </dd>
+          <dt id="file-on-label">{on_label(@file)}</dt>
+          <dd><.a id="file-on" navigate={@on_path}>{@on_text}</.a></dd>
           <div :if={@added_by}>
             <dt>Added by</dt>
             <dd id="file-added-by">{@added_by}</dd>
@@ -274,6 +271,10 @@ defmodule Web.Components.FilePage do
     <.rename_dialog :if={@renaming} renaming={@renaming} />
     """
   end
+
+  defp on_label(%RecordFile{activity_id: id}) when is_integer(id), do: "Activity"
+  defp on_label(%RecordFile{equipment_model_id: id}) when is_integer(id), do: "Model"
+  defp on_label(%RecordFile{}), do: "Item"
 
   attr :renaming, :map, required: true
 
