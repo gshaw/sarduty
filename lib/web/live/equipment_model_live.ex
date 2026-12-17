@@ -51,15 +51,18 @@ defmodule Web.EquipmentModelLive do
     name = EquipmentItem.model_label(%{brand: brand && brand.title, model: model.title})
     items = EquipmentItem.get_all(team.id)
 
+    item_rows =
+      items
+      |> EquipmentList.rows()
+      |> Enum.filter(&(&1.item.d4h_model_id == model.d4h_model_id))
+
     assign(socket,
       page_title: if(tab == :files, do: "#{name} · Files", else: name),
       name: name,
       model: model,
       brand: brand,
-      item_rows:
-        items
-        |> EquipmentList.rows()
-        |> Enum.filter(&(&1.item.d4h_model_id == model.d4h_model_id)),
+      item_rows: item_rows,
+      categories: categories(item_rows),
       delete_blocker: ChangeEquipmentModel.delete_blocker(model, %{items: items}),
       may_add_files?: AddFiles.may_add?(team, model, who)
     )
@@ -113,12 +116,18 @@ defmodule Web.EquipmentModelLive do
 
     <div class="content-wrapper">
       <aside class="content-1/3">
-        <dl :if={@brand} id="model-details">
-          <dt>Brand</dt>
-          <dd id="model-brand">
-            <.a :if={@team_admin?} navigate={brand_path(@current_team, @brand)}>{@brand.title}</.a>
-            <span :if={!@team_admin?}>{@brand.title}</span>
-          </dd>
+        <dl :if={@brand || @categories != []} id="model-details">
+          <div :if={@brand}>
+            <dt>Brand</dt>
+            <dd id="model-brand">
+              <.a :if={@team_admin?} navigate={brand_path(@current_team, @brand)}>{@brand.title}</.a>
+              <span :if={!@team_admin?}>{@brand.title}</span>
+            </dd>
+          </div>
+          <div :if={@categories != []}>
+            <dt>Category</dt>
+            <dd id="model-category">{Enum.join(@categories, ", ")}</dd>
+          </div>
         </dl>
         <dl :if={@team_admin? && !@model.organization_owned}>
           <dt>Actions</dt>
@@ -191,6 +200,15 @@ defmodule Web.EquipmentModelLive do
       </main>
     </div>
     """
+  end
+
+  # An item has a category, not its model, so a model's items can differ.
+  defp categories(item_rows) do
+    item_rows
+    |> Enum.map(& &1.item.kind)
+    |> Enum.reject(&(&1 in [nil, ""]))
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   defp brand_path(team, nil), do: ~p"/teams/#{team}/equipment/settings"

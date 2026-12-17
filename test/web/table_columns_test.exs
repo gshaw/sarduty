@@ -13,7 +13,7 @@ defmodule Web.TableColumnsTest do
     {"lib/web/components/equipment.ex", "@where?"} =>
       "nothing the member holds is inside a kit, so every Where is blank",
     {"lib/web/components/equipment.ex", "@model"} =>
-      "Model: on a model's own page every item has the one in its title",
+      "Model and Category: a model's own page has them in its title and its sidebar",
     {"lib/web/live/activity_members_live.ex", "@changeable?"} =>
       "the checkboxes, for team admins: emails before and after the start, attendance until it's published",
     {"lib/web/live/activity_members_live.ex", "!@started?"} =>

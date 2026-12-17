@@ -51,7 +51,10 @@ defmodule Web.Components.Equipment do
   attr :id, :string, required: true
   attr :rows, :list, required: true, doc: "EquipmentList rows"
   attr :team, :map, required: true
-  attr :model, :boolean, default: true, doc: "false on a model's page, where every item has it"
+
+  attr :model, :boolean,
+    default: true,
+    doc: "false on a model's page, whose title and sidebar say the model and category"
 
   @doc "The items of a brand, place, category, or model, with where each is."
   def items_table(assigns) do
@@ -61,7 +64,7 @@ defmodule Web.Components.Equipment do
       <:col :let={row} label="Item"><.item_cell item={row.item} team={@team} /></:col>
       <:col :let={row} :if={@model} label="Model">{EquipmentItem.model_label(row.item)}</:col>
       <:col :let={row} label="Where"><.where_cell row={row} team={@team} /></:col>
-      <:col :let={row} label="Category">{row.item.kind}</:col>
+      <:col :let={row} :if={@model} label="Category">{row.item.kind}</:col>
     </.table>
     """
   end

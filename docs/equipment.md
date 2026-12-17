@@ -76,8 +76,10 @@ item's page, its Fields and Files tabs, and its files, but not Equipment itself.
 `/equipment/models/:id`
 ([EquipmentModelLive](../lib/web/live/equipment_model_live.ex)) has two tabs: Items, and
 Files at `/equipment/models/:id/files`. An item's Model and each model on its brand's
-page open it. A file a team admin adds there is the model's, so it shows on every item,
-and one no item has yet takes its manual first. An item's Files tab adds to the model
+page open it. Its sidebar has the Brand and the Category, every one its items have, so the
+Items table has no Model or Category column. A file a team admin adds there is the
+model's, so it shows on every item, and one no item has yet takes its manual first. An
+item's Files tab adds to the model
 too, with "These files are for". From the model's Files tab a file opens under the
 model, not an item, so its way back is that tab. Rename model and Delete model are in
 its Actions and nowhere else, and not on a model the organization owns. Members open it,

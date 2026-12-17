@@ -140,6 +140,7 @@ defmodule Web.EquipmentModelLiveTest do
       assert has_element?(lv, "#items-#{ctx.aed2.id}")
       refute has_element?(lv, "#items-#{ctx.radio.id}")
       refute has_element?(lv, "#items th", "Model")
+      refute has_element?(lv, "#items th", "Category")
 
       brand = ~p"/teams/#{ctx.team}/equipment/brands/#{ctx.philips.id}"
       assert has_element?(lv, ~s|#model-brand a[href="#{brand}"]|, "Philips")
@@ -149,6 +150,18 @@ defmodule Web.EquipmentModelLiveTest do
       refute has_element?(lv, "#model-delete[data-confirm]")
       lv |> element("#model-delete", "Delete model") |> render_click()
       assert has_element?(lv, "#flash-error", "has 2 items, so it can't be deleted.")
+    end
+
+    test "its Category is every one its items have, and goes when none has one", ctx do
+      trainer = model(ctx.team, 701, "HeartStart Trainer")
+      {:ok, lv, _html} = live(ctx.admin, page(ctx.team, trainer))
+      refute has_element?(lv, "#model-category")
+
+      for kind <- ["Medical", "AED", "Medical", nil],
+          do: equipment_item_fixture(ctx.team, %{d4h_model_id: 701, kind: kind})
+
+      {:ok, lv, _html} = live(ctx.admin, page(ctx.team, trainer))
+      assert has_element?(lv, "#model-category", "AED, Medical")
     end
 
     test "a model with no items takes a file first, and Delete goes to the brand", ctx do
