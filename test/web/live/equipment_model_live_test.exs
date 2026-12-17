@@ -11,8 +11,8 @@ defmodule Web.EquipmentModelLiveTest do
   alias App.RecordsStub
   alias App.Repo
 
-  # An equipment model's page: its files, which show on every item of it, its items, and
-  # its Actions, for a team admin and for a member, who opens it from a link.
+  # An equipment model's page: its Items and Files tabs, whose files show on every item of
+  # it, and its Actions, for a team admin and for a member, who opens it from a link.
   setup %{conn: conn} do
     team =
       member_logins_team_fixture(%{
@@ -57,8 +57,8 @@ defmodule Web.EquipmentModelLiveTest do
         d4h_model_id: 700
       })
 
-  defp page(team, model, query \\ ""),
-    do: ~p"/teams/#{team}/equipment/models/#{model.id}" <> query
+  defp page(team, model), do: ~p"/teams/#{team}/equipment/models/#{model.id}"
+  defp files_tab(team, model, query \\ ""), do: page(team, model) <> "/files" <> query
 
   defp file_page(team, model, file),
     do: ~p"/teams/#{team}/equipment/models/#{model.id}/files/#{file.id}"
@@ -88,9 +88,18 @@ defmodule Web.EquipmentModelLiveTest do
       item |> element("#item-model a", "HeartStart") |> render_click()
       assert_redirect(item, page(ctx.team, ctx.heartstart))
 
-      {:ok, lv, html} = live(ctx.admin, page(ctx.team, ctx.heartstart))
-      assert has_element?(lv, "h1", "Philips HeartStart")
-      assert has_element?(lv, "#model-files-list[phx-hook=FileDrop][data-many]")
+      {:ok, lv, _html} = live(ctx.admin, page(ctx.team, ctx.heartstart))
+      assert has_element?(lv, ".tabs [aria-current=page]", "Items")
+      refute has_element?(lv, "#files-add")
+      files = files_tab(ctx.team, ctx.heartstart)
+      lv |> element(".tabs a", "Files") |> render_click()
+      assert_redirect(lv, files)
+
+      {:ok, lv, html} = live(ctx.admin, files)
+      assert has_element?(lv, "h1", ~r/^\s*Philips HeartStart\s*$/)
+      assert has_element?(lv, ".tabs [aria-current=page]", "Files")
+      refute has_element?(lv, "#model-items")
+      assert has_element?(lv, "#model-files-tab[phx-hook=FileDrop][data-many]")
       assert has_element?(lv, "#files-hint .drop-words", "Or drop them anywhere on this page.")
       assert has_element?(lv, "#files-hint", "They show on every item of this model.")
       refute has_element?(lv, "#files-for-choices")
@@ -143,7 +152,8 @@ defmodule Web.EquipmentModelLiveTest do
       assert has_element?(lv, "#model-items p", "No items have this model.")
       assert lv |> element("#model-delete") |> render() =~ "Delete HeartStart Trainer?"
 
-      upload(lv, "Trainer.pdf", pdf_fixture(), "application/pdf")
+      {:ok, files, _html} = live(ctx.admin, files_tab(ctx.team, trainer))
+      upload(files, "Trainer.pdf", pdf_fixture(), "application/pdf")
       [file] = Repo.all(RecordFile)
       assert lv |> element("#model-delete") |> render() =~ "Its 1 file is deleted too."
 
@@ -174,28 +184,33 @@ defmodule Web.EquipmentModelLiveTest do
 
     test "a model the organization owns takes files, and has no Actions", ctx do
       owned = model(ctx.team, 702, "FRx", %{organization_owned: true})
-      {:ok, lv, _html} = live(ctx.admin, page(ctx.team, owned))
+      {:ok, lv, _html} = live(ctx.admin, files_tab(ctx.team, owned))
       assert has_element?(lv, "#files-add")
       refute has_element?(lv, "#model-actions")
     end
 
     test "deleting checked files says every item loses them", ctx do
       file = manual(ctx.heartstart)
-      {:ok, lv, _html} = live(ctx.admin, page(ctx.team, ctx.heartstart, "?view=list"))
+      {:ok, lv, _html} = live(ctx.admin, files_tab(ctx.team, ctx.heartstart, "?view=list"))
       refute has_element?(lv, "#files-list th", "For")
       lv |> form("#files-list-form", %{"file_ids" => ["#{file.id}"]}) |> render_change()
       lv |> form("#files-list-form") |> render_submit()
       assert has_element?(lv, "dialog", "Every Philips HeartStart item loses it.")
     end
 
-    test "with Files off, has its items and Actions", ctx do
+    test "with Files off, has only its Items tab, and its Actions", ctx do
       file = manual(ctx.heartstart)
       ctx.team |> Ecto.Changeset.change(files_enabled: false) |> Repo.update!()
 
       {:ok, lv, _html} = live(ctx.admin, page(ctx.team, ctx.heartstart))
       assert has_element?(lv, "#items-#{ctx.aed1.id}")
       assert has_element?(lv, "#model-actions")
-      refute has_element?(lv, "#model-files")
+      assert has_element?(lv, ".tabs [aria-current=page]", "Items")
+      refute has_element?(lv, ".tabs a", "Files")
+
+      assert_raise Web.Status.NotFound, fn ->
+        live(ctx.admin, files_tab(ctx.team, ctx.heartstart))
+      end
 
       assert_raise Web.Status.NotFound, fn ->
         live(ctx.admin, file_page(ctx.team, ctx.heartstart, file))
@@ -208,17 +223,19 @@ defmodule Web.EquipmentModelLiveTest do
   end
 
   describe "a file under the model" do
-    test "steps through the model's files, and goes back to the model", ctx do
+    test "steps through the model's files, and goes back to its Files tab", ctx do
       old = manual(ctx.heartstart, %{inserted_at: ~U[2026-12-01 03:00:00.000000Z]})
       new = record_file_fixture(ctx.heartstart, %{inserted_at: ~U[2026-12-02 03:00:00.000000Z]})
       own = manual(ctx.aed1, %{name: "Registration.pdf"})
-      back = page(ctx.team, ctx.heartstart)
+      back = files_tab(ctx.team, ctx.heartstart)
 
       {:ok, lv, _html} = live(ctx.admin, file_page(ctx.team, ctx.heartstart, new))
       assert has_element?(lv, "#file-position", "1 of 2")
       assert has_element?(lv, ~s|#file-next[href="#{file_page(ctx.team, ctx.heartstart, old)}"]|)
-      assert has_element?(lv, ~s|#file-on[href="#{back}"]|, "Philips HeartStart")
-      assert has_element?(lv, ~s|.breadcrumbs a[href="#{back}"]|, "HeartStart")
+      model = page(ctx.team, ctx.heartstart)
+      assert has_element?(lv, ~s|#file-on[href="#{model}"]|, "Philips HeartStart")
+      assert has_element?(lv, ~s|.breadcrumbs a[href="#{model}"]|, "HeartStart")
+      assert has_element?(lv, ~s|.breadcrumbs a[href="#{back}"]|, "Files")
       assert lv |> element("#file-delete") |> render() =~ "All 2 HeartStart items lose it."
 
       lv |> element("#file-delete") |> render_click()
@@ -233,9 +250,9 @@ defmodule Web.EquipmentModelLiveTest do
       end
     end
 
-    test "Rename file changes it on the model's page and its download", ctx do
+    test "Rename file changes it on the model's Files tab and its download", ctx do
       file = manual(ctx.heartstart)
-      {:ok, list, _html} = live(ctx.admin, page(ctx.team, ctx.heartstart))
+      {:ok, list, _html} = live(ctx.admin, files_tab(ctx.team, ctx.heartstart))
       {:ok, lv, _html} = live(ctx.admin, file_page(ctx.team, ctx.heartstart, file))
       lv |> element("#file-rename", "Rename file") |> render_click()
       assert has_element?(lv, "#file-name[value='dac-hs1']")
@@ -260,24 +277,27 @@ defmodule Web.EquipmentModelLiveTest do
       hidden = manual(ctx.heartstart, %{name: "Codes.pdf", admins_only: true})
 
       {:ok, lv, _html} = live(ctx.as_cam, page(ctx.team, ctx.heartstart))
-      assert has_element?(lv, "#files-grid-#{manual.id}")
-      refute has_element?(lv, "#files-grid-#{hidden.id}")
-      refute render(lv) =~ "Codes.pdf"
       assert has_element?(lv, "#items-#{ctx.aed1.id}")
-      refute has_element?(lv, "#files-add")
-      refute has_element?(lv, "#files-access")
       refute has_element?(lv, "#model-actions")
       refute has_element?(lv, "#model-brand a")
       refute has_element?(lv, ".breadcrumbs a")
       render_hook(lv, "delete", %{})
       assert Repo.reload(ctx.heartstart)
 
+      {:ok, lv, _html} = live(ctx.as_cam, files_tab(ctx.team, ctx.heartstart))
+      assert has_element?(lv, "#files-grid-#{manual.id}")
+      refute has_element?(lv, "#files-grid-#{hidden.id}")
+      refute render(lv) =~ "Codes.pdf"
+      refute has_element?(lv, "#files-add")
+      refute has_element?(lv, "#files-access")
+      refute has_element?(lv, "#model-actions")
+
       {:ok, lv, _html} = live(ctx.as_cam, file_page(ctx.team, ctx.heartstart, manual))
       assert has_element?(lv, "#file-download")
       refute has_element?(lv, "#file-rename")
       refute has_element?(lv, "#file-delete")
-      back = page(ctx.team, ctx.heartstart)
-      assert has_element?(lv, ~s|.breadcrumbs a[href="#{back}"]|, "HeartStart")
+      back = files_tab(ctx.team, ctx.heartstart)
+      assert has_element?(lv, ~s|.breadcrumbs a[href="#{back}"]|, "Files")
       refute has_element?(lv, ".breadcrumbs a", "Philips")
 
       path = file_page(ctx.team, ctx.heartstart, manual) <> "/file?download=1"

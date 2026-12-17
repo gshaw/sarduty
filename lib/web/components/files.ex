@@ -47,14 +47,16 @@ defmodule Web.Components.Files do
   def on(%EquipmentItem{id: id}), do: {:item, id}
   def on(%EquipmentModel{id: id}), do: {:model, id}
 
-  @doc "The record's Files tab, or a model's page, which lists its files, with `query`'s choices."
+  @doc "The record's Files tab, with `query`'s choices."
   def tab_path(team, on, query \\ [])
 
   def tab_path(team, {:activity, id}, query),
     do: ~p"/teams/#{team}/activities/#{id}/files?#{query}"
 
   def tab_path(team, {:item, id}, query), do: ~p"/teams/#{team}/equipment/#{id}/files?#{query}"
-  def tab_path(team, {:model, id}, query), do: ~p"/teams/#{team}/equipment/models/#{id}?#{query}"
+
+  def tab_path(team, {:model, id}, query),
+    do: ~p"/teams/#{team}/equipment/models/#{id}/files?#{query}"
 
   @doc "The file's own page, under the record it's shown on."
   def page_path(%Team{} = team, {:activity, id}, %RecordFile{id: file_id}),

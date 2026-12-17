@@ -74,14 +74,14 @@ item's page, its Fields and Files tabs, and its files, but not Equipment itself.
 ## A model's page
 
 `/equipment/models/:id`
-([EquipmentModelLive](../lib/web/live/equipment_model_live.ex)) has the model's files,
-then its items. An item's Model and each model on its brand's page open it. A file a team
-admin adds there is the model's, so it shows on every item, and one no item has yet takes
-its manual first. An item's Files tab adds to the model too, with "These files are for".
-From the model's page a file opens under the model, not an item, so its way back is the
-model. Rename model and Delete model are in its Actions and nowhere else, and not on a
-model the organization owns. Members open it, with no Add files and no Actions. With
-Files off, it's the items and the Actions.
+([EquipmentModelLive](../lib/web/live/equipment_model_live.ex)) has two tabs: Items, and
+Files at `/equipment/models/:id/files`. An item's Model and each model on its brand's
+page open it. A file a team admin adds there is the model's, so it shows on every item,
+and one no item has yet takes its manual first. An item's Files tab adds to the model
+too, with "These files are for". From the model's Files tab a file opens under the
+model, not an item, so its way back is that tab. Rename model and Delete model are in
+its Actions and nowhere else, and not on a model the organization owns. Members open it,
+with no Add files and no Actions. With Files off, Items is the only tab.
 
 ## Items members hold
 

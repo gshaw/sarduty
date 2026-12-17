@@ -14,7 +14,7 @@ defmodule Web.EquipmentModelFileLive do
 
   # A model's file on a page under the model,
   # /teams/:subdomain/equipment/models/:id/files/:file_id, so it opens with no items, and
-  # its way back is the model's page. The same file opens under each item too
+  # its way back is the model's Files tab. The same file opens under each item too
   # (Web.EquipmentFileLive). Anyone who sees the file opens it
   # (RecordFile.find_visible_on_model!/3); for anyone else it is not found. Previous and
   # Next step through the model's files. The page is Web.Components.FilePage's.
@@ -79,7 +79,8 @@ defmodule Web.EquipmentModelFileLive do
         label={@brand.title}
         path={@team_admin? && ~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}
       />
-      <:item label={@model.title} path={tab_path(@current_team, on(@model))} />
+      <:item label={@model.title} path={~p"/teams/#{@current_team}/equipment/models/#{@model.id}"} />
+      <:item label="Files" path={tab_path(@current_team, on(@model))} />
       <:item label={@file.name} />
     </.breadcrumbs>
     <.file_page
@@ -89,7 +90,7 @@ defmodule Web.EquipmentModelFileLive do
       files={@files}
       index={@index}
       on_text={@model_name}
-      on_path={tab_path(@current_team, on(@model))}
+      on_path={~p"/teams/#{@current_team}/equipment/models/#{@model.id}"}
       added_by={@added_by}
       team_admin?={@team_admin?}
       may_delete?={@may_delete?}

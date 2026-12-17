@@ -375,7 +375,8 @@ defmodule Web.Router do
       live "/teams/:subdomain/equipment/settings/categories", EquipmentSettingsLive, :categories
       live "/teams/:subdomain/equipment/brands/:id", EquipmentBrandLive
       live "/teams/:subdomain/equipment/brands/:id/edit", EquipmentBrandFormLive, :brand
-      live "/teams/:subdomain/equipment/models/:id", EquipmentModelLive
+      live "/teams/:subdomain/equipment/models/:id", EquipmentModelLive, :items
+      live "/teams/:subdomain/equipment/models/:id/files", EquipmentModelLive, :files
       live "/teams/:subdomain/equipment/models/:id/edit", EquipmentBrandFormLive, :model
       live "/teams/:subdomain/equipment/models/:id/files/:file_id", EquipmentModelFileLive
       live "/teams/:subdomain/equipment/places/:id", EquipmentPlaceLive, :place

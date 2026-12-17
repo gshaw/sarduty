@@ -1,9 +1,8 @@
 defmodule Web.Components.FilesTab do
   @moduledoc """
-  A record's Files tab (#1184), on an activity or an equipment item, and Files on an
-  equipment model's page: Add files, then Sort by (Grid only), Access (team admins), and
-  Grid or List, then the files. Every choice rides in the address, and the menus send
-  `files-choices` to the page.
+  A record's Files tab (#1184), on an activity, an equipment item, or an equipment model:
+  Add files, then Sort by (Grid only), Access (team admins), and Grid or List, then the
+  files. Every choice rides in the address, and the menus send `files-choices` to the page.
 
   Add files adds in place (/styles/file-drop#list): it opens the file picker, and files
   dropped anywhere on the page, or pasted on it, are added the same way. Each shows
@@ -25,7 +24,7 @@ defmodule Web.Components.FilesTab do
   files again.
 
   Assigns: `team`, `record` (an Activity, an EquipmentItem, or an EquipmentModel), `model`
-  (the item's EquipmentModel, or nil), `model_items` (on a model's page,
+  (the item's EquipmentModel, or nil), `model_items` (on a model,
   `{"Philips HeartStart", 4}`, the items that lose a file it deletes), `who` (`%{user:, member:, team_admin?:}`, for AddFiles),
   `viewing_as`, `may_add?` (AddFiles.may_add?/3), `noun` (the record, for No files yet),
   and the files: `files` (every one the viewer sees, and their own being checked),

@@ -66,6 +66,7 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/equipment/brands/:id/edit",
     "/teams/:subdomain/equipment/models/:id",
     "/teams/:subdomain/equipment/models/:id/edit",
+    "/teams/:subdomain/equipment/models/:id/files",
     "/teams/:subdomain/equipment/models/:id/files/:file_id",
     "/teams/:subdomain/equipment/models/:id/files/:file_id/file",
     "/teams/:subdomain/equipment/places/:id",

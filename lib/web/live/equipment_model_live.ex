@@ -15,15 +15,18 @@ defmodule Web.EquipmentModelLive do
   alias App.ViewData.FilesTab
   alias Web.Components.Reply
 
-  # An equipment model, /teams/:subdomain/equipment/models/:id: its files, such as a
-  # manual, which show on every item of it, and the items. A model no item has has a page
-  # too, so its manual can go on before the first one does. Members open it from an item or
-  # a link and see every member's files, but no Add files and no Actions; the Equipment
-  # list, Equipment settings, and brand pages stay team admins', so for a member those are
-  # plain text, as on an item's page. With Files off it's the items and the Actions.
+  # An equipment model, /teams/:subdomain/equipment/models/:id, in two tabs: its items,
+  # and Files, such as a manual, which show on every item of it. A model no item has has a
+  # page too, so its manual can go on before the first one does. Members open it from an
+  # item or a link and see every member's files, but no Add files and no Actions; the
+  # Equipment list, Equipment settings, and brand pages stay team admins', so for a member
+  # those are plain text, as on an item's page. With Files off, Items is the only tab.
   def mount(%{"id" => id}, _session, socket) do
     %{current_team: team, team_admin?: team_admin?} = socket.assigns
+    tab = socket.assigns.live_action
+    files? = RecordFile.on?(team)
     now = DateTime.utc_now()
+    if tab == :files and !files?, do: raise(Web.Status.NotFound)
 
     if connected?(socket), do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(team.id))
 
@@ -31,7 +34,8 @@ defmodule Web.EquipmentModelLive do
      socket
      |> assign(
        now: now,
-       files?: RecordFile.on?(team),
+       tab: tab,
+       files?: files?,
        who: %{
          user: socket.assigns.current_user,
          member: Reply.replier(socket.assigns, now),
@@ -42,13 +46,14 @@ defmodule Web.EquipmentModelLive do
   end
 
   defp load(socket, model) do
-    %{current_team: team, who: who} = socket.assigns
+    %{current_team: team, who: who, tab: tab} = socket.assigns
     brand = EquipmentBrand.for_model(model)
     name = EquipmentItem.model_label(%{brand: brand && brand.title, model: model.title})
     items = EquipmentItem.get_all(team.id)
 
     assign(socket,
-      page_title: name,
+      page_title: if(tab == :files, do: "#{name} · Files", else: name),
+      name: name,
       model: model,
       brand: brand,
       item_rows:
@@ -64,8 +69,15 @@ defmodule Web.EquipmentModelLive do
     do: {:noreply, socket |> assign(page_params: params) |> load_files()}
 
   defp load_files(socket) do
-    socket = assign(socket, file_count: RecordFile.count_on(socket.assigns.model))
-    if socket.assigns.files?, do: list_files(socket), else: assign(socket, photo: nil)
+    %{model: model, files?: files?, tab: tab} = socket.assigns
+
+    socket =
+      assign(socket,
+        file_count: RecordFile.count_on(model),
+        photo: files? && RecordFile.model_photo(model)
+      )
+
+    if tab == :files, do: list_files(socket), else: socket
   end
 
   defp list_files(socket) do
@@ -75,7 +87,6 @@ defmodule Web.EquipmentModelLive do
     options = FilesTab.options(socket.assigns.page_params, who.team_admin?)
 
     assign(socket,
-      photo: RecordFile.model_photo(model),
       files: files,
       files_added_by: added_by,
       files_options: options,
@@ -98,7 +109,7 @@ defmodule Web.EquipmentModelLive do
       />
       <:item label={@model.title} />
     </.breadcrumbs>
-    <h1 class="title">{@page_title}</h1>
+    <h1 class="title">{@name}</h1>
 
     <div class="content-wrapper">
       <aside class="content-1/3">
@@ -143,28 +154,41 @@ defmodule Web.EquipmentModelLive do
         </dl>
       </aside>
       <main class="content-2/3">
-        <section :if={@files?} id="model-files" class="mb-8">
-          <h2 class="heading">Files</h2>
-          <.live_component
-            module={Web.Components.FilesTab}
-            id="model-files-list"
-            team={@current_team}
-            record={@model}
-            model_items={{@page_title, length(@item_rows)}}
-            who={@who}
-            viewing_as={@viewing_as}
-            may_add?={@may_add_files?}
-            noun="model"
-            files={@files}
-            shown={@files_shown}
-            options={@files_options}
-            added_by={@files_added_by}
-            for_labels={nil}
-          />
-        </section>
+        <.tabs label="Model">
+          <:tab
+            navigate={~p"/teams/#{@current_team}/equipment/models/#{@model.id}"}
+            current={@tab == :items}
+          >
+            Items
+          </:tab>
+          <:tab
+            :if={@files?}
+            navigate={tab_path(@current_team, on(@model))}
+            current={@tab == :files}
+          >
+            Files
+          </:tab>
+        </.tabs>
+        <.live_component
+          :if={@tab == :files}
+          module={Web.Components.FilesTab}
+          id="model-files-tab"
+          team={@current_team}
+          record={@model}
+          model_items={{@name, length(@item_rows)}}
+          who={@who}
+          viewing_as={@viewing_as}
+          may_add?={@may_add_files?}
+          noun="model"
+          files={@files}
+          shown={@files_shown}
+          options={@files_options}
+          added_by={@files_added_by}
+          for_labels={nil}
+        />
 
-        <section id="model-items">
-          <h2 class="heading">Items</h2>
+        <section :if={@tab == :items} id="model-items">
+          <h2 class="sr-only">Items</h2>
           <.items_table
             :if={@item_rows != []}
             id="items"

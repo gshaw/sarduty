@@ -130,6 +130,7 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/equipment/#{item.id}/files",
       "/teams/#{s}/equipment/#{item.id}/files/#{item_file.id}",
       "/teams/#{s}/equipment/models/#{model.id}",
+      "/teams/#{s}/equipment/models/#{model.id}/files",
       "/teams/#{s}/equipment/models/#{model.id}/files/#{model_file.id}",
       "/teams/#{s}/equipment/#{item.id}/checks",
       "/teams/#{s}/equipment/#{item.id}/checks/new",

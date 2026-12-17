@@ -41,10 +41,9 @@ enforces the top-level list and the held URLs.
   `?view=list`), where Add files adds in place, a file's page is `/files/:file_id`, and
   its bytes `/files/:file_id/file`, with `?size=show` or `tile` for a smaller one and
   `&download=1` to save it. An equipment item's are the same under
-  `/equipment/:id/files`, where its model's files open too. A model's page,
-  `/equipment/models/:id`, lists its files itself, with the same choices in its query, and
-  each opens under it, `/equipment/models/:id/files/:file_id`, so it works with no items.
-  Renaming a file changes no address.
+  `/equipment/:id/files`, where its model's files open too. A model's are the same under
+  `/equipment/models/:id/files`, so they open with no items. Renaming a file changes no
+  address.
 - **A member's photo is under the member** (#1028): a team admin's Change photo is
   `/members/:id/photo`, with `?from=card` when it goes back to the ID card tab, and
   `&waiting=1` to open the photo the member added (#1029), whose file is
