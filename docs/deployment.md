@@ -91,7 +91,9 @@ lives there, so there is no Erlang cluster:
 
 Staging is the same release on the same servers, at `staging.sarduty.com`, with its own
 database, files bucket and secrets. A `PHX_HOST` that starts with `staging.` turns it on
-(`App.Staging`). It holds a copy of production, so it is as private as production.
+(`App.Staging`). The database's name has to
+have `staging` in it too, and production's can't, or the app doesn't start. It holds a copy
+of production, so it is as private as production.
 
 - **It sends only to the people in `STAGING_SEND_TO`**, emails and E.164 numbers split by
   commas. An email with anyone else on it, and every other text, goes to the Outbox

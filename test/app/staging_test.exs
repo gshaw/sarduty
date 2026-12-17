@@ -111,6 +111,11 @@ defmodule App.StagingTest do
     end
   end
 
+  test "a database is staging's by its name, not its server's" do
+    assert Staging.database?("ecto://app:pw@db.example.com:5432/sarduty_staging?ssl=true")
+    refute Staging.database?("ecto://staging:staging@staging.example.com/sarduty_production")
+  end
+
   test "it doesn't start on production's Records" do
     put_env(:records_host, "records.sarduty.com")
     assert_raise RuntimeError, ~r/RECORDS_HOST/, fn -> Staging.move_records_teams() end

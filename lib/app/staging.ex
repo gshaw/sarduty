@@ -28,6 +28,9 @@ defmodule App.Staging do
   def parse_list(text),
     do: text |> String.split(",") |> Enum.map(&plain/1) |> Enum.reject(&(&1 == ""))
 
+  @doc "Pure. Whether a database URL is staging's: its database's name says so."
+  def database?(url), do: url |> URI.parse() |> Map.get(:path) |> to_string() =~ "staging"
+
   @doc """
   Moves a copy's Records teams to staging's Records, before any job runs. Their keys work
   on production's, so a team left on it would change the real one.

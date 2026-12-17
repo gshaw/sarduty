@@ -113,9 +113,15 @@ if config_env() != :test do
 end
 
 if config_env() == :prod do
+  # By its host, so no forgotten switch can have it message every team.
+  staging? = "PHX_HOST" |> System.fetch_env!() |> String.starts_with?("staging.")
+
+  # Staging moves teams at boot and empties its database before each copy.
+  if staging? != App.Staging.database?(System.fetch_env!("DATABASE_URL")),
+    do: raise("DATABASE_URL and PHX_HOST disagree on whether this is staging.")
+
   config :sarduty, App.Staging,
-    # By its host, so no forgotten switch can have it message every team.
-    on: "PHX_HOST" |> System.fetch_env!() |> String.starts_with?("staging."),
+    on: staging?,
     send_to: App.Staging.parse_list(System.get_env("STAGING_SEND_TO", ""))
 
   config :sarduty, Web.Endpoint,
