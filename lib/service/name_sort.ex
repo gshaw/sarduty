@@ -6,7 +6,6 @@ defmodule Service.NameSort do
   that needs it reads its rows, then sorts them here.
   """
 
-  @doc "What to sort a name by."
   def key(name) do
     ~r/\d+/
     |> Regex.split(String.downcase(name || ""), include_captures: true)

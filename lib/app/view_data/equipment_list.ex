@@ -243,7 +243,6 @@ defmodule App.ViewData.EquipmentList do
   def collapsed?(rows, fields),
     do: length(rows) > @long and fields |> Map.values() |> Enum.all?(&(&1 == ""))
 
-  # The places in `rows`, in group order.
   defp places(rows) do
     rows
     |> Enum.map(& &1.place)

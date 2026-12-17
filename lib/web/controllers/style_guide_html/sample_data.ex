@@ -738,7 +738,6 @@ defmodule Web.StyleGuideHTML.SampleData do
   def sample_item,
     do: %App.Model.EquipmentItem{id: 1, title: "Rope kit 2", status: "unserviceable"}
 
-  # In the Hall, inside Truck 1.
   def sample_where do
     truck = %App.Model.EquipmentItem{id: 2, title: "Truck 1"}
     %{place: "Hall", place_id: 1, holder: nil, holder_id: nil, containers: [truck]}
