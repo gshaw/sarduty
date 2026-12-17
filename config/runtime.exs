@@ -77,21 +77,23 @@ if config_env() != :test do
   # Its own Healthchecks check, with a 10-minute period, for the D4H sync (#163).
   config :sarduty, :healthchecks_sync_url, System.get_env("HEALTHCHECKS_SYNC_URL")
 
+  secret_text = fn name -> name |> System.get_env() |> Service.SecretText.read(name) end
+
   # Apple Wallet passes for member ID cards. Optional: without them the ID Card tab
-  # offers no pass. The certificate and key are PEM text.
+  # offers no pass. The certificate and key are PEM text, or its base64.
   config :sarduty, :apple_pass,
     pass_type_id: System.get_env("APPLE_PASS_TYPE_ID"),
     team_id: System.get_env("APPLE_TEAM_ID"),
-    certificate: System.get_env("APPLE_PASS_CERTIFICATE"),
-    private_key: System.get_env("APPLE_PASS_PRIVATE_KEY")
+    certificate: secret_text.("APPLE_PASS_CERTIFICATE"),
+    private_key: secret_text.("APPLE_PASS_PRIVATE_KEY")
 
   # Google Wallet passes for member ID cards. Optional, like Apple's. The service account
-  # is the key file's JSON. Google refuses a pass whose images it can't load, and it can't
-  # reach a dev server, so only production passes have a logo and photo, and only
-  # production's class asks Google for save and delete callbacks.
+  # is the key file's JSON, or its base64. Google refuses a pass whose images it can't
+  # load, and it can't reach a dev server, so only production passes have a logo and
+  # photo, and only production's class asks Google for save and delete callbacks.
   config :sarduty, :google_wallet,
     issuer_id: System.get_env("GOOGLE_WALLET_ISSUER_ID"),
-    service_account: System.get_env("GOOGLE_WALLET_SERVICE_ACCOUNT"),
+    service_account: secret_text.("GOOGLE_WALLET_SERVICE_ACCOUNT"),
     images: config_env() == :prod,
     callbacks: config_env() == :prod
 

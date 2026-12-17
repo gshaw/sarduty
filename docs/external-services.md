@@ -158,6 +158,8 @@ variables are optional: without them SAR Duty offers no pass.
 - `APPLE_PASS_TYPE_ID` — `pass.com.sarduty.member-card`.
 - `APPLE_TEAM_ID` — the developer account's team ID.
 - `APPLE_PASS_CERTIFICATE` — the pass certificate, PEM text.
+  On AWS this, the private key, and Google's service account are stored as base64: Kamal's
+  env file breaks a value with line breaks in it (`Service.SecretText`).
 - `APPLE_PASS_PRIVATE_KEY` — its private key, PEM text.
 
 The same certificate signs in to Apple Push Notification service
