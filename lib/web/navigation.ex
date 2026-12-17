@@ -111,7 +111,8 @@ defmodule Web.Navigation do
           link("admin-events", "Events", ~p"/admin/events"),
           link("admin-ai", "AI writing", ~p"/admin/ai"),
           link("admin-integrations", "Integrations", ~p"/admin/integrations")
-        ]
+        ] ++
+          if(App.Staging.on?(), do: [link("admin-outbox", "Outbox", ~p"/admin/outbox")], else: [])
       ],
       path
     )

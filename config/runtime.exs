@@ -31,8 +31,9 @@ if config_env() != :test do
         else: System.get_env("MAPBOX_ACCESS_TOKEN")
       )
 
-  # SAR Duty Records (docs/records.md) is records.sarduty.com. Dev can call a local copy.
-  if config_env() == :dev and System.get_env("RECORDS_HOST") do
+  # SAR Duty Records (docs/records.md) is records.sarduty.com. Dev can call a local copy,
+  # and staging calls its own.
+  if System.get_env("RECORDS_HOST") not in [nil, ""] do
     config :sarduty, :records_host, System.get_env("RECORDS_HOST")
   end
 
@@ -112,6 +113,11 @@ if config_env() != :test do
 end
 
 if config_env() == :prod do
+  config :sarduty, App.Staging,
+    # By its host, so no forgotten switch can have it message every team.
+    on: "PHX_HOST" |> System.fetch_env!() |> String.starts_with?("staging."),
+    send_to: App.Staging.parse_list(System.get_env("STAGING_SEND_TO", ""))
+
   config :sarduty, Web.Endpoint,
     secret_key_base: System.fetch_env!("SECRET_KEY_BASE"),
     http: [

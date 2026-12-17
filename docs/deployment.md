@@ -87,9 +87,32 @@ lives there, so there is no Erlang cluster:
 - **Jobs**: Oban runs each job once, on either server, and one server at a time runs the
   schedule ([jobs.md](jobs.md)).
 
+## Staging
+
+Staging is the same release on the same servers, at `staging.sarduty.com`, with its own
+database, files bucket and secrets. A `PHX_HOST` that starts with `staging.` turns it on
+(`App.Staging`). It holds a copy of production, so it is as private as production.
+
+- **It sends only to the people in `STAGING_SEND_TO`**, emails and E.164 numbers split by
+  commas. An email with anyone else on it, and every other text, goes to the Outbox
+  (`/admin/outbox`, SAR Duty admins only). With nobody listed it sends nothing. Its
+  scheduled jobs run, so without the list each team would get its morning emails twice.
+- **D4H is real**: a change made on staging to a team on D4H changes D4H.
+- **Records is staging's own**, `RECORDS_HOST`. At boot every team on `records.sarduty.com`
+  moves to it, before any job runs, and staging doesn't start without it.
+- **Left unset**: `HEALTHCHECKS_URL` and `HEALTHCHECKS_SYNC_URL`, which would hide that
+  production stopped, and the Apple and Google Wallet settings, since a pass here is the
+  same pass as production's on a member's phone.
+- Every page says Staging in its bottom corner, and search engines are told to keep out.
+- **ID card checks don't work there**: `verify.staging.sarduty.com` has no certificate.
+- **Passkeys don't work there**, since they belong to `sarduty.com`. Log in with a code.
+
+Filling it: copy with `skip: ["oban_jobs"]` (`App.SQLiteCopy`), so no job waiting in
+production runs twice.
+
 ## Database and backups
 
-- **Connections**: the database takes 81 in all, from every app, and a deploy doubles an
+- **Connections**: the database takes 191 in all, from every app, and a deploy doubles an
   app's while it runs. `DATABASE_POOL_SIZE` is each server's. `App.SampleRepo` takes 2 and
   live pages take 1 more.
 - **It checks the database's certificate**, from `DATABASE_CA_FILE`. The database refuses a

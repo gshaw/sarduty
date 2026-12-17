@@ -35,6 +35,13 @@ defmodule Web.Layouts do
         <div class="toolbar-anchor" aria-hidden="true"></div>
         {@inner_content}
         <.confirm_dialog />
+        <div
+          :if={App.Staging.on?()}
+          id="staging"
+          class="fixed bottom-2 left-2 z-50 pointer-events-none print:hidden"
+        >
+          <.badge kind={:warning}>Staging</.badge>
+        </div>
       </body>
     </html>
     """

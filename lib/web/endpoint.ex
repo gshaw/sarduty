@@ -18,6 +18,8 @@ defmodule Web.Endpoint do
   # The proxy's check, before anything that logs, reads the session, or checks the host.
   plug Web.Health
 
+  plug :noindex_staging
+
   # Serve at "/" the static files from "priv/static" directory.
   #
   # You should set gzip to true if you are running phx.digest
@@ -51,4 +53,10 @@ defmodule Web.Endpoint do
   plug Plug.Head
   plug Plug.Session, @session_options
   plug Web.Router
+
+  defp noindex_staging(conn, _opts) do
+    if App.Staging.on?(),
+      do: Plug.Conn.put_resp_header(conn, "x-robots-tag", "noindex, nofollow"),
+      else: conn
+  end
 end

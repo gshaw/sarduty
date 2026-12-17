@@ -142,8 +142,8 @@ defmodule Web.Router do
       pipe_through :browser
 
       live_session :dev_outbox do
-        live "/outbox", DevOutboxLive
-        live "/outbox/:id", DevOutboxLive
+        live "/outbox", DevOutboxLive, :dev
+        live "/outbox/:id", DevOutboxLive, :dev
       end
 
       get "/outbox/:id/attachments/:attachment_id", OutboxAttachmentController, :dev
@@ -272,10 +272,18 @@ defmodule Web.Router do
       live "/admin/orgs", Admin.OrganizationCollectionLive
       live "/admin/orgs/new", Admin.OrganizationNewLive
       live "/admin/integrations", Admin.IntegrationsLive
+      # Staging's (App.Staging); a 404 elsewhere.
+      live "/admin/outbox", DevOutboxLive, :staging
+      live "/admin/outbox/:id", DevOutboxLive, :staging
     end
 
     # The Wallet and Typst tests on Adminland › Integrations (#789): downloads and a
     # redirect to Google, which a LiveView can't send.
+    scope "/admin" do
+      pipe_through :require_admin
+      get "/outbox/:id/attachments/:attachment_id", OutboxAttachmentController, :staging
+    end
+
     scope "/admin/integrations" do
       pipe_through :require_admin
       get "/apple-pass", Admin.IntegrationPassController, :apple_pass

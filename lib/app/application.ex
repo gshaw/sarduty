@@ -20,6 +20,8 @@ defmodule App.Application do
     children = [
       App.Repo,
       App.SampleRepo,
+      # Before Oban, whose jobs call each team's host.
+      %{id: App.Staging, start: {App.Application, :prepare_staging, []}, restart: :temporary},
       # Before Oban: jobs broadcast refresh progress, and children stop in reverse
       # order, so a job still draining at shutdown needs PubSub running. After the Repo,
       # which carries its messages between servers.
@@ -36,6 +38,12 @@ defmodule App.Application do
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: App.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  @doc false
+  def prepare_staging do
+    App.Staging.move_records_teams()
+    :ignore
   end
 
   # Tell Phoenix to update the endpoint configuration
