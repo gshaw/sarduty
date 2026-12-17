@@ -70,17 +70,14 @@ defmodule Web.EquipmentPlaceLive do
                   @live_action
                 )}</.a>
               </li>
-              <li :if={@blocker == nil}>
+              <li>
                 <.a
                   id="record-delete"
                   href="#"
                   phx-click="delete"
                   phx-disable-with="Deleting…"
-                  {confirm(@live_action, @record)}
+                  {if @blocker, do: [], else: confirm(@live_action, @record)}
                 >Delete {noun(@live_action)}</.a>
-              </li>
-              <li :if={@blocker == :in_use} id="record-delete-blocked" class="text-text-muted">
-                Delete {noun(@live_action)}: only with no items
               </li>
             </ul>
           </dd>

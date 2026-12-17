@@ -289,6 +289,9 @@ plans from what changed.
   first, then the brand (AS3, tried on South Fraser 2026-12-07). Records' brand merge
   joins them itself, and refuses a model merge across brands, so it gets the brand merge
   alone ([ChangeEquipmentBrand](../lib/app/operation/change_equipment_brand.ex)).
+- **Delete** is always in Actions, except on what the organization owns. With items, it
+  asks nothing and says why in an error: how many items, and what to do first
+  (`EquipmentSettings.in_use_text/3`).
 - **Delete brand** goes only while no item has it, and takes its unused models first,
   since both services refuse a brand with models.
 - **Item places** are D4H's equipment locations: Rename and Delete only. Neither service

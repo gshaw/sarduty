@@ -50,17 +50,14 @@ defmodule Web.EquipmentBrandLive do
                   navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}/edit"}
                 >Rename brand</.a>
               </li>
-              <li :if={@delete_blocker == nil}>
+              <li :if={@delete_blocker != :owned}>
                 <.a
                   id="brand-delete"
                   href="#"
                   phx-click="delete"
                   phx-disable-with="Deleting…"
-                  {Web.DeleteConfirm.brand(@brand)}
+                  {if @delete_blocker, do: [], else: Web.DeleteConfirm.brand(@brand)}
                 >Delete brand</.a>
-              </li>
-              <li :if={@delete_blocker == :in_use} id="brand-delete-blocked" class="text-text-muted">
-                Delete brand: only with no items
               </li>
             </ul>
           </dd>

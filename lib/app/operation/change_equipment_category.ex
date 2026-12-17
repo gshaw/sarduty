@@ -145,7 +145,9 @@ defmodule App.Operation.ChangeEquipmentCategory do
          }}
 
       :in_use ->
-        {:error, "#{kind.title} has items. Delete only a category with none."}
+        count = Enum.count(lists.items, &(&1.d4h_kind_id == kind.d4h_kind_id))
+        fix = "Give each item another category first."
+        {:error, EquipmentSettings.in_use_text(kind.title, count, fix)}
 
       :owned ->
         {:error, owned_text(kind.title)}

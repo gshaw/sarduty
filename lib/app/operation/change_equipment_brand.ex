@@ -187,7 +187,9 @@ defmodule App.Operation.ChangeEquipmentBrand do
         {:ok, rows}
 
       :in_use ->
-        {:error, "#{brand.title} has items. Delete only a brand with none."}
+        count = Enum.count(lists.items, &(&1.d4h_brand_id == brand.d4h_brand_id))
+        fix = "Rename it to another brand's name to merge the two."
+        {:error, EquipmentSettings.in_use_text(brand.title, count, fix)}
 
       :owned ->
         {:error, owned_text(brand.title)}

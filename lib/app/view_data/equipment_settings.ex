@@ -119,4 +119,13 @@ defmodule App.ViewData.EquipmentSettings do
 
   def category_items(%EquipmentKind{} = kind, items),
     do: Enum.filter(items, &(&1.d4h_kind_id == kind.d4h_kind_id))
+
+  @doc """
+  Why a brand, model, place, or category that `count` items have can't be deleted, then
+  `fix`, what to do instead.
+  """
+  def in_use_text(title, count, fix) do
+    items = Service.Format.count(count, one: "%d item", many: "%d items")
+    "#{title} has #{items}, so it can't be deleted. #{fix}"
+  end
 end

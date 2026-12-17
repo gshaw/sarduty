@@ -142,8 +142,9 @@ defmodule Web.EquipmentModelLiveTest do
       assert has_element?(lv, ~s|.breadcrumbs a[href="#{brand}"]|, "Philips")
       rename = ~p"/teams/#{ctx.team}/equipment/models/#{ctx.heartstart.id}/edit"
       assert has_element?(lv, ~s|#model-actions #model-rename[href="#{rename}"]|, "Rename model")
-      refute has_element?(lv, "#model-delete")
-      assert has_element?(lv, "#model-delete-blocked", "Delete model: only with no items")
+      refute has_element?(lv, "#model-delete[data-confirm]")
+      lv |> element("#model-delete", "Delete model") |> render_click()
+      assert has_element?(lv, "#flash-error", "has 2 items, so it can't be deleted.")
     end
 
     test "a model with no items takes a file first, and Delete goes to the brand", ctx do
@@ -177,9 +178,9 @@ defmodule Web.EquipmentModelLiveTest do
       item = equipment_item_fixture(ctx.team, %{title: "Trainer 1", d4h_model_id: 701})
 
       lv |> element("#model-delete") |> render_click()
-      assert has_element?(lv, "#flash-error", "Delete only a model with none.")
+      assert has_element?(lv, "#flash-error", "has 1 item, so it can't be deleted.")
       assert has_element?(lv, "#items-#{item.id}")
-      assert has_element?(lv, "#model-delete-blocked")
+      refute has_element?(lv, "#model-delete[data-confirm]")
     end
 
     test "a model the organization owns takes files, and has no Actions", ctx do

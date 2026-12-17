@@ -146,6 +146,10 @@
     <code>Web.ActionOrderTest</code> checks every Actions list.
   </p>
   <p>
+    Delete stays in the list when something on the record stops it, such as a model with items. Selecting it says why, and
+    what to do first, in an error: APX 900 has 5 items, so it can't be deleted. Never a gray line in its place.
+  </p>
+  <p>
     Change and Rename open a page of their own. Rename file opens a dialog instead:
     <a href={
       page_path(:confirm_dialog) <> "#field"

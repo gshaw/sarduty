@@ -137,17 +137,14 @@ defmodule Web.EquipmentModelLive do
                   navigate={~p"/teams/#{@current_team}/equipment/models/#{@model.id}/edit"}
                 >Rename model</.a>
               </li>
-              <li :if={@delete_blocker == nil}>
+              <li>
                 <.a
                   id="model-delete"
                   href="#"
                   phx-click="delete"
                   phx-disable-with="Deleting…"
-                  {Web.DeleteConfirm.model(@model, @file_count)}
+                  {if @delete_blocker, do: [], else: Web.DeleteConfirm.model(@model, @file_count)}
                 >Delete model</.a>
-              </li>
-              <li :if={@delete_blocker == :in_use} id="model-delete-blocked" class="text-text-muted">
-                Delete model: only with no items
               </li>
             </ul>
           </dd>

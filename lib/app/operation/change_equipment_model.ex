@@ -131,7 +131,9 @@ defmodule App.Operation.ChangeEquipmentModel do
          }}
 
       :in_use ->
-        {:error, "#{model.title} has items. Delete only a model with none."}
+        count = Enum.count(lists.items, &(&1.d4h_model_id == model.d4h_model_id))
+        fix = "Rename it to another model's name to merge the two."
+        {:error, EquipmentSettings.in_use_text(model.title, count, fix)}
 
       :owned ->
         {:error, owned_text(model.title)}

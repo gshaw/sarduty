@@ -69,7 +69,9 @@ defmodule App.Operation.ChangeEquipmentPlace do
   @doc "The row that deletes `place`, `{:ok, row}`, or `{:error, text}` when items are in it."
   def plan_delete(%EquipmentPlace{} = place, lists) do
     if used?(place, lists) do
-      {:error, "#{place.title} has items. Delete only a place with none."}
+      count = length(EquipmentSettings.place_items(place, lists.items))
+      fix = "Give each item another place first."
+      {:error, EquipmentSettings.in_use_text(place.title, count, fix)}
     else
       {:ok,
        %ChangeSetRow{
