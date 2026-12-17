@@ -102,6 +102,15 @@ defmodule App.StagingTest do
     assert Repo.get!(Team, d4h.id).d4h_api_host == "api.team-manager.ca.d4h.com"
   end
 
+  test "nothing calls production's Records, even for a team added later" do
+    team = team_fixture(%{d4h_api_host: "records.sarduty.com"})
+    assert_raise RuntimeError, ~r/Records/, fn -> D4H.build_context_from_team(team) end
+
+    assert_raise RuntimeError, ~r/Records/, fn ->
+      D4H.fetch_whoami(access_key: "key", api_host: "records.sarduty.com")
+    end
+  end
+
   test "it doesn't start on production's Records" do
     put_env(:records_host, "records.sarduty.com")
     assert_raise RuntimeError, ~r/RECORDS_HOST/, fn -> Staging.move_records_teams() end

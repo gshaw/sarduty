@@ -277,13 +277,13 @@ defmodule Web.Router do
       live "/admin/outbox/:id", DevOutboxLive, :staging
     end
 
-    # The Wallet and Typst tests on Adminland › Integrations (#789): downloads and a
-    # redirect to Google, which a LiveView can't send.
     scope "/admin" do
       pipe_through :require_admin
       get "/outbox/:id/attachments/:attachment_id", OutboxAttachmentController, :staging
     end
 
+    # The Wallet and Typst tests on Adminland › Integrations (#789): downloads and a
+    # redirect to Google, which a LiveView can't send.
     scope "/admin/integrations" do
       pipe_through :require_admin
       get "/apple-pass", Admin.IntegrationPassController, :apple_pass

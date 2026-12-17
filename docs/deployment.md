@@ -99,16 +99,21 @@ database, files bucket and secrets. A `PHX_HOST` that starts with `staging.` tur
   scheduled jobs run, so without the list each team would get its morning emails twice.
 - **D4H is real**: a change made on staging to a team on D4H changes D4H.
 - **Records is staging's own**, `RECORDS_HOST`. At boot every team on `records.sarduty.com`
-  moves to it, before any job runs, and staging doesn't start without it.
+  moves to it, before any job runs, and staging doesn't start without it. The adapter
+  refuses to call production's from staging.
 - **Left unset**: `HEALTHCHECKS_URL` and `HEALTHCHECKS_SYNC_URL`, which would hide that
-  production stopped, and the Apple and Google Wallet settings, since a pass here is the
+  production stopped, `HONEYBADGER_API_KEY`, since staging's errors would look like
+  production's, and the Apple and Google Wallet settings, since a pass here is the
   same pass as production's on a member's phone.
 - Every page says Staging in its bottom corner, and search engines are told to keep out.
 - **ID card checks don't work there**: `verify.staging.sarduty.com` has no certificate.
 - **Passkeys don't work there**, since they belong to `sarduty.com`. Log in with a code.
 
-Filling it: copy with `skip: ["oban_jobs"]` (`App.SQLiteCopy`), so no job waiting in
-production runs twice.
+[bin/copy-production](../bin/copy-production) fills it from the file `bin/prod backup` makes
+on `main`, as often as wanted. Each time replaces all of staging in one transaction. Every
+row is read back and compared, and `CLOAK_KEY` has to open the copied access keys, or
+nothing is copied. Logins stay behind, and so do the jobs waiting in production, which would
+otherwise run twice.
 
 ## Database and backups
 

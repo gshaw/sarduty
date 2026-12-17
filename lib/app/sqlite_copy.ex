@@ -38,8 +38,9 @@ defmodule App.SQLiteCopy do
 
   @doc """
   Copies the SQLite file at `path` into `repo`'s database. `skip:` names SQLite tables to
-  leave behind. Returns `%{tables: [%{name:, rows:, next_id:}], only_in_postgres: [name]}`,
-  or raises with nothing copied.
+  leave behind. `replace: true` empties the database first, in the same transaction, so a
+  page sees the old rows or the new. Returns `%{tables: [%{name:, rows:, next_id:}],
+  skipped: [name], only_in_postgres: [name]}`, or raises with nothing copied.
   """
   def run(repo, path, opts \\ []) do
     unless File.regular?(path), do: fail("No SQLite file at #{path}.")
@@ -48,10 +49,10 @@ defmodule App.SQLiteCopy do
     :ok = Sqlite3.execute(db, "BEGIN")
 
     try do
+      check_file(db)
+
       {:ok, report} =
-        repo.transact(fn -> {:ok, copy(repo, db, Keyword.get(opts, :skip, []))} end,
-          timeout: :infinity
-        )
+        repo.transact(fn -> {:ok, copy(repo, db, opts)} end, timeout: :infinity)
 
       report
     after
@@ -60,7 +61,7 @@ defmodule App.SQLiteCopy do
   end
 
   @doc "A report as lines of text: each table's rows and the next id it will give."
-  def format(%{tables: tables, only_in_postgres: extra}) do
+  def format(%{tables: tables, skipped: skipped, only_in_postgres: extra}) do
     lines =
       for %{name: name, rows: rows, next_id: next_id} <- tables do
         "#{String.pad_trailing(name, 32)}#{String.pad_leading("#{rows}", 10)}  next id #{next_id || "-"}\n"
@@ -71,31 +72,50 @@ defmodule App.SQLiteCopy do
     extra =
       if extra == [], do: "", else: "Only in Postgres, left as is: #{Enum.join(extra, ", ")}\n"
 
-    IO.iodata_to_binary([lines, "#{length(tables)} tables, #{total} rows, all equal\n", extra])
+    skipped = if skipped == [], do: "", else: "Left behind: #{Enum.join(skipped, ", ")}\n"
+    total = "#{length(tables)} tables, #{total} rows, all equal\n"
+    IO.iodata_to_binary([lines, total, skipped, extra])
   end
 
-  defp copy(repo, db, skip) do
+  defp check_file(db) do
+    case all(db, "PRAGMA integrity_check") do
+      [["ok"]] -> :ok
+      problems -> fail("The SQLite file is damaged: #{problems |> List.flatten() |> hd()}")
+    end
+  end
+
+  defp copy(repo, db, opts) do
+    skip = Keyword.get(opts, :skip, [])
     source = source_tables(db, skip)
     target = target_tables(repo)
     tables = match_tables(source, target)
 
+    if opts[:replace], do: empty(repo, Map.keys(target))
     lock_empty(repo, Map.keys(tables))
-    repo.query!("SET CONSTRAINTS ALL DEFERRED")
+    rows = copy_tables(repo, db, tables)
+    next_ids = reset_sequences(repo, db, Map.keys(tables))
 
+    copied =
+      for {name, count} <- Enum.sort(rows),
+          do: %{name: name, rows: count, next_id: next_ids[name]}
+
+    %{
+      tables: copied,
+      skipped: skip,
+      only_in_postgres: only_in_postgres(source, target) -- skip
+    }
+  end
+
+  defp empty(repo, tables),
+    do: repo.query!("TRUNCATE #{Enum.map_join(tables, ", ", &quoted/1)}", [], timeout: :infinity)
+
+  defp copy_tables(repo, db, tables) do
+    repo.query!("SET CONSTRAINTS ALL DEFERRED")
     rows = Map.new(tables, fn {name, columns} -> {name, copy_table(repo, db, name, columns)} end)
     # Checked here, so a row that points nowhere stops it before the sequences, which no
     # rollback puts back.
     repo.query!("SET CONSTRAINTS ALL IMMEDIATE", [], timeout: :infinity)
-    next_ids = reset_sequences(repo, db, Map.keys(tables))
-
-    %{
-      tables:
-        for(
-          {name, count} <- Enum.sort(rows),
-          do: %{name: name, rows: count, next_id: next_ids[name]}
-        ),
-      only_in_postgres: only_in_postgres(source, target)
-    }
+    rows
   end
 
   ## What to copy

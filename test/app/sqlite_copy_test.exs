@@ -5,6 +5,7 @@ defmodule App.SQLiteCopyTest do
   alias App.Model.Organization
   alias App.Model.Team
   alias App.SQLiteCopy
+  alias Cloak.Ciphers.AES.GCM
   alias Exqlite.Sqlite3
 
   @moduletag :tmp_dir
@@ -105,6 +106,58 @@ defmodule App.SQLiteCopyTest do
 
     SQLiteCopy.run(Repo, path)
     assert Repo.aggregate(Organization, :count) == 1234
+  end
+
+  test "replace: true empties the database first, and keeps it when the copy fails",
+       %{path: path, sql: sql} do
+    old = App.DataFixtures.team_fixture()
+    sql.(@team <> "CREATE TABLE old (id INTEGER);")
+
+    assert_raise SQLiteCopy.Error, fn -> SQLiteCopy.run(Repo, path, replace: true) end
+    assert Team |> Repo.all() |> Enum.map(& &1.id) == [old.id]
+
+    for _time <- 1..2, do: SQLiteCopy.run(Repo, path, replace: true, skip: ["old"])
+    assert Team |> Repo.all() |> Enum.map(& &1.id) == [2_000_000_004]
+  end
+
+  describe "Release.copy_sqlite/2 on staging" do
+    setup %{sql: sql} do
+      for {key, value} <- [
+            {App.Staging, on: true},
+            {:records_host, "staging-records.example.com"}
+          ] do
+        Application.put_env(:sarduty, key, value)
+        on_exit(fn -> Application.delete_env(:sarduty, key) end)
+      end
+
+      sql.(@team)
+      sql.("UPDATE teams SET d4h_api_host = 'records.sarduty.com';")
+
+      sql.("""
+      INSERT INTO oban_jobs VALUES (5, 'scheduled', 'default', 'App.Worker.PruneEventsWorker',
+        '{}', '[]', '[]', '2026-01-15T08:00:00.000000');
+      """)
+    end
+
+    test "leaves waiting jobs behind and moves its Records teams", %{path: path} do
+      report = App.Release.copy_sqlite(Repo, path)
+      assert SQLiteCopy.format(report) =~ "Left behind: oban_jobs"
+      assert Repo.aggregate(Oban.Job, :count) == 0
+      assert [%{d4h_api_host: "staging-records.example.com"}] = Repo.all(Team)
+    end
+
+    test "copies nothing when CLOAK_KEY doesn't open the keys", %{path: path, sql: sql} do
+      key = [tag: "AES.GCM.V1", iv_length: 12, key: :crypto.strong_rand_bytes(32)]
+      {:ok, other} = GCM.encrypt("key", key)
+
+      sql.("""
+      ALTER TABLE teams ADD COLUMN d4h_access_key TEXT;
+      UPDATE teams SET d4h_access_key = '#{Base.encode64(other)}';
+      """)
+
+      assert_raise RuntimeError, ~r/CLOAK_KEY/, fn -> App.Release.copy_sqlite(Repo, path) end
+      assert Repo.aggregate(Team, :count) == 0
+    end
   end
 
   describe "stops with nothing copied" do

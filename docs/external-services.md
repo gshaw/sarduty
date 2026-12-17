@@ -25,7 +25,8 @@ Records team's API host is Records' host and its key a Records key, both in the 
 like a D4H team's. The same adapter calls it, and a Records team's edits are writes
 D4H doesn't have. See [records.md](records.md).
 
-- `RECORDS_HOST` — dev only, optional: points SAR Duty at a local Records.
+- `RECORDS_HOST` — dev and staging: points SAR Duty at a Records other than production's.
+  Staging needs it ([deployment.md](deployment.md#staging)).
 - `RECORDS_SARDUTY_KEY` — SAR Duty's own key for deleting a team in Records (#889), the
   same value as Records' `SARDUTY_KEY`. Unset, deleting a Records team is refused.
 

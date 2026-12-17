@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Copies production's SQLite database into a SAR Duty on Postgres: staging as often as
+# wanted, and once for the move (docs/deployment.md#staging).
+#
+#   bin/copy-production BACKUP <command that runs a command in the container>
+#
+# BACKUP is the encrypted file `bin/prod backup` makes on main. The command passes its
+# input on, as `docker exec -i <container>` does. Nothing is written here unencrypted, and
+# the container's copy is deleted at the end: it is real people's data.
+
+set -euo pipefail
+
+if [ $# -lt 2 ]; then
+  sed -n '5p' "$0" | sed 's/^# *//' >&2
+  exit 2
+fi
+
+backup=$1
+shift
+file=/tmp/copy-$$.db
+started=$SECONDS
+
+database() {
+  age -d -i <(fnox get SARDUTY_BACKUP_AGE_IDENTITY) "$backup" | tar xzO
+}
+
+cleanup() {
+  "$@" rm -f "$file" < /dev/null ||
+    echo "bin/copy-production: delete $file in the container by hand. It is real data." >&2
+}
+trap 'cleanup "$@"' EXIT
+
+database | gzip -1 | "$@" sh -c "umask 077; gunzip > $file"
+
+sum=$(database | shasum -a 256 | cut -d' ' -f1)
+if [ "$("$@" sha256sum "$file" < /dev/null | cut -d' ' -f1)" != "$sum" ]; then
+  echo "bin/copy-production: the file changed on its way. Nothing copied." >&2
+  exit 1
+fi
+echo "Sent in $((SECONDS - started)) s"
+
+"$@" /app/bin/sarduty eval "App.Release.copy_sqlite(\"$file\")" < /dev/null
+echo "Done in $((SECONDS - started)) s"
