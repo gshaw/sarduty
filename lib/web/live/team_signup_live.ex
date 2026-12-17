@@ -31,8 +31,7 @@ defmodule Web.TeamSignupLive do
       <h1 class="heading">{@done.name} is on SAR Duty</h1>
       <p>
         Its first refresh from {D4H.service_name(@done.api_host)} has started and takes a few minutes. We've emailed
-        <strong>{@done.email}</strong>
-        a code to log in. It works once, for 15 minutes.
+        <strong>{@done.email}</strong> a code to log in. It works once, for 15 minutes.
       </p>
       <.form_actions>
         <.button variant={:success} navigate={~p"/login/code?#{[email: @done.email]}"}>

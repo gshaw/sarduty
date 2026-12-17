@@ -23,6 +23,7 @@ defmodule Web.HoneybadgerFilterTest do
       Member.build_changeset(%Member{}, %{
         team_id: 3,
         d4h_member_id: 59_778,
+        position: "Team leader",
         email: "alex@example.com",
         phone: "16045550100",
         address: "1 Example St"
@@ -36,8 +37,9 @@ defmodule Web.HoneybadgerFilterTest do
     assert filtered =~ "could not perform insert because changeset is invalid."
     assert filtered =~ "name: [{\"can't be blank\""
 
-    for detail <- ["alex@example.com", "16045550100", "1 Example St"] do
-      assert message =~ detail
+    assert message =~ "Team leader"
+
+    for detail <- ["Team leader", "alex@example.com", "16045550100", "1 Example St"] do
       refute filtered =~ detail
     end
 

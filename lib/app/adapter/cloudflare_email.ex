@@ -1,7 +1,7 @@
 defmodule App.Adapter.CloudflareEmail do
   @moduledoc """
-  Swoosh adapter for Cloudflare Email Sending's REST API. Swoosh ships no Cloudflare
-  adapter yet.
+  Swoosh adapter for Cloudflare Email Sending's REST API. Swoosh's own doesn't name the
+  email problem a suppressed recipient has, below.
 
   https://developers.cloudflare.com/email-service/api/send-emails/rest-api/
 
