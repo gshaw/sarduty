@@ -192,7 +192,7 @@ defmodule Web.Components.FieldDefinitions do
         </dd>
       </div>
       <div id="field-on">
-        <dt>On</dt>
+        <dt>Shows on</dt>
         <dd>
           {CustomField.target_title(@field.target)}<span :if={@field.bundle}>, under {@field.bundle.title}</span>
         </dd>

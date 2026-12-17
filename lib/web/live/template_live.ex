@@ -33,7 +33,7 @@ defmodule Web.TemplateLive do
         hours_tags: Activity.hours_tags(team),
         member_counts: GroupMember.counts(team.id),
         fields?: fields != [],
-        items: Enum.sort_by(template.template_items, &String.downcase(&1.equipment_item.title)),
+        items: Template.items(template),
         field_rows:
           CustomField.rows(fields, template.custom_values, team.timezone, restricted: true)
       )

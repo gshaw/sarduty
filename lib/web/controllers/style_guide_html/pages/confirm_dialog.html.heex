@@ -344,8 +344,13 @@
   <p>
     A box when the action needs a value no button can hold, such as where a test email goes
     on Adminland's Integrations page. The page asks it: the dialog renders with <code>phx-hook="AskDialog"</code>, its fields in its inner block, and going ahead sends their
-    values with the confirm event. The first field has the focus, filled in when there's a
-    likely answer, so Enter goes ahead.
+    values with the confirm event. The first field has the focus, filled in and selected when
+    there's a likely answer, so Enter goes ahead and typing replaces it.
+  </p>
+  <p>
+    <strong>A dialog or a page:</strong>
+    one value with nothing else to weigh is a dialog, such as a file's new name. Several
+    fields, or a change that can merge records, such as Rename brand, is a page.
   </p>
   <div class="demo grid gap-6">
     <.confirm_dialog

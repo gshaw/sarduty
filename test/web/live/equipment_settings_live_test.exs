@@ -214,19 +214,20 @@ defmodule Web.EquipmentSettingsLiveTest do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/brands/#{motorola.id}")
 
     assert has_element?(lv, "#brand-actions #brand-rename", "Rename brand")
-    refute has_element?(lv, "#brand-delete")
-    assert has_element?(lv, "#brand-delete-blocked", "Delete brand: only with no items")
+    refute has_element?(lv, "#brand-delete[data-confirm]")
+    lv |> element("#brand-delete", "Delete brand") |> render_click()
+    assert has_element?(lv, "#flash-error", "so it cannot be deleted")
     assert has_element?(lv, "#items tr", "Motorola APX 900")
-    apx_6000 = EquipmentModel.get_by_d4h_id(team, 11)
-    apx_900 = EquipmentModel.get_by_d4h_id(team, 10)
-    assert has_element?(lv, "#model-#{apx_6000.id}-delete")
-    refute has_element?(lv, "#model-#{apx_900.id}-delete")
+
+    for d4h_id <- [10, 11] do
+      model = EquipmentModel.get_by_d4h_id(team, d4h_id)
+      path = ~p"/teams/#{team}/equipment/models/#{model.id}"
+      assert has_element?(lv, ~s|#model-#{model.id} a[href="#{path}"]|, model.title)
+    end
+
+    refute has_element?(lv, "#models a", ~r/Rename|Delete/)
 
     RecordsStub.stub(fn "DELETE", _path, _body -> {200, %{}} end)
-    lv |> element("#model-#{apx_6000.id}-delete") |> render_click()
-    assert_received {:records, "DELETE", "/equipment-models/11", nil}
-    refute has_element?(lv, "#model-#{apx_6000.id}")
-
     garmin = EquipmentBrand.get_by_d4h_id(team, 3)
     model(team, 30, 3, "eTrex")
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/brands/#{garmin.id}")
@@ -265,7 +266,8 @@ defmodule Web.EquipmentSettingsLiveTest do
     refute has_element?(lv, "#items-count")
   end
 
-  test "a model renamed onto another of its brand merges", %{conn: conn, team: team} do
+  test "a model renamed onto another of its brand merges, and opens the one that stays",
+       %{conn: conn, team: team} do
     shot_d(team)
     apx_6000 = EquipmentModel.get_by_d4h_id(team, 11)
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/models/#{apx_6000.id}/edit")
@@ -285,6 +287,26 @@ defmodule Web.EquipmentSettingsLiveTest do
                      %{"originId" => 11, "destinationId" => 10}}
 
     assert EquipmentModel.get_by_d4h_id(team, 11) == nil
+    apx_900 = EquipmentModel.get_by_d4h_id(team, 10)
+    assert_redirect(lv, ~p"/teams/#{team}/equipment/models/#{apx_900.id}")
+  end
+
+  test "Rename model saves, cancels, and steps back to the model's page",
+       %{conn: conn, team: team} do
+    shot_d(team)
+    apx_900 = EquipmentModel.get_by_d4h_id(team, 10)
+    page = ~p"/teams/#{team}/equipment/models/#{apx_900.id}"
+    {:ok, lv, _html} = live(conn, page <> "/edit")
+    assert has_element?(lv, ~s|.breadcrumbs a[href="#{page}"]|, "APX 900")
+    assert has_element?(lv, ~s|#rename-cancel[href="#{page}"]|)
+
+    RecordsStub.stub(fn "PATCH", "/equipment-models/10", _body -> {200, %{"id" => 10}} end)
+    lv |> form("#rename-form", form: %{title: "APX 900 XE"}) |> render_submit()
+    assert_redirect(lv, page)
+
+    owned = model(team, 40, 1, "XR", %{organization_owned: true})
+    owned_page = ~p"/teams/#{team}/equipment/models/#{owned.id}"
+    assert {:error, {:live_redirect, %{to: ^owned_page}}} = live(conn, owned_page <> "/edit")
   end
 
   test "the organization's brands and models show with no Rename or Delete",
@@ -303,9 +325,10 @@ defmodule Web.EquipmentSettingsLiveTest do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/brands/#{typo.id}")
     assert has_element?(lv, "#brand-rename")
     refute has_element?(lv, "#brand-delete")
-    refute has_element?(lv, "#brand-delete-blocked")
     xr = EquipmentModel.get_by_d4h_id(team, 20)
-    refute has_element?(lv, "#model-#{xr.id}-rename")
+    {:ok, page, _html} = live(conn, ~p"/teams/#{team}/equipment/models/#{xr.id}")
+    refute has_element?(page, "#model-rename")
+    refute has_element?(page, "#model-delete")
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/brands/#{typo.id}/edit")
     html = lv |> form("#rename-form", form: %{title: "Motorola"}) |> render_change()
@@ -345,8 +368,9 @@ defmodule Web.EquipmentSettingsLiveTest do
     assert has_element?(lv, "#place-#{yard.id} .badge", "Unused")
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/places/#{bay.id}")
-    refute has_element?(lv, "#record-delete")
-    assert has_element?(lv, "#record-delete-blocked", "Delete place: only with no items")
+    refute has_element?(lv, "#record-delete[data-confirm]")
+    lv |> element("#record-delete", "Delete place") |> render_click()
+    assert has_element?(lv, "#flash-error", "Truck bay has 1 item, so it cannot be deleted.")
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/places/#{bay.id}/edit")
     html = lv |> form("#name-form", form: %{title: "hall"}) |> render_submit()
@@ -414,8 +438,9 @@ defmodule Web.EquipmentSettingsLiveTest do
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/categories/#{truck.id}")
     assert has_element?(lv, "#record-rename", "Rename category")
-    refute has_element?(lv, "#record-delete")
-    assert has_element?(lv, "#record-delete-blocked", "Delete category: only with no items")
+    refute has_element?(lv, "#record-delete[data-confirm]")
+    lv |> element("#record-delete", "Delete category") |> render_click()
+    assert has_element?(lv, "#flash-error", "so it cannot be deleted")
   end
 
   test "a D4H team renames and deletes its own categories", %{conn: conn, team: team} do
@@ -439,9 +464,10 @@ defmodule Web.EquipmentSettingsLiveTest do
     assert_redirect(lv, ~p"/teams/#{team}/equipment/settings/categories")
   end
 
-  test "the item page links Brand and Model to the brand, when the copy has it",
+  test "the item page links Brand and Model to their pages, when the copy has them",
        %{conn: conn, team: team} do
     motorola = brand(team, 1, "Motorola")
+    apx_900 = model(team, 10, 1, "APX 900")
 
     item =
       equipment_item_fixture(team, %{
@@ -454,6 +480,7 @@ defmodule Web.EquipmentSettingsLiveTest do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
     path = ~p"/teams/#{team}/equipment/brands/#{motorola.id}"
     assert has_element?(lv, ~s|#item-brand a[href="#{path}"]|, "Motorola")
+    path = ~p"/teams/#{team}/equipment/models/#{apx_900.id}"
     assert has_element?(lv, ~s|#item-model a[href="#{path}"]|, "APX 900")
 
     other = equipment_item_fixture(team, %{d4h_brand_id: 9, brand: "Kenwood", model: "NX"})

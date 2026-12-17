@@ -86,13 +86,14 @@ defmodule App.ViewData.CheckDue do
     end
   end
 
-  @doc "The soonest due item of a checklist's: `{due, item}`, or nil with nothing due."
+  @doc """
+  The soonest due item of a checklist's, the first A to Z of those due the same day:
+  `{due, item}`, or nil with nothing due.
+  """
   def soonest(%{items: items}) do
     items
     |> Enum.filter(& &1.due)
-    |> Enum.min_by(&{Date.to_gregorian_days(&1.due), String.downcase(&1.item.title)}, fn ->
-      nil
-    end)
+    |> Enum.min_by(& &1.due, Date, fn -> nil end)
     |> then(&(&1 && {&1.due, &1.item}))
   end
 
@@ -102,7 +103,8 @@ defmodule App.ViewData.CheckDue do
 
   @doc """
   What's due now for `member` (R10, R43): each item due today or before, on a checklist
-  whose Who includes them, soonest first, as `%{checklist:, item:, due:}`.
+  whose Who includes them, soonest first, then by checklist and its items A to Z, as
+  `%{checklist:, item:, due:}`.
   """
   def due_now_for(%Team{} = team, %Member{} = member, now) do
     checklists = for_member(team, member)
@@ -115,10 +117,8 @@ defmodule App.ViewData.CheckDue do
     |> Enum.sort_by(&due_order/1)
   end
 
-  defp due_order(entry) do
-    {Date.to_gregorian_days(entry.due), String.downcase(entry.checklist.name),
-     String.downcase(entry.item.title)}
-  end
+  defp due_order(entry),
+    do: {Date.to_gregorian_days(entry.due), String.downcase(entry.checklist.name)}
 
   defp for_member(team, member) do
     groups = member_group_ids(member)

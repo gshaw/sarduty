@@ -3,9 +3,10 @@ defmodule Web.Components.FileDrop do
   A file drop, in two forms. The box (`file_drop/1`) is a field on a form that takes one
   file, dropped on it, pasted on the page, or picked with its Add button. On a list
   (`list_drop/1`), a list people add files to right where they see it takes many,
-  dropped anywhere on it or pasted. On a phone, an iPad, or a narrow window either is
-  its button alone. Its CSS is assets/css/components/file_drop.css, the paste is the
-  FileDrop hook (assets/js/file_drop.js), and /styles/file-drop shows both.
+  dropped or pasted anywhere on the page. On a phone, an iPad, or a narrow window either
+  is its button alone. Its CSS is assets/css/components/file_drop.css, the paste and the
+  list's drop are the FileDrop hook (assets/js/file_drop.js), and /styles/file-drop shows
+  both.
   """
   use Phoenix.Component
 
@@ -99,10 +100,10 @@ defmodule Web.Components.FileDrop do
   end
 
   @doc """
-  Renders a list that takes files dropped anywhere on it, or pasted on the page, for an
-  upload from `allow_upload/3` that takes many. While files are over it, it shows a
-  dashed edge and Drop to add files. Its Add files button opens the file picker, in the
-  list's `<:add>`. With no `upload`, for someone who can't add, it's the list alone.
+  Renders a list that takes files dropped or pasted anywhere on its page, for an upload
+  from `allow_upload/3` that takes many. While files are over the page, it shows a dashed
+  edge and Drop to add files. Its Add files button opens the file picker, in the list's
+  `<:add>`. With no `upload`, for someone who can't add, it's the list alone.
   On a phone, an iPad, or a narrow window it takes no drop (the FileDrop hook). Inside,
   words about dropping go in `.drop-words`, which hides there, and their stand-in in
   `.no-drop-words`.
@@ -113,15 +114,13 @@ defmodule Web.Components.FileDrop do
   """
   attr :id, :string, required: true
   attr :upload, :map, default: nil
-  attr :class, :any, default: nil
   slot :inner_block, required: true
 
   def list_drop(assigns) do
     ~H"""
     <section
       id={@id}
-      class={["list-drop", @class]}
-      phx-drop-target={@upload && @upload.ref}
+      class="list-drop"
       phx-hook={@upload && "FileDrop"}
       data-upload={@upload && @upload.name}
       data-many={@upload && "true"}

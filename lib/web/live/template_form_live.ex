@@ -72,8 +72,8 @@ defmodule Web.TemplateFormLive do
   defp assign_part(socket, _action, _template), do: socket
 
   defp template_lines(template) do
-    template.template_items
-    |> Enum.sort_by(&String.downcase(&1.equipment_item.title))
+    template
+    |> Template.items()
     |> Enum.map(&{&1.equipment_item, &1.minutes})
     |> then(&ActivityEquipmentLive.add_lines([], &1))
   end

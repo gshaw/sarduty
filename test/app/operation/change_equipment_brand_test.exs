@@ -122,7 +122,14 @@ defmodule App.Operation.ChangeEquipmentBrandTest do
     assert ChangeEquipmentBrand.delete_blocker(motorolla(), lists()) == :in_use
 
     assert ChangeEquipmentBrand.plan_delete(motorolla(), lists()) ==
-             {:error, "Motorolla has items. Delete only a brand with none."}
+             {:error,
+              "Motorolla has 1 item, so it cannot be deleted. Rename it to another brand's name to merge the two."}
+
+    apx_900 = model(10, 1, "APX 900")
+
+    assert ChangeEquipmentModel.plan_delete(apx_900, lists()) ==
+             {:error,
+              "APX 900 has 2 items, so it cannot be deleted. Rename it to another model's name to merge the two."}
   end
 
   test "a model renamed onto another of its brand merges; onto another brand's, it renames" do

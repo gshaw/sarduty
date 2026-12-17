@@ -1,11 +1,11 @@
 defmodule Web.Components.FilesTab do
   @moduledoc """
-  A record's Files tab (#1184), on an activity or an equipment item: Add files, then Sort
-  by (Grid only), Access (team admins), and Grid or List, then the files. Every choice
-  rides in the address, and the menus send `files-choices` to the page.
+  A record's Files tab (#1184), on an activity, an equipment item, or an equipment model:
+  Add files, then Sort by (Grid only), Access (team admins), and Grid or List, then the
+  files. Every choice rides in the address, and the menus send `files-choices` to the page.
 
   Add files adds in place (/styles/file-drop#list): it opens the file picker, and files
-  dropped anywhere on the tab, or pasted on the page, are added the same way. Each shows
+  dropped anywhere on the page, or pasted on it, are added the same way. Each shows
   in the grid as it uploads, with Cancel, and is checked the moment it's up
   (Service.RecordFile.check/1), so one SAR Duty can't keep is refused at once, by name,
   and the rest go on. Beside the button, a team admin's check box sets Team admins only
@@ -23,8 +23,9 @@ defmodule Web.Components.FilesTab do
   to the page for a flash, and `:files_added` once a file is in, so the page loads its
   files again.
 
-  Assigns: `team`, `record` (an Activity or an EquipmentItem), `model` (the item's
-  EquipmentModel, or nil), `who` (`%{user:, member:, team_admin?:}`, for AddFiles),
+  Assigns: `team`, `record` (an Activity, an EquipmentItem, or an EquipmentModel), `model`
+  (the item's EquipmentModel, or nil), `model_items` (on a model,
+  `{"Philips HeartStart", 4}`, the items that lose a file it deletes), `who` (`%{user:, member:, team_admin?:}`, for AddFiles),
   `viewing_as`, `may_add?` (AddFiles.may_add?/3), `noun` (the record, for No files yet),
   and the files: `files` (every one the viewer sees, and their own being checked),
   `shown` (what the choices leave, in order), `options` (FilesTab.options/2's),
@@ -68,7 +69,7 @@ defmodule Web.Components.FilesTab do
      |> assign_new(:confirming, fn -> nil end)
      |> assign_new(:model, fn -> nil end)
      |> assign_new(:viewing_as, fn -> nil end)
-     |> assign_new(:model_items, fn ->
+     |> assign_new(:model_titles, fn ->
        assigns[:model] && EquipmentModel.item_titles(assigns.model)
      end)
      |> allow_files()}
@@ -223,7 +224,7 @@ defmodule Web.Components.FilesTab do
   # A forged "model" on an item with none is refused by AddFiles (:no_model).
   defp target(%EquipmentItem{} = item, "model"), do: {item, :model}
   defp target(%EquipmentItem{} = item, _for), do: {item, :item}
-  defp target(activity, _for), do: activity
+  defp target(record, _for), do: record
 
   # The upload moves to a file of its own, which goes when the reading ends, whatever it
   # did. The same disk moves it; another disk copies it.
@@ -363,7 +364,7 @@ defmodule Web.Components.FilesTab do
             upload={@upload}
             team_admin?={@who.team_admin?}
             admins_only?={@admins_only?}
-            activity?={!item?(@record)}
+            on={@on |> elem(0)}
           >
             <div :if={@model} class="files-for">
               <.input
@@ -375,7 +376,7 @@ defmodule Web.Components.FilesTab do
                 options={[
                   {@record.title, "item",
                    "This item only, such as its programming sheet or a photo of damage."},
-                  {"Every #{model_name(@record, @model)}", "model", model_hint(@model_items)}
+                  {"Every #{model_name(@record, @model)}", "model", model_hint(@model_titles)}
                 ]}
               />
             </div>
@@ -495,15 +496,13 @@ defmodule Web.Components.FilesTab do
         <.delete_dialog
           :if={@confirming}
           files={@confirming}
-          model={model_title(@record, @model)}
+          model={losing_model(assigns)}
           myself={@myself}
         />
       </.list_drop>
     </div>
     """
   end
-
-  defp item?(record), do: match?(%EquipmentItem{}, record)
 
   defp checkable(%{options: %{view: :list}, shown: shown, who: who}) do
     ids = for file <- shown, DeleteFile.may?(file, who), into: MapSet.new(), do: file.id
@@ -540,8 +539,10 @@ defmodule Web.Components.FilesTab do
   defp delete_text(0), do: "Delete files"
   defp delete_text(count), do: Format.count(count, one: "Delete %d file", many: "Delete %d files")
 
-  defp model_title(_record, nil), do: nil
-  defp model_title(record, model), do: model_name(record, model)
+  defp losing_model(%{model_items: {_name, 0}}), do: nil
+  defp losing_model(%{model_items: {name, _count}}), do: name
+  defp losing_model(%{model: nil}), do: nil
+  defp losing_model(%{record: record, model: model}), do: model_name(record, model)
 
   defp model_name(%EquipmentItem{brand: brand}, model) when is_binary(brand),
     do: "#{brand} #{model.title}"

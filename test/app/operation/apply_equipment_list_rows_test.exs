@@ -167,7 +167,8 @@ defmodule App.Operation.ApplyEquipmentListRowsTest do
     equipment_item_fixture(team, %{d4h_brand_id: 4, brand: "Kenwood"})
 
     assert ChangeEquipmentBrand.delete(team, kenwood, user, now()) ==
-             {:error, "Kenwood has items. Delete only a brand with none."}
+             {:error,
+              "Kenwood has 1 item, so it cannot be deleted. Rename it to another brand's name to merge the two."}
 
     assert Repo.all(ChangeSetRow) == []
   end

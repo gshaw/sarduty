@@ -2,24 +2,28 @@ defmodule App.ViewData.EquipmentList do
   @moduledoc """
   The equipment page's rows (#271), grouped by where things are. D4H nests items: a
   drawer sits in a truck, which sits in the yard. Each row's `place` is where its
-  outermost item is (a D4H location, "With members", or "No location"), and `inside` is
-  the chain of items holding it, such as "SOUTH FRASER 2 › 02 DRAWER #1".
+  outermost item is (a D4H location, "With members", or "No location"), and `containers`
+  is the items holding it, outermost first, such as SOUTH FRASER 2, then 02 DRAWER #1.
 
   A member is a place too, as in D4H (#490): the Where filter takes `"member-<id>"`, the
   member's local id, and keeps the rows `EquipmentItem.held_by/2` finds. `"retiring"`
-  keeps what retiring members hold, from `EquipmentItem.holders/2` (#514). The browse
-  page's Where table keeps one "With members" row.
+  keeps what retiring members hold, from `EquipmentItem.holders/2` (#514). The page's
+  groups keep one "With members".
 
   Pure: items in, rows out. Items need their `member` preloaded.
   """
 
   alias App.Model.EquipmentItem
   alias App.Operation.BuildGroupRulePreview
+  alias Service.NameSort
 
   @with_members "With members"
   @no_location "No location"
   @retiring "retiring"
   @no_category "No category"
+
+  # More than a screen or two of rows.
+  @long 50
 
   @max_depth EquipmentItem.max_depth()
 
@@ -36,8 +40,10 @@ defmodule App.ViewData.EquipmentList do
   def show_values, do: Enum.map(shows(), &elem(&1, 1))
 
   @doc """
-  A row per item: `%{item, place, location_id, inside, holder, holder_id, path}`.
-  `location_id` is the D4H location `place` names, or nil.
+  A row per item:
+  `%{item, place, place_id, location_id, containers, holder, holder_id, path}`.
+  `place_id` and `location_id` are the local and D4H ids of the location `place` names,
+  or nil.
   """
   def rows(items) do
     by_d4h_id = Map.new(items, &{&1.d4h_equipment_id, &1})
@@ -51,8 +57,9 @@ defmodule App.ViewData.EquipmentList do
     %{
       item: item,
       place: place(outermost),
+      place_id: if(is_nil(outermost.member_id), do: outermost.place_id),
       location_id: if(is_nil(outermost.member_id), do: outermost.d4h_location_id),
-      inside: Enum.map_join(chain, " › ", & &1.title),
+      containers: chain,
       holder: outermost.member && outermost.member.name,
       holder_id: outermost.member_id,
       path: path(item, chain)
@@ -76,24 +83,53 @@ defmodule App.ViewData.EquipmentList do
   defp place(%EquipmentItem{}), do: @no_location
 
   @doc """
-  Where a row's item is, as its page and Equipment settings' tables say it: the place,
-  then the items it's inside. "The team" for an item in no place.
+  Where a row's item is, outermost first, as `{text, record}`: its place or who holds it,
+  then each item it's inside. `record` is what the text names, `{:place, id}`,
+  `{:member, id}`, or `{:item, id}`, or nil for "No location", which only an item inside
+  nothing has.
   """
-  def where(%{holder: nil, inside: inside, place: @no_location}),
-    do: if(inside == "", do: "The team", else: "The team › #{inside}")
+  def where_parts(%{place: @no_location, containers: [_ | _]} = row), do: inside_parts(row)
 
-  def where(%{holder: nil, inside: "", place: place}), do: place
-  def where(%{holder: nil, inside: inside, place: place}), do: "#{place} › #{inside}"
-  def where(%{holder: holder, inside: ""}), do: "With #{holder}"
-  def where(%{holder: holder, inside: inside}), do: "With #{holder} › #{inside}"
+  def where_parts(%{holder: nil, place_id: place_id} = row),
+    do: [{row.place, place_id && {:place, place_id}} | inside_parts(row)]
+
+  def where_parts(row), do: [{row.holder, {:member, row.holder_id}} | inside_parts(row)]
+
+  @doc "The items a row's item is inside, as where_parts/1 gives them."
+  def inside_parts(%{containers: containers}),
+    do: Enum.map(containers, &{&1.title, {:item, &1.id}})
+
+  @doc ~s(Where a row's item is in words: "Hall › Truck 1", or "With Sam Rivera › Kit 6".)
+  def where(row) do
+    row
+    |> where_parts()
+    |> Enum.map_join(" › ", fn
+      {name, {:member, _id}} -> "With #{name}"
+      {title, _record} -> title
+    end)
+  end
 
   @doc "Where one item is, as where/1 says it, read with the team's other items."
-  def where_of(%EquipmentItem{} = item) do
+  def where_of(%EquipmentItem{} = item), do: item |> row_of() |> then(&(&1 && where(&1)))
+
+  @doc "A row for one item, read with the team's other items, or nil once it's gone."
+  def row_of(%EquipmentItem{} = item) do
     item.team_id
     |> EquipmentItem.get_all()
     |> rows()
     |> Enum.find(&(&1.item.id == item.id))
-    |> then(&(&1 && where(&1)))
+  end
+
+  @doc """
+  Where a row's item is, as a sentence: "Radio 4 is in Hall › Truck 1.", "Radio 4 is with
+  Sam Rivera.", or "Radio 4 has no location."
+  """
+  def where_sentence(%{item: item} = row) do
+    case {row, where(row)} do
+      {_row, @no_location} -> "#{item.title} has no location."
+      {%{holder: nil}, where} -> "#{item.title} is in #{where}."
+      {_held, "With " <> where} -> "#{item.title} is with #{where}."
+    end
   end
 
   @doc "The rows `show` and the search text `q` keep. `now` decides what expires soon."
@@ -182,10 +218,10 @@ defmodule App.ViewData.EquipmentList do
     rows
     |> places()
     |> Enum.flat_map(fn
-      {@with_members, _count} when retiring? ->
+      @with_members when retiring? ->
         [{@with_members, @with_members}, {"With retiring members", @retiring}]
 
-      {place, _count} ->
+      place ->
         [{place, place}]
     end)
     |> Enum.concat(holders(rows))
@@ -195,30 +231,31 @@ defmodule App.ViewData.EquipmentList do
     rows
     |> Enum.filter(& &1.holder_id)
     |> Enum.uniq_by(& &1.holder_id)
-    |> Enum.sort_by(&{&1.holder, &1.holder_id})
+    |> Enum.sort_by(&{NameSort.key(&1.holder), &1.holder_id})
     |> Enum.map(&{"With #{&1.holder}", member_place(&1.holder_id)})
   end
 
   @doc """
-  Whether the page lists items, or only the places and categories to pick from: In
-  service with no search or filter (`fields`, each "" when off). South
-  Fraser's 1,136 items in one list were too many to read (Andrew, 2026-10-11).
+  Whether the page's places open collapsed, each a title with its count: for a long list
+  with no search or filter (`fields`, each "" when off). South Fraser's 1,136 items in one
+  open list were too many to read (Andrew, 2026-10-11).
   """
-  def browsing?(show, fields),
-    do: show == "in-service" and fields |> Map.values() |> Enum.all?(&(&1 == ""))
+  def collapsed?(rows, fields),
+    do: length(rows) > @long and fields |> Map.values() |> Enum.all?(&(&1 == ""))
 
-  @doc "The places in `rows`, in group order, as `{place, count}`."
-  def places(rows) do
+  defp places(rows) do
     rows
-    |> Enum.frequencies_by(& &1.place)
-    |> Enum.sort_by(fn {place, _count} -> {place_order(place), place} end)
+    |> Enum.map(& &1.place)
+    |> Enum.uniq()
+    |> Enum.sort_by(&place_key/1)
   end
 
-  @doc "The categories in `rows` by name, then \"No category\", as `{category, count}`."
+  @doc "The categories in `rows` by name, then \"No category\"."
   def categories(rows) do
     rows
-    |> Enum.frequencies_by(&category(&1.item))
-    |> Enum.sort_by(fn {category, _count} -> {category == @no_category, category} end)
+    |> Enum.map(&category(&1.item))
+    |> Enum.uniq()
+    |> Enum.sort_by(&{&1 == @no_category, NameSort.key(&1)})
   end
 
   @doc "An item's category: D4H's kind, or \"No category\"."
@@ -245,15 +282,14 @@ defmodule App.ViewData.EquipmentList do
   def group_held(rows, held) do
     rows
     |> Enum.group_by(&Map.fetch!(held, &1.item.id))
-    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.sort_by(fn {name, _rows} -> NameSort.key(name) end)
     |> Enum.map(fn {name, rows} -> {name, Enum.sort_by(rows, &{&1.path, &1.item.id})} end)
   end
 
   @doc """
-  The items a member holds, from `EquipmentItem.held_by/2`, as `%{item, inside}` with
-  each kit's contents right after it. `inside` is the chain of items holding it, as
-  `rows/1` gives it, such as "First aid kit 6 › Splint pouch", or "" for one D4H locates
-  with the member.
+  The items a member holds, from `EquipmentItem.held_by/2`, as `%{item, containers}` with
+  each kit's contents right after it. `containers` is the items holding it, as `rows/1`
+  gives them, or none for one D4H locates with the member.
   """
   def held_rows(items) do
     by_d4h_id = Map.new(items, &{&1.d4h_equipment_id, &1})
@@ -268,7 +304,7 @@ defmodule App.ViewData.EquipmentList do
   defp held_row(item, chain),
     do: %{
       item: item,
-      inside: Enum.map_join(chain, " › ", & &1.title),
+      containers: chain,
       path: path(item, chain)
     }
 
@@ -277,14 +313,14 @@ defmodule App.ViewData.EquipmentList do
   defp path(item, chain) do
     [item | Enum.reverse(chain)]
     |> Enum.reverse()
-    |> Enum.map(&{String.downcase(&1.title), &1.id})
+    |> Enum.map(&{NameSort.key(&1.title), &1.id})
   end
 
   defp sort_groups(groups) do
     groups
-    |> Enum.sort_by(fn {place, _rows} -> {place_order(place), place} end)
+    |> Enum.sort_by(fn {place, _rows} -> place_key(place) end)
     |> Enum.map(fn {place, rows} ->
-      {place, Enum.sort_by(rows, &{&1.holder || "", &1.path, &1.item.id})}
+      {place, Enum.sort_by(rows, &{NameSort.key(&1.holder), &1.path, &1.item.id})}
     end)
   end
 
@@ -298,11 +334,13 @@ defmodule App.ViewData.EquipmentList do
   def group_by_holder(rows) do
     rows
     |> Enum.group_by(&{&1.holder, &1.holder_id})
-    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.sort_by(fn {{name, id}, _rows} -> {NameSort.key(name), id} end)
     |> Enum.map(fn {{name, id}, rows} ->
       {id, name, Enum.sort_by(rows, &{&1.path, &1.item.id})}
     end)
   end
+
+  defp place_key(place), do: {place_order(place), NameSort.key(place), place}
 
   defp place_order(@with_members), do: 1
   defp place_order(@no_location), do: 2

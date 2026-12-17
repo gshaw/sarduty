@@ -95,13 +95,14 @@
     <.list_drop_demo id="list-drop-demo" upload={SampleData.sample_list_upload()} />
   </div>
 
-  <h3>Files over it</h3>
-  <div class="demo drop-demo">
-    <.list_drop_demo
-      id="list-drop-demo-over"
-      upload={%{SampleData.sample_list_upload() | entries: []}}
-      class="phx-drop-target-active"
-    />
+  <h3>Files over the page</h3>
+  <div class="demo drop-demo is-dropping">
+    <div class="drop-page">
+      <.list_drop_demo
+        id="list-drop-demo-over"
+        upload={%{SampleData.sample_list_upload() | entries: []}}
+      />
+    </div>
   </div>
 
   <h3>How it works</h3>
@@ -110,7 +111,7 @@
       The list's green Add files opens the file picker. What you pick is added at once, with no Save.
     </li>
     <li>
-      Drop files anywhere on the list, or paste them. While files are over it, the list shows a dashed edge and Drop to add files, in the middle of the screen.
+      Drop files anywhere on the page, or paste them: below the last file and over the sidebar too. While files are over it, the page shows a dashed edge and Drop to add files, in the middle of the screen. It works only on a page with one file drop.
     </li>
     <li>
       Each file shows in the list as it uploads, with how far it has got and Cancel. One SAR Duty can't keep is refused by name, and the rest go on.

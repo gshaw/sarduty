@@ -12,7 +12,7 @@ defmodule App.ViewData.CheckDueTest do
     outside = member_fixture(team, %{name: "Blake Ford"})
     group_member_fixture(responders, inside)
     aed = equipment_item_fixture(team, %{title: "AED"})
-    radios = for n <- 1..4, do: equipment_item_fixture(team, %{title: "Radio #{n}"})
+    radios = for n <- [10, 4, 3, 2], do: equipment_item_fixture(team, %{title: "Radio #{n}"})
 
     checklist_fixture(team, %{
       name: "AED monthly",
@@ -29,17 +29,25 @@ defmodule App.ViewData.CheckDueTest do
   test "a member of the checklist's group has its items due; one outside it doesn't", ctx do
     due = CheckDue.due_now_for(ctx.team, ctx.inside, DateTime.utc_now())
 
-    assert due |> Enum.map(&{&1.checklist.name, &1.item.title}) |> Enum.sort() == [
+    assert Enum.map(due, &{&1.checklist.name, &1.item.title}) == [
              {"AED monthly", "AED"},
-             {"Radio batteries", "Radio 1"},
              {"Radio batteries", "Radio 2"},
              {"Radio batteries", "Radio 3"},
-             {"Radio batteries", "Radio 4"}
+             {"Radio batteries", "Radio 4"},
+             {"Radio batteries", "Radio 10"}
            ]
 
     outside = CheckDue.due_now_for(ctx.team, ctx.outside, DateTime.utc_now())
     refute Enum.any?(outside, &(&1.checklist.name == "AED monthly"))
     assert length(outside) == 4
+  end
+
+  test "of items due the same day, the soonest is the first by name", ctx do
+    now = DateTime.utc_now()
+    %{checklist: checklist} = ctx.team |> CheckDue.due_now_for(ctx.outside, now) |> hd()
+    entry = CheckDue.load(ctx.team, [checklist], now)[checklist.id]
+
+    assert {_due, %{title: "Radio 2"}} = CheckDue.soonest(entry)
   end
 
   test "an item checked since isn't due", ctx do

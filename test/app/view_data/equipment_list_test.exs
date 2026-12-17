@@ -38,7 +38,11 @@ defmodule App.ViewData.EquipmentListTest do
     radio = items() |> EquipmentList.rows() |> Enum.find(&(&1.item.id == 4))
 
     assert radio.place == "Yard"
-    assert radio.inside == "SOUTH FRASER 2 › 02 DRAWER #1"
+    assert Enum.map(radio.containers, & &1.id) == [1, 3]
+    assert EquipmentList.where(radio) == "Yard › SOUTH FRASER 2 › 02 DRAWER #1"
+
+    assert EquipmentList.where_parts(radio) ==
+             [{"Yard", nil}, {"SOUTH FRASER 2", {:item, 1}}, {"02 DRAWER #1", {:item, 3}}]
   end
 
   test "places go by name, then with members, then no location; contents follow their item" do
@@ -57,9 +61,57 @@ defmodule App.ViewData.EquipmentListTest do
            ]
   end
 
+  test "numbers sort by their value and case doesn't count, in places and in items" do
+    places = ["sea can 10", "Sea can 2", "Training room", "copper ridge lower", "Copper Ridge"]
+
+    rows =
+      EquipmentList.rows(
+        for(
+          {place, id} <- Enum.with_index(places, 1),
+          do: item(id, "Tarp", location_title: place)
+        ) ++
+          for(n <- [10, 2, 1], do: item(n + 100, "Radio #{n}", location_title: "Sea can 2"))
+      )
+
+    sorted = ["Copper Ridge", "copper ridge lower", "Sea can 2", "sea can 10", "Training room"]
+    groups = EquipmentList.group(rows)
+
+    assert Enum.map(groups, &elem(&1, 0)) == sorted
+    assert rows |> EquipmentList.place_options() |> Enum.map(&elem(&1, 1)) == sorted
+
+    {"Sea can 2", can} = Enum.at(groups, 2)
+    assert Enum.map(can, & &1.item.title) == ["Radio 1", "Radio 2", "Radio 10", "Tarp"]
+  end
+
   test "an item a member has shows who has it" do
     gps = items() |> EquipmentList.rows() |> Enum.find(&(&1.item.id == 5))
     assert {gps.place, gps.holder} == {"With members", "Sam Ortiz"}
+    assert EquipmentList.where_parts(gps) == [{"Sam Ortiz", {:member, 9}}]
+
+    [saw] = EquipmentList.rows([item(6, "Old saw", location_title: "Yard", place_id: 3)])
+    assert EquipmentList.where_parts(saw) == [{"Yard", {:place, 3}}]
+    assert EquipmentList.where(gps) == "With Sam Ortiz"
+  end
+
+  test "where an item is, as a sentence, and No location for one in no place" do
+    rows = items() |> EquipmentList.rows() |> Map.new(&{&1.item.id, &1})
+    assert EquipmentList.where(rows[7]) == "No location"
+    assert EquipmentList.where_sentence(rows[7]) == "Loose rope has no location."
+    assert EquipmentList.where_sentence(rows[5]) == "GPS 2 is with Sam Ortiz."
+
+    assert EquipmentList.where_sentence(rows[4]) ==
+             "Radio 7 is in Yard › SOUTH FRASER 2 › 02 DRAWER #1."
+  end
+
+  test "an item inside one with no location says only what it's inside" do
+    rows =
+      EquipmentList.rows([item(1, "Medical bag"), item(2, "Splint", d4h_container_id: 1)])
+
+    splint = Enum.find(rows, &(&1.item.id == 2))
+
+    assert splint.place == "No location"
+    assert EquipmentList.where_parts(splint) == [{"Medical bag", {:item, 1}}]
+    assert EquipmentList.where_sentence(splint) == "Splint is in Medical bag."
   end
 
   test "the filters keep what they say, and search reads titles" do
@@ -73,22 +125,21 @@ defmodule App.ViewData.EquipmentListTest do
     assert ids.("in-service", "drawer") == [3]
   end
 
-  test "the page opens on places and categories, with counts" do
+  test "categories go by name, then No category" do
     rows = EquipmentList.rows(items())
+    assert EquipmentList.categories(rows) == ["GPS", "Radio", "No category"]
+  end
 
-    assert EquipmentList.places(rows) == [{"Yard", 5}, {"With members", 1}, {"No location", 1}]
-
-    assert EquipmentList.categories(rows) == [
-             {"GPS", 1},
-             {"Radio", 1},
-             {"No category", 5}
-           ]
-
+  test "a list of over 50 opens collapsed, until a search or a filter" do
     none = %{q: "", place: "", category: "", expires: ""}
-    assert EquipmentList.browsing?("in-service", none)
-    refute EquipmentList.browsing?("in-service", %{none | place: "Yard"})
-    refute EquipmentList.browsing?("in-service", %{none | expires: "soon"})
-    refute EquipmentList.browsing?("retired", none)
+    long = Enum.to_list(1..51)
+
+    assert EquipmentList.collapsed?(long, none)
+    refute long |> tl() |> EquipmentList.collapsed?(none)
+
+    for field <- Map.keys(none) do
+      refute EquipmentList.collapsed?(long, %{none | field => "radio"})
+    end
   end
 
   test "a place or a category narrows the rows" do
@@ -182,12 +233,12 @@ defmodule App.ViewData.EquipmentListTest do
   test "a kit's contents follow it, two levels deep, each with the items holding it" do
     rows = EquipmentList.held_rows(held())
 
-    assert Enum.map(rows, &{&1.item.title, &1.inside}) == [
-             {"First aid kit 6", ""},
-             {"Bandages", "First aid kit 6"},
-             {"Pouch", "First aid kit 6"},
-             {"Splint", "First aid kit 6 › Pouch"},
-             {"GPS 5", ""}
+    assert Enum.map(rows, &{&1.item.title, Enum.map(&1.containers, fn c -> c.title end)}) == [
+             {"First aid kit 6", []},
+             {"Bandages", ["First aid kit 6"]},
+             {"Pouch", ["First aid kit 6"]},
+             {"Splint", ["First aid kit 6", "Pouch"]},
+             {"GPS 5", []}
            ]
   end
 
@@ -207,8 +258,7 @@ defmodule App.ViewData.EquipmentListTest do
 
   test "held items that hold each other stop at the cap" do
     loop = [item(1, "A", d4h_container_id: 2), item(2, "B", d4h_container_id: 1)]
-    assert [%{inside: a}, %{inside: b}] = EquipmentList.held_rows(loop)
-    assert a != "" and b != ""
+    assert [%{containers: [_ | _]}, %{containers: [_ | _]}] = EquipmentList.held_rows(loop)
   end
 
   test "an item can't nest in itself forever" do

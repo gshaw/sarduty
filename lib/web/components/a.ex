@@ -10,7 +10,7 @@ defmodule Web.Components.A do
 
   attr :icon, :string,
     default: nil,
-    doc: "an icon in the arrow's place, for an action that has one, such as calendar-plus"
+    doc: "an icon in the arrow's place, for an action on its own, such as calendar-plus"
 
   attr :class, :any, default: ""
 

@@ -6,17 +6,18 @@ defmodule Web.RecordFileController do
   alias App.Model.EquipmentModel
   alias App.Model.RecordFile
 
-  # A file on an activity or an equipment item (#1184): one URL for everyone on the team
-  # who sees it (RecordFile.find_visible!/4, find_visible_on_item!/4), checked on every
-  # request, so a browser never shows a
-  # file from its own copy alone. `?size=` picks the variant: `tile`, `show`, or
+  # A file on an activity, an equipment item, or a model (#1184): one URL for everyone on
+  # the team who sees it (RecordFile.find_visible!/4, find_visible_on_item!/4,
+  # find_visible_on_model!/3), checked on every request, so a browser never shows a file
+  # from its own copy alone. `?size=` picks the variant: `tile`, `show`, or
   # `original`, the default. `?download=1` sends the original under its name, to save,
   # as every file that is neither a photo nor a PDF always is. A file still being checked
   # for viruses is not found for everyone (RecordFile.visible/2).
   #
   # A file every member sees goes out `private, no-cache` with an ETag, so a browser
   # asks again each time and gets 304 with nothing read from the store; a grid doesn't
-  # download every tile on each visit. A Team admins only file is never kept
+  # download every tile on each visit. The ETag has the file's name in it, since a 304
+  # would save a renamed file under its old one. A Team admins only file is never kept
   # (`private, no-store`), as a safety report's files aren't, so a shared computer holds
   # no copy of it.
   @sizes %{"tile" => :tile, "show" => :show, "original" => :original}
@@ -30,10 +31,16 @@ defmodule Web.RecordFileController do
     send_record_file(conn, find_on_item!(conn.assigns, item_id, id), params)
   end
 
+  @doc "A file on an equipment model, from its own page."
+  def model_file(conn, %{"id" => model_id, "file_id" => id} = params) do
+    send_record_file(conn, find_on_model!(conn.assigns, model_id, id), params)
+  end
+
   defp send_record_file(conn, file, params) do
     variant = variant(file, Map.get(@sizes, params["size"] || "original"))
     download? = params["download"] == "1"
-    etag = ~s("#{file.file_token}-#{variant}#{if download?, do: "-d"}")
+    name = :erlang.phash2(file.name)
+    etag = ~s("#{file.file_token}-#{variant}-#{name}#{if download?, do: "-d"}")
 
     cond do
       variant == nil ->
@@ -108,6 +115,15 @@ defmodule Web.RecordFileController do
     item = EquipmentItem.find!(team, item_id)
     model = EquipmentModel.for_item(item)
     RecordFile.find_visible_on_item!(item, model, id, %{team_admin?: assigns.team_admin?})
+  end
+
+  defp find_on_model!(%{current_team: team} = assigns, model_id, id) do
+    if !(RecordFile.on?(team) and integer?(model_id) and integer?(id)),
+      do: raise(Web.Status.NotFound)
+
+    team
+    |> EquipmentModel.find!(model_id)
+    |> RecordFile.find_visible_on_model!(id, %{team_admin?: assigns.team_admin?})
   end
 
   defp integer?(id), do: is_binary(id) and match?({_integer, ""}, Integer.parse(id))

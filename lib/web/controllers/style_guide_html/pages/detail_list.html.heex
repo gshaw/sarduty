@@ -110,6 +110,10 @@
     already shows, such as a group's members, stays out of it.
   </p>
   <p>
+    A link to another record takes that record's kind as its label, as its column in a table does: Member, Activity,
+    or Model, never On or For.
+  </p>
+  <p>
     Things to do with the record go last, under Actions, as a
     <code>&lt;ul class="action-list"&gt;</code>
     of links. Each link fills its row, so the whole row takes a tap. On a touch screen each row is 44px tall.
@@ -125,7 +129,9 @@
       actions the same way, in page order. Then Change tags and Apply a template.
     </li>
     <li>Send, such as Send attendance.</li>
-    <li>Reports and other pages about the record, such as Travel.</li>
+    <li>
+      Reports, downloads, and other pages about the record, such as Travel and Download file.
+    </li>
     <li>Open in D4H.</li>
     <li>Delete activity, last, away from Change.</li>
   </ol>
@@ -140,9 +146,16 @@
     <code>Web.ActionOrderTest</code> checks every Actions list.
   </p>
   <p>
-    Change and Rename open a page of their own. Delete stays on the record's page: it opens the <a href={
-      page_path(:confirm_dialog)
-    }>confirm dialog</a>, which says what goes with it, and goes back
+    Delete stays in the list when something on the record stops it, such as a model with items. Selecting it says why, and
+    what to do first, in an error: APX 900 has 5 items, so it cannot be deleted. Never a gray line in its place.
+  </p>
+  <p>
+    Change and Rename open a page of their own. Rename file opens a dialog instead:
+    <a href={
+      page_path(:confirm_dialog) <> "#field"
+    }>Confirm dialog</a>
+    says when to use which.
+    Delete stays on the record's page: it opens the <a href={page_path(:confirm_dialog)}>confirm dialog</a>, which says what goes with it, and goes back
     to the list once it's done. In the app: <code>phx-click="delete"</code>
     with the attributes from <code>Web.DeleteConfirm</code>.
   </p>

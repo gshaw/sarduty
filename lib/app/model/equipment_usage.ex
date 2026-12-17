@@ -6,6 +6,7 @@ defmodule App.Model.EquipmentUsage do
   alias App.Model.EquipmentUsage
   alias App.Model.Team
   alias App.Repo
+  alias Service.NameSort
 
   # A copy of one D4H equipment usage: an item that went on an activity (#271). D4H
   # takes minutes for equipment, km for a vehicle, and a count for a supply.
@@ -41,9 +42,9 @@ defmodule App.Model.EquipmentUsage do
     EquipmentUsage
     |> where([u], u.team_id == ^activity.team_id and u.activity_id == ^activity.id)
     |> join(:inner, [u], i in assoc(u, :equipment_item))
-    |> order_by([u, i], asc: i.title, asc: u.id)
     |> preload([u, i], equipment_item: i)
     |> Repo.all()
+    |> Enum.sort_by(&{NameSort.key(&1.equipment_item.title), &1.id})
   end
 
   @doc "An item's usages with their activities, newest first."

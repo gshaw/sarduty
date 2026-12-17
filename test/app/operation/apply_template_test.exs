@@ -27,16 +27,18 @@ defmodule App.Operation.ApplyTemplateTest do
     do: %ChangeSetRow{action: :create_attendance, status: status}
 
   describe "adds/3" do
-    test "the fields the activity has empty, the items in service, the tags it lacks, and the groups" do
-      radio = %EquipmentItem{id: 1, title: "Radio", status: "operational"}
+    test "the fields the activity has empty, the items in service by name, the tags it lacks, and the groups" do
+      radio10 = %EquipmentItem{id: 1, title: "Radio 10", status: "operational"}
+      radio2 = %EquipmentItem{id: 3, title: "Radio 2", status: "operational"}
       gone = %EquipmentItem{id: 2, title: "Old radio", status: "retired"}
       cause = %CustomField{d4h_custom_field_id: 7, options: []}
       agency = %CustomField{d4h_custom_field_id: 8, options: []}
 
       template = %Template{
         template_items: [
-          %TemplateItem{equipment_item: radio, minutes: 90},
-          %TemplateItem{equipment_item: gone, minutes: 60}
+          %TemplateItem{equipment_item: radio10, minutes: 90},
+          %TemplateItem{equipment_item: gone, minutes: 60},
+          %TemplateItem{equipment_item: radio2, minutes: 30}
         ],
         template_tags: [
           %TemplateTag{tag: tag(1, "Rope")},
@@ -50,7 +52,10 @@ defmodule App.Operation.ApplyTemplateTest do
 
       assert ApplyTemplate.adds(template, activity, [cause, agency]) == %{
                fills: %{"7" => "Lost"},
-               lines: [%{item: radio, minutes: 90, km: nil}],
+               lines: [
+                 %{item: radio2, minutes: 30, km: nil},
+                 %{item: radio10, minutes: 90, km: nil}
+               ],
                tags: [tag(2, "Flat Water")],
                groups: [%Group{id: 5, title: "Search Managers"}]
              }

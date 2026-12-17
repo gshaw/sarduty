@@ -114,10 +114,26 @@ defmodule Web.EquipmentItemLiveTest do
     {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/equipment/#{item.id}")
 
     assert has_element?(lv, "#item-activities")
-    assert has_element?(lv, "#item-details dd", "In service")
+    assert has_element?(lv, "#item-status", "In service")
+    refute has_element?(lv, "#item-status .badge")
     assert has_element?(lv, "nav.tabs a[href$='/history']", "History")
     refute has_element?(lv, "nav.tabs a[href$='/fields']")
     refute has_element?(lv, "#item-actions-change-fields")
+  end
+
+  test "Status has the badge the item's row has in a table", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    conn = log_in_user(conn, user)
+
+    for {status, badge} <- [
+          {"unserviceable", ".badge-danger"},
+          {"lost", ".badge-danger"},
+          {"retired", ".badge:not(.badge-danger)"}
+        ] do
+      item = equipment_item_fixture(team, %{status: status})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
+      assert has_element?(lv, "#item-status #{badge}", String.capitalize(status))
+    end
   end
 
   describe "the Activities tab's count (#1190)" do

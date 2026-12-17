@@ -55,7 +55,7 @@ defmodule Web.MemberPagesTest do
         answers: %{"Tires: pressure and tread" => {:problem, "Rear left tire low"}}
       })
 
-    record_file_fixture(model, %{name: "Manual.png"})
+    model_file = record_file_fixture(model, %{name: "Manual.png", member_id: sam.id})
 
     now = DateTime.utc_now() |> DateTime.truncate(:second)
     past = activity_fixture(team, %{started_at: DateTime.add(now, -3, :day)})
@@ -129,6 +129,9 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/equipment/#{item.id}/fields",
       "/teams/#{s}/equipment/#{item.id}/files",
       "/teams/#{s}/equipment/#{item.id}/files/#{item_file.id}",
+      "/teams/#{s}/equipment/models/#{model.id}",
+      "/teams/#{s}/equipment/models/#{model.id}/files",
+      "/teams/#{s}/equipment/models/#{model.id}/files/#{model_file.id}",
       "/teams/#{s}/equipment/#{item.id}/checks",
       "/teams/#{s}/equipment/#{item.id}/checks/new",
       "/teams/#{s}/equipment/#{item.id}/checks/#{check.id}",

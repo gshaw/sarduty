@@ -39,8 +39,8 @@ Andrew answered our questions by email on 2026-10-11:
   length.
 - Km for the trucks, yes. A truck does more on a task than drive from the yard to the
   site, so km are typed, not taken from the mileage report.
-- The equipment page listed all 1,136 items, which was too many. It now opens on places
-  and categories.
+- The equipment page listed all 1,136 items, which was too many. It now opens on places,
+  collapsed.
 - Leave alone for now: "Same as last" (wait for feedback), who adds equipment (team
   admins), and check-out (stays in D4H).
 - Checklists that matter most: truck weekly and truck pre-trip, perhaps filled in by
@@ -50,10 +50,15 @@ Andrew answered our questions by email on 2026-10-11:
 
 ## The equipment page
 
-It opens on two short tables: the places items are in and the categories (D4H's
-"kinds"), each with a count of items in service. Picking one lists its items, grouped by
-place, with the chain of items holding each one. A search, or a filter other than "In
-service", lists items from every place.
+One table on every tile: the items grouped by place, a title row each with its count, and
+the chain of items holding each one. Over 50 items with no search or filter, the groups
+open collapsed, so the page starts as a list of places. A search or a filter shows its
+results open. The browser tab remembers which places were opened, so Back from an item
+lands on the list as it was. Places and items go A to Z by
+[Service.NameSort](../lib/service/name_sort.ex), as every list of equipment does: case
+doesn't count, and a number sorts by its value, so Radio 2 comes before Radio 10. Until
+2026-12-17, In service opened instead on two short tables of counts, by place and by
+category, which no other tile had. Category (D4H's "kinds") is a filter.
 
 The stat switch (2026-10-29): All, In service (D4H's operational, as the item form names
 it), Unserviceable, Lost, and Retired. Every page names a status with
@@ -65,12 +70,25 @@ app's one expiry rule.
 ## Files on an item
 
 An item's Files tab (#1184 Part 3) holds its own photos and PDFs and its model's, such
-as a manual every item of the model shares; a model has no page, so its files open under
-whichever item the reader came from. Only team admins add them. The item's first photo
-every member sees, else its model's, shows at the top of its sidebar. Files go with their
-record: deleting an item, or a model, deletes their files, also when D4H stops listing
-them, and a model merge moves the files to the model that stays. Members open an item's
-page, its Fields and Files tabs, and its files, but not Equipment itself.
+as a manual every item of the model shares. Only team admins add them. The item's first
+photo every member sees, else its model's, leads the page's title, 64px tall. Files go with
+their record: deleting an item, or a model, deletes their files, also when D4H stops
+listing them, and a model merge moves the files to the model that stays. Members open an
+item's page, its Fields and Files tabs, and its files, but not Equipment itself.
+
+## A model's page
+
+`/equipment/models/:id`
+([EquipmentModelLive](../lib/web/live/equipment_model_live.ex)) has two tabs: Items, and
+Files at `/equipment/models/:id/files`. An item's Model and each model on its brand's
+page open it. Its sidebar has the Brand and the Category, every one its items have, so the
+Items table has no Model or Category column. A file a team admin adds there is the
+model's, so it shows on every item, and one no item has yet takes its manual first. An
+item's Files tab adds to the model
+too, with "These files are for". From the model's Files tab a file opens under the
+model, not an item, so its way back is that tab. Rename model and Delete model are in
+its Actions and nowhere else, and not on a model the organization owns. Members open it,
+with no Add files and no Actions. With Files off, Items is the only tab.
 
 ## Items members hold
 
@@ -93,6 +111,13 @@ D4H can put an item's location at a member, and the copy keeps it as
   only what an item is inside, "First aid kit 6 › Splint pouch", as it does in a D4H
   location, and goes when nothing is inside another item
   ([EquipmentList.held_rows/1](../lib/app/view_data/equipment_list.ex)).
+- **No location** is an item with no place, no member, and nothing holding it, which D4H
+  stores as with the team. Every page says it that way, never "The team", which reads like
+  a place (2026-12-17).
+- **Where links** the place, the items something is inside, and the member who has it, on
+  every table and on an item's page ([Columns.where_cell/1](../lib/web/components/columns.ex)).
+  A place's page is team admins', so a member sees the place as text, as with a brand. On
+  the place's own page, Where leaves the place out.
 - **The member's Equipment tab**, `/teams/:subdomain/members/:id/equipment`, after Groups,
   shows only when they hold something, so the tab showing is how a team admin sees they
   hold gear. A sidebar list was tried first: kits in kits filled its 5 lines with one
@@ -106,8 +131,8 @@ D4H can put an item's location at a member, and the copy keeps it as
   holders. The URL keeps `place=` so old links work, and takes the member's local id,
   `?place=member-12`, never the name, since two members can share one. The section
   heading names the member ("Sam Rivera") over the same table, here with the stat
-  switch and the search. It opens on All, not In service, so its count is the tab's. The
-  browse page's Where table keeps one With members row, not one per member. There is no
+  switch and the search. It opens on All, not In service, so its count is the tab's. With
+  no place picked, the groups keep one With members, not one per member. There is no
   Member filter: it would conflict with Where.
 - **With retiring members** (`?place=retiring`, #514) follows With members on a team
   with a Retiring group. It and With members are one table with a title row per member
@@ -264,19 +289,23 @@ and the sync doesn't watch these lists. A row that fails stops the rest, so a se
 plans from what changed.
 
 - **Brands and models** lists each brand with its models, "APX 900 (2), APX 6000
-  (unused)", in natural order, so APX 900 comes before APX 6000. A brand's page
-  (`/equipment/brands/:id`) has its models, each with Rename and, while unused, Delete,
-  and its items. The item page's Brand and Model link there.
+  (unused)", so APX 900 comes before APX 6000. A brand's page
+  (`/equipment/brands/:id`) has its models, each opening [its page](#a-models-page), and
+  its items. The item page's Brand links there.
 - **Rename** fixes a typo on every item at once. Renaming onto another brand's name,
   ignoring case, merges into it: the form says what saving moves and deletes, and the
   button says Merge brands. The merge goes only into the brand the warning named, so a
   form opened before someone else's change warns again instead of merging elsewhere
-  (`warned_id`). A model renamed onto another model of its brand merges the same way.
+  (`warned_id`). A model renamed onto another model of its brand merges the same way, and
+  lands on the page of the model that stays.
 - **The merge** differs by service. D4H's brand merge moves the models over as they are,
   leaving two of one name, so on D4H each shared model merges into the other brand's
   first, then the brand (AS3, tried on South Fraser 2026-12-07). Records' brand merge
   joins them itself, and refuses a model merge across brands, so it gets the brand merge
   alone ([ChangeEquipmentBrand](../lib/app/operation/change_equipment_brand.ex)).
+- **Delete** is always in Actions, except on what the organization owns. With items, it
+  asks nothing and says why in an error: how many items, and what to do first
+  (`EquipmentSettings.in_use_text/3`).
 - **Delete brand** goes only while no item has it, and takes its unused models first,
   since both services refuse a brand with models.
 - **Item places** are D4H's equipment locations: Rename and Delete only. Neither service
@@ -305,7 +334,7 @@ Retire item and Return to service are in an item's Actions on both kinds of team
   does. SAR Duty Records keeps no repairs yet, so has none to delete.
 - **Return to service** is D4H's unretire: In service, still with the team, with the
   date and reason cleared. A confirm comes first.
-- A retired item's page says Retired on and Reason, and its Where reads "The team".
+- A retired item's page says Retired on and Reason, and its Where reads "No location".
 - Each is one `retire_equipment_item` or `return_equipment_item` row. The sync then
   copies the item back, and its own write isn't recorded again as a change seen in D4H.
 
@@ -330,7 +359,7 @@ else to keep its items, so its Change item has every field
   model, category, where it is, barcode, serial, expiry, and notes. An item's type is set
   directly, which only Records takes. Category is required (#1149), from the team's
   categories; a team with none adds one in Equipment settings first.
-- **Where it is**: the team, one of the places items already sit in, inside another
+- **Where it is**: No location, one of the places items already sit in, inside another
   item, with a member, or a new place by name. The adapter finds a location with that
   title, ignoring case, or adds it, so a retry never makes a second. An item cannot go
   inside itself or anything inside it; the form leaves those out and Records refuses

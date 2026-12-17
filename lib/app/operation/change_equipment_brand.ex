@@ -25,6 +25,7 @@ defmodule App.Operation.ChangeEquipmentBrand do
   alias App.Operation.ApplyEquipmentListRows
   alias App.ViewData.EquipmentSettings
   alias App.ViewModel.EquipmentNameFormViewModel
+  alias Service.NameSort
 
   @doc """
   Renames `brand` from the form's `params`. `warned_id` is the D4H id of the brand the
@@ -136,7 +137,7 @@ defmodule App.Operation.ChangeEquipmentBrand do
     do:
       models
       |> Enum.filter(&(&1.d4h_brand_id == brand.d4h_brand_id))
-      |> EquipmentSettings.by_name()
+      |> NameSort.by_title()
 
   @doc """
   The form's warning for a rename onto `destination`'s name: what saving moves, merges,
@@ -187,7 +188,9 @@ defmodule App.Operation.ChangeEquipmentBrand do
         {:ok, rows}
 
       :in_use ->
-        {:error, "#{brand.title} has items. Delete only a brand with none."}
+        count = Enum.count(lists.items, &(&1.d4h_brand_id == brand.d4h_brand_id))
+        fix = "Rename it to another brand's name to merge the two."
+        {:error, EquipmentSettings.in_use_text(brand.title, count, fix)}
 
       :owned ->
         {:error, owned_text(brand.title)}

@@ -102,7 +102,10 @@ defmodule Web.DeleteConfirm do
   @doc "A file (#1184): its row and its stored files go, and nothing brings them back."
   def file(file, model_items \\ nil)
 
-  def file(file, nil), do: simple("Delete #{file.name}? It is gone for good.", "Delete file")
+  def file(file, nil), do: file(file, {nil, 0})
+
+  def file(file, {_model, 0}),
+    do: simple("Delete #{file.name}? It is gone for good.", "Delete file")
 
   # A model's file shows on every item of the model (#1184 R41).
   def file(file, {model, items}) do

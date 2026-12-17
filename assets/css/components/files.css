@@ -61,8 +61,8 @@
     .file-strip a { height: 6rem; }
   }
 
-  .item-photo { display: block; margin-bottom: var(--sp-6); }
-  .item-photo img { display: block; width: 100%; height: auto; max-height: 20rem; object-fit: cover; border-radius: var(--radius); }
+  .record-head-photo { flex: none; }
+  .record-head-photo img { display: block; border-radius: var(--radius); }
 
   .file-page { display: grid; gap: var(--sp-8); }
   @media (width >= 48rem) {

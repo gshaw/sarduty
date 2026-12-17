@@ -121,8 +121,10 @@ defmodule Web.EquipmentFilesLiveTest do
       manual = pdf(ctx.f550, 1, "Manual.pdf")
 
       {:ok, lv, _html} = live(ctx.admin, page(ctx.team, ctx.truck2, manual))
-      assert text(lv, "#file-on") == "Every F-550"
-      refute has_element?(lv, "a#file-on")
+      assert text(lv, "#file-on-label") == "Model"
+      assert text(lv, "#file-on") == "Ford F-550"
+      model = ~p"/teams/#{ctx.team}/equipment/models/#{ctx.f550.id}"
+      assert has_element?(lv, ~s|a#file-on[href="#{model}"]|)
 
       assert lv |> element("#file-delete") |> render() =~
                "Delete Manual.pdf? All 2 F-550 items lose it. It is gone for good."
@@ -151,11 +153,43 @@ defmodule Web.EquipmentFilesLiveTest do
                ~s|a#file-on[href="/teams/#{ctx.team.subdomain}/equipment/#{ctx.truck1.id}"]|
              )
 
+      assert text(lv, "#file-on-label") == "Item"
       assert text(lv, "#file-position") == "2 of 2"
       assert has_element?(lv, ~s|#file-previous[href="#{page(ctx.team, ctx.truck1, manual)}"]|)
 
       assert lv |> element("#file-delete") |> render() =~
                "Delete Registration.pdf? It is gone for good."
+    end
+
+    test "Rename file changes a model's file on every item, and its download", ctx do
+      manual = pdf(ctx.f550, 1, "f550-om-2019-en.pdf")
+      {:ok, other, _html} = live(ctx.admin, page(ctx.team, ctx.truck1, manual))
+      {:ok, tab, _html} = live(ctx.admin, tab(ctx.team, ctx.truck1))
+      {:ok, lv, _html} = live(ctx.admin, page(ctx.team, ctx.truck2, manual))
+
+      lv |> element("#file-rename") |> render_click()
+      render_hook(lv, "rename", %{"name" => "F-550 manual"})
+      assert has_element?(lv, "h1", "F-550 manual.pdf")
+
+      render(other)
+      assert has_element?(other, "h1", "F-550 manual.pdf")
+      render(tab)
+      assert has_element?(tab, "#files-grid-#{manual.id}", "F-550 manual.pdf")
+
+      conn = get(ctx.admin, route(ctx.team, ctx.truck2, manual) <> "?download=1")
+
+      assert get_resp_header(conn, "content-disposition") == [
+               ~s(attachment; filename="F-550 manual.pdf")
+             ]
+    end
+
+    test "a member renames none, on an item or its model", ctx do
+      file = pdf(ctx.truck1, 1, "Registration.pdf")
+      {:ok, lv, _html} = live(ctx.as_cam, page(ctx.team, ctx.truck1, file))
+      refute has_element?(lv, "#file-rename")
+      render_hook(lv, "ask-rename", %{})
+      render_hook(lv, "rename", %{"name" => "Mine"})
+      assert Repo.reload!(file).name == "Registration.pdf"
     end
 
     test "deleting a model of one item says so" do
@@ -377,7 +411,8 @@ defmodule Web.EquipmentFilesLiveTest do
       refute has_element?(lv, "#item-actions")
       refute has_element?(lv, "a", "History")
       refute has_element?(lv, "a", "Callout")
-      refute has_element?(lv, "#item-model a")
+      model = ~p"/teams/#{ctx.team}/equipment/models/#{ctx.f550.id}"
+      assert has_element?(lv, ~s|#item-model a[href="#{model}"]|, "F-550")
 
       {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}")
       assert has_element?(lv, "a", "Callout")
