@@ -4,8 +4,8 @@ defmodule App.Model.RateCount do
   alias App.Model.RateCount
   alias App.Repo
 
-  # One key's count in one window, for App.RateLimit. A window is known by when it ends,
-  # so a past window's row never matches the current one, pruned or not.
+  # A window is known by when it ends, so a past window's row never matches the current
+  # one, pruned or not.
   @primary_key false
   schema "rate_counts" do
     field :expires_at, :utc_datetime, primary_key: true
@@ -13,7 +13,6 @@ defmodule App.Model.RateCount do
     field :count, :integer
   end
 
-  @doc "The key's count in the window ending at `expires_at`."
   def get(key, expires_at) do
     RateCount
     |> where([r], r.expires_at == ^expires_at and r.key == ^key)

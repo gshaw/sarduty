@@ -125,7 +125,6 @@ defmodule App.RateLimitTest do
     end
   end
 
-  # What `fun` returns, and the SQL this process ran in it.
   defp queries(fun) do
     test = self()
     id = make_ref()

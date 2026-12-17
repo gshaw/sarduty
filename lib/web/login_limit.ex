@@ -61,7 +61,6 @@ defmodule Web.LoginLimit do
     end
   end
 
-  # Records what a check found, and returns whether to send the code.
   defp record(:ok, source, attrs) do
     SecurityEvent.record(source, :login_code_requested, attrs)
     true
