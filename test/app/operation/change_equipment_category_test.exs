@@ -55,7 +55,7 @@ defmodule App.Operation.ChangeEquipmentCategoryTest do
 
     assert ChangeEquipmentCategory.plan_delete(radio(), lists([retired])) ==
              {:error,
-              "Radio has 1 item, so it can't be deleted. Give each item another category first."}
+              "Radio has 1 item, so it cannot be deleted. Give each item another category first."}
 
     assert {:ok, %ChangeSetRow{action: :delete_equipment_kind, d4h_record_id: 1}} =
              ChangeEquipmentCategory.plan_delete(radio(), lists())

@@ -168,7 +168,7 @@ defmodule App.Operation.ApplyEquipmentListRowsTest do
 
     assert ChangeEquipmentBrand.delete(team, kenwood, user, now()) ==
              {:error,
-              "Kenwood has 1 item, so it can't be deleted. Rename it to another brand's name to merge the two."}
+              "Kenwood has 1 item, so it cannot be deleted. Rename it to another brand's name to merge the two."}
 
     assert Repo.all(ChangeSetRow) == []
   end

@@ -27,7 +27,7 @@ defmodule App.Operation.ChangeEquipmentPlaceTest do
 
     assert ChangeEquipmentPlace.plan_delete(truck_bay(), lists([lost])) ==
              {:error,
-              "Truck bay has 1 item, so it can't be deleted. Give each item another place first."}
+              "Truck bay has 1 item, so it cannot be deleted. Give each item another place first."}
 
     assert {:ok, %ChangeSetRow{action: :delete_equipment_place, d4h_record_id: 2}} =
              ChangeEquipmentPlace.plan_delete(truck_bay(), lists())

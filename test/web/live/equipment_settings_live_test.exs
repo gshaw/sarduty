@@ -216,7 +216,7 @@ defmodule Web.EquipmentSettingsLiveTest do
     assert has_element?(lv, "#brand-actions #brand-rename", "Rename brand")
     refute has_element?(lv, "#brand-delete[data-confirm]")
     lv |> element("#brand-delete", "Delete brand") |> render_click()
-    assert has_element?(lv, "#flash-error", "so it can't be deleted")
+    assert has_element?(lv, "#flash-error", "so it cannot be deleted")
     assert has_element?(lv, "#items tr", "Motorola APX 900")
 
     for d4h_id <- [10, 11] do
@@ -370,7 +370,7 @@ defmodule Web.EquipmentSettingsLiveTest do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/places/#{bay.id}")
     refute has_element?(lv, "#record-delete[data-confirm]")
     lv |> element("#record-delete", "Delete place") |> render_click()
-    assert has_element?(lv, "#flash-error", "Truck bay has 1 item, so it can't be deleted.")
+    assert has_element?(lv, "#flash-error", "Truck bay has 1 item, so it cannot be deleted.")
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/places/#{bay.id}/edit")
     html = lv |> form("#name-form", form: %{title: "hall"}) |> render_submit()
@@ -440,7 +440,7 @@ defmodule Web.EquipmentSettingsLiveTest do
     assert has_element?(lv, "#record-rename", "Rename category")
     refute has_element?(lv, "#record-delete[data-confirm]")
     lv |> element("#record-delete", "Delete category") |> render_click()
-    assert has_element?(lv, "#flash-error", "so it can't be deleted")
+    assert has_element?(lv, "#flash-error", "so it cannot be deleted")
   end
 
   test "a D4H team renames and deletes its own categories", %{conn: conn, team: team} do

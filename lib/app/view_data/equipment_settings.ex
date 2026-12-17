@@ -115,6 +115,6 @@ defmodule App.ViewData.EquipmentSettings do
   """
   def in_use_text(title, count, fix) do
     items = Service.Format.count(count, one: "%d item", many: "%d items")
-    "#{title} has #{items}, so it can't be deleted. #{fix}"
+    "#{title} has #{items}, so it cannot be deleted. #{fix}"
   end
 end

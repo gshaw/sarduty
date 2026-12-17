@@ -150,7 +150,7 @@ defmodule Web.EquipmentModelLiveTest do
       assert has_element?(lv, ~s|#model-actions #model-rename[href="#{rename}"]|, "Rename model")
       refute has_element?(lv, "#model-delete[data-confirm]")
       lv |> element("#model-delete", "Delete model") |> render_click()
-      assert has_element?(lv, "#flash-error", "has 2 items, so it can't be deleted.")
+      assert has_element?(lv, "#flash-error", "has 2 items, so it cannot be deleted.")
     end
 
     test "Where links an item's place for a team admin, and is text for a member", ctx do
@@ -220,7 +220,7 @@ defmodule Web.EquipmentModelLiveTest do
       item = equipment_item_fixture(ctx.team, %{title: "Trainer 1", d4h_model_id: 701})
 
       lv |> element("#model-delete") |> render_click()
-      assert has_element?(lv, "#flash-error", "has 1 item, so it can't be deleted.")
+      assert has_element?(lv, "#flash-error", "has 1 item, so it cannot be deleted.")
       assert has_element?(lv, "#items-#{item.id}")
       refute has_element?(lv, "#model-delete[data-confirm]")
     end
