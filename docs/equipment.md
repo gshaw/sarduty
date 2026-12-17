@@ -74,16 +74,16 @@ as a manual every item of the model shares. Only team admins add them. The item'
 photo every member sees, else its model's, leads the page's title, 64px tall. Files go with
 their record: deleting an item, or a model, deletes their files, also when D4H stops
 listing them, and a model merge moves the files to the model that stays. Members open an
-item's page, its Fields and Files tabs, and its files, but not Equipment itself.
+item's page, its Fields and Files tabs, and its files, and Equipment itself (#1250).
 
 ## A model's page
 
 `/equipment/models/:id`
 ([EquipmentModelLive](../lib/web/live/equipment_model_live.ex)) has two tabs: Items, and
 Files at `/equipment/models/:id/files`. An item's Model and each model on its brand's
-page open it. Its sidebar has the Brand and the Category, every one its items have, so the
-Items table has no Model or Category column. A file a team admin adds there is the
-model's, so it shows on every item, and one no item has yet takes its manual first. An
+page open it. Its sidebar has the Brand and the Category, every one its items have, each
+linked to its page, so the Items table has no Model or Category column. A file a team
+admin adds there is the model's, so it shows on every item, and one no item has yet takes its manual first. An
 item's Files tab adds to the model
 too, with "These files are for". From the model's Files tab a file opens under the
 model, not an item, so its way back is that tab. Rename model and Delete model are in
@@ -116,12 +116,12 @@ D4H can put an item's location at a member, and the copy keeps it as
   a place (2026-12-17).
 - **Where links** the place, the items something is inside, and the member who has it, on
   every table and on an item's page ([Columns.where_cell/1](../lib/web/components/columns.ex)).
-  A place's page is team admins', so a member sees the place as text, as with a brand. On
-  the place's own page, Where leaves the place out.
+  Each links for members too (#1250). On the place's own page, Where leaves the place
+  out.
 - **The member's Equipment tab**, `/teams/:subdomain/members/:id/equipment`, after Groups,
   shows only when they hold something, so the tab showing is how a team admin sees they
-  hold gear. A sidebar list was tried first: kits in kits filled its 5 lines with one
-  pack's contents, and a full kit of 58 was too long (decided 2026-10-23). A sidebar
+  hold gear. Members open it too (#1250). A sidebar list was tried first: kits in kits
+  filled its 5 lines with one pack's contents, and a full kit of 58 was too long (decided 2026-10-23). A sidebar
   count, "58 items", followed and was dropped because it repeated the tab (2026-10-24).
 - **Your membership** shows the table under Qualifications, with no links, so a member
   knows what to bring back. The sidebar is for short things.
@@ -281,8 +281,10 @@ row names a record and its items, and opens its page: the items, then Rename and
 in Actions. A brand, model, or category counts every item with it, retired ones too,
 since the service refuses deleting one any item has; a place counts its items in
 service, as Equipment's Where does. The organization's brands, models, and categories show
-with no actions, since only the organization changes them. Every write is an `:edit`
-change set row through
+with no actions, since only the organization changes them. Members open a brand's, a
+place's, and a category's page too (#1250), from an item's page, with no Actions; the
+brand and place pages drop their sidebar for them, since it held only Actions. Every
+write is an `:edit` change set row through
 [ApplyEquipmentListRows](../lib/app/operation/apply_equipment_list_rows.ex), which writes
 the copy after each row that applied: the service answers with the one record it wrote,
 and the sync doesn't watch these lists. A row that fails stops the rest, so a second try

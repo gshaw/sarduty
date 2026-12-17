@@ -1,5 +1,6 @@
 defmodule Web.EquipmentCollectionLive do
-  use Web, :live_view_app_layout
+  use Web,
+      {:live_view_app_layout, access: :team, view_events: ["change", "scanned", "scan_failed"]}
 
   import Web.ActivityEquipmentLive, only: [scan_message: 1, no_item_text: 1]
   import Web.Components.Equipment
@@ -17,7 +18,8 @@ defmodule Web.EquipmentCollectionLive do
   # The team's equipment, copied from D4H or SAR Duty Records (#271), in one table on every
   # tile, grouped by where it is. A long list opens collapsed, so the page starts as its
   # places with counts; a search or a filter opens it. A Records team adds items here. On a
-  # phone, scanning a barcode opens its item. Where takes a member too,
+  # phone, scanning a barcode opens its item. Members browse it too (#1250), without Add
+  # item and Equipment settings. Where takes a member too,
   # `?place=member-<id>` (#490), or retiring members, `?place=retiring` (#514), and opens
   # on All, as the member's sidebar and Equipment tab count.
   def mount(_params, _session, socket) do
@@ -180,7 +182,7 @@ defmodule Web.EquipmentCollectionLive do
   def render(assigns) do
     ~H"""
     <h1 class="title">{@page_title}</h1>
-    <.page_actions id="equipment-actions" primary>
+    <.page_actions :if={@team_admin?} id="equipment-actions" primary>
       <:action id="equipment-add" navigate={~p"/teams/#{@current_team}/equipment/new"}>
         Add item
       </:action>
@@ -311,9 +313,7 @@ defmodule Web.EquipmentCollectionLive do
     </.table>
 
     <.empty_state :if={@rows == []} id="no-equipment" title="No equipment yet">
-      {if D4H.records?(@current_team),
-        do: "Add the team's first item.",
-        else: "Equipment comes in with each refresh."}
+      {no_equipment_text(@current_team, @team_admin?)}
     </.empty_state>
     <.empty_state
       :if={@rows != [] and @groups == []}
@@ -323,6 +323,14 @@ defmodule Web.EquipmentCollectionLive do
       Change the search or the filters.
     </.empty_state>
     """
+  end
+
+  defp no_equipment_text(team, team_admin?) do
+    cond do
+      !D4H.records?(team) -> "Equipment comes in with each refresh."
+      team_admin? -> "Add the team's first item."
+      true -> "Items show here once a team admin adds them."
+    end
   end
 
   defp slug(place), do: place |> String.downcase() |> String.replace(~r/[^a-z0-9]+/, "-")

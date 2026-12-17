@@ -52,7 +52,7 @@ defmodule Web.Search do
       Web.EquipmentBrandLive =>
         "A brand, found from Equipment settings, or from an item that has it.",
       Web.EquipmentModelLive => "A model, found from an item that has it, or from its brand.",
-      Web.EquipmentPlaceLive => "An item place or a category, found from Equipment settings.",
+      Web.EquipmentPlaceLive => "An item place or a category, found from an item in it.",
       Web.ActivityFileLive => "A file on an activity: find the activity, then its Files tab.",
       Web.EquipmentFileLive => "A file on an item: find the item, then its Files tab.",
       Web.EquipmentModelFileLive => "A file on a model: find an item that has the model.",
@@ -86,8 +86,7 @@ defmodule Web.Search do
     end)
   end
 
-  # The list each kind's "All …" link opens. A member finds items (#1184) but never opens
-  # Equipment, so their search has no link to it.
+  # The list each kind's "All …" link opens, when the viewer opens it too.
   @lists %{
     member: Web.MemberCollectionLive,
     activity: Web.ActivityCollectionLive,

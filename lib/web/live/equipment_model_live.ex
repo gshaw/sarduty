@@ -6,6 +6,7 @@ defmodule Web.EquipmentModelLive do
 
   alias App.Model.EquipmentBrand
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentKind
   alias App.Model.EquipmentModel
   alias App.Model.RecordFile
   alias App.Model.Team
@@ -18,9 +19,9 @@ defmodule Web.EquipmentModelLive do
   # An equipment model, /teams/:subdomain/equipment/models/:id, in two tabs: its items,
   # and Files, such as a manual, which show on every item of it. A model no item has has a
   # page too, so its manual can go on before the first one does. Members open it from an
-  # item or a link and see every member's files, but no Add files and no Actions; the
-  # Equipment list, Equipment settings, and brand pages stay team admins', so for a member
-  # those are plain text, as on an item's page. With Files off, Items is the only tab.
+  # item or a link and see every member's files, but no Add files and no Actions, and its
+  # trail leaves out Equipment settings for them, as a brand's page does (#1250). With
+  # Files off, Items is the only tab.
   def mount(%{"id" => id}, _session, socket) do
     %{current_team: team, team_admin?: team_admin?} = socket.assigns
     tab = socket.assigns.live_action
@@ -62,7 +63,7 @@ defmodule Web.EquipmentModelLive do
       model: model,
       brand: brand,
       item_rows: item_rows,
-      categories: categories(item_rows),
+      categories: categories(item_rows, team),
       delete_blocker: ChangeEquipmentModel.delete_blocker(model, %{items: items}),
       may_add_files?: AddFiles.may_add?(team, model, who)
     )
@@ -100,16 +101,13 @@ defmodule Web.EquipmentModelLive do
   def render(assigns) do
     ~H"""
     <.breadcrumbs>
-      <:item label="Equipment" path={@team_admin? && ~p"/teams/#{@current_team}/equipment"} />
+      <:item label="Equipment" path={~p"/teams/#{@current_team}/equipment"} />
       <:item
+        :if={@team_admin?}
         label="Equipment settings"
-        path={@team_admin? && ~p"/teams/#{@current_team}/equipment/settings"}
+        path={~p"/teams/#{@current_team}/equipment/settings"}
       />
-      <:item
-        :if={@brand}
-        label={@brand.title}
-        path={@team_admin? && brand_path(@current_team, @brand)}
-      />
+      <:item :if={@brand} label={@brand.title} path={brand_path(@current_team, @brand)} />
       <:item label={@model.title} />
     </.breadcrumbs>
     <.record_head id="model" title={@name} photo={@photo} team={@current_team} on={on(@model)} />
@@ -120,13 +118,15 @@ defmodule Web.EquipmentModelLive do
           <div :if={@brand}>
             <dt>Brand</dt>
             <dd id="model-brand">
-              <.a :if={@team_admin?} navigate={brand_path(@current_team, @brand)}>{@brand.title}</.a>
-              <span :if={!@team_admin?}>{@brand.title}</span>
+              <.a navigate={brand_path(@current_team, @brand)}>{@brand.title}</.a>
             </dd>
           </div>
           <div :if={@categories != []}>
             <dt>Category</dt>
-            <dd id="model-category">{Enum.join(@categories, ", ")}</dd>
+            <dd id="model-category">
+              <span :for={{{title, category}, index} <- Enum.with_index(@categories)}>{if index > 0,
+                do: ", "}<.category_link title={title} category={category} team={@current_team} /></span>
+            </dd>
           </div>
         </dl>
         <dl :if={@team_admin? && !@model.organization_owned}>
@@ -194,7 +194,6 @@ defmodule Web.EquipmentModelLive do
             rows={@item_rows}
             team={@current_team}
             model={false}
-            team_admin?={@team_admin?}
           />
           <p :if={@item_rows == []} class="hint">No items have this model.</p>
         </section>
@@ -203,13 +202,17 @@ defmodule Web.EquipmentModelLive do
     """
   end
 
-  # An item has a category, not its model, so a model's items can differ.
-  defp categories(item_rows) do
+  # An item has a category, not its model, so a model's items can differ. Each is its
+  # name with the team's copy of it, which a category's page needs.
+  defp categories(item_rows, team) do
+    kinds = team |> EquipmentKind.get_all() |> Map.new(&{&1.d4h_kind_id, &1})
+
     item_rows
-    |> Enum.map(& &1.item.kind)
-    |> Enum.reject(&(&1 in [nil, ""]))
-    |> Enum.uniq()
-    |> Enum.sort()
+    |> Enum.map(& &1.item)
+    |> Enum.reject(&(&1.kind in [nil, ""]))
+    |> Enum.uniq_by(& &1.kind)
+    |> Enum.map(&{&1.kind, kinds[&1.d4h_kind_id]})
+    |> Enum.sort_by(&elem(&1, 0))
   end
 
   defp brand_path(team, nil), do: ~p"/teams/#{team}/equipment/settings"

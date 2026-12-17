@@ -39,13 +39,46 @@ defmodule Web.MemberPagesTest do
       equipment_item_fixture(team, %{
         member_id: avery.id,
         brand: "Ford",
+        d4h_brand_id: 71,
         model: "F-550",
         d4h_model_id: 77,
+        kind: "Truck",
+        d4h_kind_id: 901,
         notes: "Spare key in the hall."
       })
 
     model =
       Repo.insert!(%App.Model.EquipmentModel{team_id: team.id, d4h_model_id: 77, title: "F-550"})
+
+    # Its brand, category, and a place with an item in it (#1250), which members browse.
+    brand =
+      Repo.insert!(%App.Model.EquipmentBrand{team_id: team.id, d4h_brand_id: 71, title: "Ford"})
+
+    category =
+      Repo.insert!(%App.Model.EquipmentKind{
+        team_id: team.id,
+        d4h_kind_id: 901,
+        d4h_category_id: 90,
+        title: "Truck",
+        item_type: "vehicle"
+      })
+
+    hall =
+      Repo.insert!(%App.Model.EquipmentPlace{
+        team_id: team.id,
+        d4h_location_id: 501,
+        title: "Hall"
+      })
+
+    equipment_item_fixture(team, %{
+      title: "Spare truck",
+      location_title: "Hall",
+      d4h_location_id: 501,
+      brand: "Ford",
+      d4h_brand_id: 71,
+      kind: "Truck",
+      d4h_kind_id: 901
+    })
 
     item_file = record_file_fixture(item, %{member_id: sam.id})
     checklist = checklist_fixture(team, %{name: "Weekly truck check", items: [item]})
@@ -125,6 +158,10 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/activities/#{past.id}/files",
       "/teams/#{s}/activities/#{past.id}/files/#{file.id}",
       "/teams/#{s}/activities/#{past.id}/forms/#{form.id}/sign",
+      "/teams/#{s}/equipment",
+      "/teams/#{s}/equipment/places/#{hall.id}",
+      "/teams/#{s}/equipment/brands/#{brand.id}",
+      "/teams/#{s}/equipment/categories/#{category.id}",
       "/teams/#{s}/equipment/#{item.id}",
       "/teams/#{s}/equipment/#{item.id}/fields",
       "/teams/#{s}/equipment/#{item.id}/files",
@@ -145,6 +182,7 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/members/#{avery.id}/qualifications",
       "/teams/#{s}/members/#{avery.id}/groups",
       "/teams/#{s}/members/#{avery.id}/chores",
+      "/teams/#{s}/members/#{avery.id}/equipment",
       "/teams/#{s}/milestones",
       "/teams/#{s}/chores",
       "/teams/#{s}/chores/new",

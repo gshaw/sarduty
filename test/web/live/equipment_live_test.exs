@@ -1267,4 +1267,60 @@ defmodule Web.EquipmentLiveTest do
              "Open in D4H"
            )
   end
+
+  describe "a member (#1250)" do
+    setup ctx do
+      team = ctx.team |> Ecto.Changeset.change(member_logins: true) |> Repo.update!()
+      cam = member_fixture(team, %{name: "Cameron Ruiz", d4h_permission: 2})
+      user = App.AccountsFixtures.user_fixture(%{email: cam.email})
+      %{team: team, as_cam: log_in_user(build_conn(), user)}
+    end
+
+    test "browses Equipment from the side navigation, with no Add item or Equipment settings (DW1)",
+         ctx do
+      {:ok, lv, html} = live(ctx.as_cam, ~p"/teams/#{ctx.team}/equipment")
+      assert has_element?(lv, "#side-nav-equipment[aria-current=page]")
+      assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "Radio 7")
+      assert has_element?(lv, "#equipment-items-place-costing #item-#{ctx.phone.id}")
+      assert has_element?(lv, "#equipment-view-in-service")
+      assert has_element?(lv, "#equipment-scanner [data-scan-start]")
+      refute has_element?(lv, "#equipment-actions")
+      refute has_element?(lv, "#equipment-add")
+      refute has_element?(lv, "#equipment-settings")
+      assert Web.MainButtons.problems(html) == []
+
+      lv |> form("#equipment-filter", form: %{q: "radio 7"}) |> render_change()
+      assert has_element?(lv, "#item-#{ctx.radio.id}")
+      refute has_element?(lv, "#item-#{ctx.phone.id}")
+
+      lv |> form("#equipment-filter", form: %{q: "", place: "Costing"}) |> render_change()
+      assert has_element?(lv, "#item-#{ctx.phone.id}")
+      refute has_element?(lv, "#item-#{ctx.radio.id}")
+    end
+
+    test "an empty page on a Records team tells a member a team admin adds items" do
+      %{user: admin, team: team} = records_team_with_user_fixture()
+      team = team |> Ecto.Changeset.change(member_logins: true) |> Repo.update!()
+      cam = member_fixture(team, %{d4h_permission: 2})
+      user = App.AccountsFixtures.user_fixture(%{email: cam.email})
+
+      {:ok, lv, _html} = live(log_in_user(build_conn(), user), ~p"/teams/#{team}/equipment")
+      assert has_element?(lv, "#no-equipment", "Items show here once a team admin adds them.")
+      refute has_element?(lv, "#no-equipment", "Add the team's first item.")
+
+      {:ok, lv, _html} = live(log_in_user(build_conn(), admin), ~p"/teams/#{team}/equipment")
+      assert has_element?(lv, "#no-equipment", "Add the team's first item.")
+    end
+
+    test "Scan a barcode opens its item (DW1)", ctx do
+      item = equipment_item_fixture(ctx.team, %{title: "Thermal camera 2", barcode: "SF0119"})
+      {:ok, lv, _html} = live(ctx.as_cam, ~p"/teams/#{ctx.team}/equipment")
+
+      lv |> element("#equipment-scanner") |> render_hook("scanned", %{"code" => "SF9999"})
+      assert has_element?(lv, "#scan-message", "No item has the barcode SF9999.")
+
+      lv |> element("#equipment-scanner") |> render_hook("scanned", %{"code" => "SF0119"})
+      assert_redirect(lv, ~p"/teams/#{ctx.team}/equipment/#{item.id}")
+    end
+  end
 end

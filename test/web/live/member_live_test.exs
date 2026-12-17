@@ -119,16 +119,20 @@ defmodule Web.MemberLiveTest do
       refute html =~ "Sam Rivera"
     end
 
-    test "Attendance, Qualifications, and Groups tabs only", %{conn: conn, team: team} do
+    test "Attendance, Qualifications, Groups, and Equipment tabs only (#1250)",
+         %{conn: conn, team: team} do
       other = member_fixture(team)
-      equipment_item_fixture(team, %{member_id: other.id})
+      equipment_item_fixture(team, %{title: "Radio 1", member_id: other.id})
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{other.id}")
 
-      for tab <- ["qualifications", "groups"] do
+      for tab <- ["qualifications", "groups", "equipment"] do
         assert has_element?(lv, ~s{a[href="/teams/#{team.subdomain}/members/#{other.id}/#{tab}"]})
       end
 
-      for tab <- ["equipment", "standing", "card", "history"] do
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{other.id}/equipment")
+      assert has_element?(lv, "#member-equipment-list td", "Radio 1")
+
+      for tab <- ["standing", "card", "history"] do
         refute has_element?(lv, ~s{a[href="/teams/#{team.subdomain}/members/#{other.id}/#{tab}"]})
 
         assert_raise Web.Status.NotFound, fn ->
@@ -153,7 +157,7 @@ defmodule Web.MemberLiveTest do
     end
 
     test "their own member page opens Your membership", %{conn: conn, team: team, member: member} do
-      for path <- ["", "/qualifications", "/groups"] do
+      for path <- ["", "/qualifications", "/groups", "/equipment"] do
         assert {:error, {:live_redirect, %{to: to}}} =
                  live(conn, "/teams/#{team.subdomain}/members/#{member.id}#{path}")
 
