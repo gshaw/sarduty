@@ -94,11 +94,13 @@ defmodule Web.GroupReviewLiveTest do
 
     GroupMember |> Repo.get_by!(member_id: ctx.unqualified.id) |> Repo.delete!()
     other = team_fixture()
-    Team.refreshed(%{other | d4h_refresh_result: "OK"})
+    other |> Ecto.Changeset.change(d4h_refresh_result: "OK") |> Repo.update!()
+    Team.refreshed(other)
     ctx.team |> activity_fixture() |> Activity.changed()
     assert has_element?(lv, "#review-remove-#{ctx.unqualified.id}")
 
-    Team.refreshed(%{ctx.team | d4h_refresh_result: "OK"})
+    ctx.team |> Ecto.Changeset.change(d4h_refresh_result: "OK") |> Repo.update!()
+    Team.refreshed(ctx.team)
     refute has_element?(lv, "#review-remove-#{ctx.unqualified.id}")
   end
 end

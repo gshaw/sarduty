@@ -254,6 +254,7 @@ defmodule App.Model.Certificate do
     |> where([c], c.team_id == ^team.id and c.status == :waiting)
     |> where([c], c.inserted_at >= ^start and c.inserted_at < ^finish)
     |> where([c], c.member_id not in ^reader_ids)
+    |> order_by([c], asc: c.id)
     |> preload(:member)
     |> Repo.all()
   end

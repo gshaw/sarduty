@@ -124,7 +124,7 @@ defmodule App.Model.OutboxMessage do
         position: a.position,
         filename: a.filename,
         content_type: a.content_type,
-        size: fragment("length(?)", a.data)
+        size: fragment("octet_length(?)", a.data)
       }
     )
   end

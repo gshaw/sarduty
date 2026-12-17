@@ -8,7 +8,7 @@ import Config
 config :sarduty, Web.Endpoint, cache_static_manifest: "priv/static/cache_manifest.json"
 
 # Force using SSL in production. This also sets the "strict-security-transport" header,
-# known as HSTS. Fly's check calls /health on the machine over plain HTTP, so it is
+# known as HSTS. The proxy's check calls /health on the server over plain HTTP, so it is
 # excluded. Note `:force_ssl` is required to be set at compile-time.
 config :sarduty, Web.Endpoint,
   force_ssl: [

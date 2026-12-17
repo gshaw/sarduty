@@ -19,6 +19,7 @@ defmodule App.Operation.SendChores do
   """
 
   alias App.Adapter.D4H
+  alias App.Lock
   alias App.Model.Activity
   alias App.Model.ChangeSet
   alias App.Model.ChoreCategory
@@ -40,7 +41,7 @@ defmodule App.Operation.SendChores do
   so one that failed tries again on each decision and says so until it is fixed.
   """
   def call(%Team{} = team, user, now) do
-    :global.trans({{__MODULE__, team.id}, self()}, fn ->
+    Lock.run("chores:#{team.id}", fn ->
       {:ok, :ok} = Repo.transaction(fn -> ChoreEvent.place!(team.id) end)
       tags = team_tags(team)
 

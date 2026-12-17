@@ -66,6 +66,7 @@ defmodule App.Model.TaxCreditLetter do
     |> query()
     |> current()
     |> where([p], p.id in ^ids)
+    |> order_by([p], asc: p.id)
     |> preload(member: :team)
     |> Repo.all()
   end

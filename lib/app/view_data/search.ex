@@ -355,7 +355,7 @@ defmodule App.ViewData.Search do
     |> fetch()
   end
 
-  defp fetch(query), do: query |> limit(@candidates) |> Repo.all()
+  defp fetch(query), do: query |> order_by([r], asc: r.id) |> limit(@candidates) |> Repo.all()
 
   # Every word in at least one field, with % and _ typed in matched as themselves. Or the
   # rows with these ids, for find/3.

@@ -9,7 +9,7 @@ defmodule App.Report.CustomFields do
   nothing on one (#1056).
 
   The values are `custom_values`, a map of D4H field id to a string or a list of option
-  ids (docs/custom-fields.md), read with SQLite's `json_extract`. Field ids come from the
+  ids (docs/custom-fields.md), read with `->>`. Field ids come from the
   copy of D4H's definitions, never from a query, so they are written inline; option
   labels are parameters.
 
@@ -215,10 +215,13 @@ defmodule App.Report.CustomFields do
 
   # A day as the start of that day in the team's zone, stored as a UTC time is.
   defp typed("date", field, table, timezone),
-    do: {LocalTime.day_start(["date(", value(field, table), ")"], timezone), []}
+    do:
+      {["left(", value(field, table), ", 10)"]
+       |> valid("date")
+       |> LocalTime.day_start(timezone), []}
 
   defp typed("datetime", field, table, _timezone),
-    do: {["strftime('%Y-%m-%dT%H:%M:%SZ', ", value(field, table), ")"], []}
+    do: {["(", valid(value(field, table), "timestamptz"), " AT TIME ZONE 'UTC')"], []}
 
   defp typed("single_choice", field, table, _timezone), do: label_sql(first(field, table), field)
 
@@ -226,13 +229,7 @@ defmodule App.Report.CustomFields do
     {case_sql, params} = label_sql("j.value", field)
 
     # No value is blank, not an empty list, as a tag-less activity's tags are.
-    {[
-       "NULLIF((SELECT json_group_array(",
-       case_sql,
-       ") FROM json_each(",
-       value(field, table),
-       ") AS j), '[]')"
-     ], params}
+    {["(SELECT jsonb_agg(", case_sql, ") FROM ", items(field, table), ")"], params}
   end
 
   defp typed(_text, field, table, _timezone), do: {value(field, table), []}
@@ -243,18 +240,28 @@ defmodule App.Report.CustomFields do
   defp text_sql(%CustomField{field_type: "multiple_choice"} = field, table) do
     {case_sql, params} = label_sql("j.value", field)
 
-    {[
-       "(SELECT group_concat(",
-       case_sql,
-       ", ', ') FROM json_each(",
-       value(field, table),
-       ") AS j)"
-     ], params}
+    {["(SELECT string_agg(", case_sql, ", ', ') FROM ", items(field, table), ")"], params}
   end
 
   defp text_sql(field, table), do: {value(field, table), []}
 
-  # The text D4H sent as a number, or blank when it holds none: "N/A" isn't 0.
+  # D4H's text as a date, or blank when it isn't one, where a plain cast would fail the
+  # whole report.
+  defp valid(text, type),
+    do: [
+      "(CASE WHEN pg_input_is_valid(",
+      text,
+      ", '",
+      type,
+      "') THEN (",
+      text,
+      ")::",
+      type,
+      " END)"
+    ]
+
+  # The text D4H sent as a number, or blank when it holds none: "N/A" isn't 0. Of "10-12"
+  # it is the first.
   @doc false
   def number_sql(text) do
     t = ["trim(", text, ")"]
@@ -262,31 +269,45 @@ defmodule App.Report.CustomFields do
     [
       "(CASE WHEN ",
       t,
-      " GLOB '*[0-9]*' AND ",
+      " ~ '[0-9]' AND ",
       t,
-      " NOT GLOB '*[^0-9.-]*' THEN CAST(",
+      " !~ '[^0-9.-]' THEN substring(",
       t,
-      " AS NUMERIC) END)"
+      " from '^(-{0,1}([0-9]+[.]{0,1}[0-9]*|[.][0-9]+))')::numeric END)"
     ]
   end
 
   defp value(%CustomField{d4h_custom_field_id: id}, table) when is_integer(id),
-    do: ["json_extract(", table, ".\"custom_values\", '$.\"", Integer.to_string(id), "\"')"]
+    do: ["(", table, ".\"custom_values\"->>'", Integer.to_string(id), "')"]
 
   defp first(%CustomField{d4h_custom_field_id: id}, table) when is_integer(id),
-    do: ["json_extract(", table, ".\"custom_values\", '$.\"", Integer.to_string(id), "\"[0]')"]
+    do: ["(", table, ".\"custom_values\"->'", Integer.to_string(id), "'->>0)"]
+
+  # The ids picked, in order, as `j.value`. Only a list has any: a field D4H changed from
+  # text still holds text here until its record is copied again.
+  defp items(%CustomField{d4h_custom_field_id: id}, table) when is_integer(id) do
+    held = [table, ".\"custom_values\"->'", Integer.to_string(id), "'"]
+
+    [
+      "jsonb_array_elements_text(CASE jsonb_typeof(",
+      held,
+      ") WHEN 'array' THEN ",
+      held,
+      " END) AS j(value)"
+    ]
+  end
 
   # An option id as its label. Labels are D4H's text, so they're parameters.
   defp label_sql(id_sql, field) do
     case options(field) do
       [] ->
-        {"NULL", []}
+        {"NULL::text", []}
 
       options ->
-        whens = Enum.map(options, fn _ -> " WHEN ? THEN ?" end)
+        whens = Enum.map(options, fn _ -> " WHEN ?::text THEN ?::text" end)
 
         {["(CASE ", id_sql, whens, " END)"],
-         Enum.flat_map(options, fn {id, label} -> [id, label] end)}
+         Enum.flat_map(options, fn {id, label} -> [to_string(id), label] end)}
     end
   end
 end

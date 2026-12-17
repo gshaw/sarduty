@@ -1,11 +1,10 @@
-# Custom Ecto type because cloak_ecto crashes when saving nil on Sqlite3? WTF?
-# Also, using :binary type and skipping Base64 encoding fails as well.
-# Maybe the issue is with the Ecto Sqlite adapter and nil binary columns?
+# Base64 in a text column: cloak_ecto's own type crashed on nil when the app ran on
+# SQLite, and every stored value has this shape.
 
 defmodule App.Field.EncryptedString do
   use Ecto.Type
 
-  # Database column must be type :string (not :binary)
+  # Database column must be type :text (not :binary)
   def type, do: :string
 
   def cast(value), do: {:ok, value}

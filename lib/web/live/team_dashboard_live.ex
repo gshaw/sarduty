@@ -1091,7 +1091,8 @@ defmodule Web.TeamDashboardLive do
 
   # Progress messages arrive at every stage of a full refresh; the page recounts once the
   # refresh or sync is done, not at each stage.
-  def handle_info({:team_refreshed, %Team{} = updated_team}, socket) do
+  def handle_info({:team_refreshed, team_id}, socket) do
+    updated_team = Team.get!(team_id)
     socket = assign(socket, current_team: updated_team)
 
     if Team.refresh_state(updated_team.d4h_refresh_result) == :refreshing do
@@ -1106,7 +1107,7 @@ defmodule Web.TeamDashboardLive do
   def handle_info({:activity_changed, _id}, socket), do: {:noreply, reload_soon(socket)}
   def handle_info(:to_do_changed, socket), do: {:noreply, reload_soon(socket)}
 
-  # The sync's {:team_refreshed, team} reloads the whole page.
+  # The sync's {:team_refreshed, team_id} reloads the whole page.
   def handle_info({:synced, _lists}, socket), do: {:noreply, socket}
   def handle_info({:item_files_changed, _item, _model}, socket), do: {:noreply, socket}
 

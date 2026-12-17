@@ -1,7 +1,7 @@
 # Files
 
-Files go in the file store, never SQLite (#1067). Litestream copies the database whole
-every few seconds, so a photo in a row slows every backup and every restore.
+Files go in the file store, never the database (#1067): a photo in a row slows every
+backup and every restore, and costs more to keep.
 [App.Adapter.FileStore](../lib/app/adapter/file_store.ex) is the store: the only module
 that knows where files are, and the only one that makes a key.
 
@@ -51,7 +51,7 @@ Only `FileStore.key/5` makes a key. A string that starts a key anywhere else fai
 
 Coming, each in its own PR: certificates, letters, forms,
 imports and exports (`expires=7d`). The layout a year out is in #1067. Certificates,
-letters, forms, and the Outbox's attachments still keep their bytes in SQLite until then,
+letters, forms, and the Outbox's attachments still keep their bytes in the database until then,
 and nothing new joins them: a new `:binary` schema field fails
 `App.Adapter.FileStorePayloadTest`.
 
@@ -77,7 +77,7 @@ a file the check can't read deletes it and emails whoever added it, and no answe
 an hour refuses it and reaches Honeybadger.
 
 The check must be on for the bucket, with tagging, before a release that reads it
-deploys: production sets `FILES_VIRUS_CHECK = "on"` in `fly.toml`, and without the
+deploys: production sets `FILES_VIRUS_CHECK=on`, and without the
 check every new file is refused after an hour. Dev and tests have none, so a file is
 clean at once. Files added before the check aren't checked.
 
@@ -109,7 +109,7 @@ downloads none.
 
 ## Rules
 
-- A file's bytes never go in a SQLite column. The row keeps the token, and a time such
+- A file's bytes never go in a database column. The row keeps the token, and a time such
   as `logo_at` when it needs to say there is one.
 - Put the file first, then save the row. A store that refuses the file leaves the row
   as it was.
@@ -124,7 +124,7 @@ downloads none.
   since the delete is what it tests.
 - Deleting a team or an organization deletes its prefix. A team deleted with a snapshot
   keeps its files as long as the snapshot, 7 days, so a restore has them; they go when
-  the snapshot does (`DeleteTeam.prune_snapshots/2`).
+  the snapshot does (`DeleteTeam.prune_snapshots/1`).
 
 ## Adding a kind
 

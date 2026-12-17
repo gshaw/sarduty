@@ -9,6 +9,8 @@ defmodule App.Operation.ChangeOwnPhone do
   Numbers are E.164 (`+16045550123`), as a code's `sent_to`.
   """
 
+  import Ecto.Query
+
   alias App.Accounts
   alias App.Accounts.User
   alias App.Accounts.UserNotifier
@@ -109,9 +111,7 @@ defmodule App.Operation.ChangeOwnPhone do
           cancel(user)
           :ok
         else
-          token
-          |> Ecto.Changeset.change(failed_attempts: token.failed_attempts + 1)
-          |> Repo.update!()
+          UserToken |> where(id: ^token.id) |> Repo.update_all(inc: [failed_attempts: 1])
 
           :error
         end

@@ -72,21 +72,17 @@ config :logger, :console,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
-# SQLite allows one writer at a time, so a write waits up to 30 s for the lock rather
-# than fail. Before exqlite 0.42, a connection waiting here froze any process that freed
-# one of its statements, even the lock's holder, for the whole wait (#416). A
-# deferred transaction that reads and then writes never waits, whatever busy_timeout
-# says, and Oban's stager does that every second. Immediate transactions take the
-# write lock at BEGIN, so they wait like any other write (#385).
-config :sarduty, App.Repo, busy_timeout: 30_000, default_transaction_mode: :immediate
+# Text sorts by its bytes, as it did in SQLite, and lower() also lowers É.
+locale = [template: "template0", lc_collate: "C", lc_ctype: "en_US.UTF-8"]
+
+# A connection's time zone is its server's otherwise, which is BC's on a Mac.
+utc = [parameters: [timezone: "Etc/UTC"]]
+config :sarduty, App.Repo, locale ++ utc
+config :sarduty, App.SampleRepo, locale ++ utc
 
 # Coast Range SAR's own database (#816). Not in ecto_repos: App.SampleRepo.prepare/1
 # migrates and seeds it at boot. Reports only read it, so two connections run two at once.
-config :sarduty, App.SampleRepo,
-  busy_timeout: 5_000,
-  default_transaction_mode: :immediate,
-  pool_size: 2,
-  log: false
+config :sarduty, App.SampleRepo, pool_size: 2, log: false
 
 # Precompiled NIFs: GitHub's release redirect sends more headers than OTP 29's :httpc
 # accepts, so a download from there fails (#497). exqlite builds from the SQLite source
@@ -95,14 +91,17 @@ config :sarduty, App.SampleRepo,
 config :exqlite, force_build: true
 config :mdex_native, artifact_source: :cloudflare
 
+# Live updates reach the other server's pages through the database.
+config :sarduty, App.PubSub, adapter: App.PubSub.Postgres
+
 # Configure Oban
 config :sarduty, Oban,
-  engine: Oban.Engines.Lite,
+  engine: Oban.Engines.Basic,
   repo: App.Repo,
-  # One sync at a time, so two teams' syncs never hold the SQLite write lock together.
-  # Bulk is for fan-out, one job per email or card, so a long send never holds up a
-  # login code and its PDFs leave the one CPU for pages. Files copies from D4H one file
-  # at a time, to keep memory down (docs/jobs.md).
+  # Each count is for one server. A team's sync, refresh, or file copy is one job at a
+  # time across both, by its worker's `unique`. Bulk is for fan-out, one job per email or
+  # card, so a long send never holds up a login code and its PDFs leave the CPU for pages.
+  # Files copies from D4H one file at a time, to keep memory down (docs/jobs.md).
   queues: [default: 5, bulk: 2, refresh: 1, sync: 1, demos: 1, files: 1],
   # Lifeline puts back a job left executing by a restart, so it runs again rather than
   # sitting there for good; an hour is far longer than any team's refresh. Pruner keeps a

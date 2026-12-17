@@ -78,19 +78,20 @@ defmodule Web.VerifyLimit do
   end
 
   @doc """
-  The client's IP. Behind Fly's proxy, `remote_ip` is Fly's, so read `Fly-Client-IP`;
+  The client's IP. Behind Cloudflare's tunnel, `remote_ip` is the proxy's, so read
+  `CF-Connecting-IP`, which Cloudflare sets and a client can't;
   without it (dev, tests) use the peer address.
   """
   def client_ip(%Plug.Conn{} = conn) do
-    case Plug.Conn.get_req_header(conn, "fly-client-ip") do
+    case Plug.Conn.get_req_header(conn, "cf-connecting-ip") do
       [ip | _] -> ip
       [] -> conn.remote_ip |> :inet.ntoa() |> to_string()
     end
   end
 
   # The LiveView's session, built from the page's HTTP request and signed into it. A
-  # websocket can't see Fly-Client-IP (connect_info passes only x- headers), and Fly puts
-  # its own address last in X-Forwarded-For, so the IP rides in from here.
+  # websocket can't see CF-Connecting-IP (connect_info passes only x- headers), so the IP rides
+  # in from here.
   def session(conn), do: %{"client_ip" => client_ip(conn)}
 
   defp key(ip), do: "verify:#{RateLimit.ip_key(ip)}"

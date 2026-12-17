@@ -6,7 +6,6 @@ defmodule App.OpsTest do
 
   alias App.Model.Event
   alias App.Ops
-  alias App.Ops.Backup
   alias App.Ops.Query
 
   setup do
@@ -60,7 +59,7 @@ defmodule App.OpsTest do
     assert {:error, [error, summary]} =
              admin |> request("query", ["delete from teams"]) |> Ops.run()
 
-    assert error =~ "readonly"
+    assert error =~ "read-only"
     assert summary =~ "Failed after"
 
     assert [%Event{data: %{"outcome" => "failed", "error" => ^error}}] = events()
@@ -92,7 +91,7 @@ defmodule App.OpsTest do
     assert who =~ "isn't a SAR Duty admin"
 
     assert {:error, ["restore-team changes data: bin/prod fix restore-team"]} =
-             admin |> request("restore-team", ["x.db", "1"]) |> Ops.run()
+             admin |> request("restore-team", ["deleted_team_1", "1"]) |> Ops.run()
 
     assert {:error, ["query only reads: bin/prod query"]} =
              admin |> request("query", ["select 1"], %{"fix" => true}) |> Ops.run()
@@ -104,12 +103,13 @@ defmodule App.OpsTest do
   end
 
   test "a write task runs through fix", %{admin: admin} do
-    assert {:error, ["no copy at /nowhere.db", _summary]} =
+    assert {:error, ["there is no copy of team 15 called deleted_team_15", _summary]} =
              admin
-             |> request("restore-team", ["/nowhere.db", "15"], %{"fix" => true})
+             |> request("restore-team", ["deleted_team_15", "15"], %{"fix" => true})
              |> Ops.run()
 
-    assert [%Event{data: %{"task" => "restore-team", "args" => ["/nowhere.db", "15"]}}] = events()
+    assert [%Event{data: %{"task" => "restore-team", "args" => ["deleted_team_15", "15"]}}] =
+             events()
   end
 
   test "makes a login an admin", %{admin: admin} do
@@ -131,10 +131,6 @@ defmodule App.OpsTest do
              admin |> request("console", []) |> Ops.run()
 
     assert [%Event{data: %{"task" => "console", "why" => "#517"}}] = events()
-  end
-
-  test "backup takes no arguments, so its copy can't go anywhere else" do
-    assert {:error, "Usage: backup"} = Backup.run(["/etc/passwd"])
   end
 
   test "main prints the answer between the markers bin/prod reads", %{admin: admin} do

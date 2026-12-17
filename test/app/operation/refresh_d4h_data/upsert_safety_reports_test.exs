@@ -17,7 +17,11 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReportsTest do
     do: team |> D4H.build_context_from_team() |> UpsertSafetyReports.call(team)
 
   defp reports(team),
-    do: SafetyReport |> where(team_id: ^team.id) |> order_by(:d4h_safety_report_id) |> Repo.all()
+    do:
+      SafetyReport
+      |> where(team_id: ^team.id)
+      |> order_by(asc_nulls_first: :d4h_safety_report_id)
+      |> Repo.all()
 
   setup do
     team = team_fixture(%{d4h_access_key: "key", safety_reports_enabled: true})

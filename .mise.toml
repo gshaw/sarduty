@@ -81,14 +81,9 @@ run = "stet check --check-only"
 run = "mix phx.server"
 
 [tasks.deploy]
-description = "Deploy origin/main to Fly, holding the shared deploy lock"
+description = "Deploy origin/main to production"
 usage = """
-flag "-v --verbose" help="Stream Fly's own output under each step"
-flag "--wait" help="Wait for another deploy's lock instead of stopping"
 flag "--force" help="Deploy even when CI hasn't passed on origin/main, or production already runs it"
-flag "--dry-run" help="Show what would ship, then stop before Fly builds anything"
+flag "--dry-run" help="Show what would ship, then stop"
 """
 run = "bin/deploy"
-
-[tasks.vacuum]
-run = "sqlite3 db/sarduty_dev.db \"VACUUM;\""

@@ -1,8 +1,8 @@
 defmodule App.Report.Runner do
   @moduledoc """
   Runs a plan (App.Report.Compiler) and reads its rows back by type, then makes the
-  pivot's columns and the total row in Elixir. A run stops after 2 seconds: SQLite is
-  interrupted, and the report says to narrow it. Any other SQLite error is a bug in the
+  pivot's columns and the total row in Elixir. A run stops after 2 seconds: Postgres
+  cancels it, and the report says to narrow it. Any other Postgres error is a bug in the
   SQL App.Report.Compiler wrote, so it is logged for Honeybadger.
   """
 
@@ -72,13 +72,32 @@ defmodule App.Report.Runner do
   end
 
   defp query(repo, sql, params) do
-    case repo.query(sql, Enum.map(params, &SQL.param/1), timeout: @timeout) do
-      {:ok, result} -> {:ok, result}
-      {:error, reason} -> {:error, failed(reason)}
-    end
+    {sql, params} = SQL.number({sql, params})
+
+    result =
+      repo.transaction(fn ->
+        repo.query!("SET LOCAL statement_timeout = #{@timeout}")
+
+        case repo.query(sql, params) do
+          {:ok, result} -> %{result | rows: Enum.map(result.rows, &elixir_row/1)}
+          {:error, reason} -> repo.rollback(reason)
+        end
+      end)
+
+    with {:error, reason} <- result, do: {:error, failed(reason)}
   end
 
-  defp failed(%Exqlite.Error{message: "interrupted"}),
+  defp elixir_row(row), do: Enum.map(row, &elixir/1)
+
+  defp elixir(%NaiveDateTime{} = time),
+    do: time |> DateTime.from_naive!("Etc/UTC") |> DateTime.truncate(:second)
+
+  defp elixir(%Decimal{} = n),
+    do: if(Decimal.integer?(n), do: Decimal.to_integer(n), else: Decimal.to_float(n))
+
+  defp elixir(value), do: value
+
+  defp failed(%Postgrex.Error{postgres: %{code: :query_canceled}}),
     do: Error.new(nil, "Narrow the report with where: it took longer than 2 seconds.")
 
   defp failed(reason) do
@@ -229,7 +248,12 @@ defmodule App.Report.Runner do
   defp lesser?(a, b) when is_binary(a) and is_binary(b),
     do: String.downcase(a) < String.downcase(b)
 
-  defp lesser?(a, b), do: a < b
+  defp lesser?(a, b), do: sort_key(a) < sort_key(b)
+
+  # Structs compare by their fields' names otherwise, the day before the month.
+  defp sort_key(%Date{} = date), do: Date.to_gregorian_days(date)
+  defp sort_key(%DateTime{} = time), do: DateTime.to_unix(time)
+  defp sort_key(value), do: value
 
   # A choice's columns come in the choices' order: Attended, Signed up, Absent.
   defp sort_pivots(values, %{choices: choices}) when is_list(choices) do
@@ -238,7 +262,7 @@ defmodule App.Report.Runner do
     Enum.sort_by(values, fn v -> {is_nil(v), Enum.find_index(order, &(&1 == v)) || last, v} end)
   end
 
-  defp sort_pivots(values, _pivot), do: Enum.sort_by(values, &{is_nil(&1), &1})
+  defp sort_pivots(values, _pivot), do: Enum.sort_by(values, &{is_nil(&1), sort_key(&1)})
 
   defp pivot_label(nil, _pivot, _timezone), do: "None"
 
@@ -318,8 +342,8 @@ defmodule App.Report.Runner do
   end
 
   defp combine_values(values, :sum), do: Enum.sum(values)
-  defp combine_values(values, :min), do: Enum.min(values)
-  defp combine_values(values, :max), do: Enum.max(values)
+  defp combine_values(values, :min), do: Enum.min_by(values, &sort_key/1)
+  defp combine_values(values, :max), do: Enum.max_by(values, &sort_key/1)
   defp combine_values(_values, _how), do: nil
 
   defp cap(rows, nil), do: {rows, false}
@@ -335,28 +359,11 @@ defmodule App.Report.Runner do
     do: row |> Enum.zip(types) |> Enum.map(fn {v, t} -> decode(v, t) end)
 
   defp decode(nil, _type), do: nil
-  defp decode(value, :bool), do: value in [1, true]
-  defp decode(value, :date) when is_binary(value), do: datetime(value)
-  defp decode(value, :day) when is_binary(value), do: Date.from_iso8601!(value)
 
-  defp decode(value, :list) when is_binary(value),
-    do: value |> Jason.decode!() |> Enum.reject(&is_nil/1) |> Enum.sort_by(&String.downcase/1)
+  defp decode(value, :list) when is_list(value),
+    do: value |> Enum.reject(&is_nil/1) |> Enum.sort_by(&String.downcase/1)
 
   defp decode(value, :html) when is_binary(value), do: Service.DescriptionHTML.text(value)
   defp decode(value, :photo) when is_binary(value), do: Photo.parse(value)
   defp decode(value, _type), do: value
-
-  defp datetime(text) do
-    case DateTime.from_iso8601(text) do
-      {:ok, datetime, _offset} -> DateTime.truncate(datetime, :second)
-      {:error, _reason} -> naive_datetime(text)
-    end
-  end
-
-  defp naive_datetime(text) do
-    text
-    |> NaiveDateTime.from_iso8601!()
-    |> DateTime.from_naive!("Etc/UTC")
-    |> DateTime.truncate(:second)
-  end
 end

@@ -17,11 +17,10 @@ defmodule App.Ops do
     App.Ops.Jobs,
     App.Ops.MakeAdmin,
     App.Ops.RestoreTeam,
-    App.Ops.Backup,
     App.Ops.Console
   ]
 
-  # bin/prod prints only what's between these, so Fly's and the VM's own lines stay out.
+  # bin/prod prints only what's between these, so ssh's and the VM's own lines stay out.
   @start "--- bin/prod ---"
   @ok "--- ok ---"
   @failed "--- failed ---"

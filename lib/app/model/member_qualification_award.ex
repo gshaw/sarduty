@@ -111,16 +111,11 @@ defmodule App.Model.MemberQualificationAward do
   and an award with no end never expires, so either takes the member off the list.
   """
   def expiring(team_id, now, until) do
-    # Whole seconds, as stored, so text comparisons in SQLite line up.
-    now = DateTime.truncate(now, :second)
-    until = DateTime.truncate(until, :second)
-
     team_id
     |> current_members_awards(now)
     |> latest_ending_between(ended_by(now), until)
     |> select_soonest_first()
     |> Repo.all()
-    |> Enum.map(&Map.update!(&1, :ends_at, fn ends_at -> to_datetime(ends_at) end))
   end
 
   defp select_soonest_first(query) do
@@ -134,7 +129,7 @@ defmodule App.Model.MemberQualificationAward do
       ends_at: max(aw.ends_at),
       award_id: max(aw.id)
     })
-    |> order_by([aw, m], asc_nulls_first: max(aw.ends_at), asc: m.name)
+    |> order_by([aw, m, q], asc_nulls_first: max(aw.ends_at), asc: m.name, asc: m.id, asc: q.id)
   end
 
   defp latest_ending_between(query, ended, until) do
@@ -150,15 +145,6 @@ defmodule App.Model.MemberQualificationAward do
     |> join(:inner, [aw], q in assoc(aw, :qualification))
     |> where([_, m, q], m.team_id == ^team_id and q.team_id == ^team_id)
     |> where(^Member.current_dynamic(now, :member))
-  end
-
-  # SQLite hands back max() of a datetime column as text.
-  defp to_datetime(%DateTime{} = datetime), do: datetime
-  defp to_datetime(%NaiveDateTime{} = naive), do: DateTime.from_naive!(naive, "Etc/UTC")
-
-  defp to_datetime(text) when is_binary(text) do
-    {:ok, datetime, _offset} = DateTime.from_iso8601(text)
-    datetime
   end
 
   def get_by(params), do: Repo.get_by(MemberQualificationAward, params)

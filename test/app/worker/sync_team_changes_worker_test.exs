@@ -121,7 +121,7 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
     # Changed in D4H before the activity starts, so that's when the member replied (#444).
     assert kept.replied_at == ~U[2026-10-06 09:00:00Z]
     refute Repo.get(Attendance, deleted.id)
-    assert_received {:team_refreshed, %Team{}}
+    assert_received {:team_refreshed, _id}
   end
 
   test "marks an activity D4H deleted, by comparing the ids it lists" do
@@ -295,7 +295,7 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
     assert perform(team) == :ok
 
     assert Repo.reload(activity).tags == ["Primary Hours"]
-    assert_received {:team_refreshed, %Team{}}
+    assert_received {:team_refreshed, _id}
   end
 
   test "skips a team whose full refresh is running" do

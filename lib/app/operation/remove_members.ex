@@ -154,6 +154,7 @@ defmodule App.Operation.RemoveMembers do
     Attendance
     |> join(:inner, [a], m in assoc(a, :member))
     |> where([a, m], a.activity_id == ^activity.id and m.team_id == ^activity.team_id)
+    |> order_by([a], asc: a.id)
     |> Repo.all()
   end
 

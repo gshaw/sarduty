@@ -45,7 +45,13 @@ defmodule App.Report.TeamIsolationTest do
 
     for {text, was, now} <- Enum.zip([texts, before, Enum.map(texts, &run(team, &1))]),
         was != now do
-      flunk("Another team's rows changed this report:\n#{text}")
+      # The results too: a report stopped at the runner's time limit differs as well.
+      flunk("""
+      Another team's rows changed this report:
+      #{text}
+      before: #{inspect(was, limit: 50)}
+      after: #{inspect(now, limit: 50)}
+      """)
     end
   end
 

@@ -1,0 +1,159 @@
+defmodule App.SQLiteCopyTest do
+  use App.DataCase
+
+  alias App.Accounts.UserPasskey
+  alias App.Model.Organization
+  alias App.Model.Team
+  alias App.SQLiteCopy
+  alias Exqlite.Sqlite3
+
+  @moduletag :tmp_dir
+
+  # Tables as ecto_sqlite3 made them, cut to the columns Postgres has no default for and
+  # one of each type.
+  @tables """
+  CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, inserted_at TEXT);
+  CREATE TABLE _litestream_seq (id INTEGER PRIMARY KEY, seq INTEGER);
+  CREATE TABLE oban_peers (name TEXT PRIMARY KEY, node TEXT);
+  CREATE TABLE organizations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+    short_name TEXT NOT NULL, slug TEXT NOT NULL, inserted_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL);
+  CREATE TABLE teams (id INTEGER PRIMARY KEY AUTOINCREMENT, organization_id INTEGER,
+    name TEXT NOT NULL, subdomain TEXT NOT NULL, d4h_team_id INTEGER NOT NULL,
+    d4h_api_host TEXT NOT NULL, lat NUMERIC NOT NULL, member_logins INTEGER NOT NULL,
+    watch_standings TEXT NOT NULL, custom_values TEXT, d4h_refreshed_at TEXT,
+    inserted_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL,
+    inserted_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  CREATE TABLE user_passkeys (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+    credential_id BLOB NOT NULL, public_key BLOB NOT NULL, name TEXT NOT NULL,
+    inserted_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  CREATE TABLE oban_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, state TEXT NOT NULL,
+    queue TEXT NOT NULL, worker TEXT NOT NULL, args TEXT NOT NULL, errors TEXT NOT NULL,
+    tags TEXT NOT NULL, inserted_at TEXT NOT NULL);
+  """
+
+  @team """
+  INSERT INTO teams VALUES (2000000004, NULL, 'École SAR', 'ecole', 4123456789,
+    'api.example.com', 45, 1, '["active", "away"]', '{"7": "a", "8": [1, 2]}',
+    '2026-01-15T08:00:00.123456', '2026-01-15T08:00:00.123456', '2026-01-15T08:00:00.000000Z');
+  """
+
+  setup %{tmp_dir: dir} do
+    path = Path.join(dir, "old.db")
+    File.rm(path)
+    {:ok, db} = Sqlite3.open(path)
+    :ok = Sqlite3.execute(db, @tables)
+    on_exit(fn -> Sqlite3.close(db) end)
+    %{path: path, sql: fn sql -> :ok = Sqlite3.execute(db, sql) end}
+  end
+
+  test "copies every type as the app reads it", %{path: path, sql: sql} do
+    sql.(@team)
+
+    sql.("""
+    INSERT INTO users VALUES (3, 'a@example.com', '2026-01-15T08:00:00', '2026-01-15T08:00:00');
+    INSERT INTO user_passkeys VALUES (9, 3, x'00ff10', x'01', 'Key', '2026-01-15T08:00:00.999',
+      '2026-01-15 08:00:00');
+    INSERT INTO oban_jobs VALUES (5, 'scheduled', 'default', 'App.Worker.PruneEventsWorker',
+      '{"id": 1}', '[{"attempt": 1}]', '["a"]', '2026-01-15T08:00:00.000000');
+    """)
+
+    assert %{tables: tables, only_in_postgres: extra} = report = SQLiteCopy.run(Repo, path)
+    assert "members" in extra and "teams.lng" in extra
+    assert SQLiteCopy.format(report) =~ "5 tables, 4 rows, all equal"
+
+    assert Map.new(tables, &{&1.name, &1.rows}) == %{
+             "oban_jobs" => 1,
+             "organizations" => 0,
+             "teams" => 1,
+             "user_passkeys" => 1,
+             "users" => 1
+           }
+
+    assert %Team{name: "École SAR", d4h_team_id: 4_123_456_789, lat: 45.0, member_logins: true} =
+             team = Repo.get!(Team, 2_000_000_004)
+
+    assert team.watch_standings == ["active", "away"]
+    assert team.custom_values == %{"7" => "a", "8" => [1, 2]}
+    assert team.inserted_at == ~U[2026-01-15 08:00:00.123456Z]
+
+    assert %UserPasskey{credential_id: <<0, 255, 16>>, inserted_at: ~U[2026-01-15 08:00:00Z]} =
+             Repo.get!(UserPasskey, 9)
+
+    assert %Oban.Job{state: "scheduled", args: %{"id" => 1}, errors: [%{"attempt" => 1}]} =
+             Repo.get!(Oban.Job, 5)
+  end
+
+  test "ids go on from the highest ever given", %{path: path, sql: sql} do
+    sql.(@team)
+    sql.("UPDATE sqlite_sequence SET seq = 2000000009 WHERE name = 'teams';")
+
+    %{tables: tables} = SQLiteCopy.run(Repo, path)
+
+    assert %{next_id: 2_000_000_010} = Enum.find(tables, &(&1.name == "teams"))
+    assert %{next_id: 1} = Enum.find(tables, &(&1.name == "organizations"))
+    assert App.DataFixtures.team_fixture().id == 2_000_000_010
+  end
+
+  test "copies more rows than go in one statement", %{path: path, sql: sql} do
+    sql.("""
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1234)
+    INSERT INTO organizations (name, short_name, slug, inserted_at, updated_at)
+    SELECT 'Org ' || i, 'O', 'org' || i, '2026-01-15T08:00:00', '2026-01-15T08:00:00' FROM n;
+    """)
+
+    SQLiteCopy.run(Repo, path)
+    assert Repo.aggregate(Organization, :count) == 1234
+  end
+
+  describe "stops with nothing copied" do
+    test "when a table has rows", %{path: path, sql: sql} do
+      sql.(@team)
+      App.DataFixtures.team_fixture()
+      assert_refused(path, "It has rows in teams.", 1)
+    end
+
+    test "when Postgres lacks a column or a table", %{path: path, sql: sql} do
+      sql.("ALTER TABLE teams ADD COLUMN motto TEXT; CREATE TABLE old (id INTEGER);")
+      assert_refused(path, "Postgres has no old, teams.motto.")
+    end
+
+    test "when a value is not its column's type", %{path: path, sql: sql} do
+      sql.(@team <> "UPDATE teams SET member_logins = 'yes';")
+      assert_refused(path, ~s(teams.member_logins in row 2000000004 is not a bool: "yes"))
+    end
+
+    test "when text has a null character", %{path: path, sql: sql} do
+      sql.(@team <> "UPDATE teams SET name = 'a' || char(0) || 'b';")
+      assert_refused(path, "teams.name in row 2000000004 is not a text")
+    end
+
+    test "when a row points nowhere", %{path: path, sql: sql} do
+      sql.(@team <> "UPDATE teams SET organization_id = 7;")
+      error = assert_raise Postgrex.Error, fn -> SQLiteCopy.run(Repo, path) end
+      assert Exception.message(error) =~ "teams_organization_id_fkey"
+    end
+
+    test "when Postgres kept something else", %{path: path, sql: sql} do
+      sql.(@team)
+
+      Repo.query!("""
+      CREATE FUNCTION shout() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN NEW.name = upper(NEW.name); RETURN NEW; END $$
+      """)
+
+      Repo.query!(
+        "CREATE TRIGGER shout BEFORE INSERT ON teams FOR EACH ROW EXECUTE FUNCTION shout()"
+      )
+
+      assert_refused(path, "teams differs after the copy", 0)
+    end
+
+    defp assert_refused(path, message, teams \\ 0) do
+      error = assert_raise SQLiteCopy.Error, fn -> SQLiteCopy.run(Repo, path) end
+      assert error.message =~ message
+      assert Repo.aggregate(Team, :count) == teams
+    end
+  end
+end

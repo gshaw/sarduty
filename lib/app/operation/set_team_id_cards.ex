@@ -49,6 +49,7 @@ defmodule App.Operation.SetTeamIdCards do
   defp set(team, enabled, user, emails, now) do
     {:ok, {team, revoked}} =
       Repo.transaction(fn ->
+        MemberCard.hold!(team)
         team = team |> Ecto.Changeset.change(changes(enabled)) |> Repo.update!()
         revoked = if enabled, do: [], else: MemberCard.revoke_team!(team, now)
         UpdateCardWorker.enqueue_all(revoked)

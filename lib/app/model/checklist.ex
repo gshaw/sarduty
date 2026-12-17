@@ -46,7 +46,7 @@ defmodule App.Model.Checklist do
     field :everyone, :boolean, default: false
     field :contents, :boolean, default: false
     belongs_to :group, Group
-    has_many :checklist_items, ChecklistItem
+    has_many :checklist_items, ChecklistItem, preload_order: [asc: :id]
     timestamps(type: :utc_datetime_usec)
   end
 

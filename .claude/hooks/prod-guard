@@ -3,13 +3,15 @@
 # Code runs it before every Bash command, with the call as JSON on stdin.
 #
 #   refused: fly ssh, fly console, fly machine exec, fnox get FLY_SARDUTY_SSH_TOKEN,
-#            and bin/prod console (people only)
-#   asked:   bin/prod fix, naming the task and its --why. backup isn't asked: it
-#            changes nothing, comes down encrypted, and is recorded.
+#            sarduty-ops's own ways into production (bin/rpc, bin/psql, bin/server, and
+#            Kamal's app exec), aws ssm start-session, and bin/prod console (people only)
+#   asked:   bin/prod fix, naming the task and its --why
+#
+# The trial holds no real team's data, so the same commands pass there.
 #
 # It matches a command where one starts: at the start, or after a space, ; & | ( or $(.
 # So `grep "fly ssh" docs` passes and `FLY_ACCESS_TOKEN=… fly ssh …` doesn't. It stops
-# habits, not a determined person: the ssh token is the boundary.
+# habits, not a determined person: the sign-in is the boundary.
 
 command=$(jq -r '.tool_input.command // empty' 2> /dev/null) || exit 0
 [ -n "$command" ] || exit 0
@@ -27,7 +29,11 @@ decide() {
 matches() { printf '%s' "$command" | grep -Eq -- "$1"; }
 
 if matches "${at}fly(ctl)?[[:space:]]+(ssh|console|machines?[[:space:]]+exec)${end}" ||
-  matches "${at}fnox[[:space:]]+get[[:space:]]+FLY_SARDUTY_SSH_TOKEN${end}"; then
+  matches "${at}fnox[[:space:]]+get[[:space:]]+FLY_SARDUTY_SSH_TOKEN${end}" ||
+  matches "${at}bin/(rpc|psql)[[:space:]]+[a-z-]+[[:space:]]+production${end}" ||
+  matches "${at}bin/kamal[[:space:]]+[a-z-]+[[:space:]]+production[[:space:]]+(app|server)[[:space:]]+exec${end}" ||
+  matches "${at}bin/server[[:space:]]" ||
+  matches "${at}aws[[:space:]].*ssm[[:space:]]+start-session${end}"; then
   decide deny "Production goes through bin/prod (docs/production.md). bin/prod list shows the tasks. If none does the job, add one in a PR, or ask Gerry to run bin/prod console."
 fi
 

@@ -179,7 +179,7 @@ defmodule App.Model.Team do
   when SAR Duty changed an activity's copy (Activity.changed/1), `{:item_files_changed,
   item_id, model_id}` when an item's or a model's files changed (RecordFile.changed/1),
   `{:synced, lists}` when
-  the D4H sync copied changes to those lists (synced/2), `{:team_refreshed, team}` at
+  the D4H sync copied changes to those lists (synced/2), `{:team_refreshed, team_id}` at
   each step of a refresh and when a sync changed something (refreshed/1), and
   `:to_do_changed` when SAR Duty changed what Needs attention or For you to do counts
   (to_do_changed/1).
@@ -192,11 +192,12 @@ defmodule App.Model.Team do
 
   @doc """
   Tells the team's open pages, and Adminland's on `"team_refresh"`, which follow every
-  team, where its refresh or sync stands: `team` as it is now.
+  team, that its refresh or sync moved on. They
+  read the team again: it holds its access key, which no message may.
   """
   def refreshed(%Team{} = team) do
-    Phoenix.PubSub.broadcast(App.PubSub, topic(team.id), {:team_refreshed, team})
-    Phoenix.PubSub.broadcast(App.PubSub, "team_refresh", {:team_refreshed, team})
+    Phoenix.PubSub.broadcast(App.PubSub, topic(team.id), {:team_refreshed, team.id})
+    Phoenix.PubSub.broadcast(App.PubSub, "team_refresh", {:team_refreshed, team.id})
   end
 
   @doc """

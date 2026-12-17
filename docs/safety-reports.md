@@ -57,7 +57,7 @@ field values. How fresh it is: [d4h-sync.md](d4h-sync.md#safety-reports).
 - The fields set to The person reporting are asked after the three texts, and a team
   admin changing a report gets the team admin's too.
 - Up to 5 photos or PDFs, each prepared as a certificate's is (`Service.MemberFile`): a
-  photo becomes a JPEG with its metadata gone. They're in the file store (kind `safety-report`, [files.md](files.md)), never SQLite, and only while the report
+  photo becomes a JPEG with its metadata gone. They're in the file store (kind `safety-report`, [files.md](files.md)), never the database, and only while the report
   waits: accepting sends them to D4H as documents, and accepting or declining deletes
   SAR Duty's copy. Once in D4H they show from there, as below.
 - The member changes or deletes their report while it waits, and deletes a declined

@@ -1,6 +1,6 @@
 defmodule Web.ActivityOrgFormLiveTest do
   # An organization's form on Coast Range SAR's activities (#950). Not async: the cast is
-  # about 1,100 rows, and their insert holds SQLite's write lock (Web.MockupSeedTest).
+  # about 1,100 rows, and their insert is slow (Web.MockupSeedTest).
   use Web.ConnCase, async: false
 
   import App.DataFixtures

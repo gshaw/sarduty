@@ -22,7 +22,7 @@ defmodule Web.UserSessionControllerTest do
 
   # A client IP of the test's own, so the per-IP cap other tests use up hides nothing.
   defp from_ip(conn),
-    do: put_req_header(conn, "fly-client-ip", "test-#{System.unique_integer([:positive])}")
+    do: put_req_header(conn, "cf-connecting-ip", "test-#{System.unique_integer([:positive])}")
 
   defp wrong(code), do: if(code == "00000000", do: "11111111", else: "00000000")
 
@@ -325,7 +325,7 @@ defmodule Web.UserSessionControllerTest do
          %{conn: conn} do
       %{user: user} = user_with_team_fixture()
       conn = conn |> from_ip() |> put_req_header("user-agent", "Firefox/131")
-      [ip] = get_req_header(conn, "fly-client-ip")
+      [ip] = get_req_header(conn, "cf-connecting-ip")
 
       request_code(conn, user.email)
       code = login_code_fixture(user.email)
@@ -457,7 +457,7 @@ defmodule Web.UserSessionControllerTest do
       code = login_code_fixture(user.email)
 
       refute conn
-             |> put_req_header("fly-client-ip", "2001:db8:7:7::abcd")
+             |> put_req_header("cf-connecting-ip", "2001:db8:7:7::abcd")
              |> log_in(user.email, code)
              |> get_session(:user_token)
 

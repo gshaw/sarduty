@@ -55,12 +55,10 @@ defmodule Web.Admin.TeamLive do
   end
 
   def handle_info(
-        {:team_refreshed, %Team{id: id} = updated},
-        %{assigns: %{team: %{id: id}}} = socket
+        {:team_refreshed, id},
+        %{assigns: %{team: %{id: id, organization: organization}}} = socket
       ),
-      do:
-        {:noreply,
-         assign(socket, team: %{updated | organization: socket.assigns.team.organization})}
+      do: {:noreply, assign(socket, team: %{Team.get!(id) | organization: organization})}
 
   # Other teams' refreshes, and anything else.
   def handle_info(_message, socket), do: {:noreply, socket}

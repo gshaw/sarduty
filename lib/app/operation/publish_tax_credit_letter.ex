@@ -6,7 +6,7 @@ defmodule App.Operation.PublishTaxCreditLetter do
   place of one out of date are both this; the member's current letter, if any, becomes
   Replaced. It is not emailed here. It refuses while a value the letter `needs` is blank
   (#995), such as the signer's title. Printing happens before the write, since Typst
-  takes a while and a transaction holds SQLite's one write lock.
+  takes a while and an open transaction holds its rows from everyone else.
   """
 
   alias App.Accounts.User

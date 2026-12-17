@@ -45,7 +45,6 @@ defmodule App.Model.PassRegistration do
     end
   end
 
-  # SQLite can't DELETE with a JOIN, so the serial's cards go in as a subquery.
   def unregister!(%MemberCard{serial_number: serial_number} = card, device) do
     card_ids = MemberCard |> where([c], c.serial_number == ^serial_number) |> select([c], c.id)
 

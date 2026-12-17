@@ -16,7 +16,12 @@ defmodule App.Operation.SaveOrganizationHoursTags do
   alias App.Repo
 
   def call(%Organization{} = organization, params, %User{} = user) do
-    teams = Team |> where([t], t.organization_id == ^organization.id) |> Repo.all()
+    teams =
+      Team
+      |> where([t], t.organization_id == ^organization.id)
+      |> order_by([t], asc: t.name, asc: t.id)
+      |> Repo.all()
+
     changeset = Organization.build_hours_tags_changeset(organization, teams, params)
 
     with {:ok, saved} <- Repo.update(changeset) do

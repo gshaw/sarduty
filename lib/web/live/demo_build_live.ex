@@ -51,9 +51,9 @@ defmodule Web.DemoBuildLive do
     {:noreply, assign(socket, failed: false)}
   end
 
-  def handle_info({:demo_built, _id, {:ok, team}}, socket),
-    do: {:noreply, push_navigate(socket, to: ~p"/teams/#{team}")}
+  def handle_info({:demo_built, _id, {:ok, subdomain}}, socket),
+    do: {:noreply, push_navigate(socket, to: ~p"/teams/#{subdomain}")}
 
-  def handle_info({:demo_built, _id, {:error, _reason}}, socket),
+  def handle_info({:demo_built, _id, :error}, socket),
     do: {:noreply, assign(socket, failed: true)}
 end

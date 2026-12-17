@@ -65,6 +65,7 @@ defmodule App.ViewModel.AttendanceFilterViewModel do
     member
     |> filtered(filter_options)
     |> scope(sort: filter_options.sort)
+    |> order_by([r], desc: r.id)
     |> preload(:activity)
     |> Repo.paginate(page: filter_options.page)
   end

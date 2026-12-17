@@ -49,9 +49,9 @@ defmodule App.Model.Milestone do
   def text_sql,
     do: """
     CASE kind
-      WHEN 'hours' THEN printf('%,d hours', count)
-      WHEN 'years' THEN CASE count WHEN 1 THEN '1 year on the team' ELSE printf('%d years on the team', count) END
-      ELSE CASE count WHEN 1 THEN 'First incident' ELSE printf('%,d incidents', count) END
+      WHEN 'hours' THEN to_char(count, 'FM999,999,999') || ' hours'
+      WHEN 'years' THEN CASE count WHEN 1 THEN '1 year on the team' ELSE count || ' years on the team' END
+      ELSE CASE count WHEN 1 THEN 'First incident' ELSE to_char(count, 'FM999,999,999') || ' incidents' END
     END
     """
 
@@ -65,7 +65,7 @@ defmodule App.Model.Milestone do
   The query, as `{sql, params}`: a row for each milestone reached by `now`, with `id`,
   `member_id`, `kind` ('hours', 'years', or 'incidents'), `count`, `milestone` (its text,
   as `Web.Components.MilestoneList.title/1` writes it), `reached` (the row's start, or
-  the start of the anniversary's local day, as UTC text), `day` (the local date), and
+  the start of the anniversary's local day, in UTC), `day` (the local date), and
   `activity_id` (nil for years).
 
   `id` numbers them by member, then years, hours, and incidents, the bigger count first,
@@ -79,10 +79,10 @@ defmodule App.Model.Milestone do
     SQL.join([
       {"WITH RECURSIVE mem AS (", []},
       to_sql(repo, members(team, now, opts[:member])),
-      {"), lines AS (SELECT value ->> 0 AS kind, value ->> 1 AS n FROM json_each(?)), att AS (",
+      {"), lines AS (SELECT value->>0 AS kind, (value->>1)::bigint AS n FROM jsonb_array_elements(?::text::jsonb) AS t(value)), att AS (",
        [lines_json()]},
       to_sql(repo, attended(team, now, opts[:member])),
-      {[") ", body(team.timezone)], [team.id, Date.to_iso8601(today), Date.to_iso8601(today)]}
+      {[") ", body(team.timezone)], [team.id, today, today]}
     ])
   end
 
@@ -93,12 +93,9 @@ defmodule App.Model.Milestone do
   """
   def for_member(%Member{team: %Team{} = team} = member, now) do
     {sql, params} = query(team, now, member: member)
-
-    %{rows: rows} =
-      Repo.query!(
-        ["SELECT kind, count, day, activity_id FROM (", sql, ") ORDER BY day DESC, id"],
-        Enum.map(params, &SQL.param/1)
-      )
+    newest_first = ["SELECT kind, count, day, activity_id FROM (", sql, ") ORDER BY day DESC, id"]
+    {sql, params} = SQL.number({newest_first, params})
+    %{rows: rows} = Repo.query!(sql, params)
 
     titles = activity_titles(team, for([_, _, _, id] <- rows, id, do: id))
     Enum.map(rows, &for_member_row(&1, titles))
@@ -108,7 +105,7 @@ defmodule App.Model.Milestone do
     do: %{
       kind: String.to_existing_atom(kind),
       count: count,
-      on: Date.from_iso8601!(day),
+      on: day,
       activity: activity_id && %{id: activity_id, title: Map.fetch!(titles, activity_id)}
     }
 
@@ -156,7 +153,7 @@ defmodule App.Model.Milestone do
   end
 
   # Through a subquery, so each column keeps its name.
-  defp to_sql(repo, query), do: repo.to_sql(:all, from(s in subquery(query), select: s))
+  defp to_sql(repo, query), do: query |> subquery() |> SQL.from_query(repo)
 
   defp lines_json, do: every() |> Enum.map(&Tuple.to_list/1) |> Jason.encode!()
 
@@ -166,7 +163,7 @@ defmodule App.Model.Milestone do
   # next. Only the lines some member reaches join the rows: all of them took South
   # Fraser's 16,000 rows from 80 ms to 1 s. Params, in order: the team, then today twice.
   defp body(timezone) do
-    local_day = &["date(", LocalTime.args(&1, timezone), ")"]
+    local_day = &[LocalTime.local(&1, timezone), "::date"]
 
     [
       """
@@ -174,7 +171,7 @@ defmodule App.Model.Milestone do
         SELECT att.*,
           SUM(att.minutes) OVER w AS through,
           SUM(att.minutes) OVER w - att.minutes AS before,
-          SUM(att.incident) OVER w AS incidents
+          COUNT(*) FILTER (WHERE att.incident) OVER w AS incidents
         FROM att WHERE att.member_id IN (SELECT id FROM mem)
         WINDOW w AS (PARTITION BY att.member_id ORDER BY att.started_at NULLS FIRST, att.id ROWS UNBOUNDED PRECEDING)
       ), reachable AS MATERIALIZED (
@@ -195,12 +192,12 @@ defmodule App.Model.Milestone do
       """
        AS day FROM mem WHERE joined_at IS NOT NULL
       ), away AS (
-        SELECT p.member_id, max(p.starts_on, j.day) AS first, p.ends_on AS last
+        SELECT p.member_id, greatest(p.starts_on, j.day) AS first, p.ends_on AS last
         FROM member_away_periods AS p JOIN joined AS j ON j.member_id = p.member_id
-        WHERE p.team_id = ? AND p.ends_on >= j.day
+        WHERE p.team_id = ?::bigint AND p.ends_on >= j.day
       ), marked AS (
-        SELECT away.*, CASE WHEN first <= date(MAX(last) OVER (PARTITION BY member_id ORDER BY first, last
-          ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), '+1 day') THEN 0 ELSE 1 END AS starts
+        SELECT away.*, CASE WHEN first <= MAX(last) OVER (PARTITION BY member_id ORDER BY first, last
+          ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) + 1 THEN 0 ELSE 1 END AS starts
         FROM away
       ), islands AS (
         SELECT marked.*, SUM(starts) OVER (PARTITION BY member_id ORDER BY first, last
@@ -210,27 +207,20 @@ defmodule App.Model.Milestone do
         SELECT member_id, MIN(first) AS first, MAX(last) AS last,
           ROW_NUMBER() OVER (PARTITION BY member_id ORDER BY MIN(first)) AS k
         FROM islands GROUP BY member_id, island
-      ), shifted AS (
-        SELECT j.member_id, l.n AS count, j.day, CAST(substr(j.day, 1, 4) AS INTEGER) + l.n AS year
-        FROM joined AS j JOIN lines AS l
-          ON l.kind = 'years' AND l.n <= CAST(substr(?, 1, 4) AS INTEGER) - CAST(substr(j.day, 1, 4) AS INTEGER)
       ), anniversaries AS (
-        SELECT member_id, count,
-          CASE WHEN substr(day, 6) = '02-29' AND date(printf('%04d-02-29', year)) != printf('%04d-02-29', year)
-            THEN printf('%04d-02-28', year) ELSE printf('%04d', year) || substr(day, 5) END AS day
-        FROM shifted
+        SELECT j.member_id, l.n AS count, (j.day + make_interval(years => l.n::integer))::date AS day
+        FROM joined AS j JOIN lines AS l
+          ON l.kind = 'years' AND l.n <= EXTRACT(YEAR FROM ?::date) - EXTRACT(YEAR FROM j.day)
       ), pushed (member_id, count, day, k) AS (
         SELECT member_id, count, day, 0 FROM anniversaries
         UNION ALL
         SELECT p.member_id, p.count,
-          CASE WHEN g.first <= p.day
-            THEN date(p.day, '+' || CAST(julianday(g.last) - julianday(g.first) + 1 AS INTEGER) || ' days')
-            ELSE p.day END,
+          CASE WHEN g.first <= p.day THEN p.day + (g.last - g.first + 1) ELSE p.day END,
           p.k + 1
         FROM pushed AS p JOIN gaps AS g ON g.member_id = p.member_id AND g.k = p.k + 1
       ), years AS (
         SELECT p.member_id, p.count, p.day FROM pushed AS p
-        WHERE p.day <= ?
+        WHERE p.day <= ?::date
           AND NOT EXISTS (SELECT 1 FROM gaps AS g WHERE g.member_id = p.member_id AND g.k = p.k + 1)
       ), every AS (
         SELECT member_id, kind, count, reached, \
@@ -243,7 +233,7 @@ defmodule App.Model.Milestone do
       """,
       LocalTime.day_start("day", timezone),
       """
-      , day, NULL FROM years
+      , day, NULL::bigint FROM years
       )
       SELECT
         ROW_NUMBER() OVER (ORDER BY member_id,

@@ -33,7 +33,8 @@ defmodule App.ViewData.EquipmentSettings do
     }
   end
 
-  defp all(schema, team), do: schema |> where([r], r.team_id == ^team.id) |> Repo.all()
+  defp all(schema, team),
+    do: schema |> where([r], r.team_id == ^team.id) |> order_by([r], asc: r.id) |> Repo.all()
 
   @doc """
   Sorted by name ignoring case, numbers by their value, as every table here lists them:

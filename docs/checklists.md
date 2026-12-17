@@ -51,8 +51,8 @@ nothing.
   page opened. A Problem on a line the page showed open, whose problem closed since,
   saves nothing, and the line shows as new. A problem opened on a line since the page
   opened takes the answer, and no problem is added. Mark fixed and Retire item take the
-  same lock. It's in memory, which holds on the one machine; never a database
-  transaction, which would hold SQLite's write lock across a D4H round trip.
+  same lock. It's `App.Lock`, which both servers see, and never a transaction
+  held open across a D4H round trip.
 - **All OK** marks OK every line not answered yet, in one tap. A line answered Problem
   or Skip keeps its answer, note, and box.
 - **Out of service.** A Problem answer's box asks to take the item out. Under the item's

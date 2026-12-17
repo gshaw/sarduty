@@ -30,5 +30,5 @@ This section is optional. Only include it when there is something of note.
 
 * Explain the structural choices made to prevent anti-patterns
 * Decisions made during development, including things we tried that didn't work out
-* Anything that needs doing on deploy (a new Fly secret, a data fix)
+* Anything that needs doing on deploy (a new secret, a data fix)
 -->

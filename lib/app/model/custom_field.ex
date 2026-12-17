@@ -268,13 +268,13 @@ defmodule App.Model.CustomField do
   may hold one. A deleted activity doesn't count.
   """
   def answer_count(%CustomField{team_id: team_id, target: target} = field) do
-    key = ~s($."#{field.d4h_custom_field_id}")
+    key = to_string(field.d4h_custom_field_id)
 
     target
     |> answer_query(team_id)
     |> where(
       [r],
-      is_nil(r.custom_values) or not is_nil(fragment("json_extract(?, ?)", r.custom_values, ^key))
+      is_nil(r.custom_values) or not is_nil(fragment("?->>?", r.custom_values, ^key))
     )
     |> Repo.aggregate(:count)
   end

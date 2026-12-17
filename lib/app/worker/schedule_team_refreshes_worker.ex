@@ -78,7 +78,7 @@ defmodule App.Worker.ScheduleTeamRefreshesWorker do
         [j],
         j.state == "retryable" or (j.state == "cancelled" and j.cancelled_at >= ^since)
       )
-      |> select([j], {j.state, fragment("json_extract(?, '$.team_id')", j.args)})
+      |> select([j], {j.state, fragment("(?->>'team_id')::bigint", j.args)})
       |> Repo.all()
 
     %{

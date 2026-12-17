@@ -1,7 +1,7 @@
 # https://mise.jdx.dev/configuration.html
 #
 # Copy to .mise.local.toml for the dev server. Tests need none of these, so a worktree
-# that only runs tests needs no copy. Production's values are Fly secrets, not here.
+# that only runs tests needs no copy. Production's values are kept in AWS, not here.
 # What each one does: docs/external-services.md.
 
 [env]

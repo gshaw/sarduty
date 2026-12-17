@@ -136,21 +136,18 @@ defmodule App.Report.Expr do
   end
 
   defp literal(value, line) when is_binary(value),
-    do: new("?", [value], :text_literal, line, value: value)
+    do: new(SQL.mark(value), [value], :text_literal, line, value: value)
 
   defp literal(value, line) when is_number(value),
-    do: new("?", [value], :number_literal, line, value: value)
+    do: new(SQL.mark(value), [value], :number_literal, line, value: value)
 
   defp literal(value, line) when is_boolean(value),
-    do: new("?", [bool(value)], :bool_literal, line, value: value)
+    do: new(SQL.mark(value), [value], :bool_literal, line, value: value)
 
   defp literal(%Date{}, line),
     do: fail(line, "Compare a date with a date field, such as joined_at > date '2026-01-01'.")
 
   defp literal(nil, line), do: fail(line, "Write is null, or is not null, to look for a blank.")
-
-  defp bool(true), do: 1
-  defp bool(false), do: 0
 
   # Fields
 
@@ -301,7 +298,7 @@ defmodule App.Report.Expr do
     table = SQL.table(via)
     {sql, params} = field_sql(field, table, args, st.context)
 
-    new(sql, Enum.map(params, &SQL.param/1), field.type, line,
+    new(sql, params, field.type, line,
       field: field,
       label: field.label,
       parents: List.wrap(via),
@@ -312,7 +309,7 @@ defmodule App.Report.Expr do
 
   # A rule's query of ids, as a true-or-false field.
   defp field_sql(%{query: query}, table, args, context) when query != nil do
-    {sql, params} = context.repo.to_sql(:all, query.(context, args))
+    {sql, params} = context |> query.(args) |> SQL.from_query(context.repo)
     {["(", table, ".\"id\" IN (", sql, "))"], params}
   end
 
@@ -425,7 +422,7 @@ defmodule App.Report.Expr do
       do: fail(line, "#{name} takes a date field, such as #{name}(started_at).")
 
     uses(
-      date_part(name, LocalTime.args(arg.sql, st.context.timezone), arg, line, st.context),
+      date_part(name, LocalTime.local(arg.sql, st.context.timezone), arg, line, st.context),
       arg
     )
   end
@@ -461,20 +458,8 @@ defmodule App.Report.Expr do
     unless arg.type == :text,
       do: fail(line, "digits keeps the digits of text. #{arg.name} is #{type_text(arg.type)}.")
 
-    t = ["(", arg.sql, ")"]
-
-    sql = [
-      "(WITH RECURSIVE d(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM d WHERE i < length(",
-      t,
-      ")) SELECT NULLIF(group_concat(substr(",
-      t,
-      ", i, 1), '' ORDER BY i), '') FROM d WHERE substr(",
-      t,
-      ", i, 1) BETWEEN '0' AND '9')"
-    ]
-
-    params = Enum.concat([arg.params, arg.params, arg.params])
-    uses(new(sql, params, :text, line, label: arg.label), arg)
+    sql = ["NULLIF(regexp_replace(", arg.sql, ", '[^0-9]', '', 'g'), '')"]
+    uses(new(sql, arg.params, :text, line, label: arg.label), arg)
   end
 
   defp call(name, true, _args, line, _st),
@@ -507,9 +492,10 @@ defmodule App.Report.Expr do
 
   defp aggregate(name, _distinct?, %{type: type} = arg, line)
        when name in ["sum", "avg"] and type in [:bool | @numbers] do
+    sql = if type == :bool, do: ["(", arg.sql, ")::integer"], else: arg.sql
     type = if type == :bool, do: :number, else: type
     label = if name == "sum", do: arg.label, else: "Average #{String.downcase(arg.label)}"
-    new([String.upcase(name), "(", arg.sql, ")"], arg.params, type, line, agg: name, label: label)
+    new([String.upcase(name), "(", sql, ")"], arg.params, type, line, agg: name, label: label)
   end
 
   defp aggregate(name, _distinct?, %{type: type} = arg, line)
@@ -524,48 +510,31 @@ defmodule App.Report.Expr do
   defp aggregate(name, _distinct?, arg, line),
     do: fail(line, "#{name} adds up numbers and hours. #{arg.name} is #{type_text(arg.type)}.")
 
-  # `time` is the column and its local offset, as SQLite's date functions take them.
+  # `time` is the column's local time.
   defp date_part("year", time, arg, line, _context),
-    do:
-      new(["CAST(strftime('%Y', ", time, ") AS INTEGER)"], [], :year, line,
-        label: "Year",
-        date: arg
-      )
+    do: new(extract("YEAR", time), [], :year, line, label: "Year", date: arg)
 
   defp date_part("month", time, _arg, line, _context),
-    do: new(["CAST(strftime('%m', ", time, ") AS INTEGER)"], [], :month, line, label: "Month")
+    do: new(extract("MONTH", time), [], :month, line, label: "Month")
 
   defp date_part("quarter", time, _arg, line, _context),
-    do:
-      new(["((CAST(strftime('%m', ", time, ") AS INTEGER) + 2) / 3)"], [], :quarter, line,
-        label: "Quarter"
-      )
+    do: new(extract("QUARTER", time), [], :quarter, line, label: "Quarter")
 
   defp date_part("days_since", time, arg, line, context) do
-    new(
-      ["CAST(julianday(?) - julianday(date(", time, ")) AS INTEGER)"],
-      [Date.to_iso8601(context.dates_today)],
-      :number,
-      line,
+    new(["(?::date - ", time, "::date)"], [context.dates_today], :number, line,
       label: "Days since #{String.downcase(arg.label)}"
     )
   end
 
   # The local date, a calendar's day (#826).
   defp date_part("date", time, arg, line, _context),
-    do: new(["date(", time, ")"], [], :day, line, label: arg.label)
+    do: new([time, "::date"], [], :day, line, label: arg.label)
 
   # Whole months from the date's month to this one, 0 for this month (#826), so
   # `months_since(started_at) < 12` is this month and the 11 before it.
   defp date_part("months_since", time, arg, line, context) do
     new(
-      [
-        "(? - (CAST(strftime('%Y', ",
-        time,
-        ") AS INTEGER) * 12 + CAST(strftime('%m', ",
-        time,
-        ") AS INTEGER)))"
-      ],
+      ["(?::integer - (", extract("YEAR", time), " * 12 + ", extract("MONTH", time), "))"],
       [context.dates_today.year * 12 + context.dates_today.month],
       :number,
       line,
@@ -575,14 +544,13 @@ defmodule App.Report.Expr do
 
   # 1 for Monday to 7 for Sunday, a week grid's rows (#826).
   defp date_part("day_of_week", time, _arg, line, _context),
-    do:
-      new(["((CAST(strftime('%w', ", time, ") AS INTEGER) + 6) % 7 + 1)"], [], :weekday, line,
-        label: "Day"
-      )
+    do: new(extract("ISODOW", time), [], :weekday, line, label: "Day")
 
   # The local hour, 0 to 23 (#826).
   defp date_part("hour", time, _arg, line, _context),
-    do: new(["CAST(strftime('%H', ", time, ") AS INTEGER)"], [], :hour, line, label: "Hour")
+    do: new(extract("HOUR", time), [], :hour, line, label: "Hour")
+
+  defp extract(part, time), do: ["EXTRACT(", part, " FROM ", time, ")::integer"]
 
   defp min_max_label("min", :date, label), do: "First #{String.downcase(label)}"
   defp min_max_label("max", :date, label), do: "Last #{String.downcase(label)}"
@@ -650,7 +618,7 @@ defmodule App.Report.Expr do
   defp compare_value(op, l, name, line, st) when op in @matches do
     given = Map.get(st.given, name)
     value = %Value{name: name, label: Value.label(name), kind: :text, value: given || ""}
-    r = new("?", [value.value], :value, line, value: value.value)
+    r = new("?::text", [value.value], :value, line, value: value.value)
     %{match(op, l, r, line) | values: [value | l.values]}
   end
 
@@ -665,7 +633,8 @@ defmodule App.Report.Expr do
 
   defp compare_value(op, l, name, line, st) do
     value = value(name, l, st)
-    r = new("?", [value_param(value, l)], :value, line, value: value.value)
+    param = value_param(value, l)
+    r = new(SQL.mark(param), [param], :value, line, value: value.value)
     e = value_compare(value.kind, op, l, r, value, line, st)
     %{e | values: [value | e.values]}
   end
@@ -688,20 +657,39 @@ defmodule App.Report.Expr do
     {left_sql, left_params} = compared_sql(l)
     {right_sql, right_params} = right_param(l, r, line, st)
     fold? = text_like?(l) and r.type in @texts
+
+    # Postgres refuses to compare text with a number, so unlike sides compare as text.
+    {left_sql, right_sql} =
+      if family(l) == family(r),
+        do: {left_sql, right_sql},
+        else: {as_text(left_sql), as_text(right_sql)}
+
     sql = [fold(left_sql, fold?), " ", op_sql(op), " ", fold(right_sql, fold?)]
     uses(new(sql, left_params ++ right_params, :condition, line), [l, r])
   end
 
-  # The right side in the left side's terms: a choice by its label or value, yes or no as
-  # 1 or 0, and hours as minutes.
-  defp right_param(%{type: :choice} = l, %{type: :text_literal, value: text}, line, st),
-    do: {"?", [choice_value(l, text, line, st)]}
+  defp as_text(sql), do: ["(", sql, ")::text"]
 
-  defp right_param(%{type: :bool}, %{type: :bool_literal, value: value}, _line, _st),
-    do: {"?", [bool(value)]}
+  # A picked value is written as its left side's type (value_param/2).
+  defp family(%{type: :value, value: value}) when is_number(value), do: :number
+  defp family(%{type: :value, value: value}) when is_boolean(value), do: :bool
+  defp family(%{type: :value, value: value}) when is_binary(value), do: :text
+  defp family(%{type: type}) when type in [:date, :day], do: type
+  defp family(%{type: type}) when type in [:bool, :bool_literal], do: :bool
+  defp family(%{type: :number_literal}), do: :number
+
+  defp family(%{type: type}) when type in [:year, :month, :quarter, :weekday, :hour | @numbers],
+    do: :number
+
+  defp family(_text), do: :text
+
+  # The right side in the left side's terms: a choice by its label or value, and hours as
+  # minutes.
+  defp right_param(%{type: :choice} = l, %{type: :text_literal, value: text}, line, st),
+    do: {"?::text", [choice_value(l, text, line, st)]}
 
   defp right_param(%{type: :hours}, %{type: :number_literal, value: n}, _line, _st),
-    do: {"?", [n * 60]}
+    do: {"?::numeric", [n * 60]}
 
   defp right_param(%{type: type} = l, %{type: :text_literal}, line, _st)
        when type in [:year, :month, :quarter, :weekday, :hour, :bool, :date | @numbers],
@@ -752,17 +740,27 @@ defmodule App.Report.Expr do
   # A list matches when one of its titles does, so a search can look in tags (#784).
   defp list_match(:list, op, sql, value) do
     {inner, params} = match_sql(op, "value", value)
-    {["EXISTS (SELECT 1 FROM json_each(", sql, ") WHERE ", inner, ")"], params}
+
+    {[
+       "EXISTS (SELECT 1 FROM jsonb_array_elements_text(",
+       sql,
+       ") AS t(value) WHERE ",
+       inner,
+       ")"
+     ], params}
   end
 
   defp list_match(_type, op, sql, value), do: match_sql(op, sql, value)
 
-  defp match_sql(:contains, sql, value), do: {["instr(lower(", sql, "), lower(?)) > 0"], [value]}
+  defp match_sql(:contains, sql, value),
+    do: {["strpos(lower(", sql, "), lower(?::text)) > 0"], [value]}
+
   defp match_sql(:like, sql, value), do: like_sql(sql, Like.wildcards(value))
   defp match_sql(:starts_with, sql, value), do: like_sql(sql, Like.escape(value) <> "%")
   defp match_sql(:ends_with, sql, value), do: like_sql(sql, "%" <> Like.escape(value))
 
-  defp like_sql(sql, pattern), do: {["lower(", sql, ") LIKE lower(?) ESCAPE '\\'"], [pattern]}
+  defp like_sql(sql, pattern),
+    do: {["lower(", sql, ") LIKE lower(?::text) ESCAPE '\\'"], [pattern]}
 
   defp op_example(:like), do: "%river%"
   defp op_example(_op), do: "river"
@@ -796,10 +794,10 @@ defmodule App.Report.Expr do
 
   # An empty list is a blank too.
   defp null_sql(:list, true, sql, params),
-    do: {["(", sql, " IS NOT NULL AND json_array_length(", sql, ") > 0)"], params ++ params}
+    do: {["(", sql, " IS NOT NULL AND jsonb_array_length(", sql, ") > 0)"], params ++ params}
 
   defp null_sql(:list, false, sql, params),
-    do: {["(", sql, " IS NULL OR json_array_length(", sql, ") = 0)"], params ++ params}
+    do: {["(", sql, " IS NULL OR jsonb_array_length(", sql, ") = 0)"], params ++ params}
 
   defp null_sql(_type, true, sql, params), do: {[sql, " IS NOT NULL"], params}
   defp null_sql(_type, false, sql, params), do: {[sql, " IS NULL"], params}
@@ -807,30 +805,26 @@ defmodule App.Report.Expr do
   defp in_list(e, items, negated?, line, st) do
     {sql, params} = compared_sql(e)
     {item_params, values} = items(items, e, st)
-    {texts, others} = Enum.split_with(item_params, &(text_like?(e) and is_binary(&1)))
-
-    # A number among the items compares unlowered: lower() would make it text.
-    {sql, params} =
-      SQL.join([in_sql(sql, params, texts, true), in_sql(sql, params, others, false)], " OR ")
-
-    sql = [if(negated?, do: "NOT (", else: "("), sql, ")"]
+    like? = Enum.all?(item_params, &(family(%{type: :value, value: &1}) == family(e)))
+    sql = if like?, do: sql, else: as_text(sql)
+    item_params = if like?, do: item_params, else: Enum.map(item_params, &to_string/1)
+    fold? = text_like?(e)
+    in_sql = [fold(sql, fold?), " IN (", marks(item_params, fold?), ")"]
+    sql = [if(negated?, do: "NOT (", else: "("), in_sql, ")"]
+    params = params ++ item_params
     uses(new(sql, params, :condition, line, values: values), e)
   end
 
-  defp in_sql(_sql, _params, [], _fold?), do: nil
-
-  defp in_sql(sql, params, items, fold?),
-    do: {[fold(sql, fold?), " IN (", marks(items, fold?), ")"], params ++ items}
-
   defp includes(kind, %{type: :list} = e, items, line, st) do
     {item_params, values} = items(items, e, st)
+    item_params = Enum.map(item_params, &to_string/1)
     word = if kind == :includes, do: "EXISTS", else: "NOT EXISTS"
 
     sql = [
       word,
-      " (SELECT 1 FROM json_each(",
+      " (SELECT 1 FROM jsonb_array_elements_text(",
       e.sql,
-      ") WHERE lower(value) IN (",
+      ") AS t(value) WHERE lower(value) IN (",
       marks(item_params, true),
       "))"
     ]
@@ -846,7 +840,7 @@ defmodule App.Report.Expr do
       )
 
   defp marks(params, fold?),
-    do: Enum.map_intersperse(params, ", ", &fold("?", fold? and is_binary(&1)))
+    do: Enum.map_intersperse(params, ", ", &fold(SQL.mark(&1), fold? and is_binary(&1)))
 
   defp items(items, e, st) do
     {params, values} = items |> Enum.map(&item(&1, e, st)) |> Enum.unzip()
@@ -869,20 +863,31 @@ defmodule App.Report.Expr do
 
   # A date range compared with `op`: `=` is inside it, `<` before it, `>` after it.
   defp dates(op, l, {start, finish}, line) do
-    {sql, params} = date_sql(op, l.sql, l.params, SQL.param(start), SQL.param(finish))
+    {sql, params} = date_sql(op, l.sql, l.params, start, finish)
     uses(new(sql, params, :condition, line), l)
   end
 
   defp date_sql(:eq, sql, p, start, finish),
-    do: {["(", sql, " >= ? AND ", sql, " < ?)"], Enum.concat([p, [start], p, [finish]])}
+    do:
+      {["(", sql, " >= ?::timestamp AND ", sql, " < ?::timestamp)"],
+       Enum.concat([p, [start], p, [finish]])}
 
   defp date_sql(:ne, sql, p, start, finish),
-    do: {["(", sql, " < ? OR ", sql, " >= ?)"], Enum.concat([p, [start], p, [finish]])}
+    do:
+      {["(", sql, " < ?::timestamp OR ", sql, " >= ?::timestamp)"],
+       Enum.concat([p, [start], p, [finish]])}
 
-  defp date_sql(:lt, sql, p, start, _finish), do: {[sql, " < ?"], Enum.concat(p, [start])}
-  defp date_sql(:ge, sql, p, start, _finish), do: {[sql, " >= ?"], Enum.concat(p, [start])}
-  defp date_sql(:gt, sql, p, _start, finish), do: {[sql, " >= ?"], Enum.concat(p, [finish])}
-  defp date_sql(:le, sql, p, _start, finish), do: {[sql, " < ?"], Enum.concat(p, [finish])}
+  defp date_sql(:lt, sql, p, start, _finish),
+    do: {[sql, " < ?::timestamp"], Enum.concat(p, [start])}
+
+  defp date_sql(:ge, sql, p, start, _finish),
+    do: {[sql, " >= ?::timestamp"], Enum.concat(p, [start])}
+
+  defp date_sql(:gt, sql, p, _start, finish),
+    do: {[sql, " >= ?::timestamp"], Enum.concat(p, [finish])}
+
+  defp date_sql(:le, sql, p, _start, finish),
+    do: {[sql, " < ?::timestamp"], Enum.concat(p, [finish])}
 
   # Values
 
@@ -915,7 +920,7 @@ defmodule App.Report.Expr do
   defp value_kind(_e, _context), do: {:text, []}
 
   defp value_param(%Value{kind: :choice, choices: [{"Yes", "true"}, _]} = value, _l),
-    do: if(value.value == "true", do: 1, else: 0)
+    do: value.value == "true"
 
   defp value_param(%Value{value: value}, %{type: :hours}) when is_number(value), do: value * 60
   defp value_param(%Value{value: value}, _l), do: value

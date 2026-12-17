@@ -12,9 +12,7 @@ defmodule App.Operation.TestIntegration do
   alias App.Adapter.FileStore
   alias App.Adapter.GoogleWallet
   alias App.Adapter.Healthchecks
-  alias App.Adapter.Litestream
   alias App.Adapter.Mapbox
-  alias App.Adapter.R2
   alias App.Adapter.Twilio
   alias App.Adapter.Website
   alias App.AI.Models
@@ -29,22 +27,18 @@ defmodule App.Operation.TestIntegration do
   alias App.Operation.CheckTypst
   alias App.Worker.IntegrationTestWorker
 
-  # How long a round trip may take before it fails: a backup write reaching R2, and a
-  # job on every queue. The refresh and sync queues run one job at a time.
-  @backup_wait_ms 15_000
+  # How long a job on every queue may take. The refresh and sync queues run one at a time.
   @jobs_wait_ms 30_000
-  @poll_ms 500
 
-  @services ~w(website jobs backups typst email texts errors d4h maps ai health files apple google)
+  @services ~w(website jobs typst email texts errors d4h maps ai health files apple google)
 
   def services, do: @services
 
   @doc """
   Whether this server has what a service's test needs, so the page says Not set up here
   rather than offer a test that can only fail. Production has them all; dev has no
-  Litestream or Honeybadger, and often no Wallet keys or Healthchecks.
+  Honeybadger, and often no Wallet keys or Healthchecks.
   """
-  def set_up?("backups"), do: R2.configured?()
   def set_up?("texts"), do: Twilio.configured?()
   def set_up?("errors"), do: honeybadger_reports?()
   def set_up?("maps"), do: Mapbox.configured?()
@@ -60,7 +54,7 @@ defmodule App.Operation.TestIntegration do
   @doc """
   Runs one test. `params` holds what the page sent ("to", "team_id"). Returns
   `{:ok, outcome, message}` or `{:error, outcome, message}`, where `outcome` is the
-  word the row shows ("sent", "works", "failed", "behind", "stuck") and `message` the
+  word the row shows ("sent", "works", "failed", "stuck") and `message` the
   toast. An Apple Wallet test that works returns `{:ok, outcome, message, pkpass}`, and
   a Typst test `{:ok, outcome, message, pdf}`. A
   service that isn't set up here is not called and saves no event.
@@ -74,9 +68,6 @@ defmodule App.Operation.TestIntegration do
 
   defp run_and_record(service, params, user, now) do
     started = System.monotonic_time(:millisecond)
-    # The backup test needs Litestream's newest transaction from before its write, which
-    # is this event.
-    before = if service == "backups", do: Litestream.fetch_metrics()
 
     event =
       Event.record!(:integration_tested,
@@ -85,14 +76,12 @@ defmodule App.Operation.TestIntegration do
         data: %{service: service, outcome: "running"}
       )
 
-    result =
-      if service == "backups", do: check_backup(before), else: run(service, params, user, now)
+    result = run(service, params, user, now)
 
     Event.put_outcome!(event, elem(result, 1), System.monotonic_time(:millisecond) - started)
     result
   end
 
-  defp not_set_up("backups"), do: "Backup not checked. R2 isn't set up on this server."
   defp not_set_up("texts"), do: "Test text not sent. Twilio isn't set up on this server."
   defp not_set_up("errors"), do: "Test error not sent. Honeybadger is off on this server."
   defp not_set_up("ai"), do: "Key not checked. There is no Claude API key on this server."
@@ -206,7 +195,8 @@ defmodule App.Operation.TestIntegration do
         {:error, "failed", "The Claude API key works, but this month's credit is spent."}
 
       {:error, _reason} ->
-        {:error, "failed", "The Claude API did not answer. Check the key in Fly secrets."}
+        {:error, "failed",
+         "The Claude API did not answer. Check ANTHROPIC_API_KEY in Parameter Store."}
     end
   end
 
@@ -270,70 +260,6 @@ defmodule App.Operation.TestIntegration do
       {:error, message} -> {:error, "failed", message}
     end
   end
-
-  # The backup round trip: the test's event is a write, so it waits for Litestream to
-  # see a transaction newer than `before`'s, then for a file in R2 that holds it.
-  defp check_backup({:ok, %{txid: txid} = metrics}) when is_integer(txid) do
-    started = System.monotonic_time(:millisecond)
-
-    with {:ok, target} <- wait_for_litestream(txid, started),
-         {:ok, ms} <- wait_for_r2(target, started) do
-      {:ok, "works",
-       "Backup works. A test write reached R2 in #{seconds(ms)}. #{sync_errors(metrics.sync_errors)}"}
-    else
-      {:error, reason} ->
-        {:error, "behind",
-         "Backup behind. A test write didn't reach R2 in #{div(@backup_wait_ms, 1000)} seconds. #{reason}"}
-    end
-  end
-
-  defp check_backup(_before),
-    do: {:error, "failed", "Backup not checked. Litestream isn't running on this server."}
-
-  # Litestream sees the write within a second: a transaction newer than the one before.
-  defp wait_for_litestream(before_txid, started) do
-    case Litestream.fetch_metrics() do
-      {:ok, %{txid: txid}} when is_integer(txid) and txid > before_txid ->
-        {:ok, txid}
-
-      _ ->
-        poll(started, "Litestream didn't see it.", fn ->
-          wait_for_litestream(before_txid, started)
-        end)
-    end
-  end
-
-  # Then a level 0 file in R2 that holds it.
-  defp wait_for_r2(target, started) do
-    case R2.fetch_newest_txid() do
-      {:ok, newest} when is_integer(newest) and newest >= target ->
-        {:ok, System.monotonic_time(:millisecond) - started}
-
-      {:error, reason} ->
-        {:error, "R2: #{reason}."}
-
-      _ ->
-        poll(started, "Litestream saw it; R2 didn't get it.", fn ->
-          wait_for_r2(target, started)
-        end)
-    end
-  end
-
-  defp poll(started, gave_up, again) do
-    if System.monotonic_time(:millisecond) - started > @backup_wait_ms do
-      {:error, gave_up}
-    else
-      Process.sleep(@poll_ms)
-      again.()
-    end
-  end
-
-  defp sync_errors(0), do: "No sync errors since Litestream started."
-  defp sync_errors(nil), do: ""
-
-  defp sync_errors(n),
-    do:
-      "#{Service.Format.count(n, one: "%d sync error", many: "%d sync errors")} since Litestream started."
 
   defp files_round_trip(key, bytes) do
     with :ok <- files_step(FileStore.put(key, bytes, "text/plain"), "Test file not saved"),

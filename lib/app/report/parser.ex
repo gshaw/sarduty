@@ -178,7 +178,7 @@ defmodule App.Report.Parser do
     {{expr, dir}, rest}
   end
 
-  # asc or desc, then nulls first or nulls last: blanks go where SQLite would put them
+  # asc or desc, then nulls first or nulls last: blanks go first ascending
   # otherwise, first going up.
   defp direction(tokens) do
     {dir, rest} =

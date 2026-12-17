@@ -169,7 +169,8 @@ defmodule Web.AdminDashboardLiveTest do
     %{user: admin, team: team} = user_with_team_fixture()
     {:ok, lv, _html} = conn |> log_in_user(make_admin(admin)) |> live(~p"/admin")
 
-    send(lv.pid, {:team_refreshed, %{Team.get!(team.id) | d4h_refresh_result: "OK"}})
+    team |> Ecto.Changeset.change(d4h_refresh_result: "OK") |> App.Repo.update!()
+    send(lv.pid, {:team_refreshed, team.id})
 
     assert has_element?(lv, "#team-#{team.id}-refresh", "OK")
   end

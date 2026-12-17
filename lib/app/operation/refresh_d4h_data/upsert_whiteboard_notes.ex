@@ -42,7 +42,7 @@ defmodule App.Operation.RefreshD4HData.UpsertWhiteboardNotes do
         |> Map.merge(%{team_id: team_id, inserted_at: now, updated_at: now})
       end)
 
-    # SQLite takes at most 32,766 parameters a statement, and a row has 11.
+    # Postgres takes at most 65,535 parameters a statement, and a row has 11.
     for chunk <- Enum.chunk_every(rows, 1000) do
       Repo.insert_all(WhiteboardNote, chunk,
         on_conflict: {:replace_all_except, [:id, :team_id, :inserted_at]},

@@ -13,7 +13,11 @@ defmodule App.Model.ChoreCategory do
   # deleted: old chores keep their category, and members cannot pick it.
   schema "chore_categories" do
     belongs_to :team, Team
-    has_many :chore_category_tags, ChoreCategoryTag, on_replace: :delete
+
+    has_many :chore_category_tags, ChoreCategoryTag,
+      on_replace: :delete,
+      preload_order: [asc: :id]
+
     field :title, TrimmedString
     # What it covers, under its name on Log chore. Optional.
     field :description, TrimmedString

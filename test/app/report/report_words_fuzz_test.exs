@@ -14,7 +14,7 @@ defmodule App.Report.ReportWordsFuzzTest do
   alias App.Report.Error
   alias App.ReportWords
 
-  # Runner's message for SQL that SQLite refused: the compiler wrote it wrong.
+  # Runner's message for SQL that Postgres refused: the compiler wrote it wrong.
   @bad_sql "This report could not run. Try again, or change its query."
 
   # A seed per built-in report, unchanged: the first byte picks it.
@@ -35,7 +35,7 @@ defmodule App.Report.ReportWordsFuzzTest do
   defp check!({:ok, _result}, _log, _text), do: :ok
 
   defp check!({:error, %Error{message: @bad_sql}}, log, text),
-    do: flunk("The compiler wrote SQL that SQLite refused.\nquery:\n#{text}\n#{log}")
+    do: flunk("The compiler wrote SQL that Postgres refused.\nquery:\n#{text}\n#{log}")
 
   defp check!({:error, %Error{}}, _log, _text), do: :ok
 end

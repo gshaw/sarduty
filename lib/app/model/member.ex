@@ -601,6 +601,7 @@ defmodule App.Model.Member do
     Member
     |> where([m], m.team_id == ^team.id and normalized_email(m.email) == ^email)
     |> current_query(now)
+    |> order_by([m], asc: m.id)
     |> Repo.all()
   end
 
@@ -684,6 +685,7 @@ defmodule App.Model.Member do
     |> where([m], m.team_id == ^team.id)
     |> good_standing_query(now)
     |> people_query()
+    |> order_by([m], asc: m.id)
     |> repo.all()
     |> Enum.filter(&(same_name(&1.name || "") == wanted))
   end
@@ -698,6 +700,9 @@ defmodule App.Model.Member do
   def find(team, id), do: Repo.get_by(Member, id: id, team_id: team.id)
 
   def get_by(params), do: Repo.get_by(Member, params)
+
+  @doc "get_by/1, and nobody else changes the member until the transaction ends."
+  def lock_by(params), do: Member |> lock("FOR NO KEY UPDATE") |> Repo.get_by(params)
 
   def insert!(params) do
     changeset = Member.build_new_changeset(params)

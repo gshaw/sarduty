@@ -96,12 +96,14 @@ defmodule Web.AdminDashboardLive do
 
   defp view_path(view), do: ~p"/admin?#{TeamListViewModel.query_params(view, @views)}"
 
-  def handle_info({:team_refreshed, updated_team}, socket) do
-    # The broadcast team has no organization loaded, so keep the one from mount.
+  def handle_info({:team_refreshed, team_id}, socket) do
+    updated = Team.get(team_id)
+
+    # Keeps the organization loaded at mount.
     teams =
       Enum.map(socket.assigns.teams, fn team ->
-        if team.id == updated_team.id,
-          do: %{updated_team | organization: team.organization},
+        if updated && team.id == team_id,
+          do: %{updated | organization: team.organization},
           else: team
       end)
 

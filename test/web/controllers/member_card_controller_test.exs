@@ -13,7 +13,7 @@ defmodule Web.MemberCardControllerTest do
   defp verify_conn(conn) do
     conn
     |> Map.put(:host, Web.VerifyHost.host())
-    |> put_req_header("fly-client-ip", "10.2.#{System.unique_integer([:positive])}")
+    |> put_req_header("cf-connecting-ip", "10.2.#{System.unique_integer([:positive])}")
   end
 
   test "sends the member's D4H photo for a valid card", %{verify: conn, member: member} do
@@ -88,7 +88,7 @@ defmodule Web.MemberCardControllerTest do
   describe "the verify limit" do
     setup %{verify: conn} do
       ip = "10.1.#{System.unique_integer([:positive])}"
-      %{verify: put_req_header(conn, "fly-client-ip", ip)}
+      %{verify: put_req_header(conn, "cf-connecting-ip", ip)}
     end
 
     test "photo 404s count, and a limited IP is refused", %{verify: conn, member: member} do

@@ -62,6 +62,16 @@ defmodule App.Model.Attendance do
 
   # def delete(%Attendance{} = record), do: Repo.delete(record)
 
+  @doc "Everyone `activity` invites, with the member, scoped through the team."
+  def get_for_activity(%Activity{} = activity) do
+    Attendance
+    |> join(:inner, [r], m in assoc(r, :member))
+    |> where([r, m], r.activity_id == ^activity.id and m.team_id == ^activity.team_id)
+    |> order_by([r], asc: r.id)
+    |> preload([r, m], member: m)
+    |> Repo.all()
+  end
+
   @doc """
   One row per member per activity. D4H allows two rows for one member on an activity
   (#519), so every list, count, and reply starts here. The row with a reply wins:
@@ -190,6 +200,7 @@ defmodule App.Model.Attendance do
     |> where([m, a], a.activity_id == ^activity.id and a.status == "attending")
     |> where([m], m.team_id == ^activity.team_id)
     |> distinct(true)
+    |> order_by([m], asc: m.id)
     |> Repo.all()
   end
 
@@ -212,7 +223,7 @@ defmodule App.Model.Attendance do
     dynamic(
       [r],
       fragment(
-        "CASE WHEN ? IS NOT NULL AND ? IS NOT NULL THEN max(0, (CAST(strftime('%s', ?) AS INTEGER) - CAST(strftime('%s', ?) AS INTEGER)) / 60) ELSE COALESCE(?, 0) END",
+        "CASE WHEN ? IS NOT NULL AND ? IS NOT NULL THEN greatest(0, EXTRACT(EPOCH FROM ? - ?)::integer / 60) ELSE COALESCE(?, 0) END",
         r.started_at,
         r.finished_at,
         r.finished_at,

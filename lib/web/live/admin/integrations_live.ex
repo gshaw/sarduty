@@ -19,7 +19,6 @@ defmodule Web.Admin.IntegrationsLive do
   @runs [
     "website",
     "jobs",
-    "backups",
     "email",
     "texts",
     "errors",
@@ -65,11 +64,9 @@ defmodule Web.Admin.IntegrationsLive do
       {"SAR Duty",
        [
          {"website", "Website", "#{Web.Endpoint.host()}/health",
-          "Fly's check every 15 seconds: the app answers and its database replies"},
+          "The deploy's and the proxy's check: the app answers and its database replies"},
          {"jobs", "Background jobs", "Oban, #{length(IntegrationTestWorker.queues())} queues",
           "Reminders, emails, passes, and the D4H sync and refresh"},
-         {"backups", "Backups", "Litestream to R2",
-          "A copy of the database, kept up to the second"},
          {"typst", "Letters", "Typst #{Service.Typst.version()}",
           "Tax credit letter PDFs, once #918 moves them to Typst"}
        ]},
@@ -258,7 +255,6 @@ defmodule Web.Admin.IntegrationsLive do
 
   defp button_label("website"), do: "Check website"
   defp button_label("jobs"), do: "Run test jobs"
-  defp button_label("backups"), do: "Check backup"
   defp button_label("email"), do: "Send test email…"
   defp button_label("texts"), do: "Send test text…"
   defp button_label("errors"), do: "Send test error"

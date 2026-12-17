@@ -21,9 +21,9 @@ defmodule App.Model.Template do
   # Enough at and Full at on an open activity with neither (ApplyTemplate.numbers/4).
   schema "templates" do
     belongs_to :team, Team
-    has_many :template_items, TemplateItem, on_replace: :delete
-    has_many :template_tags, TemplateTag, on_replace: :delete
-    has_many :template_groups, TemplateGroup, on_replace: :delete
+    has_many :template_items, TemplateItem, on_replace: :delete, preload_order: [asc: :id]
+    has_many :template_tags, TemplateTag, on_replace: :delete, preload_order: [asc: :id]
+    has_many :template_groups, TemplateGroup, on_replace: :delete, preload_order: [asc: :id]
     field :title, TrimmedString
     # "incident", "exercise", or "event"; nil for any kind, which holds no field values.
     field :activity_kind, :string

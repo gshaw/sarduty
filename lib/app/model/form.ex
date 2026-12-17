@@ -88,7 +88,11 @@ defmodule App.Model.Form do
   defp own_forms(%Team{forms_enabled: false}), do: []
 
   defp own_forms(%Team{id: id}),
-    do: Form |> where([f], f.team_id == ^id and f.state != :off) |> Repo.all()
+    do:
+      Form
+      |> where([f], f.team_id == ^id and f.state != :off)
+      |> order_by([f], asc: f.id)
+      |> Repo.all()
 
   @doc """
   The form `id` testing or on for `team`, or nil, so a form that's off, another

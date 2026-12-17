@@ -15,7 +15,12 @@ defmodule Web.Org.HoursTagsLive do
   # in; the saved one stays an option even when no team has it.
   def mount(_params, _session, socket) do
     organization = socket.assigns.current_organization
-    teams = Team |> where([t], t.organization_id == ^organization.id) |> Repo.all()
+
+    teams =
+      Team
+      |> where([t], t.organization_id == ^organization.id)
+      |> order_by([t], asc: t.name, asc: t.id)
+      |> Repo.all()
 
     socket =
       socket

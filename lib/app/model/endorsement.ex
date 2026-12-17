@@ -18,7 +18,11 @@ defmodule App.Model.Endorsement do
   # qualification that earns it once the includes are followed.
   schema "endorsements" do
     belongs_to :team, Team
-    has_many :endorsement_qualifications, EndorsementQualification, on_delete: :delete_all
+
+    has_many :endorsement_qualifications, EndorsementQualification,
+      on_delete: :delete_all,
+      preload_order: [asc: :id]
+
     field :name, TrimmedString
     field :on_card, :boolean, default: false
     field :included_ids, {:array, :integer}, virtual: true, default: []

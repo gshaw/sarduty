@@ -23,7 +23,7 @@
 #   mise exec -- mix run --no-start tools/dev-teams.exs --email andrew…        # another site admin, the first by default
 #
 # Needs a local Records (docs/records.md): RECORDS_HOST and RECORDS_SARDUTY_KEY, its
-# SARDUTY_KEY. Runs against the main checkout's dev database, or DEV_DB.
+# SARDUTY_KEY. Runs against the dev database, sarduty_dev, or DEV_DB.
 
 import Ecto.Query
 
@@ -49,11 +49,8 @@ if System.get_env("RECORDS_HOST") in [nil, ""],
 subdomains = ["coastrange", "silverbasin"]
 slug = "wesara"
 
-# Started here, not by mix run, so Oban runs no jobs and the database can be swapped: the
-# main checkout's, so a worktree builds in the database its server uses.
-{list, 0} = System.cmd("git", ~w(worktree list --porcelain))
-main = list |> String.split("\n") |> hd() |> String.replace_prefix("worktree ", "")
-db = System.get_env("DEV_DB") || Path.join(main, "db/sarduty_dev.db")
+# Started here, not by mix run, so Oban runs no jobs and the database can be swapped.
+db = System.get_env("DEV_DB", "sarduty_dev")
 repo = Application.get_env(:sarduty, Repo)
 Application.put_env(:sarduty, Repo, Keyword.put(repo, :database, db))
 

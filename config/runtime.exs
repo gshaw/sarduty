@@ -124,35 +124,37 @@ if config_env() == :prod do
       scheme: "https"
     ],
     # The verify site's LiveView connects from its own host (Web.VerifyHost). Not :conn:
-    # behind Fly's proxy the app sees http on 8080, which no browser origin matches.
+    # behind the proxy the app sees http on 8080, which no browser origin matches.
     check_origin: [
       "//#{System.fetch_env!("PHX_HOST")}",
       "//verify.#{System.fetch_env!("PHX_HOST")}"
     ]
 
-  # Fly's own host for the app, sent to PHX_HOST (Web.FlyHostRedirect). Exact hosts only.
-  config :sarduty, :redirect_hosts, ["#{System.get_env("FLY_APP_NAME", "sarduty")}.fly.dev"]
-
-  config :sarduty, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
+  # RDS's certificate authority (DATABASE_CA_FILE) checks that the server is ours. Only
+  # CI, whose Postgres is on the same machine, goes without.
+  database_ssl =
+    case System.get_env("DATABASE_CA_FILE") do
+      file when file in [nil, ""] -> false
+      file -> [cacertfile: file]
+    end
 
   config :sarduty, App.Repo,
-    database: System.fetch_env!("DATABASE_PATH"),
+    url: System.fetch_env!("DATABASE_URL"),
+    ssl: database_ssl,
     # As many as Oban's job slots, so busy jobs can't leave pages without one.
     pool_size: String.to_integer(System.get_env("DATABASE_POOL_SIZE") || "10")
 
-  # Beside the database on the volume, so a deploy runs only new migrations on it. Not in
-  # litestream.yml: it is rebuilt at every boot.
   config :sarduty, App.SampleRepo,
-    database: Path.join(Path.dirname(System.fetch_env!("DATABASE_PATH")), "sarduty_sample.db")
+    url: System.fetch_env!("SAMPLE_DATABASE_URL"),
+    ssl: database_ssl
 
-  # Copies of a team's rows that a team delete takes first, on the volume for 7 days. Not in
-  # litestream.yml, which replicates only the database.
-  config :sarduty, App.Operation.DeleteTeam,
-    snapshot_dir: Path.join(Path.dirname(System.fetch_env!("DATABASE_PATH")), "deleted-teams")
-
-  # Beside the database on the volume, so it outlives a deploy (#416).
-  config :sarduty, App.Repo.SlowLog,
-    file: Path.join(Path.dirname(System.fetch_env!("DATABASE_PATH")), "repo_slow.log")
+  # bin/prod query's login, which can only read.
+  config :sarduty,
+         App.Ops.Query,
+         "DATABASE_READONLY_URL"
+         |> System.fetch_env!()
+         |> Ecto.Repo.Supervisor.parse_url()
+         |> Keyword.put(:ssl, database_ssl)
 
   config :sarduty, App.Vault,
     ciphers: [
@@ -161,15 +163,6 @@ if config_env() == :prod do
         tag: "AES.GCM.V1", iv_length: 12, key: Base.decode64!(System.fetch_env!("CLOAK_KEY"))
       }
     ]
-
-  # Litestream's replica (litestream.yml), for Adminland's backup check (#789). The
-  # bucket and path repeat litestream.yml's; the keys are the ones Litestream reads.
-  config :sarduty, App.Adapter.R2,
-    account_id: System.fetch_env!("CLOUDFLARE_ACCOUNT_ID"),
-    bucket: "sarduty-db",
-    path: "database",
-    access_key_id: System.get_env("R2_ACCESS_KEY_ID"),
-    secret_access_key: System.get_env("R2_SECRET_ACCESS_KEY")
 
   config :sarduty, App.Mailer,
     adapter: App.Adapter.CloudflareEmail,

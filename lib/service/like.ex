@@ -1,7 +1,6 @@
 defmodule Service.Like do
   @moduledoc """
-  Text matched with LIKE in any case, the same on SQLite and Postgres. SQLite's LIKE
-  ignores case and has no escape character; Postgres's does neither. So both sides are
+  Text matched with LIKE in any case, since Postgres's LIKE minds it. Both sides are
   lowered in SQL, and every pattern says its escape.
   """
 

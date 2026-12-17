@@ -1,6 +1,7 @@
 defmodule App.Model.ChoreEvent do
   use App, :model
 
+  alias App.Lock
   alias App.Model.Activity
   alias App.Model.Chore
   alias App.Model.ChoreCategory
@@ -47,9 +48,11 @@ defmodule App.Model.ChoreEvent do
   Both events of a chore that moves have changes to send. Where a category has two
   events for a month, as after the move to monthly events, the older keeps the chores.
   No unique index stops two: the emptied one stays until a send takes its attendance off
-  D4H, or its hours count twice. Run it in a transaction.
+  D4H, or its hours count twice. Run it in a transaction that took `hold!/1` before it
+  read a chore.
   """
   def place!(team_id) do
+    hold!(team_id)
     moves = moves(team_id, month_events(team_id), placed_chores(team_id))
 
     for {id, _from, to} <- moves,
@@ -57,6 +60,9 @@ defmodule App.Model.ChoreEvent do
 
     moves |> Enum.flat_map(fn {_id, from, to} -> [from, to] end) |> mark_for_send!()
   end
+
+  @doc "One change to the team's chores and their events at a time, until the transaction ends."
+  def hold!(team_id), do: Lock.hold!("chore_events:#{team_id}")
 
   # The team's events by chore category and month. Newest first, so the oldest event of a
   # month is the one left in the map.
@@ -170,6 +176,7 @@ defmodule App.Model.ChoreEvent do
     Chore
     |> where([c], c.team_id == ^event.team_id and c.chore_event_id == ^event.id)
     |> where([c], c.status == :accepted)
+    |> order_by([c], asc: c.id)
     |> preload(:member)
     |> Repo.all()
   end

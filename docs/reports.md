@@ -322,9 +322,9 @@ fields the list shows, so a count elsewhere can agree with the list it links to.
 
 ## Dates and time zones
 
-SQLite has no time zones. `App.Report.LocalTime` writes a stored UTC time as the team's
-local time with a CASE over the zone's periods from tzdata, so `year()`, `month()`, and
-`days_since()` follow daylight saving time. Ranges (`TODAY`, `THIS_YEAR`,
+`App.Report.LocalTime` writes a stored UTC time as the team's local time with Postgres's
+`AT TIME ZONE`, so `year()`, `month()`, and `days_since()` follow daylight saving time. A
+test checks that Postgres's copy of the zones agrees with tzdata's. Ranges (`TODAY`, `THIS_YEAR`,
 `LAST_N_DAYS:n`) and `date '2026-01-01'` become UTC bounds in `App.Report.Range`.
 
 A year compared with one, as in `year(started_at) = :when`, is a range too: the stored
@@ -390,8 +390,8 @@ Member photos (#1177), and `:checklists` for Checks done, Check log, and Check p
 5,000 rows, 12 pivot columns, and 2 seconds. A page shows at most 500 rows, and a report
 with `page` has no 5,000-row limit, since each page reads only its own. Download CSV has
 every row (`max_rows: :infinity`, #1241), up to the query's own `limit`, so a year of
-checks downloads whole. A run past 2 seconds is interrupted (the connection's timeout
-interrupts SQLite) and says to narrow the report.
+checks downloads whole. Postgres stops a run at 2 seconds (`statement_timeout`), and the
+page says to narrow the report.
 
 ## Coast Range SAR
 
@@ -406,30 +406,19 @@ every mockup draws ([mockups.md](mockups.md)).
   `App.SampleRepoTest` fails when a field in the catalog has no value on the team, or a
   choice or a true or false never shows up, so a new field needs rows here too.
   `App.Operation.SeedCoastRange.call/3` inserts it into any repo.
-- **Its own database**: `App.SampleRepo`, with App.Repo's migrations, in
-  `sarduty_sample.db` beside the main database (`db/sarduty_sample_dev.db` in dev,
-  `_test` in tests). It is migrated and seeded before the supervisor starts, as the main
+- **Its own database**: `App.SampleRepo`, with App.Repo's migrations, on the same server
+  as the main one. It is migrated and seeded before the supervisor starts, as the main
   database is, and `ReseedSampleWorker` seeds it again every night so "last 30 days"
-  always has rows. A reseed is one transaction, so a run reads the old rows or the new.
+  always has rows. A reseed is one transaction, under a lock both servers see, so a run
+  reads the old rows or the new.
 - **The engine takes its database from the context.** `App.Report.Context`'s `repo` is
   where every read goes: the context's own reads, the catalog's menus, and the runner.
   It is App.Repo unless `run_sample/3` sets App.SampleRepo. A test proves a sample run
   never reads App.Repo, and a team's run never reads App.SampleRepo.
 
-Decided 2026-11-02:
+Decided:
 
-- **A file, not `:memory:`.** A run past 2 seconds ends with DBConnection disconnecting
-  its connection, and exqlite closes the database. An in-memory database closes with it,
-  and the next connection opens an empty one. A file keeps its rows. `:memory:` also
-  means one connection, so every agent's run would wait on the one before; a shared-cache
-  URI needs a connection held open forever, and its table locks fail at once with
-  `SQLITE_LOCKED` rather than waiting. The file is about 1 MB, two connections, and its
-  pages in the OS cache: nothing to count against the machine's memory.
-- **On the volume, not `/tmp`.** Fly resets the root file system at every boot, so `/tmp`
-  would run all 127 migrations on each deploy (about 1 s on a laptop). On the volume, a
-  deploy runs only the new ones, and seeding takes about 150 ms.
 - **No sandbox in tests.** Tests only read it, async, without checking out a connection.
   The one test that reseeds it is not async, so it never runs beside them.
-- **Migrated on one connection**, as the main database is (App.Application), so no
-  migration is prepared against a schema another connection has stale. A failure is
+- **A failure to migrate or seed it** is
   logged and the site starts without it; `run_sample/3` then says it isn't ready.

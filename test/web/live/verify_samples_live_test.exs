@@ -8,7 +8,7 @@ defmodule Web.VerifySamplesLiveTest do
     conn =
       conn
       |> Map.put(:host, Web.VerifyHost.host())
-      |> put_req_header("fly-client-ip", "10.3.#{System.unique_integer([:positive])}")
+      |> put_req_header("cf-connecting-ip", "10.3.#{System.unique_integer([:positive])}")
 
     %{conn: conn}
   end

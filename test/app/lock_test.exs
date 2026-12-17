@@ -1,0 +1,53 @@
+defmodule App.LockTest do
+  # Each process needs a connection of its own, as two servers have, so no sandbox.
+  use ExUnit.Case, async: false
+
+  alias App.Lock
+  alias App.Repo
+  alias Ecto.Adapters.SQL.Sandbox
+
+  setup do
+    config = Application.get_env(:sarduty, Lock)
+    Application.put_env(:sarduty, Lock, [])
+    on_exit(fn -> Application.put_env(:sarduty, Lock, config) end)
+  end
+
+  defp holding(key, test) do
+    held = fn ->
+      send(test, {:held, self()})
+      receive do: (:go -> :done)
+    end
+
+    Task.async(fn -> Sandbox.unboxed_run(Repo, fn -> Lock.run(key, held) end) end)
+  end
+
+  test "one waits for the other, and another key doesn't" do
+    first = holding("lock-test:1", self())
+    assert_receive {:held, _pid}
+    second = holding("lock-test:1", self())
+    other = holding("lock-test:2", self())
+    assert_receive {:held, other_pid}
+    assert other_pid == other.pid
+    refute_receive {:held, _pid}, 100
+
+    send(first.pid, :go)
+    assert Task.await(first) == :done
+    assert_receive {:held, second_pid}
+    assert second_pid == second.pid
+
+    send(second.pid, :go)
+    send(other.pid, :go)
+    assert Task.await_many([second, other]) == [:done, :done]
+  end
+
+  test "lets go when the work raises" do
+    Sandbox.unboxed_run(Repo, fn ->
+      assert_raise RuntimeError, fn -> Lock.run("lock-test:3", fn -> raise "no" end) end
+    end)
+
+    again = holding("lock-test:3", self())
+    assert_receive {:held, pid}
+    send(pid, :go)
+    assert Task.await(again) == :done
+  end
+end

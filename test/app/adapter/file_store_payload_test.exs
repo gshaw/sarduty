@@ -1,7 +1,7 @@
 defmodule App.Adapter.FileStorePayloadTest do
   @moduledoc """
-  Files go in the file store, never SQLite (docs/files.md): Litestream copies the
-  database whole, so a file's bytes in a row slow every backup and every restore. A
+  Files go in the file store, never the database (docs/files.md): a file's bytes in a row
+  slow every backup and every restore. A
   `:binary` schema field fails here unless it is listed below with what it holds: a
   credential, which is no file, or a payload from before the store that waits for its
   move.
@@ -14,7 +14,7 @@ defmodule App.Adapter.FileStorePayloadTest do
     {App.Accounts.UserToken, :token} => "a session's or a login code's token"
   }
 
-  # In SQLite since before the store (#1067). Each goes when its kind moves there
+  # In the database since before the store (#1067). Each goes when its kind moves there
   # (docs/files.md, Coming). Never add one: a new file is a FileStore kind.
   @awaiting_move %{
     {App.Model.CertificateFile, :bytes} => "certificates",
@@ -23,7 +23,7 @@ defmodule App.Adapter.FileStorePayloadTest do
     {App.Model.OutboxAttachment, :data} => "what an Outbox email carried (docs/outbox.md)"
   }
 
-  test "no schema keeps a file's bytes in SQLite" do
+  test "no schema keeps a file's bytes in the database" do
     listed = Map.merge(@credentials, @awaiting_move)
     found = binary_fields()
 

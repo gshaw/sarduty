@@ -42,8 +42,8 @@ defmodule App.Operation.AcceptMemberPhoto do
         now
       )
       when team_id == team.id and is_boolean(clean_up?) do
-    # The lock is held while the photo is sent, and no transaction is: one would hold
-    # SQLite's write lock for as long as the team's records take to answer (#385).
+    # The lock is held while the photo is sent, and no transaction is: one would stay
+    # open for as long as the team's records take to answer (#385).
     result =
       MemberPhoto.locked(photo.member_id, fn ->
         accept(team, photo, placed, clean_up?, user, now)

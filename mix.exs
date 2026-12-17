@@ -37,11 +37,11 @@ defmodule App.MixProject do
       {:bandit, "~> 1.0"},
       {:cloak, "~> 1.1"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:dns_cluster, "~> 0.2"},
       {:ecto_sql, "~> 3.12"},
-      {:ecto_sqlite3, "~> 0.22"},
       {:eqrcode, "~> 0.3.0"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
+      # Only App.SQLiteCopy reads SQLite. Both go after the move (#109).
+      {:exqlite, "~> 0.42"},
       {:floki, ">= 0.30.0"},
       {:gettext, "~> 1.0"},
       {:honeybadger, "~> 0.24"},
@@ -56,6 +56,7 @@ defmodule App.MixProject do
       {:phoenix_live_reload, "~> 1.6", only: :dev},
       {:phoenix_live_view, "~> 1.1"},
       {:phoenix, "~> 1.8"},
+      {:postgrex, "~> 0.20"},
       {:req, "~> 0.5"},
       {:stream_data, "~> 1.0", only: :test},
       {:swoosh, "~> 1.20"},
@@ -76,9 +77,12 @@ defmodule App.MixProject do
       # The checks live in .mise.toml; this keeps the Phoenix-standard name working.
       precommit: "cmd mise run ci",
       setup: ["deps.get", "ecto.setup", "assets.setup", "assets.build"],
+      # App.SampleRepo migrates itself at boot, but its database has to exist.
+      "ecto.create": ["ecto.create -r App.Repo -r App.SampleRepo"],
+      "ecto.drop": ["ecto.drop -r App.Repo -r App.SampleRepo"],
       "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
-      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
+      test: ["ecto.create -r App.Repo -r App.SampleRepo --quiet", "ecto.migrate --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
       "assets.build": ["compile", "tailwind default", "esbuild default"],
       "assets.deploy": ["tailwind default --minify", "esbuild default --minify", "phx.digest"]

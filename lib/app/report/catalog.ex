@@ -1107,7 +1107,7 @@ defmodule App.Report.Catalog do
       dynamic(
         [m],
         fragment(
-          "? || ':' || CASE WHEN ? THEN coalesce(strftime('%s', ?), '0') ELSE '' END",
+          "?::text || ':' || CASE WHEN ? THEN coalesce(extract(epoch from ?)::bigint, 0)::text ELSE '' END",
           m.id,
           m.has_photo,
           m.photo_changed_at
@@ -1122,7 +1122,7 @@ defmodule App.Report.Catalog do
         group_by: gm.member_id,
         select: %{
           member_id: gm.member_id,
-          titles: fragment("json_group_array(DISTINCT ?)", g.title)
+          titles: fragment("jsonb_agg(DISTINCT ?)", g.title)
         }
       )
 
@@ -1134,7 +1134,7 @@ defmodule App.Report.Catalog do
       |> group_by([aw], aw.member_id)
       |> select([aw, q], %{
         member_id: aw.member_id,
-        titles: fragment("json_group_array(DISTINCT ?)", q.title)
+        titles: fragment("jsonb_agg(DISTINCT ?)", q.title)
       })
 
     %{
@@ -1318,7 +1318,7 @@ defmodule App.Report.Catalog do
 
     from(
       h in fragment(
-        "SELECT value ->> 0 AS id, value ->> 1 AS member_id, value ->> 2 AS year, value ->> 3 AS \"primary\", value ->> 4 AS secondary, value ->> 5 AS total FROM json_each(?)",
+        "SELECT (value->>0)::bigint AS id, (value->>1)::bigint AS member_id, (value->>2)::integer AS year, (value->>3)::integer AS \"primary\", (value->>4)::integer AS secondary, (value->>5)::integer AS total FROM jsonb_array_elements(?::text::jsonb)",
         ^Jason.encode!(rows)
       ),
       select: %{
@@ -1404,43 +1404,37 @@ defmodule App.Report.Catalog do
   # Date.shift/2 counts anniversaries.
   defp on_team_sql(table, months, %Context{} = context) do
     current = context.team |> team_members() |> Member.current_query(context.now)
-    {current_sql, params} = context.repo.to_sql(:all, current)
-    joined = ["date(", LocalTime.args("m.joined_at", context.timezone), ")"]
-    left = ["date(", LocalTime.args("m.left_at", context.timezone), ")"]
+    {current_sql, params} = SQL.from_query(current, context.repo)
+    joined = [LocalTime.local("m.joined_at", context.timezone), "::date"]
+    left = [LocalTime.local("m.left_at", context.timezone), "::date"]
 
     {[
-       "(SELECT max(0, (CAST(strftime('%Y', t.e) AS INTEGER) - CAST(strftime('%Y', t.j) AS INTEGER)) * 12",
-       " + CAST(strftime('%m', t.e) AS INTEGER) - CAST(strftime('%m', t.j) AS INTEGER)",
-       " - (strftime('%d', t.e) < strftime('%d', t.j) AND strftime('%d', t.e, '+1 day') <> '01'))",
+       "(SELECT greatest(0, (EXTRACT(YEAR FROM t.e) - EXTRACT(YEAR FROM t.j)) * 12",
+       " + EXTRACT(MONTH FROM t.e) - EXTRACT(MONTH FROM t.j)",
+       " - (EXTRACT(DAY FROM t.e) < EXTRACT(DAY FROM t.j) AND EXTRACT(DAY FROM t.e + 1) <> 1)::integer)::integer",
        " / #{months} FROM (SELECT ",
        joined,
        " AS j, CASE WHEN m.id IN (",
        current_sql,
-       ") THEN ? ELSE ",
+       ") THEN ?::date ELSE ",
        left,
        " END AS e FROM members AS m WHERE m.id = ",
        table,
-       ".\"id\") AS t)"
-     ], Enum.concat(params, [Date.to_iso8601(context.today)])}
+       ".\"id\") AS t WHERE t.j IS NOT NULL AND t.e IS NOT NULL)"
+     ], Enum.concat(params, [context.today])}
   end
 
   defp days_open_sql(table, [], %Context{timezone: timezone, today: today}) do
-    opened = table |> SQL.column(:opened_at) |> LocalTime.args(timezone)
-    closed = table |> SQL.column(:closed_at) |> LocalTime.args(timezone)
+    opened = table |> SQL.column(:opened_at) |> LocalTime.local(timezone)
+    closed = table |> SQL.column(:closed_at) |> LocalTime.local(timezone)
 
-    {[
-       "CAST(julianday(COALESCE(date(",
-       closed,
-       "), ?)) - julianday(date(",
-       opened,
-       ")) AS INTEGER)"
-     ], [Date.to_iso8601(today)]}
+    {["(COALESCE(", closed, "::date, ?::date) - ", opened, "::date)"], [today]}
   end
 
   # A member's attended activities or minutes in a period, with a tag: 0 for none.
   defp totals_sql(table, [period, tag], %Context{team: team, now: now, repo: repo}, key) do
     query = from(t in subquery(Attendance.member_totals_query(team, period, tag, now)), select: t)
-    {sql, params} = repo.to_sql(:all, query)
+    {sql, params} = SQL.from_query(query, repo)
     column = Atom.to_string(key)
 
     {[
@@ -1454,11 +1448,11 @@ defmodule App.Report.Catalog do
      ], params}
   end
 
-  defp reached_in_sql(_table, ["all"], _context), do: {"1", []}
+  defp reached_in_sql(_table, ["all"], _context), do: {"true", []}
 
   defp reached_in_sql(table, [period], %Context{timezone: timezone, now: now}) do
     {start, finish} = Service.Period.bounds(period, timezone, now)
     column = SQL.column(table, :reached)
-    {["(", column, " >= ? AND ", column, " < ?)"], [SQL.param(start), SQL.param(finish)]}
+    {["(", column, " >= ?::timestamp AND ", column, " < ?::timestamp)"], [start, finish]}
   end
 end

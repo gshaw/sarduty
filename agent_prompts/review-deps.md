@@ -15,7 +15,7 @@ a year behind turns a routine update into a migration project.
 3. **The Dockerfile must match mise.** The `hexpm/elixir` builder image tag in the
    `Dockerfile` names the Elixir, Erlang, and Debian versions production is built with.
    Check that the Elixir and Erlang versions match `.mise.toml` — a mismatch means CI tests
-   one runtime and production runs another. Note the pinned Litestream version too.
+   one runtime and production runs another.
 4. **Icons.** Run `bin/icons check`. It lists the icons in `assets/icons` that Lucide has
    redrawn, renamed, or removed since we copied them, and writes a page with ours beside
    Lucide's.
@@ -42,7 +42,7 @@ a year behind turns a routine update into a migration project.
 - **Icons `bin/icons check` lists.** A changed icon changes how the app looks, so show the
   page and let me pick which to copy with `bin/icons add NAME`. A renamed one needs its
   new name in `lib/` too.
-- **Deploying.** Never run `fly deploy`. Say that the change needs a deploy to reach
+- **Deploying.** Never run `mise run deploy`. Say that the change needs a deploy to reach
   production.
 
 Show me the survey and the diff before saving anything.

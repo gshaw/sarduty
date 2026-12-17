@@ -121,8 +121,15 @@ defmodule Web.ActivityFormLiveTest do
     assert has_element?(lv, ~s|#form_ends_at[value="#{today}T21:30"]|)
     assert has_element?(lv, ~s|#form_hours option[value="secondary"][selected]|)
     refute has_element?(lv, "#form_published")
-    assert has_element?(lv, "#activity-template-items #item-#{radio.id}")
-    refute has_element?(lv, "#activity-template-items #item-#{gone.id}")
+
+    lines =
+      Map.new(
+        Repo.preload(template, :template_items).template_items,
+        &{&1.equipment_item_id, &1.id}
+      )
+
+    assert has_element?(lv, "#activity-template-items #item-#{lines[radio.id]}")
+    refute has_element?(lv, "#activity-template-items #item-#{lines[gone.id]}")
     assert has_element?(lv, "#activity-template-tags", "Rope")
 
     # Finish follows Start.

@@ -1,8 +1,8 @@
 defmodule Web.MockupSeedTest do
   # The mockup kit (docs/mockups.md) draws on pages this seed dumps. When a fixture or a
   # page changes under it, this fails here instead of in the next round of mockups.
-  # Not async: the cast is about 1,100 rows, and their insert holds SQLite's write lock,
-  # which every async test's sandbox waits on.
+  # Not async: the cast is about 1,100 rows, and their insert slows every
+  # async test beside it.
   use Web.ConnCase, async: false
 
   import Ecto.Query, only: [where: 3]
