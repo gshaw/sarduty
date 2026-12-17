@@ -14,27 +14,22 @@ defmodule Web.EquipmentCollectionLive do
   alias App.Model.Team
   alias App.ViewData.EquipmentList
 
-  # The team's equipment, copied from D4H or SAR Duty Records (#271). It opens on the
-  # places and categories, with counts; picking one, searching, or another filter lists
-  # items, grouped by where they are. A Records team adds items here. On a phone,
-  # scanning a barcode opens its item. Where takes a member too, `?place=member-<id>`
-  # (#490), or retiring members, `?place=retiring` (#514), and opens on All, as the
-  # member's sidebar and Equipment tab count.
+  # The team's equipment, copied from D4H or SAR Duty Records (#271), in one table on every
+  # tile, grouped by where it is. A long list opens collapsed, so the page starts as its
+  # places with counts; a search or a filter opens it. A Records team adds items here. On a
+  # phone, scanning a barcode opens its item. Where takes a member too,
+  # `?place=member-<id>` (#490), or retiring members, `?place=retiring` (#514), and opens
+  # on All, as the member's sidebar and Equipment tab count.
   def mount(_params, _session, socket) do
     rows = socket.assigns.current_team.id |> EquipmentItem.get_all() |> EquipmentList.rows()
-    in_service = EquipmentList.filter(rows, "in-service", "", DateTime.utc_now())
 
     socket =
       assign(socket,
         page_title: "Equipment",
         rows: rows,
-        places: EquipmentList.places(in_service),
-        categories: EquipmentList.categories(in_service),
         place_options:
           EquipmentList.place_options(rows, Team.retiring?(socket.assigns.current_team)),
-        category_options: [
-          {"All", ""} | rows |> EquipmentList.categories() |> Enum.map(&elem(&1, 0))
-        ],
+        category_options: [{"All", ""} | EquipmentList.categories(rows)],
         scan_message: nil,
         scan_failed: false
       )
@@ -53,7 +48,6 @@ defmodule Web.EquipmentCollectionLive do
       # Each tile but All names its rows' status already.
       item_status?: show == "all",
       q: fields.q,
-      browsing: EquipmentList.browsing?(show, fields),
       held_place?: EquipmentList.held_place?(fields.place),
       by_holder?: EquipmentList.by_holder?(fields.place),
       form: filter_form(fields, show, default_show)
@@ -76,6 +70,7 @@ defmodule Web.EquipmentCollectionLive do
     assign(socket,
       show_counts: show_counts(narrowed, fields.q, now),
       count: length(rows),
+      collapsed?: EquipmentList.collapsed?(rows, fields),
       groups: groups(rows, place, held)
     )
   end
@@ -240,35 +235,17 @@ defmodule Web.EquipmentCollectionLive do
         options={EquipmentList.expires_options()}
         default=""
       />
-      <:summary_end :if={!@browsing and (@by_holder? or !@held_place?) and length(@groups) > 1}>
-        <.collapse_all table={if @by_holder?, do: "equipment-holders", else: "equipment-items"} />
+      <:summary_end :if={(@by_holder? or !@held_place?) and length(@groups) > 1}>
+        <.collapse_all
+          table={if @by_holder?, do: "equipment-holders", else: "equipment-items"}
+          collapsed={@collapsed?}
+        />
       </:summary_end>
     </.filter_bar>
 
-    <div
-      :if={@browsing and @rows != []}
-      id="equipment-browse"
-      class="grid items-start gap-8 md:grid-cols-2"
-    >
-      <.count_table
-        id="equipment-places"
-        label="Where"
-        noun="places"
-        counts={@places}
-        path={&filter_path(@current_team, place: &1)}
-      />
-      <.count_table
-        id="equipment-categories"
-        label="Category"
-        noun="categories"
-        counts={@categories}
-        path={&filter_path(@current_team, category: &1)}
-      />
-    </div>
-
     <%!-- Several members' items: one table, so the columns line up, a title row each. --%>
     <.table
-      :if={!@browsing and @by_holder? and @groups != []}
+      :if={@by_holder? and @groups != []}
       id="equipment-holders"
       groups={
         for {id, name, rows} <- @groups,
@@ -293,7 +270,7 @@ defmodule Web.EquipmentCollectionLive do
 
     <%!-- A member's items, as their Equipment tab shows them. --%>
     <section
-      :for={{place, rows} <- if(!@browsing and @held_place? and !@by_holder?, do: @groups, else: [])}
+      :for={{place, rows} <- if(@held_place? and !@by_holder?, do: @groups, else: [])}
       id={"place-#{slug(place)}"}
       class="mb-8"
     >
@@ -309,8 +286,9 @@ defmodule Web.EquipmentCollectionLive do
 
     <%!-- Places: one table, so the columns line up, a title row each. --%>
     <.table
-      :if={!@browsing and !@by_holder? and !@held_place? and @groups != []}
+      :if={!@by_holder? and !@held_place? and @groups != []}
       id="equipment-items"
+      collapsed={@collapsed?}
       groups={
         for {place, rows} <- @groups,
             do: %{id: "place-#{slug(place)}", title: "#{place} · #{length(rows)}", rows: rows}
@@ -338,34 +316,12 @@ defmodule Web.EquipmentCollectionLive do
         else: "Equipment comes in with each refresh."}
     </.empty_state>
     <.empty_state
-      :if={!@browsing and @rows != [] and @groups == []}
+      :if={@rows != [] and @groups == []}
       id="no-matching-equipment"
       title="No items match"
     >
       Change the search or the filters.
     </.empty_state>
-    """
-  end
-
-  attr :id, :string, required: true
-  attr :label, :string, required: true
-  attr :noun, :string, required: true
-  attr :counts, :list, required: true, doc: "{name, count}"
-  attr :path, :any, required: true, doc: "the link for a name"
-
-  defp count_table(assigns) do
-    ~H"""
-    <div>
-      <.row_count count={length(@counts)} noun={@noun} id={"#{@id}-count"} />
-      <.table id={@id} rows={@counts} row_id={&"#{@id}-#{slug(elem(&1, 0))}"} class="table-striped">
-        <:col :let={{name, _count}} label={@label}>
-          <.a patch={@path.(name)}>{name}</.a>
-        </:col>
-        <:col :let={{_name, count}} label="Items" align="right" class="w-px whitespace-nowrap">
-          {count}
-        </:col>
-      </.table>
-    </div>
     """
   end
 

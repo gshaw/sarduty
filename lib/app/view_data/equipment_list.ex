@@ -7,8 +7,8 @@ defmodule App.ViewData.EquipmentList do
 
   A member is a place too, as in D4H (#490): the Where filter takes `"member-<id>"`, the
   member's local id, and keeps the rows `EquipmentItem.held_by/2` finds. `"retiring"`
-  keeps what retiring members hold, from `EquipmentItem.holders/2` (#514). The browse
-  page's Where table keeps one "With members" row.
+  keeps what retiring members hold, from `EquipmentItem.holders/2` (#514). The page's
+  groups keep one "With members".
 
   Pure: items in, rows out. Items need their `member` preloaded.
   """
@@ -20,6 +20,9 @@ defmodule App.ViewData.EquipmentList do
   @no_location "No location"
   @retiring "retiring"
   @no_category "No category"
+
+  # More than a screen or two of rows.
+  @long 50
 
   @max_depth EquipmentItem.max_depth()
 
@@ -211,10 +214,10 @@ defmodule App.ViewData.EquipmentList do
     rows
     |> places()
     |> Enum.flat_map(fn
-      {@with_members, _count} when retiring? ->
+      @with_members when retiring? ->
         [{@with_members, @with_members}, {"With retiring members", @retiring}]
 
-      {place, _count} ->
+      place ->
         [{place, place}]
     end)
     |> Enum.concat(holders(rows))
@@ -229,25 +232,27 @@ defmodule App.ViewData.EquipmentList do
   end
 
   @doc """
-  Whether the page lists items, or only the places and categories to pick from: In
-  service with no search or filter (`fields`, each "" when off). South
-  Fraser's 1,136 items in one list were too many to read (Andrew, 2026-10-11).
+  Whether the page's places open collapsed, each a title with its count: for a long list
+  with no search or filter (`fields`, each "" when off). South Fraser's 1,136 items in one
+  open list were too many to read (Andrew, 2026-10-11).
   """
-  def browsing?(show, fields),
-    do: show == "in-service" and fields |> Map.values() |> Enum.all?(&(&1 == ""))
+  def collapsed?(rows, fields),
+    do: length(rows) > @long and fields |> Map.values() |> Enum.all?(&(&1 == ""))
 
-  @doc "The places in `rows`, in group order, as `{place, count}`."
-  def places(rows) do
+  # The places in `rows`, in group order.
+  defp places(rows) do
     rows
-    |> Enum.frequencies_by(& &1.place)
-    |> Enum.sort_by(fn {place, _count} -> {place_order(place), place} end)
+    |> Enum.map(& &1.place)
+    |> Enum.uniq()
+    |> Enum.sort_by(&{place_order(&1), &1})
   end
 
-  @doc "The categories in `rows` by name, then \"No category\", as `{category, count}`."
+  @doc "The categories in `rows` by name, then \"No category\"."
   def categories(rows) do
     rows
-    |> Enum.frequencies_by(&category(&1.item))
-    |> Enum.sort_by(fn {category, _count} -> {category == @no_category, category} end)
+    |> Enum.map(&category(&1.item))
+    |> Enum.uniq()
+    |> Enum.sort_by(&{&1 == @no_category, &1})
   end
 
   @doc "An item's category: D4H's kind, or \"No category\"."

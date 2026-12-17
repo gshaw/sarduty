@@ -39,8 +39,8 @@ Andrew answered our questions by email on 2026-10-11:
   length.
 - Km for the trucks, yes. A truck does more on a task than drive from the yard to the
   site, so km are typed, not taken from the mileage report.
-- The equipment page listed all 1,136 items, which was too many. It now opens on places
-  and categories.
+- The equipment page listed all 1,136 items, which was too many. It now opens on places,
+  collapsed.
 - Leave alone for now: "Same as last" (wait for feedback), who adds equipment (team
   admins), and check-out (stays in D4H).
 - Checklists that matter most: truck weekly and truck pre-trip, perhaps filled in by
@@ -50,10 +50,13 @@ Andrew answered our questions by email on 2026-10-11:
 
 ## The equipment page
 
-It opens on two short tables: the places items are in and the categories (D4H's
-"kinds"), each with a count of items in service. Picking one lists its items, grouped by
-place, with the chain of items holding each one. A search, or a filter other than "In
-service", lists items from every place.
+One table on every tile: the items grouped by place, a title row each with its count, and
+the chain of items holding each one. Over 50 items with no search or filter, the groups
+open collapsed, so the page starts as a list of places. A search or a filter shows its
+results open. The browser tab remembers which places were opened, so Back from an item
+lands on the list as it was. Until 2026-12-17, In service opened instead on two short
+tables of counts, by place and by category, which no other tile had. Category
+(D4H's "kinds") is a filter.
 
 The stat switch (2026-10-29): All, In service (D4H's operational, as the item form names
 it), Unserviceable, Lost, and Retired. Every page names a status with
@@ -126,8 +129,8 @@ D4H can put an item's location at a member, and the copy keeps it as
   holders. The URL keeps `place=` so old links work, and takes the member's local id,
   `?place=member-12`, never the name, since two members can share one. The section
   heading names the member ("Sam Rivera") over the same table, here with the stat
-  switch and the search. It opens on All, not In service, so its count is the tab's. The
-  browse page's Where table keeps one With members row, not one per member. There is no
+  switch and the search. It opens on All, not In service, so its count is the tab's. With
+  no place picked, the groups keep one With members, not one per member. There is no
   Member filter: it would conflict with Where.
 - **With retiring members** (`?place=retiring`, #514) follows With members on a team
   with a Retiring group. It and With members are one table with a title row per member

@@ -320,8 +320,13 @@
     <li>Rows in groups are not striped: the title rows already break them up.</li>
     <li>
       Put Collapse all last on the line above the table, after the count and Clear search:
-      the filter bar's <code>summary_end</code>. Every group opens expanded, and nothing
-      remembers which were collapsed.
+      the filter bar's <code>summary_end</code>.
+    </li>
+    <li>
+      Groups open expanded. A list that can pass 50 rows opens collapsed when it does, with
+      no search or filter on (<code>collapsed</code>), so the page starts as its groups and
+      their counts. A search or a filter always shows its results open. The browser tab
+      remembers what people opened in a long list, so Back lands on it as they left it.
     </li>
   </ul>
 

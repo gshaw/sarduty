@@ -21,19 +21,37 @@ defmodule Web.EquipmentLiveTest do
     %{conn: log_in_user(conn, user), team: team, truck: truck, radio: radio, phone: phone}
   end
 
-  test "the equipment page opens on places and categories, then lists a place's items", ctx do
+  test "every tile lists its items by place, open when the list is short", ctx do
+    lost = equipment_item_fixture(ctx.team, %{title: "Gone rope", status: "lost"})
+    lost_too = equipment_item_fixture(ctx.team, %{status: "lost", location_title: "Costing"})
+
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment")
-
-    assert has_element?(lv, "#equipment-places-yard", "2")
-    assert has_element?(lv, "#equipment-places-costing", "1")
-    assert has_element?(lv, "#equipment-categories-radio", "3")
-    refute has_element?(lv, "#item-#{ctx.radio.id}")
-
-    lv |> element("#equipment-places-yard a") |> render_click()
-    assert_patch(lv, ~p"/teams/#{ctx.team}/equipment?place=Yard")
     assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "Radio 7")
-    assert has_element?(lv, "#equipment-items-place-yard #item-#{ctx.radio.id}", "SOUTH FRASER 2")
-    refute has_element?(lv, "#item-#{ctx.phone.id}")
+    assert has_element?(lv, "#equipment-items-place-costing #item-#{ctx.phone.id}")
+    refute has_element?(lv, "#equipment-items tbody.is-collapsed")
+
+    lv |> element("#equipment-view-lost") |> render_click()
+    assert has_element?(lv, "#equipment-items-place-yard #item-#{lost.id}")
+    assert has_element?(lv, "#equipment-items-place-costing #item-#{lost_too.id}")
+    refute has_element?(lv, "#equipment-items tbody.is-collapsed")
+  end
+
+  test "a long list opens collapsed, and a search or a filter opens it", ctx do
+    for n <- 1..50, do: equipment_item_fixture(ctx.team, %{title: "Vest #{n}"})
+
+    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment")
+    assert has_element?(lv, "#equipment-items-place-yard.is-collapsed th", "Yard · 52")
+    assert has_element?(lv, "#equipment-items-place-costing.is-collapsed th", "Costing · 1")
+    assert has_element?(lv, ~s{#equipment-items[data-collapsed="true"]})
+    refute has_element?(lv, ~s{.table-group-toggle[aria-expanded="true"]})
+    assert has_element?(lv, ~s{[data-collapse-all][data-all-collapsed="true"]})
+
+    for params <- [%{q: "e"}, %{q: "", category: "Radio"}] do
+      lv |> form("#equipment-filter", form: params) |> render_change()
+      assert has_element?(lv, "#equipment-items-place-yard th", "Yard · 5")
+      refute has_element?(lv, "#equipment-items tbody.is-collapsed")
+      assert has_element?(lv, ~s{[data-collapse-all][data-all-collapsed="false"]})
+    end
   end
 
   test "the equipment page searches every place", ctx do
@@ -237,7 +255,7 @@ defmodule Web.EquipmentLiveTest do
     refute has_element?(lv, ~s{#form_place-select option[value="retiring"]})
   end
 
-  test "the browse page keeps one With members row", ctx do
+  test "the page's groups keep one With members", ctx do
     for name <- ["Sam Rivera", "Ty Wong"] do
       member = member_fixture(ctx.team, %{name: name})
       equipment_item_fixture(ctx.team, %{member_id: member.id, location_title: nil})
@@ -245,8 +263,8 @@ defmodule Web.EquipmentLiveTest do
 
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment")
 
-    assert has_element?(lv, "#equipment-places-with-members", "2")
-    refute has_element?(lv, "#equipment-places tbody", "Sam Rivera")
+    assert has_element?(lv, "#equipment-items-place-with-members th", "With members · 2")
+    refute has_element?(lv, "#equipment-items .table-group-row", "Sam Rivera")
   end
 
   test "a member of another team, or one who holds nothing, is an unknown place", ctx do

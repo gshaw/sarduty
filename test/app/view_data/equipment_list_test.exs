@@ -92,22 +92,21 @@ defmodule App.ViewData.EquipmentListTest do
     assert ids.("in-service", "drawer") == [3]
   end
 
-  test "the page opens on places and categories, with counts" do
+  test "categories go by name, then No category" do
     rows = EquipmentList.rows(items())
+    assert EquipmentList.categories(rows) == ["GPS", "Radio", "No category"]
+  end
 
-    assert EquipmentList.places(rows) == [{"Yard", 5}, {"With members", 1}, {"No location", 1}]
-
-    assert EquipmentList.categories(rows) == [
-             {"GPS", 1},
-             {"Radio", 1},
-             {"No category", 5}
-           ]
-
+  test "a list of over 50 opens collapsed, until a search or a filter" do
     none = %{q: "", place: "", category: "", expires: ""}
-    assert EquipmentList.browsing?("in-service", none)
-    refute EquipmentList.browsing?("in-service", %{none | place: "Yard"})
-    refute EquipmentList.browsing?("in-service", %{none | expires: "soon"})
-    refute EquipmentList.browsing?("retired", none)
+    long = Enum.to_list(1..51)
+
+    assert EquipmentList.collapsed?(long, none)
+    refute long |> tl() |> EquipmentList.collapsed?(none)
+
+    for field <- Map.keys(none) do
+      refute EquipmentList.collapsed?(long, %{none | field => "radio"})
+    end
   end
 
   test "a place or a category narrows the rows" do
