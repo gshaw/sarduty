@@ -281,7 +281,9 @@ defmodule Web.EquipmentCollectionLive do
         <.item_cell item={row.item} team={@current_team} status={@item_status?} />
       </:col>
       <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
-      <:col :let={row} label="Where">{row.inside}</:col>
+      <:col :let={row} label="Where">
+        <.where_cell row={row} team={@current_team} under={:holder} />
+      </:col>
       <:col :let={row} label="Category">{row.item.kind}</:col>
       <:col :let={row} label="Barcode" class="w-px whitespace-nowrap">{row.item.barcode}</:col>
       <:col :let={row} label="Expires" class="w-px whitespace-nowrap">
@@ -320,7 +322,9 @@ defmodule Web.EquipmentCollectionLive do
         <.item_cell item={row.item} team={@current_team} status={@item_status?} />
       </:col>
       <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
-      <:col :let={row} label="Where">{where(row)}</:col>
+      <:col :let={row} label="Where">
+        <.where_cell row={row} team={@current_team} under={:place} />
+      </:col>
       <:col :let={row} label="Category">{row.item.kind}</:col>
       <:col :let={row} label="Barcode" class="w-px whitespace-nowrap">{row.item.barcode}</:col>
       <:col :let={row} label="Expires" class="w-px whitespace-nowrap">
@@ -364,10 +368,6 @@ defmodule Web.EquipmentCollectionLive do
     </div>
     """
   end
-
-  defp where(%{holder: nil, inside: inside}), do: inside
-  defp where(%{holder: holder, inside: ""}), do: holder
-  defp where(%{holder: holder, inside: inside}), do: "#{holder} › #{inside}"
 
   defp slug(place), do: place |> String.downcase() |> String.replace(~r/[^a-z0-9]+/, "-")
 end

@@ -463,6 +463,23 @@ defmodule Web.EquipmentLiveTest do
     assert has_element?(lv, "#item-usages", "Night search")
   end
 
+  test "Where links the item it's inside and who has it, and a place is text", ctx do
+    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment/#{ctx.radio.id}")
+    truck = ~p"/teams/#{ctx.team}/equipment/#{ctx.truck.id}"
+    assert has_element?(lv, ~s|#item-where a[href="#{truck}"]|, ctx.truck.title)
+    assert has_element?(lv, "#item-where", " › #{ctx.truck.title}")
+
+    {:ok, lv, _html} = live(ctx.conn, truck)
+    refute has_element?(lv, "#item-where a")
+
+    sam = member_fixture(ctx.team, %{name: "Sam Rivera"})
+    gps = equipment_item_fixture(ctx.team, %{title: "GPS 5", member_id: sam.id})
+    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment/#{gps.id}")
+    assert has_element?(lv, "#item-where", "With Sam Rivera")
+    sam_page = ~p"/teams/#{ctx.team}/members/#{sam.id}"
+    assert has_element?(lv, ~s|#item-where a[href="#{sam_page}"]|, "Sam Rivera")
+  end
+
   test "a template is added with a name and kind, then lands on its page", ctx do
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/templates/new")
     assert has_element?(lv, ~s|#template-cancel[href="#{~p"/teams/#{ctx.team}/templates"}"]|)

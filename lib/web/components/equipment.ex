@@ -11,10 +11,13 @@ defmodule Web.Components.Equipment do
   import Web.Components.Table
 
   alias App.Model.EquipmentItem
-  alias App.ViewData.EquipmentList
 
   attr :id, :string, required: true
-  attr :rows, :list, required: true, doc: "`%{item, inside}`, kits then their contents"
+
+  attr :rows, :list,
+    required: true,
+    doc: "from EquipmentList.held_rows/1, kits then their contents"
+
   attr :team, :map, required: true
   attr :status, :boolean, default: true, doc: "false where a tile already names the status"
   attr :count, :boolean, default: true, doc: "false under a filter bar, which counts the items"
@@ -24,7 +27,7 @@ defmodule Web.Components.Equipment do
   inside another item.
   """
   def held_table(assigns) do
-    assigns = assign(assigns, :where?, Enum.any?(assigns.rows, &(&1.inside != "")))
+    assigns = assign(assigns, :where?, Enum.any?(assigns.rows, &(&1.containers != [])))
 
     ~H"""
     <.row_count :if={@count} count={length(@rows)} noun="items" id={"#{@id}-count"} />
@@ -33,7 +36,9 @@ defmodule Web.Components.Equipment do
         <.item_cell item={row.item} team={@team} status={@status} />
       </:col>
       <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
-      <:col :let={row} :if={@where?} label="Where">{row.inside}</:col>
+      <:col :let={row} :if={@where?} label="Where">
+        <.where_cell row={row} team={@team} under={:holder} />
+      </:col>
       <:col :let={row} label="Category">{row.item.kind}</:col>
       <:col :let={row} label="Barcode" class="w-px whitespace-nowrap">{row.item.barcode}</:col>
       <:col :let={row} label="Expires" class="w-px whitespace-nowrap">
@@ -55,7 +60,7 @@ defmodule Web.Components.Equipment do
     <.table id={@id} rows={@rows} row_id={&"#{@id}-#{&1.item.id}"} class="table-striped">
       <:col :let={row} label="Item"><.item_cell item={row.item} team={@team} /></:col>
       <:col :let={row} :if={@model} label="Model">{EquipmentItem.model_label(row.item)}</:col>
-      <:col :let={row} label="Where">{EquipmentList.where(row)}</:col>
+      <:col :let={row} label="Where"><.where_cell row={row} team={@team} /></:col>
       <:col :let={row} label="Category">{row.item.kind}</:col>
     </.table>
     """

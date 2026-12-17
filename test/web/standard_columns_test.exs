@@ -18,6 +18,7 @@ defmodule Web.StandardColumnsTest do
   # A value column: its label, its cell, whether it's right-aligned, and the formatters
   # only its cell calls.
   @values [
+    {"Where", "<.where_cell", false, ~r/EquipmentList\.where\(/},
     {"Date", "<.date_cell", false, ~r/Format\.(date_short|month_day|day_in_year)\(/},
     {"Expires", "<.expires_cell", false, nil},
     {"Hours", "<.hours_cell", true, ~r/Format\.duration\(/},

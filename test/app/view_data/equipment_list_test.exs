@@ -38,7 +38,11 @@ defmodule App.ViewData.EquipmentListTest do
     radio = items() |> EquipmentList.rows() |> Enum.find(&(&1.item.id == 4))
 
     assert radio.place == "Yard"
-    assert radio.inside == "SOUTH FRASER 2 › 02 DRAWER #1"
+    assert Enum.map(radio.containers, & &1.id) == [1, 3]
+    assert EquipmentList.where(radio) == "Yard › SOUTH FRASER 2 › 02 DRAWER #1"
+
+    assert EquipmentList.where_parts(radio) ==
+             [{"Yard", nil}, {"SOUTH FRASER 2", {:item, 1}}, {"02 DRAWER #1", {:item, 3}}]
   end
 
   test "places go by name, then with members, then no location; contents follow their item" do
@@ -60,6 +64,13 @@ defmodule App.ViewData.EquipmentListTest do
   test "an item a member has shows who has it" do
     gps = items() |> EquipmentList.rows() |> Enum.find(&(&1.item.id == 5))
     assert {gps.place, gps.holder} == {"With members", "Sam Ortiz"}
+    assert EquipmentList.where_parts(gps) == [{"Sam Ortiz", {:member, 9}}]
+    assert EquipmentList.where(gps) == "With Sam Ortiz"
+  end
+
+  test "an item in no place is with the team" do
+    rope = items() |> EquipmentList.rows() |> Enum.find(&(&1.item.id == 7))
+    assert EquipmentList.where(rope) == "The team"
   end
 
   test "the filters keep what they say, and search reads titles" do
@@ -182,12 +193,12 @@ defmodule App.ViewData.EquipmentListTest do
   test "a kit's contents follow it, two levels deep, each with the items holding it" do
     rows = EquipmentList.held_rows(held())
 
-    assert Enum.map(rows, &{&1.item.title, &1.inside}) == [
-             {"First aid kit 6", ""},
-             {"Bandages", "First aid kit 6"},
-             {"Pouch", "First aid kit 6"},
-             {"Splint", "First aid kit 6 › Pouch"},
-             {"GPS 5", ""}
+    assert Enum.map(rows, &{&1.item.title, Enum.map(&1.containers, fn c -> c.title end)}) == [
+             {"First aid kit 6", []},
+             {"Bandages", ["First aid kit 6"]},
+             {"Pouch", ["First aid kit 6"]},
+             {"Splint", ["First aid kit 6", "Pouch"]},
+             {"GPS 5", []}
            ]
   end
 
@@ -207,8 +218,7 @@ defmodule App.ViewData.EquipmentListTest do
 
   test "held items that hold each other stop at the cap" do
     loop = [item(1, "A", d4h_container_id: 2), item(2, "B", d4h_container_id: 1)]
-    assert [%{inside: a}, %{inside: b}] = EquipmentList.held_rows(loop)
-    assert a != "" and b != ""
+    assert [%{containers: [_ | _]}, %{containers: [_ | _]}] = EquipmentList.held_rows(loop)
   end
 
   test "an item can't nest in itself forever" do

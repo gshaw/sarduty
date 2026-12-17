@@ -2,8 +2,8 @@ defmodule App.ViewData.EquipmentList do
   @moduledoc """
   The equipment page's rows (#271), grouped by where things are. D4H nests items: a
   drawer sits in a truck, which sits in the yard. Each row's `place` is where its
-  outermost item is (a D4H location, "With members", or "No location"), and `inside` is
-  the chain of items holding it, such as "SOUTH FRASER 2 › 02 DRAWER #1".
+  outermost item is (a D4H location, "With members", or "No location"), and `containers`
+  is the items holding it, outermost first, such as SOUTH FRASER 2, then 02 DRAWER #1.
 
   A member is a place too, as in D4H (#490): the Where filter takes `"member-<id>"`, the
   member's local id, and keeps the rows `EquipmentItem.held_by/2` finds. `"retiring"`
@@ -36,7 +36,7 @@ defmodule App.ViewData.EquipmentList do
   def show_values, do: Enum.map(shows(), &elem(&1, 1))
 
   @doc """
-  A row per item: `%{item, place, location_id, inside, holder, holder_id, path}`.
+  A row per item: `%{item, place, location_id, containers, holder, holder_id, path}`.
   `location_id` is the D4H location `place` names, or nil.
   """
   def rows(items) do
@@ -52,7 +52,7 @@ defmodule App.ViewData.EquipmentList do
       item: item,
       place: place(outermost),
       location_id: if(is_nil(outermost.member_id), do: outermost.d4h_location_id),
-      inside: Enum.map_join(chain, " › ", & &1.title),
+      containers: chain,
       holder: outermost.member && outermost.member.name,
       holder_id: outermost.member_id,
       path: path(item, chain)
@@ -76,16 +76,29 @@ defmodule App.ViewData.EquipmentList do
   defp place(%EquipmentItem{}), do: @no_location
 
   @doc """
-  Where a row's item is, as its page and Equipment settings' tables say it: the place,
-  then the items it's inside. "The team" for an item in no place.
+  Where a row's item is, outermost first, as `{text, record}`: its place or who holds it,
+  then each item it's inside. `record` is what the text names, `{:member, id}` or
+  `{:item, id}`, or nil for a place, and for "The team", an item in no place.
   """
-  def where(%{holder: nil, inside: inside, place: @no_location}),
-    do: if(inside == "", do: "The team", else: "The team › #{inside}")
+  def where_parts(%{holder: nil, place: @no_location} = row),
+    do: [{"The team", nil} | inside_parts(row)]
 
-  def where(%{holder: nil, inside: "", place: place}), do: place
-  def where(%{holder: nil, inside: inside, place: place}), do: "#{place} › #{inside}"
-  def where(%{holder: holder, inside: ""}), do: "With #{holder}"
-  def where(%{holder: holder, inside: inside}), do: "With #{holder} › #{inside}"
+  def where_parts(%{holder: nil} = row), do: [{row.place, nil} | inside_parts(row)]
+  def where_parts(row), do: [{row.holder, {:member, row.holder_id}} | inside_parts(row)]
+
+  @doc "The items a row's item is inside, as where_parts/1 gives them."
+  def inside_parts(%{containers: containers}),
+    do: Enum.map(containers, &{&1.title, {:item, &1.id}})
+
+  @doc ~s(Where a row's item is in words: "Hall › Truck 1", or "With Sam Rivera › Kit 6".)
+  def where(row) do
+    row
+    |> where_parts()
+    |> Enum.map_join(" › ", fn
+      {name, {:member, _id}} -> "With #{name}"
+      {title, _record} -> title
+    end)
+  end
 
   @doc "Where one item is, as where/1 says it, read with the team's other items."
   def where_of(%EquipmentItem{} = item) do
@@ -250,10 +263,9 @@ defmodule App.ViewData.EquipmentList do
   end
 
   @doc """
-  The items a member holds, from `EquipmentItem.held_by/2`, as `%{item, inside}` with
-  each kit's contents right after it. `inside` is the chain of items holding it, as
-  `rows/1` gives it, such as "First aid kit 6 › Splint pouch", or "" for one D4H locates
-  with the member.
+  The items a member holds, from `EquipmentItem.held_by/2`, as `%{item, containers}` with
+  each kit's contents right after it. `containers` is the items holding it, as `rows/1`
+  gives them, or none for one D4H locates with the member.
   """
   def held_rows(items) do
     by_d4h_id = Map.new(items, &{&1.d4h_equipment_id, &1})
@@ -268,7 +280,7 @@ defmodule App.ViewData.EquipmentList do
   defp held_row(item, chain),
     do: %{
       item: item,
-      inside: Enum.map_join(chain, " › ", & &1.title),
+      containers: chain,
       path: path(item, chain)
     }
 

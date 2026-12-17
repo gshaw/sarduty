@@ -104,6 +104,10 @@ D4H can put an item's location at a member, and the copy keeps it as
   only what an item is inside, "First aid kit 6 › Splint pouch", as it does in a D4H
   location, and goes when nothing is inside another item
   ([EquipmentList.held_rows/1](../lib/app/view_data/equipment_list.ex)).
+- **Where links** the items something is inside and the member who has it, on every table
+  and on an item's page ([Columns.where_cell/1](../lib/web/components/columns.ex)). A
+  place is text: its page is Equipment settings', for team admins, and holds nothing more
+  than its items.
 - **The member's Equipment tab**, `/teams/:subdomain/members/:id/equipment`, after Groups,
   shows only when they hold something, so the tab showing is how a team admin sees they
   hold gear. A sidebar list was tried first: kits in kits filled its 5 lines with one

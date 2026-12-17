@@ -5,7 +5,7 @@ defmodule Web.Components.Columns do
 
   A record column is a record's name linked to its page, with the badge for its state:
   Member, Activity, Item, Qualification, and Group. A value column is one formatter and
-  one alignment: Date, Expires, Hours (right), and Last attended.
+  one alignment: Where, Date, Expires, Hours (right), and Last attended.
   Web.StandardColumnsTest fails on one built by hand. /styles/table shows them all.
   """
   use Web, :function_component
@@ -17,6 +17,7 @@ defmodule Web.Components.Columns do
   alias App.Model.Activity
   alias App.Model.EquipmentItem
   alias App.Operation.BuildGroupRulePreview
+  alias App.ViewData.EquipmentList
   alias Service.Format
   alias Web.Components.ActivityPanel
 
@@ -154,6 +155,51 @@ defmodule Web.Components.Columns do
     <span :if={!@link}>{@group.title}</span>
     """
   end
+
+  attr :row, :map, required: true, doc: "from EquipmentList.rows/1 or held_rows/1"
+  attr :team, :any, required: true
+
+  attr :under, :atom,
+    values: [nil, :place, :holder],
+    default: nil,
+    doc: "what the table's heading already names, so the cell leaves it out"
+
+  @doc """
+  Where: an item's place, or "With" who has it, then each item it's inside, such as
+  "Hall › Truck 1". The member and the items link to their pages; a place has no page a
+  member can open, so it's text. An item's own page shows it too.
+  """
+  def where_cell(assigns) do
+    %{row: row, team: team, under: under} = assigns
+
+    parts =
+      for {{text, record}, index} <- row |> where_parts(under) |> Enum.with_index() do
+        %{
+          before: if(index > 0, do: " › ", else: held_with(record, under)),
+          text: text,
+          path: record && record_path(team, record)
+        }
+      end
+
+    assigns = assign(assigns, :parts, parts)
+
+    ~H"""
+    <span :for={part <- @parts}>{part.before}<.a :if={part.path} navigate={part.path}>{part.text}</.a><span :if={
+      !part.path
+    }>{part.text}</span></span>
+    """
+  end
+
+  defp held_with({:member, _id}, nil), do: "With "
+  defp held_with(_record, _under), do: nil
+
+  defp where_parts(row, nil), do: EquipmentList.where_parts(row)
+  defp where_parts(%{holder: nil} = row, :place), do: EquipmentList.inside_parts(row)
+  defp where_parts(row, :place), do: EquipmentList.where_parts(row)
+  defp where_parts(row, :holder), do: EquipmentList.inside_parts(row)
+
+  defp record_path(team, {:member, id}), do: ~p"/teams/#{team}/members/#{id}"
+  defp record_path(team, {:item, id}), do: ~p"/teams/#{team}/equipment/#{id}"
 
   attr :value, :any, default: nil, doc: "a DateTime, shown in `timezone`, or a Date"
 
