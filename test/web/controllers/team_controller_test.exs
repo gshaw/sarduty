@@ -5,7 +5,6 @@ defmodule Web.TeamControllerTest do
 
   alias App.Adapter.FileStore
   alias App.FileStoreOff
-  alias App.Model.Team
   alias App.Operation.LoadImage
 
   setup do
@@ -54,27 +53,8 @@ defmodule Web.TeamControllerTest do
       assert build_conn() |> get(~p"/teams/no-such-team/logo") |> response(404)
     end
 
-    test "shows a logo still only on the volume, with and without logo_at", %{team: team} do
-      volume_logo_fixture(team, png_fixture(800, 504))
-      shown = fn -> build_conn() |> get(~p"/teams/#{team}/logo?shape=fit") |> response(200) end
-      size = fn png -> png |> Image.from_binary!() |> Image.height() end
-
-      assert size.(shown.()) == 302
-      Team.put_logo_at!(team, DateTime.utc_now())
-      assert size.(shown.()) == 302
-    end
-
-    test "a logo saved since shows, not the volume's", %{team: team} do
-      volume_logo_fixture(team, png_fixture(800, 504))
-      team_logo_fixture(team, png_fixture(800, 400))
-
-      png = build_conn() |> get(~p"/teams/#{team}/logo?shape=fit") |> response(200)
-      assert png |> Image.from_binary!() |> Image.height() == 240
-    end
-
     # An outage under a versioned URL would otherwise show for a year.
     test "sends SAR Duty's for 5 minutes when the store can't answer", %{team: team} do
-      volume_logo_fixture(team, png_fixture(800, 504))
       team_logo_fixture(team, png_fixture(800, 504))
       FileStoreOff.use_s3()
       Req.Test.stub(FileStore, &Plug.Conn.send_resp(&1, 403, ""))

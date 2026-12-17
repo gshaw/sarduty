@@ -319,7 +319,6 @@ AI writing picks the model and the monthly budget.
 | ----------------- | ---------------------------------------------------------------- |
 | `SECRET_KEY_BASE` | Phoenix endpoint secret. Production only.                        |
 | `CLOAK_KEY`       | Base64 AES-GCM key for credentials. Production only.             |
-| `TEAM_LOGO_PATH`  | Team logos from before the file store (#109). Goes next.         |
 | `DATABASE_PATH`   | SQLite file. Set in `fly.toml`.                                  |
 | `PHX_HOST`        | Public host. Set in `fly.toml`.                                  |
 | `RELEASE_COOKIE`  | A secret shared by clustered servers. Needed off Fly.            |

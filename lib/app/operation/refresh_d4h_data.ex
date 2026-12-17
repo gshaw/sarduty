@@ -3,7 +3,6 @@ defmodule App.Operation.RefreshD4HData do
 
   alias App.Adapter.D4H
   alias App.Adapter.FileStore
-  alias App.Adapter.VolumeLogo
   alias App.Model.Activity
   alias App.Model.Attendance
   alias App.Model.CustomField
@@ -305,27 +304,20 @@ defmodule App.Operation.RefreshD4HData do
   stays put until then.
   """
   def save_logo(%Team{} = team, {:ok, bytes, _filename}, now) do
-    with {:ok, team, _outcome} <- VolumeLogo.copy(team, now) do
-      case team |> Team.logo_key() |> FileStore.get() do
-        {:ok, ^bytes} when team.logo_at != nil -> {:ok, team}
-        {:error, reason} when reason != :not_found -> {:error, reason}
-        _missing_or_old -> put_logo(team, bytes, now)
-      end
+    case team |> Team.logo_key() |> FileStore.get() do
+      {:ok, ^bytes} when team.logo_at != nil -> {:ok, team}
+      {:error, reason} when reason != :not_found -> {:error, reason}
+      _missing_or_old -> put_logo(team, bytes, now)
     end
   end
+
+  def save_logo(%Team{logo_at: nil} = team, :none, _now), do: {:ok, team}
 
   # The team removed its image in D4H, so drop the one saved before. Deleted here, not
   # with FileStore.delete_later/1: the team's next logo has the same key.
-  def save_logo(%Team{logo_at: nil} = team, :none, _now) do
-    VolumeLogo.delete(team)
-    {:ok, team}
-  end
-
   def save_logo(%Team{} = team, :none, _now) do
-    with :ok <- team |> Team.logo_key() |> FileStore.delete() do
-      VolumeLogo.delete(team)
-      {:ok, Team.put_logo_at!(team, nil)}
-    end
+    with :ok <- team |> Team.logo_key() |> FileStore.delete(),
+         do: {:ok, Team.put_logo_at!(team, nil)}
   end
 
   defp put_logo(team, bytes, now) do

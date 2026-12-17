@@ -5,7 +5,6 @@ defmodule App.Operation.RefreshD4HDataTest do
 
   alias App.Adapter.D4H
   alias App.Adapter.FileStore
-  alias App.Adapter.VolumeLogo
   alias App.FileStoreOff
   alias App.Model.SafetyReport
   alias App.Model.Team
@@ -31,7 +30,6 @@ defmodule App.Operation.RefreshD4HDataTest do
     test "moves logo_at only when the bytes change", %{team: team} do
       assert {:ok, %{logo_at: @first} = team} = save(team, "logo one", @first)
       assert stored(team) == {:ok, "logo one"}
-      refute VolumeLogo.exists?(team)
 
       assert {:ok, team} = save(team, "logo one", @later)
       assert Repo.reload!(team).logo_at == @first
@@ -49,36 +47,13 @@ defmodule App.Operation.RefreshD4HDataTest do
       assert stored(team) == {:ok, "logo"}
     end
 
-    test "a logo only on the volume goes to the store, and keeps its logo_at", %{team: team} do
-      volume_logo_fixture(team, "logo")
-      team = Team.put_logo_at!(team, @first)
-
-      assert {:ok, %{logo_at: @first}} = save(team, "logo", @later)
-      assert stored(team) == {:ok, "logo"}
-
-      assert {:ok, %{logo_at: @later}} = save(team, "new logo", @later)
-      assert stored(team) == {:ok, "new logo"}
-    end
-
-    test "gives a logo saved before logo_at its first one", %{team: team} do
-      volume_logo_fixture(team, "old logo")
-      assert {:ok, %{logo_at: @first}} = save(team, "old logo", @first)
-    end
-
-    test "a logo removed in D4H goes from the store and the volume", %{team: team} do
-      volume_logo_fixture(team, "logo")
+    test "a logo removed in D4H goes from the store", %{team: team} do
       {:ok, team} = save(team, "logo", @first)
 
       assert {:ok, team} = RefreshD4HData.save_logo(team, :none, @later)
 
       assert Repo.reload!(team).logo_at == nil
       assert stored(team) == {:error, :not_found}
-      refute Team.has_logo?(team)
-    end
-
-    test "a logo only on the volume goes when D4H has none", %{team: team} do
-      volume_logo_fixture(team)
-      assert {:ok, team} = RefreshD4HData.save_logo(team, :none, @later)
       refute Team.has_logo?(team)
     end
 

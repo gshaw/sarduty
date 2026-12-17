@@ -1,10 +1,10 @@
 # Deployment
 
 One Fly app, `sarduty`, in `yyz`: one always-on machine with a volume at `/mnt/sarduty`
-holding the SQLite database, and team logos saved before the file store (#109). Deploys
-are manual. Beside the database, `sarduty_sample.db` is Coast Range SAR, the made-up team
-agents' reports run on ([reports.md](reports.md#coast-range-sar)): rebuilt at every boot
-and every night, so Litestream and backups leave it out.
+holding the SQLite database. Deploys are manual. Beside the database,
+`sarduty_sample.db` is Coast Range SAR, the made-up team agents' reports run on
+([reports.md](reports.md#coast-range-sar)): rebuilt at every boot and every night, so
+Litestream and backups leave it out.
 
 It answers on two hosts, each with a Fly certificate (`fly certs list`): `sarduty.com`,
 and `verify.sarduty.com` for checking ID cards. The verify host is a Cloudflare CNAME to
@@ -163,8 +163,8 @@ It names every other server. `[]` means this one is alone.
   `repo.slow` event in Honeybadger Insights, which drops events during a lock burst. It
   stays after #416: a 5 s hold is worth knowing about.
 - **Snapshots** by hand: `bin/prod backup --why "…"` has the app write a consistent copy
-  with `VACUUM INTO` (`App.Ops.Backup`), then tars it and the logos over `fly ssh` into
-  `backups/` (gitignored), encrypted with age and stamped to the minute
+  with `VACUUM INTO` (`App.Ops.Backup`), then tars it over `fly ssh` into `backups/`
+  (gitignored), encrypted with age and stamped to the minute
   ([production.md](production.md)).
 - **Deleting a team** (a SAR Duty admin's team page, `App.Operation.DeleteTeam`) first
   copies the team's rows to `/mnt/sarduty/deleted-teams/`, kept 7 days: a new file with

@@ -3,7 +3,6 @@ defmodule App.DataFixtures do
   alias App.AccountsFixtures
   alias App.Adapter.D4H
   alias App.Adapter.FileStore
-  alias App.Adapter.VolumeLogo
   alias App.Model.Activity
   alias App.Model.Attendance
   alias App.Model.Certificate
@@ -281,19 +280,6 @@ defmodule App.DataFixtures do
     remove_stored_logo_on_exit(team)
     :ok = team |> Team.logo_key() |> FileStore.put(bytes)
     Team.put_logo_at!(team, DateTime.utc_now())
-  end
-
-  @doc """
-  Puts the team's logo on the volume, as before #109, and returns its path. Call from a
-  test: the file is removed when the test exits.
-  """
-  def volume_logo_fixture(team, bytes \\ "png bytes") do
-    remove_stored_logo_on_exit(team)
-    path = VolumeLogo.path(team)
-    path |> Path.dirname() |> File.mkdir_p!()
-    File.write!(path, bytes)
-    ExUnit.Callbacks.on_exit(fn -> File.rm(path) end)
-    path
   end
 
   @doc """

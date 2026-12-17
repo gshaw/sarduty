@@ -24,7 +24,6 @@ defmodule App.Operation.DeleteTeam do
   alias App.Accounts.User
   alias App.Adapter.D4H
   alias App.Adapter.FileStore
-  alias App.Adapter.VolumeLogo
   alias App.Model.Event
   alias App.Model.Team
   alias App.Repo
@@ -121,7 +120,7 @@ defmodule App.Operation.DeleteTeam do
   when Records refused. Each caller tells its own people.
   """
   def purge(%Team{} = team, opts) do
-    snapshot = if Keyword.get(opts, :snapshot, false), do: take_snapshot_with_logo(team)
+    snapshot = if Keyword.get(opts, :snapshot, false), do: take_snapshot(team)
 
     case delete_in_records(team) do
       :ok ->
@@ -131,15 +130,6 @@ defmodule App.Operation.DeleteTeam do
         if snapshot, do: File.rm(snapshot)
         error
     end
-  end
-
-  # A logo still only on the volume goes to the store first, and its logo_at into the
-  # snapshot, since the delete removes the volume's file.
-  defp take_snapshot_with_logo(team) do
-    with {:error, reason} <- VolumeLogo.copy(team, DateTime.utc_now()),
-         do: Logger.warning("Team #{team.id}'s logo not kept: #{inspect(reason)}")
-
-    take_snapshot(team)
   end
 
   defp delete_in_records(team),
@@ -169,7 +159,6 @@ defmodule App.Operation.DeleteTeam do
         )
       end)
 
-    VolumeLogo.delete(team)
     if snapshot == nil, do: remove_files(team.id)
     Logger.info("Deleted team #{team.id} (#{team.subdomain}), #{reason}; snapshot #{snapshot}")
     {:ok, %{rows: rows, snapshot: snapshot}}
