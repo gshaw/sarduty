@@ -7,7 +7,8 @@ defmodule App.PubSub.Postgres do
   A broadcast inside a transaction reaches the other servers when it commits, and never if
   it rolls back. One sent while a server is reconnecting is lost to it: its pages are stale
   until their next reload, so a message says what changed and never holds the only copy.
-  A message must not hold a secret or a whole record: send an id.
+  A message must not hold a secret or a whole record: send an id. In tests,
+  App.PubSub.Checked fails on a record.
   """
 
   @behaviour Phoenix.PubSub.Adapter
@@ -106,8 +107,9 @@ defmodule App.PubSub.Postgres do
   end
 
   defp deliver(%{node: node} = state, encoded) do
+    # Not [:safe], which refuses the other server's references: long polling sends them.
     {to, topic, message, dispatcher} =
-      encoded |> Base.decode64!() |> Plug.Crypto.non_executable_binary_to_term([:safe])
+      encoded |> Base.decode64!() |> Plug.Crypto.non_executable_binary_to_term()
 
     if to in [:all, node],
       do: Phoenix.PubSub.local_broadcast(state.pubsub, topic, message, dispatcher)

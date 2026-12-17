@@ -133,30 +133,17 @@ defmodule App.ViewModel.AttendanceFilterViewModel do
 
   defp scope(q, tag: "all", hours_tags: _), do: q
 
-  defp scope(q, tag: "both", hours_tags: %{primary: primary, secondary: secondary}) do
-    q
-    |> join(:left, [at], ac in assoc(at, :activity))
-    |> where([at, ac], ^primary in ac.tags or ^secondary in ac.tags)
-  end
+  defp scope(q, tag: "both", hours_tags: %{primary: primary, secondary: secondary}),
+    do: where_activity(q, dynamic([a], ^tagged(primary) or ^tagged(secondary)))
 
-  defp scope(q, tag: "primary", hours_tags: %{primary: primary}) do
-    q
-    |> join(:left, [at], ac in assoc(at, :activity))
-    |> where([at, ac], ^primary in ac.tags)
-  end
+  defp scope(q, tag: "primary", hours_tags: %{primary: primary}),
+    do: where_activity(q, tagged(primary))
 
-  defp scope(q, tag: "secondary", hours_tags: %{secondary: secondary}) do
-    q
-    |> join(:left, [at], ac in assoc(at, :activity))
-    |> where([at, ac], ^secondary in ac.tags)
-  end
+  defp scope(q, tag: "secondary", hours_tags: %{secondary: secondary}),
+    do: where_activity(q, tagged(secondary))
 
-  defp scope(q, tag: "other", hours_tags: %{primary: primary, secondary: secondary}) do
-    q
-    |> join(:left, [at], ac in assoc(at, :activity))
-    |> where([at, ac], ^primary not in ac.tags)
-    |> where([at, ac], ^secondary not in ac.tags)
-  end
+  defp scope(q, tag: "other", hours_tags: %{primary: primary, secondary: secondary}),
+    do: where_activity(q, dynamic([a], not (^tagged(primary) or ^tagged(secondary))))
 
   # Rows that tie on the sort come back in no fixed order, so a page could show one twice
   # and skip another. The row's own id goes last, in the sort's direction, so flipping
@@ -167,4 +154,13 @@ defmodule App.ViewModel.AttendanceFilterViewModel do
   defp scope(q, sort: "hours"), do: order_by(q, [r], asc: r.duration_in_minutes, asc: r.id)
   defp scope(q, sort: "id-"), do: order_by(q, [r], desc: r.activity_id, desc: r.id)
   defp scope(q, sort: "id"), do: order_by(q, [r], asc: r.activity_id, asc: r.id)
+
+  defp where_activity(q, condition) do
+    activities = from a in Activity, where: ^condition, select: a.id
+    where(q, [at], at.activity_id in subquery(activities))
+  end
+
+  # Never `in`, which is for a Postgres array: tags are JSON. One with none has no tag.
+  defp tagged(title),
+    do: dynamic([a], fragment("coalesce(jsonb_exists(?, ?), false)", a.tags, ^title))
 end

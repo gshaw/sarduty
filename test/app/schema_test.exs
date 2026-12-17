@@ -19,5 +19,23 @@ defmodule App.SchemaTest do
     assert rows("SELECT lower('ÉCOLE'), 'Z' < 'a'") == [["école", true]]
   end
 
+  # `in` is for a Postgres array, and a list field is JSON: it compiles, and fails when run.
+  test "no query asks whether a value is in a list field: use jsonb_exists" do
+    {:ok, modules} = :application.get_key(:sarduty, :modules)
+
+    lists =
+      for module <- modules,
+          Code.ensure_loaded?(module) and function_exported?(module, :__schema__, 1),
+          field <- module.__schema__(:fields),
+          match?({:array, _type}, module.__schema__(:type, field)),
+          uniq: true,
+          do: field
+
+    assert :tags in lists
+    bare = ~r/\^[\w.]+ (not )?in \w+\.(#{Enum.join(lists, "|")})\b/
+
+    assert for(file <- Path.wildcard("lib/**/*.ex"), File.read!(file) =~ bare, do: file) == []
+  end
+
   defp rows(sql), do: Repo.query!(sql).rows
 end

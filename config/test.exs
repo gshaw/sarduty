@@ -51,7 +51,7 @@ config :sarduty, App.Mailer, adapter: Swoosh.Adapters.Test
 
 # The default adapter, since a test's queries never leave its sandbox.
 # App.PubSub.PostgresTest tries the real one.
-config :sarduty, App.PubSub, adapter: Phoenix.PubSub.PG2
+config :sarduty, App.PubSub, adapter: App.PubSub.Checked
 
 config :sarduty, App.Lock, shared_connection: true
 

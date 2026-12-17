@@ -403,9 +403,7 @@ defmodule Web.TaxCreditLetterCollectionLive do
         <span :if={@emailed.emailing > 0}>A row shows when its email fails.</span>
       </p>
       <p :if={@emailed.not_emailed != []} id="letters-not-emailed">
-        No email, so on Your membership only: {Service.Format.and_list(
-          Enum.map(@emailed.not_emailed, & &1.name)
-        )}.
+        No email, so on Your membership only: {Service.Format.and_list(@emailed.not_emailed)}.
       </p>
       <p :if={@emailed.refused != []} id="letters-refused">
         {refused_text(@emailed.refused)}
@@ -423,7 +421,7 @@ defmodule Web.TaxCreditLetterCollectionLive do
   # The year's refusal alone, or how many a value they need kept back, and why.
   defp refused_text([{nil, message}]), do: message
 
-  defp refused_text([{_member, message} | _rest] = refused),
+  defp refused_text([{_name, message} | _rest] = refused),
     do:
       count_of(refused,
         one: "1 letter did not go out. #{message}",
