@@ -64,7 +64,10 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/equipment/:id/retire",
     "/teams/:subdomain/equipment/brands/:id",
     "/teams/:subdomain/equipment/brands/:id/edit",
+    "/teams/:subdomain/equipment/models/:id",
     "/teams/:subdomain/equipment/models/:id/edit",
+    "/teams/:subdomain/equipment/models/:id/files/:file_id",
+    "/teams/:subdomain/equipment/models/:id/files/:file_id/file",
     "/teams/:subdomain/equipment/places/:id",
     "/teams/:subdomain/equipment/places/:id/edit",
     "/teams/:subdomain/equipment/categories/:id",
@@ -174,6 +177,9 @@ defmodule Web.TeamScopingTest do
     item = equipment_item_fixture(other_team)
     checklist = checklist_fixture(other_team, %{covers: :items, items: [item]})
 
+    model =
+      Repo.insert!(%EquipmentModel{team_id: other_team.id, d4h_model_id: 1, title: "Theirs"})
+
     other = %{
       activity: activity,
       record_file: record_file_fixture(activity),
@@ -189,8 +195,8 @@ defmodule Web.TeamScopingTest do
       check: check_fixture(item, checklist, member),
       brand:
         Repo.insert!(%EquipmentBrand{team_id: other_team.id, d4h_brand_id: 1, title: "Theirs"}),
-      model:
-        Repo.insert!(%EquipmentModel{team_id: other_team.id, d4h_model_id: 1, title: "Theirs"}),
+      model: model,
+      model_file: record_file_fixture(model),
       item_place:
         Repo.insert!(%EquipmentPlace{team_id: other_team.id, d4h_location_id: 1, title: "Theirs"}),
       kind: Repo.insert!(%EquipmentKind{team_id: other_team.id, d4h_kind_id: 1, title: "Theirs"}),
@@ -421,6 +427,9 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/equipment/brands/:id" <> rest, s, o),
     do: "/teams/#{s}/equipment/brands/#{o.brand.id}#{rest}"
+
+  defp path_for("/teams/:subdomain/equipment/models/:id/files/:file_id" <> rest, s, o),
+    do: "/teams/#{s}/equipment/models/#{o.model.id}/files/#{o.model_file.id}#{rest}"
 
   defp path_for("/teams/:subdomain/equipment/models/:id" <> rest, s, o),
     do: "/teams/#{s}/equipment/models/#{o.model.id}#{rest}"

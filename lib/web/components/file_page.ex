@@ -1,10 +1,15 @@
 defmodule Web.Components.FilePage do
   @moduledoc """
-  A file's own page (#1184), on an activity or an equipment item: its title, Previous
-  and Next, the file shown whole, and a sidebar with its facts, the Team admins only
-  switch for a team admin, and Actions. The LiveView finds the file through
-  RecordFile's scope, draws its breadcrumbs, and handles the two events with
-  `access/1` and `delete/3`.
+  A file's own page (#1184), on an activity, an equipment item, or an equipment model:
+  its title, Previous and Next, the file shown whole, and a sidebar with its facts, the
+  Team admins only switch for a team admin, and Actions. The LiveView finds the file and
+  its record's files through RecordFile's scope, gives them to `show/3`, draws its
+  breadcrumbs, and hands each event to the function of its name here: `access`,
+  `ask-rename`, `cancel-rename`, `rename`, and `delete`.
+
+  An open page follows the team's topic (`follow/1`), so a file someone else renames
+  shows its new name, and one that's gone goes back to the list. The LiveView asks
+  `changed?/2` of each message, and gives `refresh/3` the files as they are now.
 
   The file shows whole: a photo, or a PDF in a frame, with a download bar under it. The
   frame is the browser's own PDF viewer, an empty dark box until it has the file, so the
@@ -15,15 +20,19 @@ defmodule Web.Components.FilePage do
 
   use Phoenix.Component
 
-  import Phoenix.LiveView, only: [put_flash: 3, push_navigate: 2]
+  import Phoenix.LiveView, only: [connected?: 1, put_flash: 3, push_navigate: 2]
   import Web.Components.A
   import Web.Components.Core
   import Web.Components.Files
+  import Web.Components.Messages, only: [confirm_dialog: 1]
 
+  alias App.Model.EquipmentModel
   alias App.Model.RecordFile
   alias App.Model.Team
   alias App.Operation.DeleteFile
+  alias App.Operation.RenameFile
   alias App.Operation.SetFileAccess
+  alias Phoenix.LiveView.JS
   alias Service.Format
 
   @doc "Who is on the page, for DeleteFile: `%{team_admin?:, member:, user:}`."
@@ -33,6 +42,93 @@ defmodule Web.Components.FilePage do
       member: assigns.current_member,
       user: assigns.current_user
     }
+
+  @doc "For mount/3: follows the team's topic while the page is open."
+  def follow(socket) do
+    if connected?(socket),
+      do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(socket.assigns.current_team.id))
+
+    socket
+  end
+
+  @doc "Assigns the page's `file`, its place in `files`, and what the person may do to it."
+  def show(socket, %RecordFile{} = file, files),
+    do: socket |> assign(renaming: nil) |> put_file(file, files)
+
+  defp put_file(socket, file, files) do
+    %{current_team: team} = socket.assigns
+
+    assign(socket,
+      page_title: file.name,
+      file: file,
+      files: files,
+      index: Enum.find_index(files, &(&1.id == file.id)),
+      added_by: added_by([file], team, DateTime.utc_now())[file.id],
+      may_delete?: DeleteFile.may?(file, who(socket.assigns)),
+      delete_confirm: Web.DeleteConfirm.file(file, model_items(file))
+    )
+  end
+
+  # A model's file goes from every item of the model, retired ones too (#1184 R41).
+  defp model_items(%RecordFile{equipment_model: %EquipmentModel{} = model}),
+    do: {model.title, model |> EquipmentModel.item_titles() |> length()}
+
+  defp model_items(_file), do: nil
+
+  @doc "Whether a message on the team's topic says the files of the file's record changed."
+  def changed?(%RecordFile{activity_id: id}, {:activity_changed, id}), do: true
+
+  def changed?(
+        %RecordFile{activity_id: nil, equipment_item_id: item_id, equipment_model_id: model_id},
+        {:item_files_changed, item_id, model_id}
+      ),
+      do: true
+
+  def changed?(_file, _message), do: false
+
+  @doc """
+  The page's file as it is now, from `files`, its record's, or `back` to the list when it
+  isn't one of them now.
+  """
+  def refresh(socket, files, back) do
+    %{id: id, name: name} = socket.assigns.file
+
+    case Enum.find(files, &(&1.id == id)) do
+      nil -> socket |> put_flash(:info, "#{name} is no longer here.") |> push_navigate(to: back)
+      file -> put_file(socket, file, files)
+    end
+  end
+
+  @doc "Opens the rename dialog, with `error` over its box when the last answer was refused."
+  def ask_rename(socket, error \\ nil)
+  def ask_rename(%{assigns: %{may_delete?: false}} = socket, _error), do: socket
+
+  # Its own id each time, so the next one opens again.
+  def ask_rename(socket, error) do
+    {words, ending} = RenameFile.split(socket.assigns.file.name)
+    id = "file-rename-dialog-#{System.unique_integer([:positive])}"
+    assign(socket, renaming: %{id: id, name: words, ending: ending, error: error})
+  end
+
+  def cancel_rename(socket), do: assign(socket, renaming: nil)
+
+  @doc "Renames the page's `file` to the dialog's `name`, for whoever may delete it."
+  def rename(socket, %{"name" => typed}) do
+    %{current_team: team, file: file, files: files} = socket.assigns
+
+    case RenameFile.call(team, file, typed, who(socket.assigns)) do
+      {:ok, %{name: name}} ->
+        file = %{file | name: name}
+        files = Enum.map(files, &if(&1.id == file.id, do: file, else: &1))
+        socket |> show(file, files) |> put_flash(:info, "Renamed to #{name}.")
+
+      {:error, :blank} ->
+        ask_rename(socket, RenameFile.error_text(:blank))
+
+      {:error, reason} ->
+        socket |> cancel_rename() |> put_flash(:error, RenameFile.error_text(reason))
+    end
+  end
 
   @doc "Flips Team admins only on the page's `file`, a team admin's event."
   def access(socket) do
@@ -54,7 +150,7 @@ defmodule Web.Components.FilePage do
     end
   end
 
-  @doc "Deletes the page's `file` for whoever may, then goes to `back`, the Files tab."
+  @doc "Deletes the page's `file` for whoever may, then goes to `back`, the list it was on."
   def delete(%{assigns: %{may_delete?: false}} = socket, _back), do: socket
 
   def delete(socket, back) do
@@ -75,8 +171,9 @@ defmodule Web.Components.FilePage do
   attr :on_path, :string, default: nil, doc: "where On opens, or nil for plain text"
   attr :added_by, :string, default: nil
   attr :team_admin?, :boolean, required: true
-  attr :may_delete?, :boolean, required: true, doc: "DeleteFile.may?/2"
+  attr :may_delete?, :boolean, required: true, doc: "DeleteFile.may?/2, and to rename it"
   attr :delete_confirm, :list, required: true
+  attr :renaming, :map, default: nil, doc: "ask_rename/2's, while its dialog is open"
 
   @doc "Everything under the breadcrumbs."
   def file_page(assigns) do
@@ -150,6 +247,9 @@ defmodule Web.Components.FilePage do
           <dt>Actions</dt>
           <dd>
             <ul id="file-actions" class="action-list">
+              <li :if={@may_delete?}>
+                <.a id="file-rename" href="#" phx-click="ask-rename">Rename file</.a>
+              </li>
               <li>
                 <.a
                   id="file-download"
@@ -171,6 +271,41 @@ defmodule Web.Components.FilePage do
         </dl>
       </aside>
     </div>
+    <.rename_dialog :if={@renaming} renaming={@renaming} />
+    """
+  end
+
+  attr :renaming, :map, required: true
+
+  defp rename_dialog(assigns) do
+    ~H"""
+    <.confirm_dialog
+      id={@renaming.id}
+      phx-hook="AskDialog"
+      phx-mounted={JS.ignore_attributes(["open"])}
+      data-confirm-event="rename"
+      data-cancel-event="cancel-rename"
+      question="Rename this file"
+      action="Rename"
+    >
+      <div class={["confirm-dialog-field", @renaming.error && "field-error"]}>
+        <label for="file-name">Name</label>
+        <span :if={@renaming.ending != ""} id="file-name-hint" class="hint">
+          It keeps its ending, {@renaming.ending}.
+        </span>
+        <.error :if={@renaming.error} id="file-name-error">{@renaming.error}</.error>
+        <input
+          type="text"
+          id="file-name"
+          name="name"
+          value={@renaming.name}
+          class={@renaming.error && "is-invalid"}
+          aria-describedby={@renaming.ending != "" && "file-name-hint"}
+          autocomplete="off"
+          required
+        />
+      </div>
+    </.confirm_dialog>
     """
   end
 

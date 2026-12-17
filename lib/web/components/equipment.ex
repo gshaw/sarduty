@@ -2,7 +2,7 @@ defmodule Web.Components.Equipment do
   @moduledoc """
   Equipment's shared pieces (#490): the table of what a member holds, shown on their
   Equipment tab, on Your membership, and in Equipment's member place, and the items of a
-  brand, place, or category on its page in Equipment settings (#1149).
+  brand, place, or category on its page in Equipment settings (#1149), and of a model.
   """
 
   use Web, :function_component
@@ -46,14 +46,15 @@ defmodule Web.Components.Equipment do
   attr :id, :string, required: true
   attr :rows, :list, required: true, doc: "EquipmentList rows"
   attr :team, :map, required: true
+  attr :model, :boolean, default: true, doc: "false on a model's page, where every item has it"
 
-  @doc "The items of a brand, place, or category, with where each is."
+  @doc "The items of a brand, place, category, or model, with where each is."
   def items_table(assigns) do
     ~H"""
     <.row_count count={length(@rows)} noun="items" id={"#{@id}-count"} />
     <.table id={@id} rows={@rows} row_id={&"#{@id}-#{&1.item.id}"} class="table-striped">
       <:col :let={row} label="Item"><.item_cell item={row.item} team={@team} /></:col>
-      <:col :let={row} label="Model">{EquipmentItem.model_label(row.item)}</:col>
+      <:col :let={row} :if={@model} label="Model">{EquipmentItem.model_label(row.item)}</:col>
       <:col :let={row} label="Where">{EquipmentList.where(row)}</:col>
       <:col :let={row} label="Category">{row.item.kind}</:col>
     </.table>

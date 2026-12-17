@@ -15,6 +15,12 @@ export const PdfFrame = {
     this.observer.observe(this.el)
   },
 
+  // The file was renamed while the page was open.
+  updated() {
+    const frame = this.el.querySelector("iframe")
+    if (frame) frame.title = this.el.dataset.title
+  },
+
   destroyed() {
     this.observer.disconnect()
     this.reading?.abort()

@@ -54,6 +54,12 @@ defmodule App.Operation.AddFilesTest do
           do: assert(AddFiles.check(deleted, who) == {:error, :deleted})
     end
 
+    test "only a team admin adds to an equipment model" do
+      model = %App.Model.EquipmentModel{}
+      assert AddFiles.check(model, @team_admin) == :ok
+      assert AddFiles.check(model, @member) == {:error, :not_team_admin}
+    end
+
     test "only a team admin adds to an equipment item (#1184 Part 3)" do
       item = %App.Model.EquipmentItem{}
       assert AddFiles.check(item, @team_admin) == :ok

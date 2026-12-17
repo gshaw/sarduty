@@ -17,7 +17,9 @@ enforces the top-level list and the held URLs.
 - **Local ids, never D4H ids**: `/members/42`. D4H ids stay in `d4h_*_id` columns.
 - **A record's page only shows it; `/edit` changes its fields** on its own page, with
   its own Actions link (decided 2026-10-28). A group or qualification is only a title,
-  so its link says Rename, but the path is still `/edit`. Delete has no page: its
+  so its link says Rename, but the path is still `/edit`. Rename file has no page: it's one
+  value with nothing else to weigh, so it's a dialog (/styles/confirm-dialog#field).
+  Delete has no page either: its
   Actions link opens the confirm dialog on the record's page (`Web.DeleteConfirm`,
   decided 2026-10-29), so a delete is one step. An activity's tabs are `/activities/:id` (Overview), `/members`, `/travel`,
   `/equipment`, `/fields`, `/forms` (#1018), `/files` (#1184), and `/history` (Members moved off `/activities/:id` on 2026-11-03,
@@ -39,8 +41,10 @@ enforces the top-level list and the held URLs.
   `?view=list`), where Add files adds in place, a file's page is `/files/:file_id`, and
   its bytes `/files/:file_id/file`, with `?size=show` or `tile` for a smaller one and
   `&download=1` to save it. An equipment item's are the same under
-  `/equipment/:id/files`, and a model's file, which has no page of its own, opens under
-  any item of the model.
+  `/equipment/:id/files`, where its model's files open too. A model's page,
+  `/equipment/models/:id`, lists its files itself, with the same choices in its query, and
+  each opens under it, `/equipment/models/:id/files/:file_id`, so it works with no items.
+  Renaming a file changes no address.
 - **A member's photo is under the member** (#1028): a team admin's Change photo is
   `/members/:id/photo`, with `?from=card` when it goes back to the ID card tab, and
   `&waiting=1` to open the photo the member added (#1029), whose file is

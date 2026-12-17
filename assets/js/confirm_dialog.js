@@ -38,7 +38,7 @@ export function listenForConfirms() {
 // phx-hook="AskDialog" data-confirm-event="…" data-cancel-event="…">. It opens once it's
 // on the page, and closing it sends the event for the answer. Escape is Cancel. Fields
 // in the dialog (#789), such as where a test email goes, go with the confirm event, and
-// the first takes the focus.
+// the first takes the focus with what it's filled in with selected, so typing replaces it.
 export const AskDialog = {
   mounted() {
     // Rendered after listenForConfirms ran, so it needs the lock's listeners itself.
@@ -56,6 +56,7 @@ export const AskDialog = {
     this.el.showModal()
     const field = this.el.querySelector("[data-part=fields] :is(input:not([type=hidden]), textarea)")
     ;(field || this.el.querySelector("button[value=cancel]")).focus()
+    field?.select()
   },
 }
 

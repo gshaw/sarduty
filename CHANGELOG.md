@@ -16,6 +16,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   problems, and Checks links to the first. Each downloads as a CSV, for an insurer or a
   yearly vehicle review.
 - Download CSV on any report has every row now, not only the first 5,000.
+- Every equipment model has a page with its files, so one manual shows on all your AEDs.
+  Drop files anywhere on a page to add them, and rename a file once it's there.
 - Calendar: a month of activities at a glance, from Activities or the Dashboard, with
   counts that show only incidents, exercises, or events. A phone gets a month of dots
   over a list of days, and tapping a day goes to it.

@@ -3,6 +3,7 @@ defmodule App.Model.EquipmentBrand do
 
   alias App.Field.TrimmedString
   alias App.Model.EquipmentBrand
+  alias App.Model.EquipmentModel
   alias App.Model.Team
   alias App.Repo
 
@@ -22,4 +23,10 @@ defmodule App.Model.EquipmentBrand do
 
   def get_by_d4h_id(%Team{} = team, d4h_id),
     do: Repo.get_by(EquipmentBrand, team_id: team.id, d4h_brand_id: d4h_id)
+
+  @doc "The model's brand, or nil when it has none."
+  def for_model(%EquipmentModel{d4h_brand_id: nil}), do: nil
+
+  def for_model(%EquipmentModel{team_id: team_id, d4h_brand_id: d4h_id}),
+    do: Repo.get_by(EquipmentBrand, team_id: team_id, d4h_brand_id: d4h_id)
 end

@@ -720,9 +720,11 @@ someone or their welfare. A value members can already see needs no guard.
 
 An equipment item's page (#1184 Part 3) follows this test: D4H shows members an item's
 notes and why it was retired, so they stay, while History, Templates, Actions, and a
-field D4H keeps from members go. The Equipment list, Equipment settings, and brand and
-place pages stay team admins', so those links are plain text for a member, and search's
-"All equipment with …" link is left out for them.
+field D4H keeps from members go. Its Model opens the model's page for them too, with the
+files every member sees, but no Add files and no Actions, so a link to a manual works for
+anyone on the team. The Equipment list, Equipment settings, and brand and place pages
+stay team admins', so those links are plain text for a member, and search's "All
+equipment with …" link is left out for them.
 
 Checks (#407) follow it too: a member opens Checks on Yours, an item's Checks tab, a
 check's page, and the run page, which saves a check as their own member. The checklists,

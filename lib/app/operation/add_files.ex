@@ -2,7 +2,7 @@ defmodule App.Operation.AddFiles do
   @moduledoc """
   Someone adds files to an activity (#1184): any member who opens it, or a team admin.
   Only a team admin adds to an equipment item, for the item alone or for every item of
-  its model (Part 3). The team sees each one once it passes the virus check
+  its model (Part 3), or to a model, from its own page. The team sees each one once it passes the virus check
   (App.Operation.CheckFile, Part 2), unless a team admin added it Team admins only.
 
   Each file is read on arrival (Service.RecordFile.prepare/2): a photo loses its
@@ -13,8 +13,8 @@ defmodule App.Operation.AddFiles do
   `check/2` is the one rule for who may add, and `may_add?/3` asks it for a person on a
   page. Pages ask it, and `call/5` asks again.
 
-  `call/5` takes the record as an Activity, or `{item, for}` for an EquipmentItem, where
-  `for` is `:item` or `:model`, the item's model.
+  `call/5` takes the record as an Activity, an EquipmentModel, or `{item, for}` for an
+  EquipmentItem, where `for` is `:item` or `:model`, the item's model.
   """
 
   alias App.Accounts.User
@@ -33,11 +33,14 @@ defmodule App.Operation.AddFiles do
   Pure. Whether someone may add files to the record. `who` is `%{team_admin?:}`.
   `:ok`, or `{:error, reason}`: `:kind` for an activity with logged time
   (Activity.takes_files?/1), or `:deleted` for one D4H has deleted. Anyone adds to any
-  other activity, a coming one too. On an equipment item only a team admin adds:
-  `:not_team_admin` for anyone else.
+  other activity, a coming one too. On an equipment item or a model only a team admin
+  adds: `:not_team_admin` for anyone else.
   """
-  def check(%EquipmentItem{}, %{team_admin?: true}), do: :ok
-  def check(%EquipmentItem{}, _who), do: {:error, :not_team_admin}
+  def check(%schema{}, %{team_admin?: true}) when schema in [EquipmentItem, EquipmentModel],
+    do: :ok
+
+  def check(%schema{}, _who) when schema in [EquipmentItem, EquipmentModel],
+    do: {:error, :not_team_admin}
 
   def check(%Activity{} = activity, _who) do
     cond do
@@ -57,8 +60,9 @@ defmodule App.Operation.AddFiles do
 
   @doc """
   Adds `files`, each `%{path:, name:}` for a file the page already holds, to the
-  record: an Activity, or `{item, :item | :model}`. `who` is `%{user:, member:, team_admin?:}`. `admins_only?` sets Team admins
-  only on every file, from a team admin only: a member's files are for every member.
+  record: an Activity, an EquipmentModel, or `{item, :item | :model}`. `who` is
+  `%{user:, member:, team_admin?:}`. `admins_only?` sets Team admins only on every file,
+  from a team admin only: a member's files are for every member.
 
   `{:ok, %{added:, unread:, unsaved:}}`: the count of files added, and the names of
   those SAR Duty could not read and those the file store did not take. `{:error, reason}` with nothing
@@ -80,6 +84,23 @@ defmodule App.Operation.AddFiles do
          :ok <- check(item, who),
          {:ok, record} <- item_record(item, for) do
       {:ok, add_all(record, who, files, admins_only?)}
+    end
+  end
+
+  def call(
+        %Team{} = team,
+        %EquipmentModel{} = model,
+        %{user: %User{}} = who,
+        files,
+        admins_only?
+      )
+      when is_list(files) and is_boolean(admins_only?) do
+    team = Repo.get!(Team, team.id)
+    model = EquipmentModel.find!(team, model.id)
+
+    with :ok <- check_send(team, files),
+         :ok <- check(model, who) do
+      {:ok, add_all(model, who, files, admins_only?)}
     end
   end
 
@@ -208,7 +229,7 @@ defmodule App.Operation.AddFiles do
 
   def error_text(:none), do: "Select a file to add"
   def error_text(:too_many), do: "Add up to #{Service.RecordFile.max_files()} files at a time."
-  def error_text(:not_team_admin), do: "Only team admins add files to an item."
+  def error_text(:not_team_admin), do: "Only team admins add files to equipment."
   def error_text(:no_model), do: "This item has no model. Add the files to the item."
   def error_text(_reason), do: "This activity does not take files."
 end

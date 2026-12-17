@@ -80,6 +80,10 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/equipment/:id/files/:file_id",
     "/teams/:subdomain/equipment/:id/files/:file_id/file",
     "/teams/:subdomain/equipment/:id/history",
+    # An equipment model's page and its files, so a link to a manual opens for anyone.
+    "/teams/:subdomain/equipment/models/:id",
+    "/teams/:subdomain/equipment/models/:id/files/:file_id",
+    "/teams/:subdomain/equipment/models/:id/files/:file_id/file",
     # Checklists (#407): an item's Checks tab, running a check, and a check's page, which
     # the sticker opens for anyone on the team.
     "/teams/:subdomain/equipment/:id/checks",
@@ -158,7 +162,7 @@ defmodule Web.RouterTest do
   defp member_route?(%{plug: Web.CertificateController, plug_opts: action}), do: action == :file
 
   defp member_route?(%{plug: Web.RecordFileController, plug_opts: action}),
-    do: action in [:file, :item_file]
+    do: action in [:file, :item_file, :model_file]
 
   defp member_route?(%{plug: Web.MemberPhotoController, plug_opts: action}),
     do: action == :waiting

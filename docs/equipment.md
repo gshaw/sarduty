@@ -65,12 +65,23 @@ app's one expiry rule.
 ## Files on an item
 
 An item's Files tab (#1184 Part 3) holds its own photos and PDFs and its model's, such
-as a manual every item of the model shares; a model has no page, so its files open under
-whichever item the reader came from. Only team admins add them. The item's first photo
-every member sees, else its model's, shows at the top of its sidebar. Files go with their
-record: deleting an item, or a model, deletes their files, also when D4H stops listing
-them, and a model merge moves the files to the model that stays. Members open an item's
-page, its Fields and Files tabs, and its files, but not Equipment itself.
+as a manual every item of the model shares. Only team admins add them. The item's first
+photo every member sees, else its model's, shows at the top of its sidebar. Files go with
+their record: deleting an item, or a model, deletes their files, also when D4H stops
+listing them, and a model merge moves the files to the model that stays. Members open an
+item's page, its Fields and Files tabs, and its files, but not Equipment itself.
+
+## A model's page
+
+`/equipment/models/:id`
+([EquipmentModelLive](../lib/web/live/equipment_model_live.ex)) has the model's files,
+then its items. An item's Model and each model on its brand's page open it. A file a team
+admin adds there is the model's, so it shows on every item, and one no item has yet takes
+its manual first. An item's Files tab adds to the model too, with "These files are for".
+From the model's page a file opens under the model, not an item, so its way back is the
+model. Rename model and Delete model are in its Actions and nowhere else, and not on a
+model the organization owns. Members open it, with no Add files and no Actions. With
+Files off, it's the items and the Actions.
 
 ## Items members hold
 
@@ -265,13 +276,14 @@ plans from what changed.
 
 - **Brands and models** lists each brand with its models, "APX 900 (2), APX 6000
   (unused)", in natural order, so APX 900 comes before APX 6000. A brand's page
-  (`/equipment/brands/:id`) has its models, each with Rename and, while unused, Delete,
-  and its items. The item page's Brand and Model link there.
+  (`/equipment/brands/:id`) has its models, each opening [its page](#a-models-page), and
+  its items. The item page's Brand links there.
 - **Rename** fixes a typo on every item at once. Renaming onto another brand's name,
   ignoring case, merges into it: the form says what saving moves and deletes, and the
   button says Merge brands. The merge goes only into the brand the warning named, so a
   form opened before someone else's change warns again instead of merging elsewhere
-  (`warned_id`). A model renamed onto another model of its brand merges the same way.
+  (`warned_id`). A model renamed onto another model of its brand merges the same way, and
+  lands on the page of the model that stays.
 - **The merge** differs by service. D4H's brand merge moves the models over as they are,
   leaving two of one name, so on D4H each shared model merges into the other brand's
   first, then the brand (AS3, tried on South Fraser 2026-12-07). Records' brand merge

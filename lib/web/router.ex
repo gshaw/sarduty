@@ -375,7 +375,11 @@ defmodule Web.Router do
       live "/teams/:subdomain/equipment/settings/categories", EquipmentSettingsLive, :categories
       live "/teams/:subdomain/equipment/brands/:id", EquipmentBrandLive
       live "/teams/:subdomain/equipment/brands/:id/edit", EquipmentBrandFormLive, :brand
+      # A model's page, with the files every item of it shows, and each file's page, which
+      # members open too.
+      live "/teams/:subdomain/equipment/models/:id", EquipmentModelLive
       live "/teams/:subdomain/equipment/models/:id/edit", EquipmentBrandFormLive, :model
+      live "/teams/:subdomain/equipment/models/:id/files/:file_id", EquipmentModelFileLive
       live "/teams/:subdomain/equipment/places/:id", EquipmentPlaceLive, :place
       live "/teams/:subdomain/equipment/places/:id/edit", EquipmentNameFormLive, :place
       live "/teams/:subdomain/equipment/categories/new", EquipmentNameFormLive, :new_category
@@ -531,6 +535,8 @@ defmodule Web.Router do
       get "/activities/:id/files/:file_id/file", RecordFileController, :file
       # A file on an equipment item, its own or its model's (find_visible_on_item!/4).
       get "/equipment/:id/files/:file_id/file", RecordFileController, :item_file
+      # A file on an equipment model (find_visible_on_model!/3).
+      get "/equipment/models/:id/files/:file_id/file", RecordFileController, :model_file
     end
 
     scope "/teams/:subdomain" do

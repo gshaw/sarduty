@@ -326,20 +326,13 @@ defmodule Web.EquipmentItemLive do
 
     <div class="content-wrapper">
       <aside class="content-1/3">
-        <.link
+        <.record_photo
           :if={@photo}
           id="item-photo"
-          class="item-photo"
-          navigate={page_path(@current_team, on(@item), @photo)}
-          aria-label={@photo.name}
-        >
-          <img
-            src={file_path(@current_team, on(@item), @photo, :show)}
-            alt=""
-            width={@photo.width}
-            height={@photo.height}
-          />
-        </.link>
+          photo={@photo}
+          team={@current_team}
+          on={on(@item)}
+        />
         <dl id="item-details">
           <dt>Status</dt>
           <dd>
@@ -377,11 +370,8 @@ defmodule Web.EquipmentItemLive do
           <div :if={@item.model}>
             <dt>Model</dt>
             <dd id="item-model">
-              <.a
-                :if={@brand && @team_admin?}
-                navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}
-              >{@item.model}</.a>
-              <span :if={!(@brand && @team_admin?)}>{@item.model}</span>
+              <.a :if={@model} navigate={~p"/teams/#{@current_team}/equipment/models/#{@model.id}"}>{@item.model}</.a>
+              <span :if={!@model}>{@item.model}</span>
             </dd>
           </div>
           <div :if={@item.barcode}>

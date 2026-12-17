@@ -29,6 +29,7 @@ defmodule Web.Components.Files do
   alias App.Adapter.D4H
   alias App.Model.Activity
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentModel
   alias App.Model.Member
   alias App.Model.RecordFile
   alias App.Model.Team
@@ -36,22 +37,24 @@ defmodule Web.Components.Files do
   alias Service.Format
 
   @typedoc """
-  Where a file shows, which its addresses hang under: an activity, or an item, whose
-  page also shows its model's files.
+  Where a file shows, which its addresses hang under: an activity, an item, whose page
+  also shows its model's files, or a model.
   """
-  @type on :: {:activity, integer()} | {:item, integer()}
+  @type on :: {:activity, integer()} | {:item, integer()} | {:model, integer()}
 
   @doc "Where a record's files show."
   def on(%Activity{id: id}), do: {:activity, id}
   def on(%EquipmentItem{id: id}), do: {:item, id}
+  def on(%EquipmentModel{id: id}), do: {:model, id}
 
-  @doc "The record's Files tab, with `query`'s choices."
+  @doc "The record's Files tab, or a model's page, which lists its files, with `query`'s choices."
   def tab_path(team, on, query \\ [])
 
   def tab_path(team, {:activity, id}, query),
     do: ~p"/teams/#{team}/activities/#{id}/files?#{query}"
 
   def tab_path(team, {:item, id}, query), do: ~p"/teams/#{team}/equipment/#{id}/files?#{query}"
+  def tab_path(team, {:model, id}, query), do: ~p"/teams/#{team}/equipment/models/#{id}?#{query}"
 
   @doc "The file's own page, under the record it's shown on."
   def page_path(%Team{} = team, {:activity, id}, %RecordFile{id: file_id}),
@@ -59,6 +62,9 @@ defmodule Web.Components.Files do
 
   def page_path(%Team{} = team, {:item, id}, %RecordFile{id: file_id}),
     do: ~p"/teams/#{team}/equipment/#{id}/files/#{file_id}"
+
+  def page_path(%Team{} = team, {:model, id}, %RecordFile{id: file_id}),
+    do: ~p"/teams/#{team}/equipment/models/#{id}/files/#{file_id}"
 
   @doc """
   One of the file's variants, for an `<img>`, a frame, or a link: `:tile`, `:show`, or
@@ -75,6 +81,9 @@ defmodule Web.Components.Files do
 
   defp raw_file_path(team, {:item, id}, file, query),
     do: ~p"/teams/#{team}/equipment/#{id}/files/#{file.id}/file?#{query}"
+
+  defp raw_file_path(team, {:model, id}, file, query),
+    do: ~p"/teams/#{team}/equipment/models/#{id}/files/#{file.id}/file?#{query}"
 
   @doc """
   Who added each file, as people read it, by the file's id: the member's name, or for a
@@ -243,14 +252,16 @@ defmodule Web.Components.Files do
   attr :team_admin?, :boolean, default: false, doc: "shows Only team admins see the files I add"
   attr :admins_only?, :boolean, default: false, doc: "whether that check box is ticked"
 
-  attr :activity?, :boolean,
-    default: true,
-    doc: "an activity's tab, which asks to leave out anyone the team came to help"
+  attr :on, :atom,
+    default: :activity,
+    values: [:activity, :item, :model],
+    doc:
+      "an activity's hint asks to leave out anyone the team came to help, and a model's says where its files show"
 
   slot :inner_block, doc: "anything else the files need first, beside the check box"
 
   @doc """
-  Add files, at the top of a Files tab (/styles/file-drop#list): the green button opens
+  Add files, at the top of a list of files (/styles/file-drop#list): the green button opens
   the file picker, what the files need first sits beside it, and the rules go under it.
   """
   def add_files(assigns) do
@@ -278,14 +289,15 @@ defmodule Web.Components.Files do
       </:add>
       <:note>
         <span id={"#{@id}-hint"}>
-          <span class="drop-words">Or drop them on this tab.</span>
+          <span class="drop-words">Or drop them anywhere on this page.</span>
           Up to {Service.RecordFile.max_files()} at a time, {Format.file_size(
             Service.RecordFile.max_bytes()
           )} each.
-          <span :if={@activity?}>
+          <span :if={@on == :activity}>
             Nothing that shows or names someone the team came to help{if @team_admin?,
               do: ", unless only team admins see it"}.
           </span>
+          <span :if={@on == :model}>They show on every item of this model.</span>
         </span>
       </:note>
     </.page_actions>
@@ -422,6 +434,33 @@ defmodule Web.Components.Files do
         <.date_cell value={file.inserted_at} timezone={@team.timezone} />
       </:col>
     </.table>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :photo, RecordFile, required: true
+  attr :team, Team, required: true
+  attr :on, :any, required: true, doc: "on/1's, where the photo shows"
+
+  @doc """
+  The photo at the top of an item's or a model's page (RecordFile.item_photo/2 and
+  model_photo/1), which opens its page.
+  """
+  def record_photo(assigns) do
+    ~H"""
+    <.link
+      id={@id}
+      class="item-photo"
+      navigate={page_path(@team, @on, @photo)}
+      aria-label={@photo.name}
+    >
+      <img
+        src={file_path(@team, @on, @photo, :show)}
+        alt=""
+        width={@photo.width}
+        height={@photo.height}
+      />
+    </.link>
     """
   end
 
