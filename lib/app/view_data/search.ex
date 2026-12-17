@@ -9,6 +9,7 @@ defmodule App.ViewData.Search do
   `run/3` queries; `terms/1`, `score/3`, and `rank/3` are pure. See docs/search.md.
   """
   import Ecto.Query
+  import Service.Like, only: [like_any_case: 2]
 
   alias App.Model.Activity
   alias App.Model.Certificate
@@ -25,6 +26,7 @@ defmodule App.ViewData.Search do
   alias App.Model.Team
   alias App.Model.Template
   alias App.Repo
+  alias Service.Like
 
   @kinds [
     :member,
@@ -355,17 +357,17 @@ defmodule App.ViewData.Search do
 
   defp fetch(query), do: query |> limit(@candidates) |> Repo.all()
 
-  # Every word in at least one field. LIKE ignores case for ASCII; % and _ typed in are
-  # matched as themselves. Or the rows with these ids, for find/3.
+  # Every word in at least one field, with % and _ typed in matched as themselves. Or the
+  # rows with these ids, for find/3.
   defp matching(query, {:ids, ids}, _fields), do: where(query, [r], r.id in ^ids)
 
   defp matching(query, {:terms, terms}, fields) do
     Enum.reduce(terms, query, fn term, query ->
-      pattern = "%" <> escape_like(term) <> "%"
+      pattern = "%" <> Like.escape(term) <> "%"
 
       any_field =
         Enum.reduce(fields, dynamic([r], false), fn field, acc ->
-          dynamic([r], ^acc or fragment("? LIKE ? ESCAPE '\\'", field(r, ^field), ^pattern))
+          dynamic([r], ^acc or like_any_case(field(r, ^field), ^pattern))
         end)
 
       where(query, ^any_field)
@@ -376,13 +378,12 @@ defmodule App.ViewData.Search do
 
   defp matching_certificate(query, {:terms, terms}) do
     Enum.reduce(terms, query, fn term, query ->
-      pattern = "%" <> escape_like(term) <> "%"
+      pattern = "%" <> Like.escape(term) <> "%"
 
       where(
         query,
         [member: m, qualification: q],
-        fragment("? LIKE ? ESCAPE '\\'", m.name, ^pattern) or
-          fragment("? LIKE ? ESCAPE '\\'", q.title, ^pattern)
+        like_any_case(m.name, ^pattern) or like_any_case(q.title, ^pattern)
       )
     end)
   end
@@ -396,20 +397,17 @@ defmodule App.ViewData.Search do
       if String.length(bare) < 5 do
         where(query, false)
       else
-        pattern = "%" <> escape_like(term) <> "%"
-        bare_pattern = "%" <> escape_like(bare) <> "%"
+        pattern = "%" <> Like.escape(term) <> "%"
+        bare_pattern = "%" <> Like.escape(bare) <> "%"
 
         where(
           query,
           [p],
-          fragment("? LIKE ? ESCAPE '\\'", p.code, ^pattern) or
-            fragment("? LIKE ? ESCAPE '\\'", p.code, ^bare_pattern)
+          like_any_case(p.code, ^pattern) or like_any_case(p.code, ^bare_pattern)
         )
       end
     end)
   end
-
-  defp escape_like(term), do: String.replace(term, ["\\", "%", "_"], &("\\" <> &1))
 
   # What each kind's hits show beside the title.
 

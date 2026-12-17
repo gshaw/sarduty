@@ -48,4 +48,23 @@ defmodule App.ViewModel.AttendanceFilterViewModelTest do
       assert all_pages(member, sort <> "-") == Enum.reverse(ascending)
     end
   end
+
+  test "the search finds a title, number, or tracking number in any case", %{member: member} do
+    team = member.team
+
+    ids =
+      for attrs <- [%{title: "ROPE night"}, %{ref_id: "Rope-1"}, %{tracking_number: "x\\rope"}],
+          do: attendance_fixture(activity_fixture(team, attrs), member).id
+
+    found = fn q ->
+      {:ok, options, _} =
+        AttendanceFilterViewModel.validate(%{"when" => "all", "sort" => "id", "q" => q})
+
+      page = AttendanceFilterViewModel.build_paginated_content(member, options)
+      Enum.map(page.entries, & &1.id)
+    end
+
+    assert found.("rOpE") == ids
+    assert found.("X\\R") == [List.last(ids)]
+  end
 end

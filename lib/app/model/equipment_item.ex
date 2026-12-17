@@ -1,11 +1,14 @@
 defmodule App.Model.EquipmentItem do
   use App, :model
 
+  import Service.Like, only: [like_any_case: 2]
+
   alias App.Field.TrimmedString
   alias App.Model.EquipmentItem
   alias App.Model.Member
   alias App.Model.Team
   alias App.Repo
+  alias Service.Like
 
   # A copy of one D4H equipment item (#271). An item sits in one place: a D4H location
   # (the yard), inside another item (a truck's drawer), or with a member. D4H calls the
@@ -325,7 +328,7 @@ defmodule App.Model.EquipmentItem do
             fragment("lower(trim(?))", i.serial) in ^codes
         )
         |> order_by([i],
-          desc: fragment("lower(trim(?))", i.barcode) in ^codes,
+          desc_nulls_last: fragment("lower(trim(?))", i.barcode) in ^codes,
           asc: i.status in ["retired", "lost"],
           asc: i.id
         )
@@ -351,14 +354,15 @@ defmodule App.Model.EquipmentItem do
         []
 
       text ->
-        # SQLite's LIKE ignores case. A % or _ typed in only widens the search.
-        pattern = "%#{text}%"
+        # A % or _ typed in only widens the search.
+        pattern = "%#{Like.wildcards(text)}%"
 
         EquipmentItem
         |> where([i], i.team_id == ^team_id and i.status not in ["retired", "lost"])
         |> where(
           [i],
-          like(i.title, ^pattern) or like(i.barcode, ^pattern) or like(i.serial, ^pattern)
+          like_any_case(i.title, ^pattern) or like_any_case(i.barcode, ^pattern) or
+            like_any_case(i.serial, ^pattern)
         )
         |> order_by([i], asc: i.title, asc: i.id)
         |> limit(^limit)

@@ -51,7 +51,7 @@ defmodule App.ViewData.MemberRecords do
     member
     |> attended_query(now)
     |> Attendance.started_in(year, member.team.timezone)
-    |> order_by([at], desc: at.started_at)
+    |> order_by([at], desc_nulls_last: at.started_at)
     |> preload([activity: ac], activity: ac)
     |> Repo.all()
     |> put_logged_minutes(member.team_id)
@@ -66,7 +66,7 @@ defmodule App.ViewData.MemberRecords do
   def attended(%Member{} = member, now) do
     member
     |> attended_query(now)
-    |> order_by([at], desc: at.started_at)
+    |> order_by([at], desc_nulls_last: at.started_at)
     |> preload([activity: ac], activity: ac)
     |> Repo.all()
   end

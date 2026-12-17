@@ -87,7 +87,7 @@ defmodule App.Model.SavedReport do
   def get_deleted(%Team{} = team) do
     SavedReport
     |> where([r], r.team_id == ^team.id and not is_nil(r.deleted_at))
-    |> order_by([r], desc: r.deleted_at, desc: r.id)
+    |> order_by([r], desc_nulls_last: r.deleted_at, desc: r.id)
     |> preload(:created_by_user)
     |> Repo.all()
   end

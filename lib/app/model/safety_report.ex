@@ -267,7 +267,7 @@ defmodule App.Model.SafetyReport do
     SafetyReport
     |> where([r], r.team_id == ^member.team_id and r.member_id == ^member.id)
     |> where([r], r.status == :declined)
-    |> order_by([r], desc: r.decided_at, desc: r.id)
+    |> order_by([r], desc_nulls_last: r.decided_at, desc: r.id)
     |> Repo.all()
   end
 

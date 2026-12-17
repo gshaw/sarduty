@@ -84,7 +84,7 @@ defmodule App.Model.Trip do
     |> where([r, activity: a], r.member_id == ^member.id and a.team_id == ^member.team_id)
     |> recent_drafts(now, DateTime.add(now, -@unset_days, :day))
     |> without_trip()
-    |> order_by([r, activity: a], asc: a.started_at, asc: r.started_at)
+    |> order_by([r, activity: a], asc: a.started_at, asc_nulls_first: r.started_at)
     |> preload([activity: a], activity: a)
     |> Repo.all()
   end

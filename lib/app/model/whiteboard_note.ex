@@ -33,7 +33,7 @@ defmodule App.Model.WhiteboardNote do
   def live(%Team{} = team, now) do
     team
     |> live_query(now)
-    |> order_by([n], desc: n.important, desc: n.d4h_created_at, desc: n.id)
+    |> order_by([n], desc: n.important, desc_nulls_last: n.d4h_created_at, desc: n.id)
     |> Repo.all()
   end
 
@@ -56,7 +56,7 @@ defmodule App.Model.WhiteboardNote do
   def archived(%Team{} = team, now, page \\ 1) do
     team
     |> archived_query(now)
-    |> order_by([n], desc: n.archived_at, desc: n.id)
+    |> order_by([n], desc_nulls_last: n.archived_at, desc: n.id)
     |> Repo.paginate(page: page)
   end
 

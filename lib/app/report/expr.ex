@@ -21,11 +21,14 @@ defmodule App.Report.Expr do
   alias App.Report.Range
   alias App.Report.SQL
   alias App.Report.Value
+  alias Service.Like
 
   @aggregates ~w(count sum avg min max)
   @date_parts ~w(year month quarter days_since date months_since day_of_week hour)
   @numbers [:number, :hours, :km, :money]
   @matches [:contains, :starts_with, :ends_with, :like]
+  # The right sides text compares with in any case. The rest aren't text.
+  @texts [:text, :text_literal, :value, :choice, :list]
   @flip %{eq: :eq, ne: :ne, lt: :gt, gt: :lt, le: :ge, ge: :le}
 
   # Emergency contacts stay out (#827); phone and coordinate have fields by other names.
@@ -685,7 +688,8 @@ defmodule App.Report.Expr do
   defp compare_sides(op, l, r, line, st) do
     {left_sql, left_params} = compared_sql(l)
     {right_sql, right_params} = right_param(l, r, line, st)
-    sql = [left_sql, " ", op_sql(op), " ", right_sql, collate(l)]
+    fold? = text_like?(l) and r.type in @texts
+    sql = [fold(left_sql, fold?), " ", op_sql(op), " ", fold(right_sql, fold?)]
     uses(new(sql, left_params ++ right_params, :condition, line), [l, r])
   end
 
@@ -755,23 +759,14 @@ defmodule App.Report.Expr do
   defp list_match(_type, op, sql, value), do: match_sql(op, sql, value)
 
   defp match_sql(:contains, sql, value), do: {["instr(lower(", sql, "), lower(?)) > 0"], [value]}
-  defp match_sql(:like, sql, value), do: {[sql, " LIKE ?"], [value]}
+  defp match_sql(:like, sql, value), do: like_sql(sql, Like.wildcards(value))
+  defp match_sql(:starts_with, sql, value), do: like_sql(sql, Like.escape(value) <> "%")
+  defp match_sql(:ends_with, sql, value), do: like_sql(sql, "%" <> Like.escape(value))
 
-  defp match_sql(:starts_with, sql, value),
-    do: {[sql, " LIKE ? ESCAPE '\\'"], [escape(value) <> "%"]}
-
-  defp match_sql(:ends_with, sql, value),
-    do: {[sql, " LIKE ? ESCAPE '\\'"], ["%" <> escape(value)]}
+  defp like_sql(sql, pattern), do: {["lower(", sql, ") LIKE lower(?) ESCAPE '\\'"], [pattern]}
 
   defp op_example(:like), do: "%river%"
   defp op_example(_op), do: "river"
-
-  defp escape(text),
-    do:
-      text
-      |> String.replace("\\", "\\\\")
-      |> String.replace("%", "\\%")
-      |> String.replace("_", "\\_")
 
   defp op_sql(:eq), do: "="
   defp op_sql(:ne), do: "!="
@@ -785,7 +780,10 @@ defmodule App.Report.Expr do
   defp op_sql(:like), do: "like"
 
   defp text_like?(%{type: type}), do: type == :text or match?({:record, _}, type)
-  defp collate(e), do: if(text_like?(e), do: " COLLATE NOCASE", else: "")
+
+  # Text in any case. Both sides are lowered in SQL, as Elixir also lowers É.
+  defp fold(sql, true), do: ["lower(", sql, ")"]
+  defp fold(sql, false), do: sql
 
   # A record compares by its text, such as a member by name.
   defp compared_sql(%{type: {:record, _}} = e), do: sort_sql(e)
@@ -810,10 +808,20 @@ defmodule App.Report.Expr do
   defp in_list(e, items, negated?, line, st) do
     {sql, params} = compared_sql(e)
     {item_params, values} = items(items, e, st)
-    word = if negated?, do: " NOT IN (", else: " IN ("
-    sql = [sql, collate(e), word, marks(item_params), ")"]
-    uses(new(sql, params ++ item_params, :condition, line, values: values), e)
+    {texts, others} = Enum.split_with(item_params, &(text_like?(e) and is_binary(&1)))
+
+    # A number among the items compares unlowered: lower() would make it text.
+    {sql, params} =
+      SQL.join([in_sql(sql, params, texts, true), in_sql(sql, params, others, false)], " OR ")
+
+    sql = [if(negated?, do: "NOT (", else: "("), sql, ")"]
+    uses(new(sql, params, :condition, line, values: values), e)
   end
+
+  defp in_sql(_sql, _params, [], _fold?), do: nil
+
+  defp in_sql(sql, params, items, fold?),
+    do: {[fold(sql, fold?), " IN (", marks(items, fold?), ")"], params ++ items}
 
   defp includes(kind, %{type: :list} = e, items, line, st) do
     {item_params, values} = items(items, e, st)
@@ -823,8 +831,8 @@ defmodule App.Report.Expr do
       word,
       " (SELECT 1 FROM json_each(",
       e.sql,
-      ") WHERE value COLLATE NOCASE IN (",
-      marks(item_params),
+      ") WHERE lower(value) IN (",
+      marks(item_params, true),
       "))"
     ]
 
@@ -838,7 +846,8 @@ defmodule App.Report.Expr do
         "Use #{kind} with a list field, such as groups or tags. For #{e.name}, write in (...)."
       )
 
-  defp marks(params), do: Enum.map_join(params, ", ", fn _ -> "?" end)
+  defp marks(params, fold?),
+    do: Enum.map_intersperse(params, ", ", &fold("?", fold? and is_binary(&1)))
 
   defp items(items, e, st) do
     {params, values} = items |> Enum.map(&item(&1, e, st)) |> Enum.unzip()

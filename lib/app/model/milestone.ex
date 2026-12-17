@@ -176,7 +176,7 @@ defmodule App.Model.Milestone do
           SUM(att.minutes) OVER w - att.minutes AS before,
           SUM(att.incident) OVER w AS incidents
         FROM att WHERE att.member_id IN (SELECT id FROM mem)
-        WINDOW w AS (PARTITION BY att.member_id ORDER BY att.started_at, att.id ROWS UNBOUNDED PRECEDING)
+        WINDOW w AS (PARTITION BY att.member_id ORDER BY att.started_at NULLS FIRST, att.id ROWS UNBOUNDED PRECEDING)
       ), reachable AS MATERIALIZED (
         SELECT kind, n FROM lines
         WHERE n <= CASE kind WHEN 'hours' THEN (SELECT max(through) FROM run) / 60

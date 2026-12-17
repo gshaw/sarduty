@@ -36,12 +36,33 @@ defmodule App.Model.EquipmentItemTest do
       assert EquipmentItem.find_by_code(other.id, "SF0119") == nil
     end
 
+    test "a barcode match comes before a serial one on an item with no barcode", %{team: team} do
+      equipment_item_fixture(team, %{barcode: nil, serial: "77A"})
+      by_barcode = equipment_item_fixture(team, %{barcode: "77a"})
+
+      assert EquipmentItem.find_by_code(team.id, "77A").id == by_barcode.id
+    end
+
     test "prefers a usable item to a retired one with the same barcode", %{team: team} do
       equipment_item_fixture(team, %{barcode: "65#01", status: "retired"})
       current = equipment_item_fixture(team, %{barcode: "65#01"})
 
       assert EquipmentItem.find_by_code(team.id, "65#01").id == current.id
     end
+  end
+
+  test "search/3 finds a title, barcode, or serial in any case, and % widens it" do
+    team = team_fixture()
+    rope = equipment_item_fixture(team, %{title: "Static ROPE"})
+    barcode = equipment_item_fixture(team, %{title: "Bag", barcode: "Rope-1"})
+    serial = equipment_item_fixture(team, %{title: "Bin", serial: "x\\rope"})
+    equipment_item_fixture(team, %{title: "Radio"})
+
+    found = fn text -> team.id |> EquipmentItem.search(text) |> Enum.map(& &1.id) end
+
+    assert found.("rOpE") == [barcode.id, serial.id, rope.id]
+    assert found.("STATIC%rope") == [rope.id]
+    assert found.("X\\") == [serial.id]
   end
 
   test "inside/2 finds the items inside at any depth, and stops on a loop (#1149)" do

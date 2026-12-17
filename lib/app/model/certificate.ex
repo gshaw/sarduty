@@ -206,7 +206,7 @@ defmodule App.Model.Certificate do
   defp order_by_status(query, :waiting), do: order_by(query, [c], asc: c.inserted_at, asc: c.id)
 
   defp order_by_status(query, _status),
-    do: order_by(query, [c], desc: c.decided_at, desc: c.id)
+    do: order_by(query, [c], desc_nulls_last: c.decided_at, desc: c.id)
 
   @doc "How many of the team's certificates are in each status, with every status there."
   def count_by_status(team_id) do
