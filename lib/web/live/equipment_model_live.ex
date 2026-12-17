@@ -221,7 +221,6 @@ defmodule Web.EquipmentModelLive do
 
   def handle_info(:files_added, socket), do: {:noreply, load_files(socket)}
 
-  # The team's topic: a file of the model's added, checked, changed, or deleted elsewhere.
   def handle_info({:item_files_changed, nil, id}, %{assigns: %{model: %{id: id}}} = socket),
     do: {:noreply, load_files(socket)}
 

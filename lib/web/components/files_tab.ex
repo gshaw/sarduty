@@ -540,7 +540,6 @@ defmodule Web.Components.FilesTab do
   defp delete_text(0), do: "Delete files"
   defp delete_text(count), do: Format.count(count, one: "Delete %d file", many: "Delete %d files")
 
-  # The model whose every item loses a file deleted here, and nil when no item does.
   defp losing_model(%{model_items: {_name, 0}}), do: nil
   defp losing_model(%{model_items: {name, _count}}), do: name
   defp losing_model(%{model: nil}), do: nil
