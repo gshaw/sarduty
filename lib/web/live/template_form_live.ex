@@ -14,6 +14,7 @@ defmodule Web.TemplateFormLive do
   alias App.Model.Template
   alias App.Operation.SaveTemplate
   alias App.ViewModel.ActivityFormViewModel
+  alias Service.NameSort
   alias Web.ActivityEquipmentLive
   alias Web.ActivityTemplateLive
   alias Web.Components.PlaceBox
@@ -73,7 +74,7 @@ defmodule Web.TemplateFormLive do
 
   defp template_lines(template) do
     template.template_items
-    |> Enum.sort_by(&String.downcase(&1.equipment_item.title))
+    |> Enum.sort_by(&NameSort.key(&1.equipment_item.title))
     |> Enum.map(&{&1.equipment_item, &1.minutes})
     |> then(&ActivityEquipmentLive.add_lines([], &1))
   end

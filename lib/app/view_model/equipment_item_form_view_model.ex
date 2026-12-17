@@ -3,6 +3,7 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
 
   alias App.Field
   alias App.Model.EquipmentItem
+  alias Service.NameSort
 
   @types [{"Equipment", "equipment"}, {"Vehicle", "vehicle"}, {"Supply", "supply"}]
 
@@ -168,7 +169,7 @@ defmodule App.ViewModel.EquipmentItemFormViewModel do
     |> Enum.filter(& &1.d4h_location_id)
     |> Enum.uniq_by(& &1.d4h_location_id)
     |> Enum.map(&{&1.location_title || "Location #{&1.d4h_location_id}", &1.d4h_location_id})
-    |> Enum.sort()
+    |> Enum.sort_by(fn {title, id} -> {NameSort.key(title), id} end)
     |> Enum.map(fn {title, id} -> {title, "EquipmentLocation:#{id}"} end)
   end
 

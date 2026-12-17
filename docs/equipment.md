@@ -54,9 +54,11 @@ One table on every tile: the items grouped by place, a title row each with its c
 the chain of items holding each one. Over 50 items with no search or filter, the groups
 open collapsed, so the page starts as a list of places. A search or a filter shows its
 results open. The browser tab remembers which places were opened, so Back from an item
-lands on the list as it was. Until 2026-12-17, In service opened instead on two short
-tables of counts, by place and by category, which no other tile had. Category
-(D4H's "kinds") is a filter.
+lands on the list as it was. Places and items go A to Z by
+[Service.NameSort](../lib/service/name_sort.ex), as every list of equipment does: case
+doesn't count, and a number sorts by its value, so Radio 2 comes before Radio 10. Until
+2026-12-17, In service opened instead on two short tables of counts, by place and by
+category, which no other tile had. Category (D4H's "kinds") is a filter.
 
 The stat switch (2026-10-29): All, In service (D4H's operational, as the item form names
 it), Unserviceable, Lost, and Retired. Every page names a status with
@@ -287,7 +289,7 @@ and the sync doesn't watch these lists. A row that fails stops the rest, so a se
 plans from what changed.
 
 - **Brands and models** lists each brand with its models, "APX 900 (2), APX 6000
-  (unused)", in natural order, so APX 900 comes before APX 6000. A brand's page
+  (unused)", so APX 900 comes before APX 6000. A brand's page
   (`/equipment/brands/:id`) has its models, each opening [its page](#a-models-page), and
   its items. The item page's Brand links there.
 - **Rename** fixes a typo on every item at once. Renaming onto another brand's name,

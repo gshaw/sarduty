@@ -15,6 +15,7 @@ defmodule App.ViewData.EquipmentList do
 
   alias App.Model.EquipmentItem
   alias App.Operation.BuildGroupRulePreview
+  alias Service.NameSort
 
   @with_members "With members"
   @no_location "No location"
@@ -227,7 +228,7 @@ defmodule App.ViewData.EquipmentList do
     rows
     |> Enum.filter(& &1.holder_id)
     |> Enum.uniq_by(& &1.holder_id)
-    |> Enum.sort_by(&{&1.holder, &1.holder_id})
+    |> Enum.sort_by(&{NameSort.key(&1.holder), &1.holder_id})
     |> Enum.map(&{"With #{&1.holder}", member_place(&1.holder_id)})
   end
 
@@ -244,7 +245,7 @@ defmodule App.ViewData.EquipmentList do
     rows
     |> Enum.map(& &1.place)
     |> Enum.uniq()
-    |> Enum.sort_by(&{place_order(&1), &1})
+    |> Enum.sort_by(&place_key/1)
   end
 
   @doc "The categories in `rows` by name, then \"No category\"."
@@ -252,7 +253,7 @@ defmodule App.ViewData.EquipmentList do
     rows
     |> Enum.map(&category(&1.item))
     |> Enum.uniq()
-    |> Enum.sort_by(&{&1 == @no_category, &1})
+    |> Enum.sort_by(&{&1 == @no_category, NameSort.key(&1)})
   end
 
   @doc "An item's category: D4H's kind, or \"No category\"."
@@ -279,7 +280,7 @@ defmodule App.ViewData.EquipmentList do
   def group_held(rows, held) do
     rows
     |> Enum.group_by(&Map.fetch!(held, &1.item.id))
-    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.sort_by(fn {name, _rows} -> NameSort.key(name) end)
     |> Enum.map(fn {name, rows} -> {name, Enum.sort_by(rows, &{&1.path, &1.item.id})} end)
   end
 
@@ -310,14 +311,14 @@ defmodule App.ViewData.EquipmentList do
   defp path(item, chain) do
     [item | Enum.reverse(chain)]
     |> Enum.reverse()
-    |> Enum.map(&{String.downcase(&1.title), &1.id})
+    |> Enum.map(&{NameSort.key(&1.title), &1.id})
   end
 
   defp sort_groups(groups) do
     groups
-    |> Enum.sort_by(fn {place, _rows} -> {place_order(place), place} end)
+    |> Enum.sort_by(fn {place, _rows} -> place_key(place) end)
     |> Enum.map(fn {place, rows} ->
-      {place, Enum.sort_by(rows, &{&1.holder || "", &1.path, &1.item.id})}
+      {place, Enum.sort_by(rows, &{NameSort.key(&1.holder), &1.path, &1.item.id})}
     end)
   end
 
@@ -331,11 +332,13 @@ defmodule App.ViewData.EquipmentList do
   def group_by_holder(rows) do
     rows
     |> Enum.group_by(&{&1.holder, &1.holder_id})
-    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.sort_by(fn {{name, id}, _rows} -> {NameSort.key(name), id} end)
     |> Enum.map(fn {{name, id}, rows} ->
       {id, name, Enum.sort_by(rows, &{&1.path, &1.item.id})}
     end)
   end
+
+  defp place_key(place), do: {place_order(place), NameSort.key(place), place}
 
   defp place_order(@with_members), do: 1
   defp place_order(@no_location), do: 2

@@ -61,6 +61,28 @@ defmodule App.ViewData.EquipmentListTest do
            ]
   end
 
+  test "numbers sort by their value and case doesn't count, in places and in items" do
+    places = ["sea can 10", "Sea can 2", "Training room", "copper ridge lower", "Copper Ridge"]
+
+    rows =
+      EquipmentList.rows(
+        for(
+          {place, id} <- Enum.with_index(places, 1),
+          do: item(id, "Tarp", location_title: place)
+        ) ++
+          for(n <- [10, 2, 1], do: item(n + 100, "Radio #{n}", location_title: "Sea can 2"))
+      )
+
+    sorted = ["Copper Ridge", "copper ridge lower", "Sea can 2", "sea can 10", "Training room"]
+    groups = EquipmentList.group(rows)
+
+    assert Enum.map(groups, &elem(&1, 0)) == sorted
+    assert rows |> EquipmentList.place_options() |> Enum.map(&elem(&1, 1)) == sorted
+
+    {"Sea can 2", can} = Enum.at(groups, 2)
+    assert Enum.map(can, & &1.item.title) == ["Radio 1", "Radio 2", "Radio 10", "Tarp"]
+  end
+
   test "an item a member has shows who has it" do
     gps = items() |> EquipmentList.rows() |> Enum.find(&(&1.item.id == 5))
     assert {gps.place, gps.holder} == {"With members", "Sam Ortiz"}

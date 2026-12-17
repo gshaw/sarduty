@@ -10,6 +10,7 @@ defmodule App.Model.EquipmentItem do
   alias App.Model.Team
   alias App.Repo
   alias Service.Like
+  alias Service.NameSort
 
   # A copy of one D4H equipment item (#271). An item sits in one place: a D4H location
   # (the yard), inside another item (a truck's drawer), or with a member. D4H calls the
@@ -99,9 +100,9 @@ defmodule App.Model.EquipmentItem do
       on: p.team_id == i.team_id and p.d4h_location_id == i.d4h_location_id
     )
     |> select_merge([i, p], %{place_id: p.id})
-    |> order_by([i], asc: i.title, asc: i.id)
     |> preload(:member)
     |> Repo.all()
+    |> NameSort.by_title()
   end
 
   # Deeper than any real nesting. It stops a loop if D4H ever puts two items in each other.
@@ -171,8 +172,8 @@ defmodule App.Model.EquipmentItem do
     |> with_cte("held", as: ^union(held_directly(team, member), ^held_inside(team)))
     |> where([i], i.id in subquery(from h in "held", select: h.id))
     |> where([i], i.team_id == ^team.id)
-    |> order_by([i], asc: i.title, asc: i.id)
     |> Repo.all()
+    |> NameSort.by_title()
   end
 
   @doc """
@@ -371,9 +372,9 @@ defmodule App.Model.EquipmentItem do
           like_any_case(i.title, ^pattern) or like_any_case(i.barcode, ^pattern) or
             like_any_case(i.serial, ^pattern)
         )
-        |> order_by([i], asc: i.title, asc: i.id)
-        |> limit(^limit)
         |> Repo.all()
+        |> NameSort.by_title()
+        |> Enum.take(limit)
     end
   end
 end

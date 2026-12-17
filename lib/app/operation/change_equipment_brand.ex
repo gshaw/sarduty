@@ -25,6 +25,7 @@ defmodule App.Operation.ChangeEquipmentBrand do
   alias App.Operation.ApplyEquipmentListRows
   alias App.ViewData.EquipmentSettings
   alias App.ViewModel.EquipmentNameFormViewModel
+  alias Service.NameSort
 
   @doc """
   Renames `brand` from the form's `params`. `warned_id` is the D4H id of the brand the
@@ -136,7 +137,7 @@ defmodule App.Operation.ChangeEquipmentBrand do
     do:
       models
       |> Enum.filter(&(&1.d4h_brand_id == brand.d4h_brand_id))
-      |> EquipmentSettings.by_name()
+      |> NameSort.by_title()
 
   @doc """
   The form's warning for a rename onto `destination`'s name: what saving moves, merges,

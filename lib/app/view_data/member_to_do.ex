@@ -62,7 +62,7 @@ defmodule App.ViewData.MemberToDo do
       key: :check,
       checklist: first.checklist,
       due: entries |> Enum.map(& &1.due) |> Enum.min(Date),
-      items: entries |> Enum.map(& &1.item) |> Enum.sort_by(&String.downcase(&1.title))
+      items: entries |> Enum.map(& &1.item) |> Service.NameSort.by_title()
     }
   end
 
