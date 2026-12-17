@@ -29,6 +29,7 @@ defmodule App.Report.TeamIsolationTest do
 
   test "a second team changes nothing in the first team's reports" do
     team = SeedCoastRange.call(Repo, @now)[{:team, :coastrange}]
+    analyze()
     texts = Enum.map(BuiltIn.all(), & &1.query) ++ @menus ++ every_subject(team) ++ fuzzed()
     before = Enum.map(texts, &run(team, &1))
     choices = choices(team)
@@ -37,6 +38,7 @@ defmodule App.Report.TeamIsolationTest do
              length(BuiltIn.all())
 
     add_second_team()
+    analyze()
 
     for {was, now} <- Enum.zip(choices, choices(team)), was != now do
       {subject, field, _choices} = was
@@ -54,6 +56,10 @@ defmodule App.Report.TeamIsolationTest do
       """)
     end
   end
+
+  # Every test rolls back, so Postgres can think these tables are empty, and then picks a
+  # plan that runs past the report's 2 seconds.
+  defp analyze, do: Repo.query!("ANALYZE activities, attendances, members")
 
   # Coast Range SAR again under another name, so every subject has rows on both teams,
   # and Silver Basin SAR. The twin's titles, names, and checks' words are its own, so a

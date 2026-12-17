@@ -70,4 +70,24 @@ defmodule App.PubSub.PostgresTest do
     assert_receive :undone
     refute_receive :undone, 50
   end
+
+  # A long poll that lands on the server without its page sends one (Phoenix.Transports.LongPoll).
+  test "a message with the other server's reference arrives" do
+    node = "sarduty@other-#{System.unique_integer([:positive])}"
+    own = Atom.to_string(node())
+
+    chunk =
+      {:all, "topic", {:subscribe, make_ref()}, Phoenix.PubSub}
+      |> :erlang.term_to_binary()
+      |> String.replace(<<byte_size(own), own::binary>>, <<byte_size(node), node::binary>>)
+      |> Base.encode64()
+
+    Sandbox.unboxed_run(Repo, fn ->
+      Repo.query!("SELECT pg_notify('sarduty_pubsub', $1)", ["other id 1 1 " <> chunk])
+    end)
+
+    assert_receive {:subscribe, ref}
+    assert ref |> node() |> Atom.to_string() == node
+    assert_receive {:subscribe, ^ref}
+  end
 end

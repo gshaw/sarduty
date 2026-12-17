@@ -141,7 +141,7 @@ reads what a record's Fields tab shows ([custom-fields.md](custom-fields.md#wher
 - RESTRICTED activity fields, and every member and item field, are for team admins
   only. Archived fields aren't fields. Records teams read theirs the same way (#1003).
 
-The SQL reads `custom_values` with `json_extract`, and a source selects `custom_values`
+The SQL reads `custom_values` with `->>`, and a source selects `custom_values`
 only when a query names a custom field. Field ids come from the copy of D4H's
 definitions, never from a query, so they're written inline; option labels are
 parameters. A choice is a CASE from option id to label, a multiple choice a JSON list

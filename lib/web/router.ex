@@ -12,6 +12,7 @@ defmodule Web.Router do
   end
 
   pipeline :browser do
+    plug Web.NullCharacter
     plug :accepts, ["html"]
     plug :fetch_session
     plug :fetch_live_flash
@@ -26,6 +27,7 @@ defmodule Web.Router do
   # and the app's session cookie never reaches it, since that cookie is host-only. First,
   # so `/` on this host is the check rather than the home page.
   pipeline :verify do
+    plug Web.NullCharacter
     plug :accepts, ["html"]
     plug :fetch_session
     plug :fetch_live_flash
@@ -38,6 +40,7 @@ defmodule Web.Router do
   # token: it only reads. "api" has an I, which card codes never do. Apps hold v1, so a
   # change that breaks them goes in /api/v2 beside it.
   pipeline :verify_api do
+    plug Web.NullCharacter
     plug :accepts, ["json"]
   end
 

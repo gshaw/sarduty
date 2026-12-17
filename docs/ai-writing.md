@@ -303,23 +303,23 @@ column. [`bin/prod query`](production.md#query) reads it, but cuts each cell at 
 characters, so read one call per row, with whether its text is the call before's:
 
 ```sh
-bin/prod query "select json_extract(c.value, '\$.request') as request,
-  json_extract(c.value, '\$.tool') as tool, json_extract(c.value, '\$.passed') as passed,
-  json_extract(c.value, '\$.text') is lag(json_extract(c.value, '\$.text'))
-    over (order by c.key) as same_text,
-  length(json_extract(c.value, '\$.text')) as length,
-  json_extract(c.value, '\$.mistake') as mistake
-  from ai_asks a, json_each(a.tool_calls) c where a.id = 123" --why "#1178 re-checks"
+bin/prod query "select c.call->>'request' as request, c.call->>'tool' as tool,
+  c.call->>'passed' as passed,
+  c.call->>'text' is not distinct from lag(c.call->>'text') over (order by c.n) as same_text,
+  length(c.call->>'text') as length, c.call->>'mistake' as mistake
+  from ai_asks a, jsonb_array_elements(a.tool_calls) with ordinality c(call, n)
+  where a.id = 123 order by c.n" --why "#1178 re-checks"
 ```
 
 `same_text` compares the stored text in SQL, so it's exact. The cells collapse runs of
 spaces, which doesn't matter for reading. A long text or mistake comes 79 characters at a
-time, by the call's place in the list from 0; `'\$.mistake'` in place of `'\$.text'` reads
+time, by the call's place in the list from 1; `'mistake'` in place of `'text'` reads
 the mistake. The third call's second piece:
 
 ```sh
-bin/prod query "select substr(json_extract(c.value, '\$.text'), 80, 79) as text
-  from ai_asks a, json_each(a.tool_calls) c where a.id = 123 and c.key = 2" --why "#1178"
+bin/prod query "select substr(c.call->>'text', 80, 79) as text
+  from ai_asks a, jsonb_array_elements(a.tool_calls) with ordinality c(call, n)
+  where a.id = 123 and c.n = 3" --why "#1178"
 ```
 
 Adminland › AI writing shows this month's cost against the budget, with asks and History

@@ -48,6 +48,8 @@ defmodule App.Operation.DeleteTeam do
                   whiteboard_notes)
 
   # Table, its key, and the team table that key points at.
+  @timeout :timer.minutes(2)
+
   @child_tables [
     {"attendances", "activity_id", "activities"},
     {"attendances", "member_id", "members"},
@@ -133,6 +135,9 @@ defmodule App.Operation.DeleteTeam do
   defp delete_in_records(team),
     do: if(D4H.records?(team), do: D4H.delete_records_team(team), else: :ok)
 
+  @doc "How long deleting, copying, or restoring a whole team may take, over 80 tables."
+  def timeout, do: @timeout
+
   defp delete(team, snapshot, opts) do
     reason = Keyword.fetch!(opts, :reason)
     by = Keyword.get(opts, :by)
@@ -140,22 +145,25 @@ defmodule App.Operation.DeleteTeam do
 
     # A table missing from the lists fails the commit, and nothing is deleted.
     {:ok, _event} =
-      Repo.transaction(fn ->
-        delete_rows(team)
-        cancel_jobs(team)
+      Repo.transaction(
+        fn ->
+          delete_rows(team)
+          cancel_jobs(team)
 
-        Event.record!(event_kind(reason),
-          user_id: by && by.id,
-          data: %{
-            reason: reason,
-            team_id: team.id,
-            d4h_team_id: team.d4h_team_id,
-            subdomain: team.subdomain,
-            records: D4H.records?(team),
-            rows: rows
-          }
-        )
-      end)
+          Event.record!(event_kind(reason),
+            user_id: by && by.id,
+            data: %{
+              reason: reason,
+              team_id: team.id,
+              d4h_team_id: team.d4h_team_id,
+              subdomain: team.subdomain,
+              records: D4H.records?(team),
+              rows: rows
+            }
+          )
+        end,
+        timeout: @timeout
+      )
 
     if snapshot == nil, do: remove_files(team.id)
     Logger.info("Deleted team #{team.id} (#{team.subdomain}), #{reason}; snapshot #{snapshot}")
@@ -216,7 +224,7 @@ defmodule App.Operation.DeleteTeam do
   # The team's rows, before anything is deleted.
   defp take_snapshot(%Team{id: team_id}) do
     schema = copy_name(team_id, DateTime.utc_now())
-    {:ok, _} = Repo.transaction(fn -> write_copy(schema, team_id) end)
+    {:ok, _} = Repo.transaction(fn -> write_copy(schema, team_id) end, timeout: @timeout)
     schema
   end
 

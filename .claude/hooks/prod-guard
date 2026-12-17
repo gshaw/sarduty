@@ -32,7 +32,7 @@ if matches "${at}fly(ctl)?[[:space:]]+(ssh|console|machines?[[:space:]]+exec)${e
   matches "${at}fnox[[:space:]]+get[[:space:]]+FLY_SARDUTY_SSH_TOKEN${end}" ||
   matches "${at}bin/(rpc|psql)[[:space:]]+[a-z-]+[[:space:]]+production${end}" ||
   matches "${at}bin/kamal[[:space:]]+[a-z-]+[[:space:]]+production[[:space:]]+(app|server)[[:space:]]+exec${end}" ||
-  matches "${at}bin/server[[:space:]]" ||
+  matches "${at}bin/server[[:space:]]+sarduty-[0-9]" ||
   matches "${at}aws[[:space:]].*ssm[[:space:]]+start-session${end}"; then
   decide deny "Production goes through bin/prod (docs/production.md). bin/prod list shows the tasks. If none does the job, add one in a PR, or ask Gerry to run bin/prod console."
 fi

@@ -40,7 +40,7 @@ defmodule App.Ops.ProdGuardTest do
           "cd ~/Developer/sarduty-ops && bin/psql sarduty production",
           "timeout 90 /Users/someone/sarduty-ops/bin/psql sarduty production --write",
           "bin/kamal sarduty production app exec --reuse bash",
-          "bin/server app-a 'docker ps'",
+          "bin/server sarduty-1 docker ps",
           "aws --profile sarduty ssm start-session --target i-1"
         ] do
       assert decision(command) == "deny", command
@@ -72,6 +72,7 @@ defmodule App.Ops.ProdGuardTest do
           "mise run deploy",
           "bin/rpc sarduty trial 'IO.puts(1)'",
           "bin/psql sarduty trial",
+          "cat bin/server lib/database.sh",
           "bin/kamal sarduty production app logs",
           "fly logs -a sarduty --no-tail"
         ] do
