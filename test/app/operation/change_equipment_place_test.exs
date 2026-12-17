@@ -23,7 +23,7 @@ defmodule App.Operation.ChangeEquipmentPlaceTest do
   end
 
   test "a place with an item of any status in it can't be deleted" do
-    lost = %EquipmentItem{d4h_location_id: 2, status: "lost"}
+    lost = %EquipmentItem{d4h_location_id: 2, status: "lost", member: nil}
 
     assert ChangeEquipmentPlace.plan_delete(truck_bay(), lists([lost])) ==
              {:error,
