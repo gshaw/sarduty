@@ -68,6 +68,16 @@ defmodule App.RateLimitTest do
       assert writes(queries) == []
     end
 
+    test "from one IP past its cap only reads, even for an email it hasn't tried" do
+      for n <- 1..21, do: request("flood-#{n}@example.com")
+      assert Event.count_since(:login_code_limited, ~U[2026-01-01 00:00:00Z]) == 1
+
+      assert {false, queries} = queries(fn -> request("flood-22@example.com") end)
+      assert queries != []
+      assert writes(queries) == []
+      assert Event.count_since(:login_code_limited, ~U[2026-01-01 00:00:00Z]) == 1
+    end
+
     test "keeps no email or number as text" do
       request("Member@Example.com")
       request({:phone, "+16045550123"})

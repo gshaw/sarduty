@@ -75,21 +75,25 @@ defmodule Web.LoginLimit do
   defp record(:limited, _source, _attrs), do: false
 
   # `:ok` within both caps, `:limit_reached` for the request that first goes over one,
-  # and `:limited` after that.
+  # and `:limited` after that. The IP counts first, and past its cap the email or number
+  # isn't counted: a list of new ones from one IP would write a row for each.
   defp check_flood(who, hash, ip) do
-    {key, limit} = request_key(who, hash)
-    who_count = RateLimit.inc(key, @scale, limit + 1)
-    ip_count = RateLimit.inc("login:ip:#{RateLimit.ip_key(ip)}", @scale, @ip_limit + 1)
+    ip_key = "login:ip:#{RateLimit.ip_key(ip)}"
+    {who_key, who_limit} = request_key(who, hash)
 
-    cond do
-      who_count <= limit and ip_count <= @ip_limit ->
+    with :ok <- count(ip_key, @ip_limit, ip), do: count(who_key, who_limit, ip)
+  end
+
+  defp count(key, limit, ip) do
+    case RateLimit.inc(key, @scale, limit + 1) do
+      count when count <= limit ->
         :ok
 
-      who_count == limit + 1 or ip_count == @ip_limit + 1 ->
+      count when count == limit + 1 ->
         Logger.warning("Login code limit reached from #{ip}")
         :limit_reached
 
-      true ->
+      _count ->
         :limited
     end
   end
