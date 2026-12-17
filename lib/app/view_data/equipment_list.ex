@@ -36,8 +36,10 @@ defmodule App.ViewData.EquipmentList do
   def show_values, do: Enum.map(shows(), &elem(&1, 1))
 
   @doc """
-  A row per item: `%{item, place, location_id, containers, holder, holder_id, path}`.
-  `location_id` is the D4H location `place` names, or nil.
+  A row per item:
+  `%{item, place, place_id, location_id, containers, holder, holder_id, path}`.
+  `place_id` and `location_id` are the local and D4H ids of the location `place` names,
+  or nil.
   """
   def rows(items) do
     by_d4h_id = Map.new(items, &{&1.d4h_equipment_id, &1})
@@ -51,6 +53,7 @@ defmodule App.ViewData.EquipmentList do
     %{
       item: item,
       place: place(outermost),
+      place_id: if(is_nil(outermost.member_id), do: outermost.place_id),
       location_id: if(is_nil(outermost.member_id), do: outermost.d4h_location_id),
       containers: chain,
       holder: outermost.member && outermost.member.name,
@@ -77,10 +80,12 @@ defmodule App.ViewData.EquipmentList do
 
   @doc """
   Where a row's item is, outermost first, as `{text, record}`: its place or who holds it,
-  then each item it's inside. `record` is what the text names, `{:member, id}` or
-  `{:item, id}`, or nil for a place and for "No location".
+  then each item it's inside. `record` is what the text names, `{:place, id}`,
+  `{:member, id}`, or `{:item, id}`, or nil for "No location".
   """
-  def where_parts(%{holder: nil} = row), do: [{row.place, nil} | inside_parts(row)]
+  def where_parts(%{holder: nil, place_id: place_id} = row),
+    do: [{row.place, place_id && {:place, place_id}} | inside_parts(row)]
+
   def where_parts(row), do: [{row.holder, {:member, row.holder_id}} | inside_parts(row)]
 
   @doc "The items a row's item is inside, as where_parts/1 gives them."

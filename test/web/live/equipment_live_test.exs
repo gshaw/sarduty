@@ -463,14 +463,11 @@ defmodule Web.EquipmentLiveTest do
     assert has_element?(lv, "#item-usages", "Night search")
   end
 
-  test "Where links the item it's inside and who has it, and a place is text", ctx do
+  test "Where links the item it's inside and who has it", ctx do
     {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{ctx.team}/equipment/#{ctx.radio.id}")
     truck = ~p"/teams/#{ctx.team}/equipment/#{ctx.truck.id}"
     assert has_element?(lv, ~s|#item-where a[href="#{truck}"]|, ctx.truck.title)
     assert has_element?(lv, "#item-where", " › #{ctx.truck.title}")
-
-    {:ok, lv, _html} = live(ctx.conn, truck)
-    refute has_element?(lv, "#item-where a")
 
     sam = member_fixture(ctx.team, %{name: "Sam Rivera"})
     gps = equipment_item_fixture(ctx.team, %{title: "GPS 5", member_id: sam.id})

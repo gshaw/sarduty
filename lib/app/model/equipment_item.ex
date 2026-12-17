@@ -5,6 +5,7 @@ defmodule App.Model.EquipmentItem do
 
   alias App.Field.TrimmedString
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentPlace
   alias App.Model.Member
   alias App.Model.Team
   alias App.Repo
@@ -32,6 +33,8 @@ defmodule App.Model.EquipmentItem do
     field :serial, :string
     field :d4h_location_id, :integer
     field :location_title, :string
+    # The location's own row, for its page. Only get_all/1 reads it.
+    field :place_id, :integer, virtual: true
     field :d4h_container_id, :integer
     field :expires_at, :utc_datetime
     field :notes, :string, redact: true
@@ -92,6 +95,10 @@ defmodule App.Model.EquipmentItem do
   def get_all(team_id) do
     EquipmentItem
     |> where([i], i.team_id == ^team_id)
+    |> join(:left, [i], p in EquipmentPlace,
+      on: p.team_id == i.team_id and p.d4h_location_id == i.d4h_location_id
+    )
+    |> select_merge([i, p], %{place_id: p.id})
     |> order_by([i], asc: i.title, asc: i.id)
     |> preload(:member)
     |> Repo.all()

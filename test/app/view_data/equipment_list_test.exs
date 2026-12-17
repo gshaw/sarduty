@@ -65,6 +65,9 @@ defmodule App.ViewData.EquipmentListTest do
     gps = items() |> EquipmentList.rows() |> Enum.find(&(&1.item.id == 5))
     assert {gps.place, gps.holder} == {"With members", "Sam Ortiz"}
     assert EquipmentList.where_parts(gps) == [{"Sam Ortiz", {:member, 9}}]
+
+    [saw] = EquipmentList.rows([item(6, "Old saw", location_title: "Yard", place_id: 3)])
+    assert EquipmentList.where_parts(saw) == [{"Yard", {:place, 3}}]
     assert EquipmentList.where(gps) == "With Sam Ortiz"
   end
 

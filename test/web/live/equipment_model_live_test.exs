@@ -7,6 +7,7 @@ defmodule Web.EquipmentModelLiveTest do
 
   alias App.Model.EquipmentBrand
   alias App.Model.EquipmentModel
+  alias App.Model.EquipmentPlace
   alias App.Model.RecordFile
   alias App.RecordsStub
   alias App.Repo
@@ -150,6 +151,30 @@ defmodule Web.EquipmentModelLiveTest do
       refute has_element?(lv, "#model-delete[data-confirm]")
       lv |> element("#model-delete", "Delete model") |> render_click()
       assert has_element?(lv, "#flash-error", "has 2 items, so it can't be deleted.")
+    end
+
+    test "Where links an item's place for a team admin, and is text for a member", ctx do
+      hall =
+        Repo.insert!(%EquipmentPlace{team_id: ctx.team.id, d4h_location_id: 90, title: "Hall"})
+
+      ctx.aed1 |> Ecto.Changeset.change(d4h_location_id: 90) |> Repo.update!()
+      link = ~s|a[href="#{~p"/teams/#{ctx.team}/equipment/places/#{hall.id}"}"]|
+
+      for {path, where} <- [
+            {page(ctx.team, ctx.heartstart), "#items-#{ctx.aed1.id}"},
+            {~p"/teams/#{ctx.team}/equipment/#{ctx.aed1.id}", "#item-where"}
+          ] do
+        {:ok, lv, _html} = live(ctx.admin, path)
+        assert has_element?(lv, "#{where} #{link}", "Hall")
+
+        {:ok, lv, _html} = live(ctx.as_cam, path)
+        assert has_element?(lv, where, "Hall")
+        refute has_element?(lv, "#{where} #{link}")
+      end
+
+      {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/places/#{hall.id}")
+      assert has_element?(lv, "#items-#{ctx.aed1.id}")
+      refute has_element?(lv, "#items #{link}")
     end
 
     test "its Category is every one its items have, and goes when none has one", ctx do

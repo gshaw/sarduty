@@ -56,6 +56,9 @@ defmodule Web.Components.Equipment do
     default: true,
     doc: "false on a model's page, whose title and sidebar say the model and category"
 
+  attr :under, :atom, default: nil, doc: ":place on a place's page, whose title names it"
+  attr :team_admin?, :boolean, default: false
+
   @doc "The items of a brand, place, category, or model, with where each is."
   def items_table(assigns) do
     ~H"""
@@ -63,7 +66,9 @@ defmodule Web.Components.Equipment do
     <.table id={@id} rows={@rows} row_id={&"#{@id}-#{&1.item.id}"} class="table-striped">
       <:col :let={row} label="Item"><.item_cell item={row.item} team={@team} /></:col>
       <:col :let={row} :if={@model} label="Model">{EquipmentItem.model_label(row.item)}</:col>
-      <:col :let={row} label="Where"><.where_cell row={row} team={@team} /></:col>
+      <:col :let={row} label="Where">
+        <.where_cell row={row} team={@team} under={@under} team_admin?={@team_admin?} />
+      </:col>
       <:col :let={row} :if={@model} label="Category">{row.item.kind}</:col>
     </.table>
     """

@@ -109,10 +109,10 @@ D4H can put an item's location at a member, and the copy keeps it as
 - **No location** is an item with no place, no member, and nothing holding it, which D4H
   stores as with the team. Every page says it that way, never "The team", which reads like
   a place (2026-12-17).
-- **Where links** the items something is inside and the member who has it, on every table
-  and on an item's page ([Columns.where_cell/1](../lib/web/components/columns.ex)). A
-  place is text: its page is Equipment settings', for team admins, and holds nothing more
-  than its items.
+- **Where links** the place, the items something is inside, and the member who has it, on
+  every table and on an item's page ([Columns.where_cell/1](../lib/web/components/columns.ex)).
+  A place's page is team admins', so a member sees the place as text, as with a brand. On
+  the place's own page, Where leaves the place out.
 - **The member's Equipment tab**, `/teams/:subdomain/members/:id/equipment`, after Groups,
   shows only when they hold something, so the tab showing is how a team admin sees they
   hold gear. A sidebar list was tried first: kits in kits filled its 5 lines with one

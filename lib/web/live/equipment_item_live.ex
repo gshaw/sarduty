@@ -341,7 +341,9 @@ defmodule Web.EquipmentItemLive do
             </span>
           </dd>
           <dt>Where</dt>
-          <dd id="item-where"><.where_cell row={@row} team={@current_team} /></dd>
+          <dd id="item-where">
+            <.where_cell row={@row} team={@current_team} team_admin?={@team_admin?} />
+          </dd>
           <div :if={@item.status == "retired" && @item.retired_at}>
             <dt>Retired on</dt>
             <dd id="item-retired-on">

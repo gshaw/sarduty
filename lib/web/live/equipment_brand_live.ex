@@ -87,7 +87,13 @@ defmodule Web.EquipmentBrandLive do
 
         <section id="brand-items">
           <h2 class="heading">Items</h2>
-          <.items_table :if={@item_rows != []} id="items" rows={@item_rows} team={@current_team} />
+          <.items_table
+            :if={@item_rows != []}
+            id="items"
+            rows={@item_rows}
+            team={@current_team}
+            team_admin?={@team_admin?}
+          />
           <p :if={@item_rows == []} class="hint">No items have this brand.</p>
         </section>
       </main>

@@ -194,6 +194,7 @@ defmodule Web.EquipmentModelLive do
             rows={@item_rows}
             team={@current_team}
             model={false}
+            team_admin?={@team_admin?}
           />
           <p :if={@item_rows == []} class="hint">No items have this model.</p>
         </section>
