@@ -47,9 +47,9 @@ defmodule App.Operation.DeleteTeam do
                   team_notification_members team_notifications templates trips
                   whiteboard_notes)
 
-  # Table, its key, and the team table that key points at.
   @timeout :timer.minutes(2)
 
+  # Table, its key, and the team table that key points at.
   @child_tables [
     {"attendances", "activity_id", "activities"},
     {"attendances", "member_id", "members"},

@@ -85,7 +85,7 @@ own start to finish, else D4H's duration: `Attendance.minutes_dynamic/0`, the tw
 A subject can be a rule's own answer instead. `tax_credit_hours` is
 `CountTaxCreditHours.by_year/3` (#918), the count the letters print: time on one timeline
 counts once and primary wins, which an SQL twin would copy line by line. Its source counts
-in Elixir and hands the rows to SQL as one JSON parameter read with `json_each`, so a
+in Elixir and hands the rows to SQL as one JSON parameter read with `jsonb_array_elements`, so a
 query filters, groups, and joins `member` as with any subject. It counts every year on
 each compile, about 240 ms on South Fraser's 37,000 attendances, outside the 2-second
 limit, which only times SQL.
