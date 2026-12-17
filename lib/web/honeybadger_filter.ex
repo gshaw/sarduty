@@ -61,13 +61,13 @@ defmodule Web.HoneybadgerFilter do
     |> update_present("HTTP_REFERER", &filter_url/1)
   end
 
-  # Ecto.InvalidChangesetError's message prints the changes, params, and changeset in
-  # full, `redact: true` fields included: a member's email, phone, and address (#421).
-  # Its errors come first, so keep those.
+  # Ecto.InvalidChangesetError's message prints the params and changeset. Ecto hides the
+  # `redact: true` fields, but not the rest, such as a member's name (#421). Its errors
+  # come first, so keep those.
   @impl Honeybadger.Filter
   def filter_error_message(message) when is_binary(message) do
     message
-    |> String.split(~r/\n\n(Applied changes|Params|Changeset)\n/, parts: 2)
+    |> String.split(~r/\n\n(Params|Changeset)\n/, parts: 2)
     |> hd()
   end
 

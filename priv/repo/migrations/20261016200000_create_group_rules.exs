@@ -21,15 +21,13 @@ defmodule App.Repo.Migrations.CreateGroupRules do
     create table(:group_rule_references) do
       add :group_rule_id, references(:group_rules, on_delete: :delete_all), null: false
       add :endorsement_id, references(:endorsements, on_delete: :delete_all)
-
-      add :d4h_group_id, :integer,
-        check: %{
-          name: "one_reference",
-          expr: "(endorsement_id IS NULL) <> (d4h_group_id IS NULL)"
-        }
-
+      add :d4h_group_id, :integer
       timestamps(type: :utc_datetime_usec)
     end
+
+    create constraint(:group_rule_references, :one_reference,
+             check: "(endorsement_id IS NULL) <> (d4h_group_id IS NULL)"
+           )
 
     create unique_index(:group_rule_references, [:group_rule_id, :endorsement_id])
     create unique_index(:group_rule_references, [:group_rule_id, :d4h_group_id])

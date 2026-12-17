@@ -79,8 +79,7 @@ defmodule Web.ActivityTemplateLive do
           <p class="hint mt-4">
             <.a navigate={~p"/teams/#{@current_team}/templates"}>{if @templates == [],
               do: "Add a template",
-              else: "Change templates"}</.a>
-            for items, tags, groups, and fields that go together.
+              else: "Change templates"}</.a> for items, tags, groups, and fields that go together.
           </p>
         </section>
       </aside>

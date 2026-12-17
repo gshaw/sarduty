@@ -55,8 +55,7 @@ defmodule Web.DemoLive do
       </.form_actions>
       <p class="hint">
         Agents can start one too: <.a navigate={~p"/agents"}>Agents</.a>.
-        <.a navigate={~p"/privacy"}>Privacy</.a>
-        says what SAR Duty keeps.
+        <.a navigate={~p"/privacy"}>Privacy</.a> says what SAR Duty keeps.
       </p>
     </.form>
     """

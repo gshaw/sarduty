@@ -55,8 +55,8 @@ mileage report and the map proxy alike.
 ## Mail
 
 Swoosh. Production sends through Cloudflare Email Sending's REST API with
-[App.Adapter.CloudflareEmail](../lib/app/adapter/cloudflare_email.ex), since Swoosh has
-no Cloudflare adapter. Dev keeps every email in the Outbox at `/dev/outbox`
+[App.Adapter.CloudflareEmail](../lib/app/adapter/cloudflare_email.ex), since Swoosh's
+own adapter doesn't say why a recipient is suppressed. Dev keeps every email in the Outbox at `/dev/outbox`
 ([outbox.md](outbox.md)), linked from the foot of every page, unless `DEV_SEND_EMAIL=true` and both variables below are set:
 a dev database is often a copy of production, so real mail could reach real members. Tests
 use `Swoosh.Adapters.Test`. Mail comes from
