@@ -1,5 +1,7 @@
 defmodule Web.MemberEquipmentLive do
-  use Web, :live_view_app_layout
+  use Web, {:live_view_app_layout, access: :team}
+
+  on_mount {Web.Components.MemberPage, :own_page}
 
   import Web.Components.Equipment, only: [held_table: 1]
   import Web.Components.MemberPage
@@ -11,7 +13,8 @@ defmodule Web.MemberEquipmentLive do
 
   # A member's Equipment tab (#490): everything they hold, each kit followed by what's
   # inside it, so a team admin sees what to get back. The tab shows only when they hold
-  # something; the list is the one Your membership and Equipment's member place show.
+  # something; the list is the one Your membership and Equipment's member place show, so
+  # members open it too (#1250).
   def mount(_params, _session, socket) do
     {:ok, socket}
   end

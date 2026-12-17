@@ -73,13 +73,14 @@ defmodule Web.NavigationTest do
   end
 
   describe "sections/3" do
-    test "a member sees Dashboard, Activities and Take attendance, Members and Milestones, and Your membership and Get help" do
+    test "a member sees Dashboard, Activities and Take attendance, Members and Milestones, Equipment, and Your membership and Get help" do
       sections = team_sections("/teams/squamish/me", member?: true)
 
       assert keys(sections) == [
                ["dashboard", "whiteboard"],
                ["activities", "take-attendance"],
                ["members", "milestones"],
+               ["equipment"],
                ["me", "help"]
              ]
 
@@ -87,6 +88,7 @@ defmodule Web.NavigationTest do
                _dashboard,
                _activities,
                _people,
+               _equipment,
                [
                  %{label: "Your membership", path: "/teams/squamish/me", current: true},
                  %{label: "Get help", path: "/teams/squamish/help", current: false} = help
@@ -136,12 +138,12 @@ defmodule Web.NavigationTest do
       sections = team_sections("/teams/squamish", [team_admin?: true], team)
       assert ["equipment", "chores"] in keys(sections)
 
-      # Members log theirs on the same page (#645), in a section of its own.
+      # Members log theirs on the same page (#645), after Equipment as team admins have it.
       sections = team_sections("/teams/squamish", [member?: true], team)
-      assert ["chores"] in keys(sections)
+      assert ["equipment", "chores"] in keys(sections)
     end
 
-    test "Checks follows Equipment for team admins, and comes before Chores for members (#407)" do
+    test "Checks follows Equipment and comes before Chores, for team admins and members (#407)" do
       refute "checks" in ("/teams/squamish"
                           |> team_sections(team_admin?: true)
                           |> keys()
@@ -152,7 +154,7 @@ defmodule Web.NavigationTest do
       assert ["equipment", "checks", "chores"] in keys(sections)
 
       sections = team_sections("/teams/squamish", [member?: true], team)
-      assert ["checks", "chores"] in keys(sections)
+      assert ["equipment", "checks", "chores"] in keys(sections)
     end
 
     test "Whiteboard follows Dashboard once the team turns it on, while D4H has it on" do
@@ -194,7 +196,7 @@ defmodule Web.NavigationTest do
       assert ["equipment", "chores", "safety-reports"] in keys(sections)
 
       member_keys = "/teams/squamish" |> team_sections([member?: true], team) |> keys()
-      assert ["chores", "safety-reports"] in member_keys
+      assert ["equipment", "chores", "safety-reports"] in member_keys
 
       for team <- [%{team | safety_reports_enabled: false}, %{team | d4h_safety_reports: false}] do
         keys = "/teams/squamish" |> team_sections([team_admin?: true], team) |> keys()

@@ -20,6 +20,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   Drop files anywhere on a page to add them, and rename a file once it's there.
 - Equipment lists items by place on every tab, and a long list starts closed, so you see
   your places first. Where links to what an item is in, and Radio 2 comes before Radio 10.
+- Members can browse the team's equipment: the Equipment page, and a place's, brand's,
+  or category's page, so they can see what's in the hall without asking.
 - Calendar: a month of activities at a glance, from Activities or the Dashboard, with
   counts that show only incidents, exercises, or events. A phone gets a month of dots
   over a list of days, and tapping a day goes to it.

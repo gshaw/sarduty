@@ -6,6 +6,7 @@ defmodule Web.EquipmentModelLiveTest do
   import Phoenix.LiveViewTest
 
   alias App.Model.EquipmentBrand
+  alias App.Model.EquipmentKind
   alias App.Model.EquipmentModel
   alias App.Model.EquipmentPlace
   alias App.Model.RecordFile
@@ -153,7 +154,7 @@ defmodule Web.EquipmentModelLiveTest do
       assert has_element?(lv, "#flash-error", "has 2 items, so it cannot be deleted.")
     end
 
-    test "Where links an item's place for a team admin, and is text for a member", ctx do
+    test "Where links an item's place, for a team admin and a member (#1250)", ctx do
       hall =
         Repo.insert!(%EquipmentPlace{team_id: ctx.team.id, d4h_location_id: 90, title: "Hall"})
 
@@ -164,12 +165,10 @@ defmodule Web.EquipmentModelLiveTest do
             {page(ctx.team, ctx.heartstart), "#items-#{ctx.aed1.id}"},
             {~p"/teams/#{ctx.team}/equipment/#{ctx.aed1.id}", "#item-where"}
           ] do
-        {:ok, lv, _html} = live(ctx.admin, path)
-        assert has_element?(lv, "#{where} #{link}", "Hall")
-
-        {:ok, lv, _html} = live(ctx.as_cam, path)
-        assert has_element?(lv, where, "Hall")
-        refute has_element?(lv, "#{where} #{link}")
+        for conn <- [ctx.admin, ctx.as_cam] do
+          {:ok, lv, _html} = live(conn, path)
+          assert has_element?(lv, "#{where} #{link}", "Hall")
+        end
       end
 
       {:ok, lv, _html} = live(ctx.admin, ~p"/teams/#{ctx.team}/equipment/places/#{hall.id}")
@@ -187,6 +186,31 @@ defmodule Web.EquipmentModelLiveTest do
 
       {:ok, lv, _html} = live(ctx.admin, page(ctx.team, trainer))
       assert has_element?(lv, "#model-category", "AED, Medical")
+      refute has_element?(lv, "#model-category a")
+    end
+
+    test "its Category links to the category's page, for a member too (#1250)", ctx do
+      aed =
+        Repo.insert!(%EquipmentKind{
+          team_id: ctx.team.id,
+          d4h_kind_id: 900,
+          d4h_category_id: 90,
+          title: "AED",
+          item_type: "equipment"
+        })
+
+      ctx.aed1 |> Ecto.Changeset.change(kind: "AED", d4h_kind_id: 900) |> Repo.update!()
+      ctx.aed2 |> Ecto.Changeset.change(kind: "Trainer", d4h_kind_id: nil) |> Repo.update!()
+
+      link =
+        ~s|#model-category a[href="#{~p"/teams/#{ctx.team}/equipment/categories/#{aed.id}"}"]|
+
+      for conn <- [ctx.admin, ctx.as_cam] do
+        {:ok, lv, _html} = live(conn, page(ctx.team, ctx.heartstart))
+        assert has_element?(lv, link, "AED")
+        assert has_element?(lv, "#model-category", "AED, Trainer")
+        refute has_element?(lv, "#model-category a", "Trainer")
+      end
     end
 
     test "a model with no items takes a file first, and Delete goes to the brand", ctx do
@@ -323,8 +347,11 @@ defmodule Web.EquipmentModelLiveTest do
       {:ok, lv, _html} = live(ctx.as_cam, page(ctx.team, ctx.heartstart))
       assert has_element?(lv, "#items-#{ctx.aed1.id}")
       refute has_element?(lv, "#model-actions")
-      refute has_element?(lv, "#model-brand a")
-      refute has_element?(lv, ".breadcrumbs a")
+      brand = ~p"/teams/#{ctx.team}/equipment/brands/#{ctx.philips.id}"
+      assert has_element?(lv, ~s|#model-brand a[href="#{brand}"]|, "Philips")
+      assert has_element?(lv, ~s|.breadcrumbs a[href="#{~p"/teams/#{ctx.team}/equipment"}"]|)
+      assert has_element?(lv, ~s|.breadcrumbs a[href="#{brand}"]|, "Philips")
+      refute has_element?(lv, ".breadcrumbs", "Equipment settings")
       render_hook(lv, "delete", %{})
       assert Repo.reload(ctx.heartstart)
 
@@ -342,7 +369,8 @@ defmodule Web.EquipmentModelLiveTest do
       refute has_element?(lv, "#file-delete")
       back = files_tab(ctx.team, ctx.heartstart)
       assert has_element?(lv, ~s|.breadcrumbs a[href="#{back}"]|, "Files")
-      refute has_element?(lv, ".breadcrumbs a", "Philips")
+      assert has_element?(lv, ".breadcrumbs a", "Philips")
+      refute has_element?(lv, ".breadcrumbs", "Equipment settings")
 
       path = file_page(ctx.team, ctx.heartstart, manual) <> "/file?download=1"
       assert ctx.as_cam |> get(path) |> response(200)

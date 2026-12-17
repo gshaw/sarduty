@@ -125,7 +125,7 @@ defmodule Web.Navigation do
       dashboard_links(team),
       [activities_link(team), take_attendance_link(team)],
       member_links(team),
-      check_links(team) ++ chore_links(team) ++ safety_report_links(team)
+      equipment_links(team)
     ]
   end
 
@@ -134,8 +134,7 @@ defmodule Web.Navigation do
       dashboard_links(team),
       activity_links(team),
       people_links(team),
-      [link("equipment", "Equipment", ~p"/teams/#{team}/equipment")] ++
-        check_links(team) ++ chore_links(team) ++ safety_report_links(team),
+      equipment_links(team),
       [link("reports", "Reports", ~p"/teams/#{team}/reports")],
       [link("settings", "Team settings", ~p"/teams/#{team}/settings")]
     ]
@@ -167,6 +166,13 @@ defmodule Web.Navigation do
   defp take_attendance_link(team),
     do: link("take-attendance", "Take attendance", ~p"/teams/#{team}/take-attendance")
 
+  # Equipment is one page for everyone (#1250): members browse the gear, and team admins
+  # also add and change it.
+  defp equipment_links(team) do
+    [link("equipment", "Equipment", ~p"/teams/#{team}/equipment")] ++
+      check_links(team) ++ chore_links(team) ++ safety_report_links(team)
+  end
+
   # Checks is one page for everyone (#407), like Chores: members run checks and see their
   # own there, and team admins also get the checklists.
   defp check_links(team) do
@@ -176,9 +182,8 @@ defmodule Web.Navigation do
   end
 
   # Chores is one page for everyone (#645): members log theirs there, and team admins
-  # accept them. It shows with member logins and chores on. For team admins it shares
-  # Equipment's section: chores are mostly equipment upkeep, and a section of one link
-  # looked lost.
+  # accept them. It shows with member logins and chores on. It shares Equipment's
+  # section: chores are mostly equipment upkeep, and a section of one link looked lost.
   defp chore_links(team) do
     if Team.chores?(team),
       do: [link("chores", "Chores", ~p"/teams/#{team}/chores")],

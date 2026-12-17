@@ -61,7 +61,7 @@ defmodule Web.EquipmentFileLive do
   def render(assigns) do
     ~H"""
     <.breadcrumbs>
-      <:item label="Equipment" path={@team_admin? && ~p"/teams/#{@current_team}/equipment"} />
+      <:item label="Equipment" path={~p"/teams/#{@current_team}/equipment"} />
       <:item label={@item.title} path={~p"/teams/#{@current_team}/equipment/#{@item.id}"} />
       <:item label="Files" path={tab_path(@current_team, on(@item))} />
       <:item label={@file.name} />

@@ -722,9 +722,13 @@ An equipment item's page (#1184 Part 3) follows this test: D4H shows members an 
 notes and why it was retired, so they stay, while History, Templates, Actions, and a
 field D4H keeps from members go. Its Model opens the model's page for them too, with the
 files every member sees, but no Add files and no Actions, so a link to a manual works for
-anyone on the team. The Equipment list, Equipment settings, and brand and place pages
-stay team admins', so those links are plain text for a member, and search's "All
-equipment with …" link is left out for them.
+anyone on the team. The Equipment page and the brand, place, and category pages open to
+members too (#1250): they were team admins' for history, not privacy, and hold nothing a
+member can't already see. A member gets no Add item, Equipment settings, or Actions, and
+the brand and place pages drop their sidebar for them, since it held only Actions.
+Scan a barcode only opens the item, so it works for members. Another member's Equipment
+tab opens when they hold something, and search's "All equipment with …" link shows.
+Equipment settings stays team admins', so it's left out of a member's trail.
 
 Checks (#407) follow it too: a member opens Checks on Yours, an item's Checks tab, a
 check's page, and the run page, which saves a check as their own member. The checklists,

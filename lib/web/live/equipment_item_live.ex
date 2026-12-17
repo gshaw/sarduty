@@ -4,6 +4,7 @@ defmodule Web.EquipmentItemLive do
   import Ecto.Query
   import Web.Components.ChangeHistory
   import Web.Components.CustomFields
+  import Web.Components.Equipment, only: [category_link: 1]
   import Web.Components.Files
 
   alias App.Adapter.D4H
@@ -12,6 +13,7 @@ defmodule Web.EquipmentItemLive do
   alias App.Model.CustomField
   alias App.Model.EquipmentBrand
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentKind
   alias App.Model.EquipmentModel
   alias App.Model.EquipmentProblem
   alias App.Model.EquipmentRetiredReason
@@ -34,8 +36,8 @@ defmodule Web.EquipmentItemLive do
   # An equipment item (#271), for team admins and, since Files (#1184 Part 3), members
   # too. A member sees what a team admin sees, its notes and why it was retired too (D4H
   # shows members both), but no Actions, no History, no Templates, and no field kept
-  # from members; the Equipment list, and brand and place pages, stay team admins', so
-  # for a member those links are plain text. See docs/members.md.
+  # from members. Its trail, place, brand, model, and category link for everyone (#1250).
+  # See docs/members.md.
   #
   # A checklist's name in the sidebar runs it rather than opening the checklist, since
   # members doing truck checks start from the item.
@@ -80,13 +82,22 @@ defmodule Web.EquipmentItemLive do
   defp assign_details(%{assigns: %{current_team: team, item: item}} = socket) do
     items = EquipmentItem.get_all(team.id)
 
-    assign(socket,
+    socket
+    |> assign(
       row: items |> EquipmentList.rows() |> Enum.find(&(&1.item.id == item.id)),
       reason: EquipmentRetiredReason.get_by_d4h_id(team, item.d4h_retired_reason_id),
-      brand: item.d4h_brand_id && EquipmentBrand.get_by_d4h_id(team, item.d4h_brand_id),
       contents: Enum.filter(items, &(&1.d4h_container_id == item.d4h_equipment_id)),
       usages: EquipmentUsage.for_item(item)
     )
+    |> assign(linked(team, item))
+  end
+
+  # The team's copies of the item's brand and category, whose pages they link to.
+  defp linked(team, item) do
+    [
+      brand: item.d4h_brand_id && EquipmentBrand.get_by_d4h_id(team, item.d4h_brand_id),
+      category: item.d4h_kind_id && EquipmentKind.get_by_d4h_id(team, item.d4h_kind_id)
+    ]
   end
 
   # A field D4H keeps from members stays a team admin's.
@@ -319,7 +330,7 @@ defmodule Web.EquipmentItemLive do
   def render(assigns) do
     ~H"""
     <.breadcrumbs>
-      <:item label="Equipment" path={@team_admin? && ~p"/teams/#{@current_team}/equipment"} />
+      <:item label="Equipment" path={~p"/teams/#{@current_team}/equipment"} />
       <:item label={@item.title} />
     </.breadcrumbs>
     <.record_head
@@ -343,7 +354,7 @@ defmodule Web.EquipmentItemLive do
           </dd>
           <dt>Where</dt>
           <dd id="item-where">
-            <.where_cell row={@row} team={@current_team} team_admin?={@team_admin?} />
+            <.where_cell row={@row} team={@current_team} />
           </dd>
           <div :if={@item.status == "retired" && @item.retired_at}>
             <dt>Retired on</dt>
@@ -357,16 +368,15 @@ defmodule Web.EquipmentItemLive do
           </div>
           <div :if={@item.kind}>
             <dt>Category</dt>
-            <dd>{@item.kind}</dd>
+            <dd id="item-category">
+              <.category_link title={@item.kind} category={@category} team={@current_team} />
+            </dd>
           </div>
           <div :if={@item.brand}>
             <dt>Brand</dt>
             <dd id="item-brand">
-              <.a
-                :if={@brand && @team_admin?}
-                navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}
-              >{@item.brand}</.a>
-              <span :if={!(@brand && @team_admin?)}>{@item.brand}</span>
+              <.a :if={@brand} navigate={~p"/teams/#{@current_team}/equipment/brands/#{@brand.id}"}>{@item.brand}</.a>
+              <span :if={!@brand}>{@item.brand}</span>
             </dd>
           </div>
           <div :if={@item.model}>

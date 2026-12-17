@@ -54,7 +54,7 @@ is left out, and so is its divider.
 | 2       | Templates                                                | team admins |
 | 3       | Members, Milestones                                      | everyone    |
 | 3       | Groups, Qualifications, Endorsements, Tax credit letters | team admins |
-| 4       | Equipment                                                | team admins |
+| 4       | Equipment                                                | everyone    |
 | 4       | Chores                                                   | everyone    |
 | 4       | Safety reports                                           | team admins |
 | 5       | Reports                                                  | team admins |
@@ -65,7 +65,8 @@ is left out, and so is its divider.
 - A team admin who is a member sees all seven. A SAR Duty site admin who opened a team
   from Adminland and is not a member there sees 1 to 6, then Get help. A member sees
   Dashboard and Whiteboard, Activities and Take attendance, Members and Milestones,
-  Chores, and Your membership and Get help, each in its own section (#440, #645).
+  Equipment and Chores, and Your membership and Get help, each in its own section (#440,
+  #645, #1250).
 - Get help (#780) is in the side navigation, not the team picker: on two teams, a row
   in the picker couldn't say which team it asks. Its link carries the page it was
   opened on, `?from=`, for its email.
@@ -114,12 +115,15 @@ is left out, and so is its divider.
   team can go without gets a switch here, off on a new team.
 - **Tax credit letters sits with the people pages**, after Endorsements (2026-10-22): a
   letter is about members, and a section of one link made the menu look like a table.
-- **Chores shares Equipment's section** for team admins (2026-10-22): most chores are
-  equipment upkeep, and a section of one link looked lost. Members get it in a section of
-  its own (#645). Chores shows only with member logins and chores on (#463).
+- **Equipment is one page for everyone** (#1250). Members browse the gear and see
+  what's in each place; Add item and Equipment settings stay team admins'.
+- **Chores shares Equipment's section** (2026-10-22): most chores are equipment upkeep,
+  and a section of one link looked lost. Members had it in a section of its own (#645)
+  until Equipment opened to them. Chores shows only with member logins and chores on
+  (#463).
 - **Safety reports follow Chores** in Equipment's section (#841), or follow Equipment on
   a team without chores, while the team has them on and D4H answers for them. Members
-  get it too, after Chores in their own section, to write and see their own (#1152).
+  get it too, to write and see their own (#1152).
 - **Milestones sits right after Members** (2026-10-23): every current member's
   milestones. It's about members themselves, as Members is; Groups, Qualifications, and
   Endorsements set up what members hold. Members open both (#440).
