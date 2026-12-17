@@ -22,10 +22,13 @@ defmodule App.Operation.RestoreTeam do
   """
   def call(schema, team_id) when is_binary(schema) and is_integer(team_id) do
     with :ok <- check(schema, team_id) do
-      Repo.transaction(fn ->
-        Repo.query!("SET CONSTRAINTS ALL DEFERRED")
-        copy_rows(schema, team_id)
-      end)
+      Repo.transaction(
+        fn ->
+          Repo.query!("SET CONSTRAINTS ALL DEFERRED")
+          copy_rows(schema, team_id)
+        end,
+        timeout: DeleteTeam.timeout()
+      )
     end
   end
 
