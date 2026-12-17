@@ -113,17 +113,20 @@ defmodule Web.Components.Columns do
 
   attr :item, :map, required: true
 
-  # Red for unserviceable or lost, grey for the rest; nothing when operational.
-  defp item_status(%{item: %{status: "operational"}} = assigns), do: ~H""
+  @doc """
+  An item's status badge, in its row and on its page: red for unserviceable or lost, grey
+  for retired, and nothing when operational.
+  """
+  def item_status(%{item: %{status: "operational"}} = assigns), do: ~H""
 
-  defp item_status(%{item: %{status: status}} = assigns)
-       when status in ["unserviceable", "lost"] do
+  def item_status(%{item: %{status: status}} = assigns)
+      when status in ["unserviceable", "lost"] do
     ~H"""
     <.badge kind={:danger}>{EquipmentItem.status_label(@item.status)}</.badge>
     """
   end
 
-  defp item_status(assigns) do
+  def item_status(assigns) do
     ~H"""
     <.badge>{EquipmentItem.status_label(@item.status)}</.badge>
     """

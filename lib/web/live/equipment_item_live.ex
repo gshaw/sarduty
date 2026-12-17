@@ -334,8 +334,9 @@ defmodule Web.EquipmentItemLive do
       <aside class="content-1/3">
         <dl id="item-details">
           <dt>Status</dt>
-          <dd>
-            {EquipmentItem.status_label(@item.status)}
+          <dd id="item-status">
+            <.item_status item={@item} />
+            <span :if={@item.status == "operational"}>{EquipmentItem.status_label(@item.status)}</span>
             <span :if={@out_of_service_by} id="item-status-hint" class="hint block">
               {CheckText.out_of_service_since(@out_of_service_by, @current_team)}
             </span>
