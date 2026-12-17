@@ -7,6 +7,7 @@ defmodule Web.UserSessionControllerTest do
 
   alias App.Accounts.UserToken
   alias App.Model.Event
+  alias App.Model.RateCount
   alias App.Repo
   alias App.Worker.SendLoginCodeWorker
 
@@ -370,13 +371,13 @@ defmodule Web.UserSessionControllerTest do
       assert Event.count_since(:login_blocked, since, who: who, data: %{scope: "account"}) == 1
     end
 
-    test "a blocked email stays blocked when a deploy clears the in-memory counters",
+    test "a blocked email stays blocked when the request counts are gone",
          %{conn: conn} do
       %{user: user} = user_with_team_fixture()
       for _ <- 1..20, do: conn |> from_ip() |> log_in(user.email, "00000000")
       assert_received {:email, %{subject: "Wrong login codes entered" <> _}}
 
-      :ets.delete_all_objects(App.RateLimit)
+      Repo.delete_all(RateCount)
       Repo.delete_all(UserToken)
       code = login_code_fixture(user.email)
 

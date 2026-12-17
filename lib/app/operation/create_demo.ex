@@ -60,8 +60,7 @@ defmodule App.Operation.CreateDemo do
 
   defp check_limits(:visitor, ip, now) do
     cond do
-      RateLimit.inc("demo:ip:" <> RateLimit.ip_key(ip || "unknown"), :timer.hours(1)) >
-          @ip_limit ->
+      ip |> ip_key() |> RateLimit.inc(:timer.hours(1), @ip_limit) > @ip_limit ->
         {:error, :limited}
 
       DemoTeam.live_count(now) >= @live_limit ->
@@ -71,6 +70,8 @@ defmodule App.Operation.CreateDemo do
         :ok
     end
   end
+
+  defp ip_key(ip), do: "demo:ip:" <> RateLimit.ip_key(ip || "unknown")
 
   # A visitor's is reset to 3 days when it's built; a test's stays as asked.
   defp expires_at(:visitor, _hours, now), do: DateTime.add(now, DemoTeam.days(), :day)

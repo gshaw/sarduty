@@ -412,7 +412,8 @@ digits, works once for 15 minutes, and dies after 5 wrong tries. A code sent in 
 minute stands, so a double tap sends one. `Web.LoginLimit` caps sends and misses per
 email, number, and IP, and texts to one number at 30 a day. 20 wrong codes in 24 hours
 block an email or number, and 50 an IP. Misses and texts are counted from the events
-table, so a deploy doesn't reset them (#975); the 15-minute send caps are in memory. A
+table (#975) and the 15-minute send caps in `rate_counts`
+([App.RateLimit](../lib/app/rate_limit.ex)), so a deploy resets neither. A
 blocked email's or number's owner gets an email saying so, but a browser that has logged in to it before (a signed
 `_sarduty_known_browser` cookie) is never blocked by them, so nobody can lock a person out
 of their own browsers (#176). A login lasts until the browser closes; only ticking "Remember
