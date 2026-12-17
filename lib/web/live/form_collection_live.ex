@@ -37,7 +37,7 @@ defmodule Web.FormCollectionLive do
       replaced: names,
       organization_forms: organization_forms,
       organization: team.organization,
-      team_logo: Team.logo_file(team.subdomain) && Web.TeamController.logo_url(team, :square),
+      team_logo: Team.has_logo?(team) && Web.TeamController.logo_url(team, :square),
       organization_logo:
         team.organization && team.organization.logo_at &&
           Web.OrganizationController.logo_url(team.organization)

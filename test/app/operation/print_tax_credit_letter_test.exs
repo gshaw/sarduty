@@ -93,13 +93,13 @@ defmodule App.Operation.PrintTaxCreditLetterTest do
     end
 
     test "prints the team's logo, padded square", %{team: team, member: member} do
-      team_logo_fixture(team, png_fixture(1500, 1740))
+      team = team_logo_fixture(team, png_fixture(1500, 1740))
       assert team |> create(member) |> print() |> images() == 1
     end
 
     test "puts the organization's logo beside the team's", %{team: team, member: member} do
       organization_fixture([team])
-      team_logo_fixture(team, png_fixture(300, 150))
+      team = team_logo_fixture(team, png_fixture(300, 150))
       assert team |> create(member) |> print() |> images() == 2
     end
 

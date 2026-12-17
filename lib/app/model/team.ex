@@ -4,6 +4,8 @@ defmodule App.Model.Team do
   import Service.Email, only: [normalized_email: 1]
 
   alias App.Adapter.D4H
+  alias App.Adapter.FileStore
+  alias App.Adapter.VolumeLogo
   alias App.Field.EncryptedString
   alias App.Field.TrimmedString
   alias App.Model.Activity
@@ -54,8 +56,9 @@ defmodule App.Model.Team do
     field :new_d4h_access_key, TrimmedString, virtual: true, redact: true
     field :d4h_refresh_result, :string
     field :d4h_refreshed_at, :utc_datetime_usec
-    # When the logo saved from D4H last changed, or nil for none. Its URL carries it
-    # (Web.TeamController.logo_url/2), so a new logo shows at once. Set only by the refresh.
+    # When the logo at logo_key/1 in the file store last changed, or nil for none. Its URL
+    # carries it (Web.TeamController.logo_url/2), so a new logo shows at once. Set only by
+    # RefreshD4HData.save_logo/3, and by VolumeLogo.copy/2 for a logo from before #109.
     field :logo_at, :utc_datetime_usec
     # The sync every 10 minutes (#163). The state holds each D4H list's last total and
     # newest change, and how long syncs have been failing. App.Operation.SyncD4HChanges.
@@ -531,19 +534,15 @@ defmodule App.Model.Team do
 
   defp comparable_name(name), do: name |> String.trim() |> String.downcase()
 
-  def logo_path(team_subdomain) do
-    logo_path = System.fetch_env!("TEAM_LOGO_PATH")
-    Path.join(logo_path, "#{team_subdomain}.png")
-  end
+  @doc "The logo's key in the file store. Only for a team with `logo_at`."
+  def logo_key(%Team{id: id}), do: FileStore.key(:teams, id, :logo, nil, "logo.png")
 
   @doc """
-  The saved logo's path, or nil when there is none: the team has not refreshed yet, or
-  has no profile image in D4H.
+  Whether the team has its own logo, without asking the file store: pages call this as
+  they load. False until the first refresh, or with no profile image in D4H.
   """
-  def logo_file(team_subdomain) do
-    path = logo_path(team_subdomain)
-    if File.regular?(path), do: path
-  end
+  def has_logo?(%Team{logo_at: nil} = team), do: VolumeLogo.exists?(team)
+  def has_logo?(%Team{}), do: true
 
   def put_logo_at!(%Team{} = team, logo_at),
     do: team |> change(logo_at: logo_at) |> Repo.update!()

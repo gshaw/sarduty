@@ -27,8 +27,9 @@ defmodule Web.TeamController do
   # leaves off the margin the circle needs, for the dashboards and verify page. ?shape=fit
   # is the logo at its own shape with no padding, for the Dashboard's head, which sizes
   # it by height so the gap beside it is the gap. Public, because Google loads it from
-  # this URL. A team without a logo gets SAR Duty's. A URL with ?v= names one logo, so it
-  # caches for a year; one without may be a team whose logo is about to change.
+  # this URL. A URL with ?v= names one logo, so it caches for a year; one without may be a
+  # team whose logo is about to change. A team without a logo gets SAR Duty's, and so does
+  # one whose logo the file store can't give, so that never caches for a year.
   def logo(conn, %{"subdomain" => subdomain} = params) do
     shape =
       case params["shape"] do
@@ -37,21 +38,21 @@ defmodule Web.TeamController do
         _other -> :round
       end
 
-    cache =
-      if params["v"],
-        do: "public, max-age=31536000, immutable",
-        else: "public, max-age=300"
-
-    case Team.get_by(subdomain: subdomain) do
-      %Team{} = team ->
-        conn
-        |> put_resp_header("cache-control", cache)
-        |> put_resp_content_type("image/png", nil)
-        |> send_resp(200, LoadImage.logo(team, shape))
-
-      nil ->
-        send_resp(conn, :not_found, "")
+    with %Team{} = team <- Team.get_by(subdomain: subdomain),
+         {:ok, png} <- LoadImage.own_logo(team, shape) do
+      cache = if params["v"], do: "max-age=31536000, immutable", else: "max-age=300"
+      send_logo(conn, png, cache)
+    else
+      nil -> send_resp(conn, :not_found, "")
+      :error -> send_logo(conn, LoadImage.sarduty_logo(shape), "max-age=300")
     end
+  end
+
+  defp send_logo(conn, png, cache) do
+    conn
+    |> put_resp_header("cache-control", "public, #{cache}")
+    |> put_resp_content_type("image/png", nil)
+    |> send_resp(200, png)
   end
 
   @doc """
@@ -61,7 +62,7 @@ defmodule Web.TeamController do
   def original_logo(conn, _params) do
     team = conn.assigns.current_team
 
-    case team.subdomain |> Team.logo_file() |> then(&(&1 && File.read(&1))) do
+    case LoadImage.original_logo(team) do
       {:ok, bytes} ->
         {type, extension} = image_type(bytes)
         filename = String.replace("#{team.name} logo.#{extension}", ~r/["\\\r\n]/, "")
@@ -73,7 +74,7 @@ defmodule Web.TeamController do
         |> put_resp_header("x-content-type-options", "nosniff")
         |> send_resp(200, bytes)
 
-      _none ->
+      {:error, _reason} ->
         send_resp(conn, :not_found, "")
     end
   end

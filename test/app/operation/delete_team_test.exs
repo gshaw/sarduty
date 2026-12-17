@@ -128,10 +128,12 @@ defmodule App.Operation.DeleteTeamTest do
   test "deletes the team's files in the store, and leaves another team's", %{team: team} do
     photo = member_photo_fixture(member_fixture(team))
     kept = member_photo_fixture(member_fixture(team_fixture()))
+    team = team_logo_fixture(team)
 
     {:ok, _deleted} = DeleteTeam.purge(team, reason: :demo)
 
     assert AddOwnPhoto.bytes(photo) == nil
+    assert team |> Team.logo_key() |> FileStore.get() == {:error, :not_found}
     assert is_binary(AddOwnPhoto.bytes(kept))
   end
 
@@ -150,6 +152,19 @@ defmodule App.Operation.DeleteTeamTest do
 
       assert File.exists?(snapshot)
       assert is_binary(AddOwnPhoto.bytes(photo))
+    end
+
+    test "keeps a logo still only on the volume, and takes it off the volume",
+         %{team: team, tmp_dir: dir} do
+      config = Application.get_env(:sarduty, DeleteTeam, [])
+      Application.put_env(:sarduty, DeleteTeam, Keyword.put(config, :snapshot_dir, dir))
+      on_exit(fn -> Application.put_env(:sarduty, DeleteTeam, config) end)
+      volume_logo_fixture(team, "logo")
+
+      {:ok, _deleted} = DeleteTeam.purge(team, reason: :admin, snapshot: true)
+
+      assert team |> Team.logo_key() |> FileStore.get() == {:ok, "logo"}
+      refute %{subdomain: team.subdomain} |> team_fixture() |> Team.has_logo?()
     end
 
     test "its files go with the snapshot, unless the team is back or a newer one holds it",

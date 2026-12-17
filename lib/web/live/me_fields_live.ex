@@ -129,7 +129,7 @@ defmodule Web.MeFieldsLive do
   end
 
   defp team_logo(team),
-    do: Team.logo_file(team.subdomain) && Web.TeamController.logo_url(team, :square)
+    do: Team.has_logo?(team) && Web.TeamController.logo_url(team, :square)
 
   defp organization_logo(%{logo_at: %DateTime{}} = organization),
     do: Web.OrganizationController.logo_url(organization)

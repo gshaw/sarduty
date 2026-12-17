@@ -9,8 +9,8 @@ defmodule App.Operation.RestoreTeam do
   added since has no rows to restore. Keys are checked at commit, so a row that points
   at something gone since, such as a deleted login, fails the whole restore.
 
-  The team's logo comes back with its next refresh. Its files in the store never left:
-  DeleteTeam keeps them as long as the copy (docs/files.md).
+  The team's files in the store, its logo with them, never left: DeleteTeam keeps them as
+  long as the copy (docs/files.md).
   """
 
   alias App.Operation.DeleteTeam

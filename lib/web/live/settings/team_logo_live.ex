@@ -14,7 +14,7 @@ defmodule Web.Settings.TeamLogoLive do
     socket =
       socket
       |> assign(page_title: "Change logo")
-      |> assign(has_logo: Team.logo_file(socket.assigns.current_team.subdomain) != nil)
+      |> assign(has_logo: Team.has_logo?(socket.assigns.current_team))
       |> allow_upload(:logo,
         accept: ~w(.jpg .jpeg .png .webp),
         max_entries: 1,

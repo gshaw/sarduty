@@ -25,7 +25,7 @@ defmodule Web.Settings.AdminsLive do
     socket =
       assign(socket,
         page_title: "Team settings · Admins",
-        team_logo: Team.logo_file(team.subdomain) && Web.TeamController.logo_url(team, :square),
+        team_logo: Team.has_logo?(team) && Web.TeamController.logo_url(team, :square),
         managers: managers,
         login_emails: login_emails,
         organization: organization,

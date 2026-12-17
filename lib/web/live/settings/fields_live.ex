@@ -27,7 +27,7 @@ defmodule Web.Settings.FieldsLive do
         can_change: Team.d4h_can?(team, :custom_fields),
         organization_name: team.organization && team.organization.short_name,
         # A logo beside each owner's heading, so its fields are told apart.
-        team_logo: Team.logo_file(team.subdomain) && Web.TeamController.logo_url(team, :square),
+        team_logo: Team.has_logo?(team) && Web.TeamController.logo_url(team, :square),
         organization_logo:
           team.organization && team.organization.logo_at &&
             Web.OrganizationController.logo_url(team.organization)

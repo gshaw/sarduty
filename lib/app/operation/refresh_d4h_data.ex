@@ -2,6 +2,8 @@ defmodule App.Operation.RefreshD4HData do
   import Ecto.Query
 
   alias App.Adapter.D4H
+  alias App.Adapter.FileStore
+  alias App.Adapter.VolumeLogo
   alias App.Model.Activity
   alias App.Model.Attendance
   alias App.Model.CustomField
@@ -286,30 +288,48 @@ defmodule App.Operation.RefreshD4HData do
   defp save_team_logo(d4h, team) do
     case D4H.fetch_team_image(d4h) do
       {:error, response} -> raise D4H.Error, response
-      image -> save_logo(team, image, DateTime.utc_now())
+      image -> team |> save_logo(image, DateTime.utc_now()) |> log_logo_error(team)
     end
   end
+
+  # The rest of the refresh goes on, and the next night's tries the logo again.
+  defp log_logo_error({:ok, _team}, _team_before), do: :ok
+
+  defp log_logo_error({:error, reason}, team),
+    do: Logger.error("Team #{team.id}'s logo not saved: #{inspect(reason)}")
 
   @doc """
-  Saves the team's logo from D4H's answer, `{:ok, bytes, filename}` or `:none`. Moves
-  `logo_at` only when the saved bytes change, so the logo's URL stays put until then. A
-  team with a logo from before `logo_at` gets one on its first refresh.
+  Saves the team's logo to the file store from D4H's answer, `{:ok, bytes, filename}` or
+  `:none`. `{:ok, team}`, or `{:error, reason}` when the store can't answer, with the
+  team as it was. Moves `logo_at` only when the saved bytes change, so the logo's URL
+  stays put until then.
   """
   def save_logo(%Team{} = team, {:ok, bytes, _filename}, now) do
-    path = Team.logo_path(team.subdomain)
-
-    if team.logo_at == nil or File.read(path) != {:ok, bytes} do
-      path |> Path.dirname() |> File.mkdir_p!()
-      File.write!(path, bytes)
-      Team.put_logo_at!(team, now)
-    else
-      team
+    with {:ok, team, _outcome} <- VolumeLogo.copy(team, now) do
+      case team |> Team.logo_key() |> FileStore.get() do
+        {:ok, ^bytes} when team.logo_at != nil -> {:ok, team}
+        {:error, reason} when reason != :not_found -> {:error, reason}
+        _missing_or_old -> put_logo(team, bytes, now)
+      end
     end
   end
 
-  # The team removed its image in D4H, so drop the one saved before.
+  # The team removed its image in D4H, so drop the one saved before. Deleted here, not
+  # with FileStore.delete_later/1: the team's next logo has the same key.
+  def save_logo(%Team{logo_at: nil} = team, :none, _now) do
+    VolumeLogo.delete(team)
+    {:ok, team}
+  end
+
   def save_logo(%Team{} = team, :none, _now) do
-    _ignored = team.subdomain |> Team.logo_path() |> File.rm()
-    if team.logo_at, do: Team.put_logo_at!(team, nil), else: team
+    with :ok <- team |> Team.logo_key() |> FileStore.delete() do
+      VolumeLogo.delete(team)
+      {:ok, Team.put_logo_at!(team, nil)}
+    end
+  end
+
+  defp put_logo(team, bytes, now) do
+    with :ok <- team |> Team.logo_key() |> FileStore.put(bytes),
+         do: {:ok, Team.put_logo_at!(team, now)}
   end
 end

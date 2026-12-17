@@ -170,7 +170,8 @@ it only if the key's member is on this team.
 [RefreshD4HData](../lib/app/operation/refresh_d4h_data.ex) runs these in order, in one
 process, **without a transaction** — a failure halfway leaves the earlier stages written:
 
-1. Team logo, saved to `$TEAM_LOGO_PATH/<subdomain>.png` (disk, not the database).
+1. Team logo, saved to the file store ([files.md](files.md)), not the database. When the
+   store can't answer, the refresh goes on and the next night's tries again.
    `teams.logo_at` moves only when the bytes change, and the logo's URL carries it
    (`Web.TeamController.logo_url/2`), so a new logo shows at once.
 2. Members.

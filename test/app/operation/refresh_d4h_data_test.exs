@@ -4,6 +4,9 @@ defmodule App.Operation.RefreshD4HDataTest do
   import App.DataFixtures
 
   alias App.Adapter.D4H
+  alias App.Adapter.FileStore
+  alias App.Adapter.VolumeLogo
+  alias App.FileStoreOff
   alias App.Model.SafetyReport
   alias App.Model.Team
   alias App.Operation.RefreshD4HData
@@ -15,47 +18,124 @@ defmodule App.Operation.RefreshD4HDataTest do
   describe "save_logo/3" do
     setup do
       team = team_fixture()
-      on_exit(fn -> team.subdomain |> Team.logo_path() |> File.rm() end)
+      remove_stored_logo_on_exit(team)
       %{team: team}
     end
 
+    @first ~U[2026-11-13 10:00:00.000000Z]
+    @later ~U[2026-11-14 10:00:00.000000Z]
+
+    defp stored(team), do: team |> Team.logo_key() |> FileStore.get()
+    defp save(team, bytes, now), do: RefreshD4HData.save_logo(team, {:ok, bytes, "a.png"}, now)
+
     test "moves logo_at only when the bytes change", %{team: team} do
-      first = ~U[2026-11-13 10:00:00.000000Z]
-      later = ~U[2026-11-14 10:00:00.000000Z]
+      assert {:ok, %{logo_at: @first} = team} = save(team, "logo one", @first)
+      assert stored(team) == {:ok, "logo one"}
+      refute VolumeLogo.exists?(team)
 
-      team = RefreshD4HData.save_logo(team, {:ok, "logo one", "logo.png"}, first)
-      assert team.logo_at == first
-      assert team.subdomain |> Team.logo_file() |> File.read!() == "logo one"
+      assert {:ok, team} = save(team, "logo one", @later)
+      assert Repo.reload!(team).logo_at == @first
 
-      team = RefreshD4HData.save_logo(team, {:ok, "logo one", "logo.png"}, later)
-      assert Repo.reload!(team).logo_at == first
+      assert {:ok, team} = save(team, "logo two", @later)
+      assert Repo.reload!(team).logo_at == @later
+      assert stored(team) == {:ok, "logo two"}
+    end
 
-      team = RefreshD4HData.save_logo(team, {:ok, "logo two", "logo.png"}, later)
-      assert Repo.reload!(team).logo_at == later
+    test "puts back a logo the store lost", %{team: team} do
+      {:ok, team} = save(team, "logo", @first)
+      :ok = team |> Team.logo_key() |> FileStore.delete()
+
+      assert {:ok, %{logo_at: @later}} = save(team, "logo", @later)
+      assert stored(team) == {:ok, "logo"}
+    end
+
+    test "a logo only on the volume goes to the store, and keeps its logo_at", %{team: team} do
+      volume_logo_fixture(team, "logo")
+      team = Team.put_logo_at!(team, @first)
+
+      assert {:ok, %{logo_at: @first}} = save(team, "logo", @later)
+      assert stored(team) == {:ok, "logo"}
+
+      assert {:ok, %{logo_at: @later}} = save(team, "new logo", @later)
+      assert stored(team) == {:ok, "new logo"}
     end
 
     test "gives a logo saved before logo_at its first one", %{team: team} do
-      team_logo_fixture(team, "old logo")
-      now = ~U[2026-11-13 10:00:00.000000Z]
-
-      assert RefreshD4HData.save_logo(team, {:ok, "old logo", "logo.png"}, now).logo_at == now
+      volume_logo_fixture(team, "old logo")
+      assert {:ok, %{logo_at: @first}} = save(team, "old logo", @first)
     end
 
-    test "a logo removed in D4H removes the file and clears logo_at", %{team: team} do
-      team = RefreshD4HData.save_logo(team, {:ok, "logo", "logo.png"}, DateTime.utc_now())
+    test "a logo removed in D4H goes from the store and the volume", %{team: team} do
+      volume_logo_fixture(team, "logo")
+      {:ok, team} = save(team, "logo", @first)
 
-      team = RefreshD4HData.save_logo(team, :none, DateTime.utc_now())
+      assert {:ok, team} = RefreshD4HData.save_logo(team, :none, @later)
 
       assert Repo.reload!(team).logo_at == nil
-      assert Team.logo_file(team.subdomain) == nil
+      assert stored(team) == {:error, :not_found}
+      refute Team.has_logo?(team)
     end
+
+    test "a logo only on the volume goes when D4H has none", %{team: team} do
+      volume_logo_fixture(team)
+      assert {:ok, team} = RefreshD4HData.save_logo(team, :none, @later)
+      refute Team.has_logo?(team)
+    end
+
+    test "a store that can't answer changes nothing", %{team: team} do
+      {:ok, team} = save(team, "logo", @first)
+      FileStoreOff.use_s3()
+      Req.Test.stub(FileStore, &Plug.Conn.send_resp(&1, 403, ""))
+
+      assert {:error, "S3 answered 403"} = save(team, "logo", @later)
+      assert {:error, "S3 answered 403"} = save(team, "new logo", @later)
+      assert {:error, "S3 answered 403"} = RefreshD4HData.save_logo(team, :none, @later)
+      assert Repo.reload!(team).logo_at == @first
+    end
+
+    test "a store that takes no logo leaves logo_at", %{team: team} do
+      {:ok, team} = save(team, "logo", @first)
+      FileStoreOff.use_s3()
+
+      Req.Test.stub(FileStore, fn conn ->
+        Plug.Conn.send_resp(conn, if(conn.method == "GET", do: 200, else: 403), "logo")
+      end)
+
+      assert {:error, "S3 answered 403"} = save(team, "new logo", @later)
+      assert Repo.reload!(team).logo_at == @first
+    end
+  end
+
+  test "a full refresh saves the team's logo, and goes on when the store refuses it" do
+    team = team_fixture(%{d4h_access_key: "key", d4h_team_id: 77})
+    remove_stored_logo_on_exit(team)
+
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      cond do
+        conn.request_path =~ ~r{/documents/11/download$} ->
+          Plug.Conn.send_resp(conn, 200, "logo")
+
+        conn.request_path =~ ~r{/documents$} and conn.params["target_resource_type"] == "Team" ->
+          Req.Test.json(conn, %{"results" => [%{"id" => 11}], "totalSize" => 1, "page" => 0})
+
+        true ->
+          Req.Test.json(conn, %{"results" => [], "totalSize" => 0, "page" => 0})
+      end
+    end)
+
+    assert {:ok, _team, _missed} = RefreshD4HData.call(team)
+    assert Repo.reload!(team).logo_at
+    assert stored(team) == {:ok, "logo"}
+
+    FileStoreOff.use_s3()
+    Req.Test.stub(FileStore, &Plug.Conn.send_resp(&1, 403, ""))
+    assert {:ok, _team, _missed} = team |> Repo.reload!() |> RefreshD4HData.call()
   end
 
   # Nothing else copies them, so a team that moves or changes its time zone in D4H or
   # Records sees it the next morning (#1076). The names stay the team's own (#738).
   test "a full refresh copies the team's place and time zone, not its names" do
     team = team_fixture(%{d4h_access_key: "key", d4h_team_id: 77})
-    on_exit(fn -> team.subdomain |> Team.logo_path() |> File.rm() end)
 
     Req.Test.stub(App.Adapter.D4H, fn conn ->
       if conn.request_path =~ ~r{/teams/77$} do
@@ -94,7 +174,6 @@ defmodule App.Operation.RefreshD4HDataTest do
 
     defp reports_team(attrs) do
       team = team_fixture(%{d4h_access_key: "key"})
-      on_exit(fn -> team.subdomain |> Team.logo_path() |> File.rm() end)
       team |> Ecto.Changeset.change(attrs) |> Repo.update!()
     end
 

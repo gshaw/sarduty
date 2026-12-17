@@ -9,7 +9,6 @@ defmodule App.Operation.CopyD4HFilesTest do
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentModel
   alias App.Model.RecordFile
-  alias App.Model.Team
   alias App.Operation.CopyD4HFiles
   alias App.Worker.RefreshTeamDataWorker
   alias Web.Components.Files
@@ -117,7 +116,6 @@ defmodule App.Operation.CopyD4HFilesTest do
   describe "a full refresh" do
     setup do
       team = team_fixture(%{files_enabled: true, d4h_access_key: "key", d4h_team_id: 77})
-      on_exit(fn -> team.subdomain |> Team.logo_path() |> File.rm() end)
       member = member_fixture(team)
 
       kinds = ~w(event exercise incident)
