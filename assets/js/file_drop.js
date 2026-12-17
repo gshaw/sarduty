@@ -28,17 +28,26 @@ export const FileDrop = {
     if (!many) return
 
     const noDrop = window.matchMedia("(pointer: coarse), (width < 40rem)")
+    // Chrome says a picture dragged off this page is a file too, which would add a copy.
+    let ours = false
+    let left
     const takes = event =>
-      !noDrop.matches && onlyDrop() && event.dataTransfer?.types.includes("Files")
+      !ours && !noDrop.matches && onlyDrop() && event.dataTransfer?.types.includes("Files")
 
+    listen("dragstart", () => ours = true)
+    listen("dragend", () => ours = false)
     listen("dragover", event => {
+      clearTimeout(left)
       if (takes(event)) dropping(true)
     })
-    // Nothing the drag went to next: it left the window, or was let go with Escape.
+    // Nothing the drag went to next: it left the window, or was let go with Escape. A
+    // Safari from before March 2026 says so at every element it crosses (WebKit bug
+    // 66547), so the edge waits for the next dragover, or it would flicker.
     listen("dragleave", event => {
-      if (!event.relatedTarget) dropping(false)
+      if (!event.relatedTarget) left = setTimeout(() => dropping(false), 100)
     })
     listen("drop", event => {
+      clearTimeout(left)
       dropping(false)
       if (!takes(event)) return
       event.preventDefault()

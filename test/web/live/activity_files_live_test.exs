@@ -480,6 +480,7 @@ defmodule Web.ActivityFilesLiveTest do
 
       render_hook(lv, "rename", %{"name" => "  "})
       assert has_element?(lv, "#{dialog} #file-name-error", "Enter a name")
+      assert has_element?(lv, "#{dialog} #file-name[value='']")
       render_hook(lv, "cancel-rename", %{})
       refute has_element?(lv, dialog)
       assert Repo.reload!(file).name == "scan0042.PDF"

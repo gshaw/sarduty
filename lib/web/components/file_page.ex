@@ -107,7 +107,8 @@ defmodule Web.Components.FilePage do
   def ask_rename(socket, error) do
     {words, ending} = RenameFile.split(socket.assigns.file.name)
     id = "file-rename-dialog-#{System.unique_integer([:positive])}"
-    assign(socket, renaming: %{id: id, name: words, ending: ending, error: error})
+    name = if error, do: "", else: words
+    assign(socket, renaming: %{id: id, name: name, ending: ending, error: error})
   end
 
   def cancel_rename(socket), do: assign(socket, renaming: nil)
