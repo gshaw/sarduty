@@ -103,6 +103,17 @@ defmodule App.ViewData.EquipmentListTest do
              "Radio 7 is in Yard › SOUTH FRASER 2 › 02 DRAWER #1."
   end
 
+  test "an item inside one with no location says only what it's inside" do
+    rows =
+      EquipmentList.rows([item(1, "Medical bag"), item(2, "Splint", d4h_container_id: 1)])
+
+    splint = Enum.find(rows, &(&1.item.id == 2))
+
+    assert splint.place == "No location"
+    assert EquipmentList.where_parts(splint) == [{"Medical bag", {:item, 1}}]
+    assert EquipmentList.where_sentence(splint) == "Splint is in Medical bag."
+  end
+
   test "the filters keep what they say, and search reads titles" do
     rows = EquipmentList.rows(items())
     ids = fn show, q -> rows |> EquipmentList.filter(show, q, @now) |> Enum.map(& &1.item.id) end

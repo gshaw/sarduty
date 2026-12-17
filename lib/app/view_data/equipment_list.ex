@@ -85,8 +85,11 @@ defmodule App.ViewData.EquipmentList do
   @doc """
   Where a row's item is, outermost first, as `{text, record}`: its place or who holds it,
   then each item it's inside. `record` is what the text names, `{:place, id}`,
-  `{:member, id}`, or `{:item, id}`, or nil for "No location".
+  `{:member, id}`, or `{:item, id}`, or nil for "No location", which only an item inside
+  nothing has.
   """
+  def where_parts(%{place: @no_location, containers: [_ | _]} = row), do: inside_parts(row)
+
   def where_parts(%{holder: nil, place_id: place_id} = row),
     do: [{row.place, place_id && {:place, place_id}} | inside_parts(row)]
 
