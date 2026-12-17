@@ -39,7 +39,9 @@ defmodule App.SQLiteCopy do
   @doc """
   Copies the SQLite file at `path` into `repo`'s database. `skip:` names SQLite tables to
   leave behind. `replace: true` empties the database first, in the same transaction, so a
-  page sees the old rows or the new. Returns `%{tables: [%{name:, rows:, next_id:}],
+  page sees the old rows or the new. `map_lists:` names the `{table, column}`s that Ecto has
+  as `{:array, :map}`: SQLite's adapter wrote each map as JSON inside the list's JSON, and
+  Postgres would keep those as text. Returns `%{tables: [%{name:, rows:, next_id:}],
   skipped: [name], only_in_postgres: [name]}`, or raises with nothing copied.
   """
   def run(repo, path, opts \\ []) do
@@ -88,7 +90,7 @@ defmodule App.SQLiteCopy do
     skip = Keyword.get(opts, :skip, [])
     source = source_tables(db, skip)
     target = target_tables(repo)
-    tables = match_tables(source, target)
+    tables = source |> match_tables(target) |> mark_map_lists(Keyword.get(opts, :map_lists, []))
 
     if opts[:replace], do: empty(repo, Map.keys(target))
     lock_empty(repo, Map.keys(tables))
@@ -163,6 +165,15 @@ defmodule App.SQLiteCopy do
 
     Map.new(source, fn {table, columns} ->
       {table, Enum.filter(target[table], fn {column, _type, _digits} -> column in columns end)}
+    end)
+  end
+
+  defp mark_map_lists(tables, map_lists) do
+    Map.new(tables, fn {table, columns} ->
+      {table,
+       Enum.map(columns, fn {column, type, digits} ->
+         {column, if({table, column} in map_lists, do: "map list", else: type), digits}
+       end)}
     end)
   end
 
@@ -361,6 +372,16 @@ defmodule App.SQLiteCopy do
   defp convert(value, type, _digits) when type in ~w(json jsonb) and is_binary(value),
     do: value |> Jason.decode() |> parsed()
 
+  defp convert(value, "map list", _digits) when is_binary(value) do
+    with {:ok, list} when is_list(list) <- Jason.decode(value),
+         items = Enum.map(list, &convert_map/1),
+         true <- Enum.all?(items, &is_map/1) do
+      {:ok, items}
+    else
+      _error -> :error
+    end
+  end
+
   defp convert(value, "uuid", _digits) when is_binary(value),
     do: value |> Ecto.UUID.dump() |> parsed()
 
@@ -392,6 +413,18 @@ defmodule App.SQLiteCopy do
   end
 
   defp convert(_value, _type, _digits), do: :error
+
+  # `["{\"id\":1}"]`, or `[{"id":1}]` where SQL wrote it.
+  defp convert_map(%{} = map), do: map
+
+  defp convert_map(item) when is_binary(item) do
+    case Jason.decode(item) do
+      {:ok, map} -> map
+      _error -> :error
+    end
+  end
+
+  defp convert_map(_item), do: :error
 
   defp parsed({:ok, value}), do: {:ok, value}
   defp parsed(_error), do: :error

@@ -6,10 +6,6 @@ defmodule App.Release do
 
   import Ecto.Query, only: [select: 3]
 
-  alias App.Model.Event
-  alias App.Model.MemberCard
-  alias App.Model.Team
-
   @app :sarduty
 
   def migrate do
@@ -30,7 +26,8 @@ defmodule App.Release do
   each table's rows and the time. bin/copy-production runs it. Production has to be empty.
   Staging is replaced each time, without the logins, and without the jobs still waiting,
   which production runs. Its teams are on its own Records before anything can see them.
-  Nothing is copied unless CLOAK_KEY opens the copied access keys.
+  Nothing is copied unless the app can read every row, with a CLOAK_KEY that opens the
+  copied access keys.
   """
   def copy_sqlite(path) do
     load_app()
@@ -42,15 +39,17 @@ defmodule App.Release do
 
   @doc "The copy itself, on a repo that is running."
   def copy_sqlite(repo, path) do
-    opts =
+    staging =
       if App.Staging.on?(), do: [replace: true, skip: ["oban_jobs", "users_tokens"]], else: []
+
+    opts = [map_lists: map_lists()] ++ staging
 
     {:ok, report} =
       repo.transact(
         fn ->
           report = App.SQLiteCopy.run(repo, path, opts)
           App.Staging.move_records_teams(repo)
-          check_cloak_key(repo)
+          check_app_reads(repo)
           {:ok, report}
         end,
         timeout: :infinity
@@ -59,16 +58,37 @@ defmodule App.Release do
     report
   end
 
-  # Cloak loads a value that another key encrypted as :error, and raises nothing.
-  defp check_cloak_key(repo) do
-    for {schema, field} <- [
-          {Team, :d4h_access_key},
-          {MemberCard, :authentication_token},
-          {Event, :email_or_phone}
-        ],
-        value <- schema |> select([row], field(row, ^field)) |> repo.all(),
-        not (is_nil(value) or is_binary(value)),
-        do: raise("CLOAK_KEY doesn't open #{inspect(schema)}'s #{field}. Nothing copied.")
+  # Every row as the app reads it. The copy compares what it wrote with what it read, so a
+  # value in the wrong shape on both sides is equal there and breaks only a page. Cloak
+  # loads a value that another key encrypted as :error, and raises nothing.
+  defp check_app_reads(repo) do
+    for schema <- schemas() do
+      schema
+      |> select([row], struct(row, ^schema.__schema__(:fields)))
+      |> repo.stream(max_rows: 100)
+      |> Enum.each(&check_row(&1, schema))
+    end
+  end
+
+  defp check_row(row, schema) do
+    for field <- schema.__schema__(:fields), Map.fetch!(row, field) == :error do
+      raise "CLOAK_KEY doesn't open #{inspect(schema)}'s #{field}. Nothing copied."
+    end
+  end
+
+  defp map_lists do
+    for schema <- schemas(),
+        field <- schema.__schema__(:fields),
+        schema.__schema__(:type, field) == {:array, :map},
+        do: {schema.__schema__(:source), to_string(schema.__schema__(:field_source, field))}
+  end
+
+  defp schemas do
+    for module <- Application.spec(@app, :modules),
+        Code.ensure_loaded?(module),
+        function_exported?(module, :__schema__, 1),
+        module.__schema__(:source) != nil,
+        do: module
   end
 
   defp with_vault(fun) do

@@ -2,6 +2,7 @@ defmodule App.SQLiteCopyTest do
   use App.DataCase
 
   alias App.Accounts.UserPasskey
+  alias App.Model.CustomField
   alias App.Model.Organization
   alias App.Model.Team
   alias App.SQLiteCopy
@@ -144,6 +145,31 @@ defmodule App.SQLiteCopyTest do
       assert SQLiteCopy.format(report) =~ "Left behind: oban_jobs"
       assert Repo.aggregate(Oban.Job, :count) == 0
       assert [%{d4h_api_host: "staging-records.example.com"}] = Repo.all(Team)
+    end
+
+    # What broke staging's pages on 2026-12-17, though every row compared equal.
+    test "a list of maps comes out as maps", %{path: path, sql: sql} do
+      sql.("""
+      CREATE TABLE custom_fields (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER NOT NULL,
+        d4h_custom_field_id INTEGER NOT NULL, target TEXT NOT NULL, title TEXT NOT NULL,
+        field_type TEXT NOT NULL, options TEXT NOT NULL, inserted_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL);
+      INSERT INTO custom_fields VALUES (1, 2000000004, 7, 'member', 'Shirt', 'singleChoice',
+        '["{\\"id\\":1,\\"label\\":\\"{S}\\"}", "{\\"id\\":2,\\"label\\":\\"L\\"}"]',
+        '2026-01-15T08:00:00', '2026-01-15T08:00:00');
+      """)
+
+      App.Release.copy_sqlite(Repo, path)
+
+      assert [%{options: [%{"id" => 1, "label" => "{S}"}, %{"id" => 2, "label" => "L"}]}] =
+               Repo.all(CustomField)
+    end
+
+    test "copies nothing when the app can't read a row", %{path: path, sql: sql} do
+      sql.(~s(UPDATE teams SET watch_standings = '[{"a": 1}]';))
+
+      assert_raise ArgumentError, ~r/cannot load/, fn -> App.Release.copy_sqlite(Repo, path) end
+      assert Repo.all(Team) == []
     end
 
     test "copies nothing when CLOAK_KEY doesn't open the keys", %{path: path, sql: sql} do
