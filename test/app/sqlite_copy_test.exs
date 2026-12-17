@@ -121,6 +121,19 @@ defmodule App.SQLiteCopyTest do
     assert Team |> Repo.all() |> Enum.map(& &1.id) == [2_000_000_004]
   end
 
+  test "Release.copy_sqlite/2 brings a job that is retrying, and Oban can read it", %{
+    path: path,
+    sql: sql
+  } do
+    sql.("""
+    INSERT INTO oban_jobs VALUES (5, 'retryable', 'default', 'App.Worker.PruneEventsWorker',
+      '{"id": 1}', '["{\\"attempt\\":1}"]', '[]', '2026-01-15T08:00:00.000000');
+    """)
+
+    App.Release.copy_sqlite(Repo, path)
+    assert [%Oban.Job{errors: [%{"attempt" => 1}], args: %{"id" => 1}}] = Repo.all(Oban.Job)
+  end
+
   describe "Release.copy_sqlite/2 on staging" do
     setup %{sql: sql} do
       for {key, value} <- [

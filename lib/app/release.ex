@@ -83,8 +83,9 @@ defmodule App.Release do
         do: {schema.__schema__(:source), to_string(schema.__schema__(:field_source, field))}
   end
 
+  # Oban's jobs move too, and its SQLite engine writes `errors` as Ecto does.
   defp schemas do
-    for module <- Application.spec(@app, :modules),
+    for module <- [Oban.Job | Application.spec(@app, :modules)],
         Code.ensure_loaded?(module),
         function_exported?(module, :__schema__, 1),
         module.__schema__(:source) != nil,
