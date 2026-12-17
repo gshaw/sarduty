@@ -47,7 +47,7 @@ defmodule App.Model.TaxCreditLetter do
     |> query()
     |> current()
     |> where([p], p.member_id == ^member.id)
-    |> order_by([p], desc: p.year, desc: p.inserted_at)
+    |> order_by([p], desc_nulls_last: p.year, desc: p.inserted_at)
     |> Repo.all()
   end
 

@@ -2,6 +2,7 @@ defmodule App.ViewModel.AttendanceFilterViewModel do
   use App, :view_model
 
   import Ecto.Query
+  import Service.Like, only: [like_any_case: 2]
 
   alias App.Field
   alias App.Model.Activity
@@ -9,6 +10,7 @@ defmodule App.ViewModel.AttendanceFilterViewModel do
   alias App.Model.Tag
   alias App.Repo
   alias App.ViewData.MemberRecords
+  alias Service.Like
 
   @primary_key false
   embedded_schema do
@@ -111,11 +113,13 @@ defmodule App.ViewModel.AttendanceFilterViewModel do
 
   # The member's activities whose title, number, or tracking number has the text (#350).
   defp scope(q, q: search) do
+    pattern = "%#{Like.wildcards(search)}%"
+
     activities =
       from a in Activity,
         where:
-          like(a.title, ^"%#{search}%") or like(a.ref_id, ^"%#{search}%") or
-            like(a.tracking_number, ^"%#{search}%"),
+          like_any_case(a.title, ^pattern) or like_any_case(a.ref_id, ^pattern) or
+            like_any_case(a.tracking_number, ^pattern),
         select: a.id
 
     where(q, [at], at.activity_id in subquery(activities))
@@ -156,8 +160,8 @@ defmodule App.ViewModel.AttendanceFilterViewModel do
   # Rows that tie on the sort come back in no fixed order, so a page could show one twice
   # and skip another. The row's own id goes last, in the sort's direction, so flipping
   # the sort reverses the list exactly.
-  defp scope(q, sort: "date-"), do: order_by(q, [r], desc: r.started_at, desc: r.id)
-  defp scope(q, sort: "date"), do: order_by(q, [r], asc: r.started_at, asc: r.id)
+  defp scope(q, sort: "date-"), do: order_by(q, [r], desc_nulls_last: r.started_at, desc: r.id)
+  defp scope(q, sort: "date"), do: order_by(q, [r], asc_nulls_first: r.started_at, asc: r.id)
   defp scope(q, sort: "hours-"), do: order_by(q, [r], desc: r.duration_in_minutes, desc: r.id)
   defp scope(q, sort: "hours"), do: order_by(q, [r], asc: r.duration_in_minutes, asc: r.id)
   defp scope(q, sort: "id-"), do: order_by(q, [r], desc: r.activity_id, desc: r.id)

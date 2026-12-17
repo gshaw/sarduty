@@ -301,10 +301,14 @@ defmodule App.Report.Compiler do
       where: query.where && Expr.condition(query.where, st),
       group: Enum.map(query.group_by, &Expr.compile(&1, st)),
       pivot: Enum.map(query.pivot, &Expr.compile(&1, st)),
-      order: Enum.map(query.order_by, fn {ast, dir} -> {Expr.compile(ast, st), dir} end),
+      order: Enum.map(query.order_by, fn {ast, dir} -> {Expr.compile(ast, st), blanks(dir)} end),
       check_ids: []
     }
   end
+
+  defp blanks(:asc), do: {:asc, :nulls_first}
+  defp blanks(:desc), do: {:desc, :nulls_last}
+  defp blanks(dir), do: dir
 
   # Checks
 
@@ -624,10 +628,11 @@ defmodule App.Report.Compiler do
     SQL.join([{" ORDER BY ", []}, SQL.join(items, ", ")])
   end
 
-  defp direction(:asc), do: " ASC"
-  defp direction(:desc), do: " DESC"
-  defp direction({dir, :nulls_first}), do: direction(dir) <> " NULLS FIRST"
-  defp direction({dir, :nulls_last}), do: direction(dir) <> " NULLS LAST"
+  defp direction({:asc, nulls}), do: " ASC" <> nulls(nulls)
+  defp direction({:desc, nulls}), do: " DESC" <> nulls(nulls)
+
+  defp nulls(:nulls_first), do: " NULLS FIRST"
+  defp nulls(:nulls_last), do: " NULLS LAST"
 
   # One more row than a report shows, to tell when there are more. SQLite has no offset
   # without a limit, and reads -1 as none.

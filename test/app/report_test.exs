@@ -1012,6 +1012,105 @@ defmodule App.ReportTest do
            ]
   end
 
+  test "text compares in any case, and a number beside it as before" do
+    team = team_fixture()
+    field = custom_field_fixture(team, %{target: "member", title: "Vest", field_type: "text"})
+    key = Integer.to_string(field.d4h_custom_field_id)
+
+    for {name, ref_id, position, vest} <- [
+          {"Avery", "7", "Team Leader", "12"},
+          {"BLAKE", "x7", "É_lite \\ 1", "Red"},
+          {"casey", "8", nil, nil}
+        ],
+        do:
+          member_fixture(team, %{
+            name: name,
+            ref_id: ref_id,
+            position: position,
+            custom_values: if(vest, do: %{key => vest}, else: %{})
+          })
+
+    for {where, names} <- [
+          {"position = 'TEAM leader'", ["Avery"]},
+          {"position != 'team LEADER'", ["BLAKE"]},
+          {"name < 'C'", ["Avery", "BLAKE"]},
+          {"name >= 'b'", ["BLAKE", "casey"]},
+          {"name in ('blake', 'CASEY')", ["BLAKE", "casey"]},
+          {"name not in ('blake', 'CASEY')", ["Avery"]},
+          {"position not in ('team leader')", ["BLAKE"]},
+          {"position like 'TEAM%'", ["Avery"]},
+          {"position like '%E \\ _'", ["BLAKE"]},
+          {"position starts with 'É_LITE'", ["BLAKE"]},
+          {"position starts with 'é_lite'", []},
+          {"position starts with '%'", []},
+          {"position ends with '\\ 1'", ["BLAKE"]},
+          {"`Vest` = 'RED'", ["BLAKE"]},
+          {"`Vest` in ('red', '12')", ["Avery", "BLAKE"]},
+          {"`Vest` = 12", []},
+          {"`Vest` in (12, 'RED')", ["BLAKE"]},
+          {"ref_id = 7", ["Avery"]},
+          {"ref_id in (7, 'X7')", ["Avery", "BLAKE"]},
+          {"ref_id not in (7, 'X7')", ["casey"]},
+          {"ref_id in (7, 8)", ["Avery", "casey"]}
+        ] do
+      result = run!("select lower(name), ref_id from members where #{where} order by id", team)
+      assert {where, Enum.map(result.rows, &hd/1)} == {where, Enum.map(names, &String.downcase/1)}
+    end
+  end
+
+  test "a list matches text in any case, and never a number" do
+    team = team_fixture()
+    tagged = activity_fixture(team, %{tags: ["Rope Rescue", "2026"]})
+    other = activity_fixture(team, %{tags: ["Swiftwater"]})
+
+    for {where, rows} <- [
+          {"tags includes ('ROPE rescue')", [[tagged.id]]},
+          {"tags excludes ('ROPE rescue')", [[other.id]]},
+          {"tags like 'ROPE%'", [[tagged.id]]},
+          {"tags starts with 'swift'", [[other.id]]},
+          {"tags includes ('2026')", [[tagged.id]]},
+          {"tags includes (2026)", []}
+        ],
+        do:
+          assert(
+            {where, run!("select title from activities where #{where}", team).rows} ==
+              {where, rows}
+          )
+  end
+
+  test "blanks sort first going up and last going down, unless the report says" do
+    team = team_fixture()
+    [a, b, c] = for brand <- ["Alpha", nil, "bravo"], do: item_with_brand(team, brand)
+
+    for {order, ids} <- [
+          {"brand", [b, a, c]},
+          {"brand desc", [c, a, b]},
+          {"brand nulls last", [a, c, b]},
+          {"brand desc nulls first", [b, c, a]}
+        ] do
+      plain = run!("select title from equipment order by #{order}", team)
+      assert {order, plain.rows} == {order, Enum.map(ids, &[&1])}
+
+      pivoted =
+        run!(
+          "select title, count(id) from equipment group by title, brand pivot status order by #{order}",
+          team
+        )
+
+      assert {order, Enum.map(pivoted.rows, &hd/1)} == {order, ids}
+    end
+
+    {:ok, query} = Parser.parse("select title from equipment order by brand desc, title")
+
+    {:ok, %Plan{sql: sql}} =
+      Compiler.compile(query, Context.new(team, @now), %{})
+
+    assert IO.iodata_to_binary(sql) =~
+             ~s("s"."brand" DESC NULLS LAST, "s"."title" ASC NULLS FIRST)
+  end
+
+  defp item_with_brand(team, brand), do: equipment_item_fixture(team, %{brand: brand}).id
+
   test "a list includes or excludes titles, ignoring case" do
     team = team_fixture()
     first_aid = qualification_fixture(team, %{title: "First Aid"})

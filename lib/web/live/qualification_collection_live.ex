@@ -311,7 +311,7 @@ defmodule Web.QualificationCollectionLive do
       MemberQualificationAward
       |> join(:inner, [a], q in assoc(a, :qualification))
       |> where([a, q], q.team_id == ^team.id)
-      |> order_by([a], desc: a.starts_at)
+      |> order_by([a], desc_nulls_last: a.starts_at)
       |> select([a], %{
         qualification_id: a.qualification_id,
         member_id: a.member_id,

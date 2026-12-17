@@ -207,7 +207,7 @@ defmodule App.Model.Event do
     |> where([e], not is_nil(e.ip_key))
     |> group_by([e], e.ip_key)
     |> select([e], {e.ip_key, count(e.id)})
-    |> order_by([e], asc: e.ip_key)
+    |> order_by([e], asc_nulls_first: e.ip_key)
     |> Repo.all()
   end
 
@@ -228,7 +228,7 @@ defmodule App.Model.Event do
     |> where([e], not is_nil(e.who))
     |> group_by([e], e.who)
     |> select([e], {e.who, count(e.id)})
-    |> order_by([e], asc: e.who)
+    |> order_by([e], asc_nulls_first: e.who)
     |> Repo.all()
   end
 

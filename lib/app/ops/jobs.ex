@@ -65,7 +65,7 @@ defmodule App.Ops.Jobs do
     errors =
       query
       |> where([j], j.state in ["retryable", "discarded"])
-      |> order_by([j], desc: j.attempted_at)
+      |> order_by([j], desc_nulls_last: j.attempted_at)
       |> limit(1)
       |> select([j], j.errors)
       |> Repo.one()

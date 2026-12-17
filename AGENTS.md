@@ -258,6 +258,11 @@ fi
   not-a-person members; nothing else does. A bot logs in, gets reminders, and is listed
   with its badge (#740). See [Retiring](docs/members.md#retiring) and
   [Not a person](docs/members.md#not-a-person).
+- **SQL says its case and its blanks**, as SQLite and Postgres differ with no error
+  (#109). Text matches in any case with `lower()` on both sides, and `LIKE` is
+  `Service.Like.like_any_case/2`; `App.AnyCaseTest` fails on a bare `LIKE` or `NOCASE`. A
+  sort on a column that can be blank says where blanks go, such as `asc_nulls_first` or
+  `desc_nulls_last`.
 - **D4H ids live in `d4h_*_id` columns.** Foreign keys are local ids. Route params are
   local ids; D4H calls take the `d4h_*_id`.
 - **Scope every team query, including joins and deletes.** Filter the member's or

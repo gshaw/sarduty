@@ -127,6 +127,21 @@ defmodule App.ViewData.SearchTest do
                Search.run(team, "truck", kinds: [:equipment], now: @now)
     end
 
+    test "every kind matches in any case", %{team: team} do
+      member = member_fixture(team, %{name: "ROPE Rider"})
+      activity_fixture(team, %{title: "Night", tracking_number: "ROPE-9"})
+      equipment_item_fixture(team, %{title: "Bag", serial: "rope-7"})
+      qualification = qualification_fixture(team, %{title: "Rope Rescue"})
+      certificate_fixture(member, qualification)
+      safety_report_fixture(team, %{description: "Frayed RoPe"})
+      kinds = [:member, :activity, :equipment, :qualification, :certificate, :safety_report]
+
+      for typed <- ["rope", "ROPE", "Rope"] do
+        found = Search.run(team, typed, kinds: kinds, now: @now)
+        assert found |> Enum.map(& &1.kind) |> Enum.sort() == Enum.sort(kinds)
+      end
+    end
+
     test "% and _ match themselves", %{team: team} do
       qualification_fixture(team, %{title: "First aid"})
       qualification_fixture(team, %{title: "100% fit"})

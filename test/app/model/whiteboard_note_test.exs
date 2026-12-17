@@ -58,6 +58,21 @@ defmodule App.Model.WhiteboardNoteTest do
     assert WhiteboardNote.counts(team, now) == %{live: 3, archived: 3}
   end
 
+  test "a live note with no date comes after the dated ones" do
+    team = team_fixture()
+    now = ~U[2026-10-24 18:00:00Z]
+
+    for {text, created_at} <- [{"Undated", nil}, {"Dated", ~U[2026-01-01 00:00:00Z]}],
+        do:
+          whiteboard_note_fixture(team, %{
+            text: text,
+            archived_at: nil,
+            d4h_created_at: created_at
+          })
+
+    assert team |> WhiteboardNote.live(now) |> Enum.map(& &1.text) == ["Dated", "Undated"]
+  end
+
   test "a note's last day is the day before it archives, in the team's zone" do
     note = %WhiteboardNote{archived_at: ~U[2026-10-26 04:00:00Z]}
     assert WhiteboardNote.last_day(note, "America/Toronto") == ~D[2026-10-25]

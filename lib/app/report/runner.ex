@@ -223,13 +223,8 @@ defmodule App.Report.Runner do
   defp before?([{_a, nil, {_dir, :nulls_first}} | _rest]), do: false
   defp before?([{nil, _b, {_dir, :nulls_last}} | _rest]), do: false
   defp before?([{_a, nil, {_dir, :nulls_last}} | _rest]), do: true
-  defp before?([{a, b, {dir, _nulls}} | rest]), do: before?([{a, b, dir} | rest])
-  defp before?([{a, b, :asc} | _rest]), do: lesser?(a, b)
-  defp before?([{a, b, :desc} | _rest]), do: lesser?(b, a)
-
-  # Blanks first going up, as SQLite sorts them.
-  defp lesser?(nil, _b), do: true
-  defp lesser?(_a, nil), do: false
+  defp before?([{a, b, {:asc, _nulls}} | _rest]), do: lesser?(a, b)
+  defp before?([{a, b, {:desc, _nulls}} | _rest]), do: lesser?(b, a)
 
   defp lesser?(a, b) when is_binary(a) and is_binary(b),
     do: String.downcase(a) < String.downcase(b)

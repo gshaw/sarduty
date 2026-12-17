@@ -332,7 +332,7 @@ defmodule Web.QualificationLive do
     MemberQualificationAward
     |> where([mqa], mqa.qualification_id == ^qualification.id)
     |> join(:inner, [mqa], m in assoc(mqa, :member))
-    |> order_by([mqa, m], asc: m.name, desc: mqa.starts_at)
+    |> order_by([mqa, m], asc: m.name, desc_nulls_last: mqa.starts_at)
     |> preload([mqa, m], member: m)
     |> Repo.all()
   end

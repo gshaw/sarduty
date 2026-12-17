@@ -112,7 +112,7 @@ defmodule App.ViewData.ChangeHistory do
       ChangeSetRow
       |> where([r], r.team_id == ^team.id and r.d4h_record_id == ^item.d4h_equipment_id)
       |> where([r], r.action in @item_row_actions and r.status == :applied)
-      |> order_by([r], desc: r.applied_at, desc: r.id)
+      |> order_by([r], desc_nulls_last: r.applied_at, desc: r.id)
       |> Repo.all()
       |> Enum.find(&status_row?/1)
 
@@ -225,7 +225,7 @@ defmodule App.ViewData.ChangeHistory do
   defp applied_rows(query) do
     query
     |> where([r], r.status == :applied)
-    |> order_by([r], desc: r.applied_at, desc: r.id)
+    |> order_by([r], desc_nulls_last: r.applied_at, desc: r.id)
     |> limit(@limit)
     |> preload([:member, change_set: [:activity, :group, :applied_by_user]])
     |> Repo.all()

@@ -51,7 +51,7 @@ defmodule Web.Components.TravelCheck do
     Attendance
     |> Attendance.attended(now)
     |> where([r], r.activity_id == ^activity.id and r.member_id == ^member.id)
-    |> order_by([r], asc: r.started_at)
+    |> order_by([r], asc_nulls_first: r.started_at)
     |> Repo.all()
     |> Enum.map(&%{id: &1.d4h_attendance_id, attendance: &1, trip: trips[&1.d4h_attendance_id]})
     |> Enum.reject(&(locked? and is_nil(&1.trip)))

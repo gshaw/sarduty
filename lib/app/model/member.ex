@@ -121,7 +121,7 @@ defmodule App.Model.Member do
     Member
     |> where([m], m.team_id == ^team.id and fragment("trim(?) != ''", m.position))
     |> group_by([m], fragment("trim(?)", m.position))
-    |> order_by([m], desc: count(m.id), asc: fragment("trim(?)", m.position))
+    |> order_by([m], desc: count(m.id), asc_nulls_first: fragment("trim(?)", m.position))
     |> select([m], fragment("trim(?)", m.position))
     |> Repo.all()
   end

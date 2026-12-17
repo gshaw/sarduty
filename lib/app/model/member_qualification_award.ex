@@ -134,7 +134,7 @@ defmodule App.Model.MemberQualificationAward do
       ends_at: max(aw.ends_at),
       award_id: max(aw.id)
     })
-    |> order_by([aw, m], asc: max(aw.ends_at), asc: m.name)
+    |> order_by([aw, m], asc_nulls_first: max(aw.ends_at), asc: m.name)
   end
 
   defp latest_ending_between(query, ended, until) do
