@@ -306,7 +306,6 @@ defmodule App.Report.Compiler do
     }
   end
 
-  # Blanks come first going up and last going down, unless the report says.
   defp blanks(:asc), do: {:asc, :nulls_first}
   defp blanks(:desc), do: {:desc, :nulls_last}
   defp blanks(dir), do: dir

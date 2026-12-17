@@ -27,7 +27,6 @@ defmodule App.Report.Expr do
   @date_parts ~w(year month quarter days_since date months_since day_of_week hour)
   @numbers [:number, :hours, :km, :money]
   @matches [:contains, :starts_with, :ends_with, :like]
-  # The right sides text compares with in any case. The rest aren't text.
   @texts [:text, :text_literal, :value, :choice, :list]
   @flip %{eq: :eq, ne: :ne, lt: :gt, gt: :lt, le: :ge, ge: :le}
 
@@ -781,7 +780,7 @@ defmodule App.Report.Expr do
 
   defp text_like?(%{type: type}), do: type == :text or match?({:record, _}, type)
 
-  # Text in any case. Both sides are lowered in SQL, as Elixir also lowers É.
+  # Both sides are lowered in SQL, as Elixir also lowers É.
   defp fold(sql, true), do: ["lower(", sql, ")"]
   defp fold(sql, false), do: sql
 
