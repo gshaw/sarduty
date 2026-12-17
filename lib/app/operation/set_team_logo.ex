@@ -11,10 +11,13 @@ defmodule App.Operation.SetTeamLogo do
   """
 
   alias App.Accounts.User
+  alias App.Adapter.D4H
   alias App.Model.ChangeSetRow
   alias App.Model.Team
   alias App.Operation.ApplyEdit
   alias App.Operation.RefreshD4HData
+
+  require Logger
 
   @side 1024
 
@@ -22,7 +25,18 @@ defmodule App.Operation.SetTeamLogo do
   def call(%Team{} = team, bytes, %User{} = user, now) do
     with {:ok, png} <- to_png(bytes),
          {:ok, _d4h_team_id} <- ApplyEdit.call(team, user, plan(team, png), now, logo: png) do
-      {:ok, RefreshD4HData.save_logo(team, saved(png), now)}
+      save_copy(team, png, now)
+    end
+  end
+
+  # D4H has it by now, so the nightly refresh saves the copy when the file store can't.
+  defp save_copy(team, png, now) do
+    with {:error, reason} <- RefreshD4HData.save_logo(team, saved(png), now) do
+      Logger.error("Team #{team.id}'s logo not saved: #{inspect(reason)}")
+
+      {:error,
+       "#{D4H.service_name(team)} has the change, but SAR Duty could not save it. " <>
+         "It shows after the nightly refresh."}
     end
   end
 

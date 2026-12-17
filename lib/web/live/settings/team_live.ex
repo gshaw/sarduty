@@ -26,7 +26,7 @@ defmodule Web.Settings.TeamLive do
       socket
       |> assign(page_title: "Team settings")
       |> assign(organization: team |> Repo.preload(:organization) |> Map.get(:organization))
-      |> assign(has_logo: Team.logo_file(team.subdomain) != nil)
+      |> assign(has_logo: Team.has_logo?(team))
       |> assign(key_level: if(!D4H.records?(team), do: Team.key_level(team)))
       |> assign(team_fields: CustomField.get_all(team.id, "team"))
 

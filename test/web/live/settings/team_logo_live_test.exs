@@ -4,6 +4,8 @@ defmodule Web.Settings.TeamLogoLiveTest do
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
+  alias App.Adapter.FileStore
+  alias App.FileStoreOff
   alias App.Model.ChangeSetRow
   alias App.Model.Team
   alias App.RecordsStub
@@ -15,17 +17,10 @@ defmodule Web.Settings.TeamLogoLiveTest do
     |> render_upload(name)
   end
 
-  defp put_logo(team, bytes) do
-    path = Team.logo_path(team.subdomain)
-    path |> Path.dirname() |> File.mkdir_p!()
-    File.write!(path, bytes)
-    on_exit(fn -> File.rm(path) end)
-  end
-
   describe "on a Records team" do
     setup %{conn: conn} do
       %{user: user, team: team} = records_team_with_user_fixture(%{d4h_access_key: "sdr_key"})
-      on_exit(fn -> team.subdomain |> Team.logo_path() |> File.rm() end)
+      remove_stored_logo_on_exit(team)
       %{conn: log_in_user(conn, user), team: team}
     end
 
@@ -55,13 +50,13 @@ defmodule Web.Settings.TeamLogoLiveTest do
 
       [row] = Repo.all(ChangeSetRow)
       assert {row.action, row.status} == {:set_team_logo, :applied}
-      assert team.subdomain |> Team.logo_file() |> File.read!() == png
+      assert team |> Team.logo_key() |> FileStore.get() == {:ok, png}
       assert Repo.reload!(team).logo_at
     end
 
     test "Remove logo deletes it in Records and here", %{conn: conn, team: team} do
       RecordsStub.stub(fn _method, _path, _body -> {200, %{}} end)
-      put_logo(team, png_fixture(40, 40))
+      team = team_logo_fixture(team, png_fixture(40, 40))
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings/logo")
 
       assert has_element?(
@@ -75,12 +70,26 @@ defmodule Web.Settings.TeamLogoLiveTest do
       assert html =~ "Logo removed."
       path = "/teams/#{team.d4h_team_id}/image"
       assert_received {:records, "DELETE", ^path, nil}
-      assert Team.logo_file(team.subdomain) == nil
+      refute team |> Repo.reload!() |> Team.has_logo?()
+      assert team |> Team.logo_key() |> FileStore.get() == {:error, :not_found}
+    end
+
+    test "says so when the store doesn't take the copy", %{conn: conn, team: team} do
+      RecordsStub.stub(fn _method, _path, _body -> {200, %{"id" => 5}} end)
+      FileStoreOff.use_s3()
+      Req.Test.stub(FileStore, &Plug.Conn.send_resp(&1, 403, ""))
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings/logo")
+      upload(lv, "logo.png", png_fixture(40, 30), "image/png")
+
+      lv |> form("#logo-form") |> render_submit()
+
+      assert has_element?(lv, "#flash-error", "It shows after the nightly refresh.")
+      refute Repo.reload!(team).logo_at
     end
 
     test "shows the saved logo on blue, a checkerboard, and white, not a picked file",
          %{conn: conn, team: team} do
-      put_logo(team, png_fixture(40, 40))
+      team = team_logo_fixture(team, png_fixture(40, 40))
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/settings/logo")
       saved = Web.TeamController.logo_url(team, :fit)
 
@@ -107,7 +116,7 @@ defmodule Web.Settings.TeamLogoLiveTest do
 
     test "Download original logo sends the saved file", %{conn: conn, team: team} do
       png = png_fixture(40, 40)
-      put_logo(team, png)
+      team_logo_fixture(team, png)
 
       conn = get(conn, ~p"/teams/#{team}/settings/logo/original")
       assert response(conn, 200) == png
@@ -119,7 +128,7 @@ defmodule Web.Settings.TeamLogoLiveTest do
   describe "on a D4H team" do
     setup %{conn: conn} do
       %{user: user, team: team} = user_with_team_fixture(%{team: %{d4h_access_key: "d4h_key"}})
-      on_exit(fn -> team.subdomain |> Team.logo_path() |> File.rm() end)
+      remove_stored_logo_on_exit(team)
       %{conn: log_in_user(conn, user), team: team}
     end
 
@@ -148,7 +157,7 @@ defmodule Web.Settings.TeamLogoLiveTest do
       upload(lv, "logo.png", png_fixture(40, 30), "image/png")
 
       assert lv |> form("#logo-form") |> render_submit() =~ "D4H refused it"
-      assert Team.logo_file(team.subdomain) == nil
+      refute team |> Repo.reload!() |> Team.has_logo?()
     end
   end
 end

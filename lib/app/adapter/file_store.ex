@@ -26,7 +26,7 @@ defmodule App.Adapter.FileStore do
   # deletes it by, if any. A new kind is a line here and a row in docs/files.md;
   # App.Adapter.FileStoreKeysTest checks both.
   @kinds %{
-    logo: %{folder: "logo", owner: :orgs, token: false, expires: nil},
+    logo: %{folder: "logo", owner: [:teams, :orgs], token: false, expires: nil},
     form_draft: %{folder: "form-draft", owner: [:teams, :orgs], token: true, expires: nil},
     safety_report: %{folder: "safety-report", owner: :teams, token: true, expires: nil},
     member_photo: %{folder: "member-photo", owner: :teams, token: true, expires: nil},
@@ -42,7 +42,7 @@ defmodule App.Adapter.FileStore do
   @doc """
   The one way to make a key: `{owner}/{id}/{kind}/{token}/{file}`. `owner` is `:teams`,
   `:orgs`, or `:site`, which has no id. `token` is the row's random token, or nil for a
-  kind that has none, like an organization's logo. `file` is `{variant}.{ext}`.
+  kind that has none, like a logo. `file` is `{variant}.{ext}`.
 
       key(:orgs, 4, :logo, nil, "logo.png")              # "orgs/4/logo/logo.png"
       key(:site, nil, :integration_test, "k3f9", "a.txt") # "site/integration-test/k3f9/a.txt"

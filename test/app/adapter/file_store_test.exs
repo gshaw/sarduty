@@ -18,7 +18,7 @@ defmodule App.Adapter.FileStoreTest do
 
     test "refuses a kind it doesn't know, the wrong owner, and a missing or extra token" do
       assert_raise KeyError, fn -> FileStore.key(:orgs, 4, :photo, nil, "a.jpg") end
-      assert_raise ArgumentError, fn -> FileStore.key(:teams, 4, :logo, nil, "logo.png") end
+      assert_raise ArgumentError, fn -> FileStore.key(:site, nil, :logo, nil, "logo.png") end
 
       assert_raise ArgumentError, fn ->
         FileStore.key(:site, nil, :integration_test, nil, "a.txt")

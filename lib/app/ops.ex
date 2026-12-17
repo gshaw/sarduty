@@ -18,6 +18,7 @@ defmodule App.Ops do
     App.Ops.MakeAdmin,
     App.Ops.RestoreTeam,
     App.Ops.Backup,
+    App.Ops.CopyTeamLogos,
     App.Ops.Console
   ]
 

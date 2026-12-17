@@ -24,6 +24,7 @@ defmodule App.Operation.DeleteTeam do
   alias App.Accounts.User
   alias App.Adapter.D4H
   alias App.Adapter.FileStore
+  alias App.Adapter.VolumeLogo
   alias App.Model.Event
   alias App.Model.Team
   alias App.Repo
@@ -107,8 +108,8 @@ defmodule App.Operation.DeleteTeam do
   Deletes the team and every row SAR Duty holds for it, cancels its waiting jobs, and
   records a `team_deleted` event (`demo_deleted` for a Try a demo team, #857, kept 90
   days, since there are many and they hold nothing real), in one transaction; then
-  removes its logo, and its files in the store (docs/files.md) when no snapshot can put
-  the team back. A team on SAR Duty Records is deleted there first, after the snapshot,
+  removes its files in the store, its logo with them (docs/files.md), when no snapshot
+  can put the team back. A team on SAR Duty Records is deleted there first, after the snapshot,
   so a refusal deletes nothing.
 
   - `reason:` why, kept in the event: `:admin`, or `:demo`
@@ -120,7 +121,7 @@ defmodule App.Operation.DeleteTeam do
   when Records refused. Each caller tells its own people.
   """
   def purge(%Team{} = team, opts) do
-    snapshot = if Keyword.get(opts, :snapshot, false), do: take_snapshot(team)
+    snapshot = if Keyword.get(opts, :snapshot, false), do: take_snapshot_with_logo(team)
 
     case delete_in_records(team) do
       :ok ->
@@ -130,6 +131,15 @@ defmodule App.Operation.DeleteTeam do
         if snapshot, do: File.rm(snapshot)
         error
     end
+  end
+
+  # A logo still only on the volume goes to the store first, and its logo_at into the
+  # snapshot, since the delete removes the volume's file.
+  defp take_snapshot_with_logo(team) do
+    with {:error, reason} <- VolumeLogo.copy(team, DateTime.utc_now()),
+         do: Logger.warning("Team #{team.id}'s logo not kept: #{inspect(reason)}")
+
+    take_snapshot(team)
   end
 
   defp delete_in_records(team),
@@ -159,7 +169,7 @@ defmodule App.Operation.DeleteTeam do
         )
       end)
 
-    remove_logo(team)
+    VolumeLogo.delete(team)
     if snapshot == nil, do: remove_files(team.id)
     Logger.info("Deleted team #{team.id} (#{team.subdomain}), #{reason}; snapshot #{snapshot}")
     {:ok, %{rows: rows, snapshot: snapshot}}
@@ -345,13 +355,5 @@ defmodule App.Operation.DeleteTeam do
       _deleted_or_no_store ->
         :ok
     end
-  end
-
-  defp remove_logo(%Team{subdomain: subdomain}) do
-    _ignored = subdomain |> Team.logo_path() |> File.rm()
-    :ok
-  rescue
-    # No TEAM_LOGO_PATH, as in some test runs.
-    _error -> :ok
   end
 end

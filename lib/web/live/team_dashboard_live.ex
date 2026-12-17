@@ -88,7 +88,7 @@ defmodule Web.TeamDashboardLive do
           member: writer(socket.assigns, team)
         )
     )
-    |> assign(has_logo: Team.logo_file(team.subdomain) != nil)
+    |> assign(has_logo: Team.has_logo?(team))
     |> assign_notes(team, now)
     |> assign(replier: Reply.replier(socket.assigns, now))
     |> assign_replies()

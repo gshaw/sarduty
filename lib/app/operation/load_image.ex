@@ -7,6 +7,7 @@ defmodule App.Operation.LoadImage do
 
   alias App.Adapter.D4H
   alias App.Adapter.FileStore
+  alias App.Adapter.VolumeLogo
   alias App.Model.Member
   alias App.Model.Organization
   alias App.Model.Team
@@ -75,8 +76,68 @@ defmodule App.Operation.LoadImage do
   logo, which Wallet fits in a wide strip.
   """
   def logo(%Team{} = team, shape) do
-    bytes = if path = Team.logo_file(team.subdomain), do: File.read!(path)
-    shape_or_default(bytes, &shape_logo(&1, shape), default_logo())
+    case own_logo(team, shape) do
+      {:ok, png} -> png
+      :error -> sarduty_logo(shape)
+    end
+  end
+
+  @doc """
+  The team's own logo, shaped, or `:error` when it has none, the file store can't give
+  it, or it won't decode.
+  """
+  def own_logo(%Team{logo_at: nil} = team, shape),
+    do: team |> VolumeLogo.read() |> shape_own_logo(team, shape)
+
+  # Read and shaped once per logo, then from memory, since passes and every form on an
+  # activity use it. Keyed by logo_at, so a new logo is read anew, on every server. It
+  # keeps the shaped PNGs, 4 for each team and at most 660 pixels wide: the saved logo is
+  # as the team sent it to D4H, of any size.
+  def own_logo(%Team{id: id, logo_at: logo_at} = team, shape) do
+    cache_key = {__MODULE__, :team_logo, id, shape}
+
+    case :persistent_term.get(cache_key, nil) do
+      {^logo_at, png} -> {:ok, png}
+      _missing_or_old -> fetch_team_logo(team, shape, cache_key)
+    end
+  end
+
+  defp fetch_team_logo(team, shape, cache_key) do
+    with {:ok, png} <- team |> original_logo() |> shape_own_logo(team, shape) do
+      :persistent_term.put(cache_key, {team.logo_at, png})
+      {:ok, png}
+    end
+  end
+
+  defp shape_own_logo(saved, team, shape) do
+    with {:ok, bytes} <- saved,
+         {:ok, png} <- shape_logo(bytes, shape) do
+      {:ok, png}
+    else
+      {:error, :not_found} ->
+        :error
+
+      {:error, reason} ->
+        Logger.warning("team #{team.id}'s logo failed, using the default: #{inspect(reason)}")
+        :error
+    end
+  end
+
+  @doc "SAR Duty's logo, shaped as a team's is."
+  def sarduty_logo(shape), do: shape!(default_logo(), &shape_logo(&1, shape))
+
+  @doc """
+  The team's logo as it was saved: `{:ok, bytes}`, `{:error, :not_found}`, or `{:error,
+  reason}`. A team with no `logo_at` never reads the file store, so a sample team
+  (App.SampleRepo), whose id is a real team's too, never gets that team's logo.
+  """
+  def original_logo(%Team{logo_at: nil} = team), do: VolumeLogo.read(team)
+
+  # Only a missing file goes to the volume. Any other error means the store may have a
+  # newer logo, and the volume's would be cached under its URL for a year.
+  def original_logo(%Team{} = team) do
+    with {:error, :not_found} <- team |> Team.logo_key() |> FileStore.get(),
+         do: VolumeLogo.read(team)
   end
 
   @doc """

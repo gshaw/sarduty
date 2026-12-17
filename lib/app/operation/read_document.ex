@@ -295,7 +295,7 @@ defmodule App.Operation.ReadDocument do
   defp pictures(team) do
     %{
       "organization.logo" => organization_logo(team.organization),
-      "team.logo" => if(Team.logo_file(team.subdomain), do: LoadImage.logo(team, :square))
+      "team.logo" => if(Team.has_logo?(team), do: LoadImage.logo(team, :square))
     }
   end
 

@@ -42,7 +42,7 @@ Only `FileStore.key/5` makes a key. A string that starts a key anywhere else fai
 
 | Kind               | Owner           | What                                                                                                                         | Lifecycle                                            |
 | ------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `logo`             | `orgs`          | An organization's logo, `logo.png`                                                                                           | Kept; replaced by a new upload                       |
+| `logo`             | `teams`, `orgs` | A team's or an organization's logo, `logo.png`                                                                               | Kept; replaced by a new upload                       |
 | `integration-test` | `site`          | Adminland's Files test                                                                                                       | `expires=2d`; the test deletes it                    |
 | `form-draft`       | `teams`, `orgs` | A form draft's new PDFs, `{sha256}.pdf`                                                                                      | Go with the draft, saved or discarded                |
 | `safety-report`    | `teams`         | A waiting safety report's photos and PDFs, `{token}.jpg` or `.pdf`                                                           | Go when it's accepted, declined, or deleted          |
@@ -55,8 +55,11 @@ letters, forms, and the Outbox's attachments still keep their bytes in SQLite un
 and nothing new joins them: a new `:binary` schema field fails
 `App.Adapter.FileStorePayloadTest`.
 
-Team logos are not here yet: they are files on the volume (`Team.logo_file/1`), written
-by the D4H refresh.
+A team's logo is the bytes D4H or Records has, saved by the refresh and by Change logo
+(`RefreshD4HData.save_logo/3`), so `logo.png` may hold a JPEG. Team logos were on the
+Fly volume before #109. Until `bin/prod fix copy-team-logos` has run, one the store
+doesn't have is read from there ([App.Adapter.VolumeLogo](../lib/app/adapter/volume_logo.ex)).
+Whether a team has a logo is `Team.has_logo?/1`, which never asks the store.
 
 ## The buckets
 
