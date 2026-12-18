@@ -183,9 +183,9 @@ defmodule App.Operation.TestIntegration do
     end
   end
 
-  # The settings' model, with a few tokens: a fraction of a cent.
+  # The report model, the cheaper one, with a few tokens: a fraction of a cent.
   defp run("ai", _params, _user, _now) do
-    model = AISettings.get().model
+    model = AISettings.model(AISettings.get(), :report)
 
     case Claude.check(model) do
       :ok ->

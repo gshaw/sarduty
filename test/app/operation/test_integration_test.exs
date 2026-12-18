@@ -203,4 +203,33 @@ defmodule App.Operation.TestIntegrationTest do
     assert {:error, "failed", _} = TestIntegration.call("apple", %{}, user)
     assert {:error, "failed", _} = TestIntegration.call("google", %{}, user)
   end
+
+  test "ai: asks the report model, and says when the month's credit is spent", %{user: user} do
+    test = self()
+
+    Req.Test.stub(App.Adapter.Claude, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(test, {:model, Jason.decode!(body)["model"]})
+      Req.Test.json(conn, %{"content" => [%{"type" => "text", "text" => "OK"}]})
+    end)
+
+    assert {:ok, "works", "The Claude API key works. " <> _} =
+             TestIntegration.call("ai", %{}, user)
+
+    assert_received {:model, "claude-sonnet-5-5"}
+
+    Req.Test.stub(App.Adapter.Claude, fn conn ->
+      conn
+      |> Plug.Conn.put_status(400)
+      |> Req.Test.json(%{
+        "error" => %{
+          "type" => "invalid_request_error",
+          "message" => "Your credit balance is too low."
+        }
+      })
+    end)
+
+    assert {:error, "failed", "The Claude API key works, but this month's credit is spent."} =
+             TestIntegration.call("ai", %{}, user)
+  end
 end
