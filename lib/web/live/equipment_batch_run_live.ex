@@ -214,7 +214,7 @@ defmodule Web.EquipmentBatchRunLive do
       "serial" => serial
     }
 
-    opts = [like: like(socket.assigns)]
+    opts = [like: like_draft(socket.assigns)]
 
     case SaveEquipmentBatchItem.add(team, who, batch.id, place, params, DateTime.utc_now(), opts) do
       {:ok, draft} -> saved(socket, draft)
@@ -224,7 +224,7 @@ defmodule Web.EquipmentBatchRunLive do
   end
 
   # Any item still in the run, so the next one joins it: the last may be taken back.
-  defp like(%{tree: tree, run: run}),
+  defp like_draft(%{tree: tree, run: run}),
     do: Enum.find_value(tree.drafts, &if(&1.run == run, do: &1.id))
 
   defp saved(socket, draft) do
@@ -356,7 +356,7 @@ defmodule Web.EquipmentBatchRunLive do
   end
 
   defp change(assigns) do
-    like = like(assigns)
+    like = like_draft(assigns)
     last = assigns.last
 
     Enum.reject([like: (last && last.id) || like, code: assigns.label], fn {_key, value} ->
