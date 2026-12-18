@@ -34,7 +34,7 @@ defmodule App.ViewData.MemberToDoTest do
 
   test "each batch they're asked to add to, after the checks due (#1224)" do
     batch = %{id: 4, name: "Truck 2"}
-    due = [%{checklist: %{id: 1, name: "AED"}, item: %{title: "AED"}, due: ~D[2026-12-14]}]
+    due = [%{checklist: %{id: 1, name: "AED"}, item: %{id: 7, title: "AED"}, due: ~D[2026-12-14]}]
     items = MemberToDo.items(nil, false, [], checks: due, batches: [batch])
     assert [%{key: :check}, %{key: :batch, batch: ^batch}] = items
   end
