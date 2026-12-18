@@ -1,0 +1,23 @@
+/* An equipment batch's photos (#1224): beside a name, at the sizes its lists, its item
+   pages, and its review use. */
+@layer components {
+  .batch-photo {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 56px;
+    height: 56px;
+    overflow: hidden;
+    border-radius: var(--radius-btn);
+    background: var(--surface-alt);
+    color: var(--text-muted);
+  }
+  .batch-photo-sm { width: 36px; height: 36px; }
+  .batch-photo-lg { width: 88px; height: 88px; }
+  .batch-fold { display: inline-flex; flex: none; padding: 0; border: 0; background: none; color: var(--text-muted); cursor: pointer; }
+  .batch-fold:focus-visible { outline: 3px solid transparent; background: var(--focus); color: #0b0c0c; }
+  /* On a phone the table scrolls; without this a nested name would wrap at every word. */
+  .batch-name { min-width: 10rem; }
+  table.table tr:has(.batch-fold, .batch-photo) td { vertical-align: middle; }
+  .batch-photo img { width: 100%; height: 100%; object-fit: cover; }
+}

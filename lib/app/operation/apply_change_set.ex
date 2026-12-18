@@ -87,6 +87,17 @@ defmodule App.Operation.ApplyChangeSet do
 
   @equipment_list_actions Map.keys(@equipment_list_writes)
 
+  # An equipment batch (#1224) is checked against a fresh copy before its first write, and
+  # each of its sets is one row that names ids D4H gave for the rows before it, so nothing
+  # is read first.
+  @batch_writes [
+    :create_equipment_place,
+    :create_equipment_group,
+    :create_equipment_kind,
+    :create_equipment_item,
+    :attach_equipment_photo
+  ]
+
   # A whiteboard note (#515) is changed as it was on the page; nothing is read first.
   @whiteboard [:create_whiteboard_note, :update_whiteboard_note, :delete_whiteboard_note]
 
@@ -99,7 +110,8 @@ defmodule App.Operation.ApplyChangeSet do
   login.
 
   `photo:` in `opts` is the image a `:set_member_photo` row sends. The row never holds
-  it, so a photo is never kept in SAR Duty. `logo:` is the PNG a `:set_team_logo` row
+  it, so a photo is never kept in SAR Duty. An `:attach_equipment_photo` row sends it
+  too (#1224). `logo:` is the PNG a `:set_team_logo` row
   sends (#1075). `document:` is the certificate an
   `:attach_award_document` row sends, `%{bytes:, filename:, content_type:}` (#493).
   `documents:` are a safety report's photos and PDFs (#841), the same maps keyed by the
@@ -136,13 +148,18 @@ defmodule App.Operation.ApplyChangeSet do
             else:
               d4h |> apply_row(row, change_set.source, current, opts) |> failure_text(row, team)
 
-        recorded = ChangeSetRow.record!(row, result, now)
+        recorded = record!(row, result, now)
         if on_recorded = opts[:recorded], do: on_recorded.(recorded)
         {recorded, created |> created(recorded) |> stopped(change_set.source, recorded)}
       end)
 
     rows
   end
+
+  defp record!(row, {:failed, text, error}, now),
+    do: %{ChangeSetRow.record!(row, {:failed, text}, now) | answer: error}
+
+  defp record!(row, result, now), do: ChangeSetRow.record!(row, result, now)
 
   # What the set created on an earlier apply, for its rows that failed then.
   defp created_before(rows), do: Enum.reduce(rows, %{}, &created(&2, &1))
@@ -209,6 +226,8 @@ defmodule App.Operation.ApplyChangeSet do
   defp read_current(_d4h, %ChangeSet{source: :chores}), do: {:ok, :owned}
 
   defp read_current(_d4h, %ChangeSet{source: :safety_reports}), do: {:ok, :safety_report}
+
+  defp read_current(_d4h, %ChangeSet{source: :batches}), do: {:ok, :batch}
 
   # A certificate's set reads the member's awards now: D4H can't remove an award, so one
   # it has already is never sent twice (#493).
@@ -285,6 +304,21 @@ defmodule App.Operation.ApplyChangeSet do
       # the member's id. A refusal goes to failure_text/3, which names who refused.
       bytes ->
         d4h |> D4H.set_member_photo(row.d4h_record_id, bytes) |> photo_result(row)
+    end
+  end
+
+  defp write(d4h, %ChangeSetRow{action: :attach_equipment_photo} = row, opts) do
+    case opts[:photo] do
+      nil ->
+        {:failed, "SAR Duty couldn't read the photo just now. Try again."}
+
+      bytes ->
+        %{"d4h_equipment_id" => id, "title" => title, "profile" => profile?} = row.new_value
+
+        d4h
+        |> D4H.upload_equipment_photo(id, %{title: title, bytes: bytes, profile?: profile?})
+        |> record_result(& &1)
+        |> photo_document(id)
     end
   end
 
@@ -416,6 +450,8 @@ defmodule App.Operation.ApplyChangeSet do
       do: :ok,
       else: {:skipped, "This item is off the activity already."}
   end
+
+  def check(%ChangeSetRow{action: action}, :batch) when action in @batch_writes, do: :ok
 
   def check(%ChangeSetRow{action: action}, nil) when action in @edits, do: :ok
 
@@ -665,6 +701,21 @@ defmodule App.Operation.ApplyChangeSet do
       |> D4H.return_equipment_item(row.d4h_record_id)
       |> record_result(fn _item -> row.d4h_record_id end)
 
+  defp write(d4h, %ChangeSetRow{action: :create_equipment_place, new_value: new_value}),
+    do: d4h |> D4H.create_equipment_place(new_value["title"]) |> record_result(& &1)
+
+  defp write(d4h, %ChangeSetRow{action: :create_equipment_group, new_value: new_value}),
+    do: d4h |> D4H.create_equipment_group(new_value["title"]) |> record_result(& &1)
+
+  defp write(
+         d4h,
+         %ChangeSetRow{action: :create_equipment_kind, new_value: %{"d4h_group_id" => id} = new}
+       ) do
+    d4h
+    |> D4H.create_equipment_kind_in(id, new["title"], new["item_type"])
+    |> record_result(& &1.d4h_kind_id)
+  end
+
   defp write(d4h, %ChangeSetRow{action: :create_equipment_kind, new_value: new_value}) do
     d4h
     |> D4H.create_equipment_kind(new_value["title"], new_value["item_type"])
@@ -755,7 +806,7 @@ defmodule App.Operation.ApplyChangeSet do
   end
 
   defp record_result({:ok, record}, id), do: {:applied, id.(record)}
-  defp record_result({:error, error}, _id), do: {:failed, edit_failure_text(error)}
+  defp record_result({:error, error}, _id), do: {:failed, edit_failure_text(error), error}
 
   # Records refuses an edit with a title that says what is wrong, so that is the message.
   # Any other failure goes to failure_text/3.
@@ -777,8 +828,20 @@ defmodule App.Operation.ApplyChangeSet do
   defp attendance_result({:ok, info}), do: {:applied, info.d4h_attendance_id}
   defp attendance_result({:error, error}), do: {:failed, error}
 
+  # The row keeps the item's id, so the item's History finds it, and the caller gets the
+  # document's.
+  defp photo_document({:applied, %D4H.Document{} = document}, d4h_equipment_id),
+    do: {:applied, d4h_equipment_id, document}
+
+  defp photo_document(failed, _d4h_equipment_id), do: failed
+
   # A failed write names who refused or did not answer. D4H answers an attendance write
   # 400 or 404 when the activity or the row is gone, so that says so first.
+  defp failure_text({:failed, text, error}, row, team) do
+    {:failed, text} = failure_text({:failed, text}, row, team)
+    {:failed, text, error}
+  end
+
   defp failure_text({:failed, error}, row, team) when is_exception(error) do
     text = D4H.error_text(team, error)
 

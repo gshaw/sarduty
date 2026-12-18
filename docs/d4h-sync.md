@@ -189,7 +189,11 @@ process, **without a transaction** — a failure halfway leaves the earlier stag
    never renamed or deleted from SAR Duty, like its groups.
 7. Groups, then group memberships.
 8. Equipment items, then equipment usages ([equipment.md](equipment.md)). A team without
-   D4H's equipment module gets a 403 and has none.
+   D4H's equipment module gets a 403 and has none. An equipment batch (#1224) reads and
+   copies the same lists itself, before it sends and after
+   ([SendEquipmentBatch](../lib/app/operation/send_equipment_batch.ex)), and takes
+   nothing as read unless every list is whole. D4H's equipment categories, which SAR Duty
+   calls groups, are read only then and on the batch's categories page, and never copied.
 9. Whiteboard notes; see [Whiteboard](#whiteboard).
 10. Safety reports, while the team has them on; see [Safety reports](#safety-reports).
 11. Location bookmarks; see [Location bookmarks](#location-bookmarks).
@@ -286,6 +290,9 @@ Files, on the same record here (#1184 Part 4). The sync every 10 minutes never c
   as one of its documents (`profile`). Each type is listed with `profile=true` and
   `profile=false`, since D4H doesn't say what a list without it holds, and a document in
   both comes once. The copy never asks for an item's or a model's image.
+- **An equipment batch's photos come back this way too** (#1224). They're unrestricted
+  documents on the item, so with Files on every member sees them there after the next
+  full refresh, and with Files off they stay in D4H.
 - **What stays in D4H.** A file on a member, an award, a safety report, a repair, a
   folder, or the team; on a record SAR Duty doesn't have, an activity with logged time,
   or a deleted activity; and one over 100 MB, by D4H's listed size. Every type comes, and

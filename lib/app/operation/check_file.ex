@@ -15,7 +15,8 @@ defmodule App.Operation.CheckFile do
   copied again; one a broken check refused is forgotten, so the next full refresh
   copies it again (R51).
 
-  `verdict/2` is the rule, pure; `call/3` reads the tags and acts.
+  `verdict/2` is the rule, pure; `call/3` reads the tags and acts. A batch's photo
+  (#1224) has the same check through `look/4`, and App.Operation.CheckBatchPhoto acts.
   """
 
   import Ecto.Query
@@ -54,12 +55,39 @@ defmodule App.Operation.CheckFile do
   def call(file_id, %DateTime{} = since, %DateTime{} = now) do
     case Repo.get(RecordFile, file_id) do
       %RecordFile{checking: true} = file ->
-        answers = file |> RecordFile.keys() |> Enum.map(fn {_variant, key} -> answer(key) end)
-        waited = DateTime.diff(now, since)
-        act(file, verdict(answers, waited), waited)
+        keys = file |> RecordFile.keys() |> Enum.map(&elem(&1, 1))
+        metadata = %{file_id: file.id, team_id: file.team_id}
+
+        with verdict when is_atom(verdict) <- look(keys, since, now, metadata),
+             do: act(file, verdict)
 
       _gone_or_clean ->
         :ok
+    end
+  end
+
+  @doc """
+  Reads the answers for the stored `keys`: a `verdict/2`, or `{:waiting, seconds}` until
+  the next look. A broken check or no answer goes to Honeybadger with `metadata`.
+  """
+  def look(keys, since, now, metadata) do
+    waited = DateTime.diff(now, since)
+
+    case keys |> Enum.map(&answer/1) |> verdict(waited) do
+      :waiting ->
+        {:waiting, next_look(waited)}
+
+      verdict when verdict in [:broken, :no_answer] ->
+        Honeybadger.notify(
+          %RuntimeError{message: "The virus check gave no answer: #{verdict}"},
+          metadata: metadata,
+          fingerprint: "file-virus-check"
+        )
+
+        verdict
+
+      verdict ->
+        verdict
     end
   end
 
@@ -75,9 +103,7 @@ defmodule App.Operation.CheckFile do
     end
   end
 
-  defp act(_file, :waiting, waited), do: {:waiting, next_look(waited)}
-
-  defp act(file, :clean, _waited) do
+  defp act(file, :clean) do
     {count, _} =
       RecordFile
       |> where([f], f.id == ^file.id and f.checking)
@@ -87,16 +113,10 @@ defmodule App.Operation.CheckFile do
     :ok
   end
 
-  defp act(file, verdict, _waited) when verdict in [:broken, :no_answer] do
-    Honeybadger.notify(%RuntimeError{message: "The virus check gave no answer: #{verdict}"},
-      metadata: %{file_id: file.id, team_id: file.team_id},
-      fingerprint: "file-virus-check"
-    )
+  defp act(file, verdict) when verdict in [:broken, :no_answer],
+    do: refuse(file, :unreadable, again?: true)
 
-    refuse(file, :unreadable, again?: true)
-  end
-
-  defp act(file, verdict, _waited), do: refuse(file, verdict, again?: false)
+  defp act(file, verdict), do: refuse(file, verdict, again?: false)
 
   # Most files are scanned in seconds; a large one takes minutes.
   defp next_look(waited) when waited < 60, do: 5

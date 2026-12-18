@@ -1257,4 +1257,32 @@ defmodule Web.TeamDashboardLiveTest do
              )
     end
   end
+
+  # #1224. An invited member, anyone else, and a batch that's on its way.
+  test "a batch is under For you to do for the members in it, until it's sent" do
+    context = App.EquipmentBatchFixtures.batch_team_fixture()
+    %{team: team, crew: crew} = context
+    batch = App.EquipmentBatchFixtures.batch_fixture(context)
+    priya = App.EquipmentBatchFixtures.crew_fixture(team, "Priya Nair")
+    line = "#to-do-batch-#{batch.id}"
+
+    asked? = fn who ->
+      {:ok, lv, _html} = build_conn() |> log_in_user(who.user) |> live(~p"/teams/#{team}")
+      has_element?(lv, line)
+    end
+
+    {:ok, lv, _html} = build_conn() |> log_in_user(crew.user) |> live(~p"/teams/#{team}")
+    assert has_element?(lv, line, "Add items to Truck 2")
+    batches = "/teams/#{team.subdomain}/equipment/batches"
+    assert has_element?(lv, ~s(#{line} a[href="#{batches}/#{batch.id}?resume=true"]))
+    refute asked?.(priya)
+
+    sending = batch |> Ecto.Changeset.change(status: :sending) |> Repo.update!()
+    refute asked?.(crew)
+
+    sending |> Ecto.Changeset.change(status: :draft) |> Repo.update!()
+    assert asked?.(crew)
+    team |> Ecto.Changeset.change(equipment_batches_enabled: false) |> Repo.update!()
+    refute asked?.(crew)
+  end
 end

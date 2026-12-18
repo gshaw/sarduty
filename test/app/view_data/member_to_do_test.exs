@@ -32,6 +32,13 @@ defmodule App.ViewData.MemberToDoTest do
     assert length(items) == 4
   end
 
+  test "each batch they're asked to add to, after the checks due (#1224)" do
+    batch = %{id: 4, name: "Truck 2"}
+    due = [%{checklist: %{id: 1, name: "AED"}, item: %{id: 7, title: "AED"}, due: ~D[2026-12-14]}]
+    items = MemberToDo.items(nil, false, [], checks: due, batches: [batch])
+    assert [%{key: :check}, %{key: :batch, batch: ^batch}] = items
+  end
+
   test "the card stays until it's in Wallet, and a member with no card has no item" do
     assert keys(MemberToDo.items(@card, false, [])) == [:card]
     assert MemberToDo.items(@card, true, []) == []

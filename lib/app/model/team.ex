@@ -103,6 +103,9 @@ defmodule App.Model.Team do
     # Checklists (#407): checks run on a phone from a sticker on each item. Set by
     # App.Operation.SetTeamFeature.
     field :checklists_enabled, :boolean, default: false
+    # Equipment batches (#1224): a crew records a truck's items on their phones, and a team
+    # admin sends them to D4H. Set by App.Operation.SetTeamFeature.
+    field :equipment_batches_enabled, :boolean, default: false
     # The hours tags the team's organization leaves blank (#323); see
     # App.Model.Activity.hours_tags/1. Set on the team's hours tags settings page.
     field :primary_hours_tag, TrimmedString
@@ -431,6 +434,9 @@ defmodule App.Model.Team do
 
   @doc "Whether the team has checklists (#407): the setting alone, with or without member logins."
   def checklists?(%Team{checklists_enabled: enabled}), do: enabled
+
+  @doc "Whether the team turned Equipment batches on (#1224): the setting alone. App.Model.EquipmentBatch.on?/1 asks for D4H too."
+  def equipment_batches?(%Team{equipment_batches_enabled: enabled}), do: enabled
 
   @doc "Whether the team turned Files on (#1184): the setting alone. App.Model.RecordFile.on?/1 asks for a file store too."
   def files?(%Team{files_enabled: enabled}), do: enabled

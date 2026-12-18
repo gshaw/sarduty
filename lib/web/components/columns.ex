@@ -96,6 +96,10 @@ defmodule Web.Components.Columns do
   attr :team, :any, default: nil, doc: "for the link"
   attr :link, :boolean, default: true, doc: "false for the name alone, such as on a scanner"
 
+  attr :path, :string,
+    default: nil,
+    doc: "the link, such as a draft's page in a batch; the item page by default"
+
   attr :status, :boolean,
     default: true,
     doc: "false where the stat switch's tile already names the status, such as Lost"
@@ -104,7 +108,7 @@ defmodule Web.Components.Columns do
   def item_cell(assigns) do
     ~H"""
     <span class="with-badge">
-      <.a :if={@link} navigate={~p"/teams/#{@team}/equipment/#{@item.id}"}>{@item.title}</.a>
+      <.a :if={@link} navigate={@path || ~p"/teams/#{@team}/equipment/#{@item.id}"}>{@item.title}</.a>
       <span :if={!@link}>{@item.title}</span>
       <.item_status :if={@status} item={@item} />
     </span>
