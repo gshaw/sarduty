@@ -17,13 +17,13 @@ defmodule App.Repo.Migrations.CreateEquipmentBatches do
     create table(:equipment_batches) do
       add :team_id, references(:teams, on_delete: :delete_all), null: false
       add :user_id, references(:users, on_delete: :nilify_all)
-      add :name, :string, null: false
-      add :start_kind, :string, null: false
-      add :start_d4h_id, :integer
-      add :start_title, :string, null: false
-      add :status, :string, null: false, default: "draft"
+      add :name, :text, null: false
+      add :start_kind, :text, null: false
+      add :start_d4h_id, :bigint
+      add :start_title, :text, null: false
+      add :status, :text, null: false, default: "draft"
       add :version, :integer, null: false, default: 0
-      add :send_error, :string
+      add :send_error, :text
       add :sent_at, :utc_datetime_usec
       timestamps(type: :utc_datetime_usec)
     end
@@ -44,16 +44,16 @@ defmodule App.Repo.Migrations.CreateEquipmentBatches do
     create table(:equipment_batch_setups) do
       add :team_id, references(:teams, on_delete: :delete_all), null: false
       add :equipment_batch_id, references(:equipment_batches, on_delete: :delete_all), null: false
-      add :kind, :string, null: false
-      add :title, :string, null: false
-      add :title_key, :string, null: false
-      add :item_type, :string
+      add :kind, :text, null: false
+      add :title, :text, null: false
+      add :title_key, :text, null: false
+      add :item_type, :text
       add :group_id, references(:equipment_batch_setups, on_delete: :delete_all)
-      add :group_d4h_id, :integer
-      add :group_title, :string
-      add :outcome, :string, null: false, default: "unsent"
-      add :d4h_id, :integer
-      add :failure, :string
+      add :group_d4h_id, :bigint
+      add :group_title, :text
+      add :outcome, :text, null: false, default: "unsent"
+      add :d4h_id, :bigint
+      add :failure, :text
       add :change_set_row_id, references(:change_set_rows, on_delete: :nilify_all)
       timestamps(type: :utc_datetime_usec)
     end
@@ -67,25 +67,25 @@ defmodule App.Repo.Migrations.CreateEquipmentBatches do
       add :team_id, references(:teams, on_delete: :delete_all), null: false
       add :equipment_batch_id, references(:equipment_batches, on_delete: :delete_all), null: false
       add :parent_id, references(:equipment_batch_items, on_delete: :nothing)
-      add :parent_d4h_id, :integer
+      add :parent_d4h_id, :bigint
       add :user_id, references(:users, on_delete: :nilify_all)
-      add :title, :string, null: false
-      add :d4h_kind_id, :integer
+      add :title, :text, null: false
+      add :d4h_kind_id, :bigint
       add :category_id, references(:equipment_batch_setups, on_delete: :nilify_all)
-      add :barcode, :string
-      add :code_key, :string
-      add :serial, :string
+      add :barcode, :text
+      add :code_key, :text
+      add :serial, :text
       add :quantity, :integer, null: false, default: 1
-      add :brand, :string
-      add :model, :string
+      add :brand, :text
+      add :model, :text
       add :expires_on, :date
       add :notes, :text
       add :packed, :boolean, null: false, default: false
-      add :run, :string
+      add :run, :text
       add :version, :integer, null: false, default: 1
-      add :outcome, :string, null: false, default: "unsent"
-      add :d4h_id, :integer
-      add :failure, :string
+      add :outcome, :text, null: false, default: "unsent"
+      add :d4h_id, :bigint
+      add :failure, :text
       add :change_set_row_id, references(:change_set_rows, on_delete: :nilify_all)
       timestamps(type: :utc_datetime_usec)
     end
@@ -102,7 +102,7 @@ defmodule App.Repo.Migrations.CreateEquipmentBatches do
       add :equipment_batch_id, references(:equipment_batches, on_delete: :delete_all), null: false
       add :user_id, references(:users, on_delete: :delete_all), null: false
       add :equipment_batch_item_id, references(:equipment_batch_items, on_delete: :nilify_all)
-      add :d4h_equipment_id, :integer
+      add :d4h_equipment_id, :bigint
     end
 
     create unique_index(:equipment_batch_positions, [:equipment_batch_id, :user_id])
@@ -118,13 +118,13 @@ defmodule App.Repo.Migrations.CreateEquipmentBatches do
         null: false
 
       add :user_id, references(:users, on_delete: :nilify_all)
-      add :file_token, :string, null: false
+      add :file_token, :text, null: false
       add :position, :integer, null: false
-      add :state, :string, null: false
-      add :title, :string
-      add :outcome, :string, null: false, default: "unsent"
-      add :d4h_document_id, :integer
-      add :failure, :string
+      add :state, :text, null: false
+      add :title, :text
+      add :outcome, :text, null: false, default: "unsent"
+      add :d4h_document_id, :bigint
+      add :failure, :text
       add :change_set_row_id, references(:change_set_rows, on_delete: :nilify_all)
       timestamps(type: :utc_datetime_usec)
     end
@@ -139,16 +139,34 @@ defmodule App.Repo.Migrations.CreateEquipmentBatches do
       add :team_id, references(:teams, on_delete: :delete_all), null: false
       add :equipment_batch_id, references(:equipment_batches, on_delete: :delete_all), null: false
       add :user_id, references(:users, on_delete: :nilify_all)
-      add :d4h_equipment_id, :integer, null: false
-      add :title, :string, null: false
-      add :code, :string
-      add :recorded_place, :string, null: false
-      add :found_place, :string, null: false
+      add :d4h_equipment_id, :bigint, null: false
+      add :title, :text, null: false
+      add :code, :text
+      add :recorded_place, :text, null: false
+      add :found_place, :text, null: false
       timestamps(type: :utc_datetime_usec)
     end
 
     create unique_index(:equipment_batch_flags, [:equipment_batch_id, :d4h_equipment_id])
     create index(:equipment_batch_flags, [:team_id])
     create index(:equipment_batch_flags, [:user_id])
+
+    # Delete team and Restore team fill tables in any order, as the baseline says.
+    execute(
+      """
+      DO $$
+      DECLARE fk record;
+      BEGIN
+        FOR fk IN
+          SELECT conrelid::regclass AS tbl, conname FROM pg_constraint
+          WHERE contype = 'f' AND NOT condeferrable
+            AND conrelid::regclass::text LIKE 'equipment_batch%'
+        LOOP
+          EXECUTE format('ALTER TABLE %s ALTER CONSTRAINT %I DEFERRABLE INITIALLY IMMEDIATE', fk.tbl, fk.conname);
+        END LOOP;
+      END $$
+      """,
+      ""
+    )
   end
 end
