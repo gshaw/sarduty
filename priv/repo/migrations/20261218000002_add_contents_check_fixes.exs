@@ -10,13 +10,13 @@ defmodule App.Repo.Migrations.AddContentsCheckFixes do
   def change do
     alter table(:equipment_problems) do
       add :found_item_id, references(:equipment_items, on_delete: :delete_all)
-      add :found_title, :string
-      add :found_barcode, :string
-      add :photo_token, :string
+      add :found_title, :text
+      add :found_barcode, :text
+      add :photo_token, :text
     end
 
     alter table(:check_answers) do
-      add :label, :string
+      add :label, :text
     end
 
     create index(:equipment_problems, [:found_item_id])
@@ -35,5 +35,23 @@ defmodule App.Repo.Migrations.AddContentsCheckFixes do
              where: "closed_at IS NULL AND found_item_id IS NOT NULL",
              name: :equipment_problems_open_found_index
            )
+
+    # Delete team and Restore team fill tables in any order, as the baseline says.
+    execute(
+      """
+      DO $$
+      DECLARE fk record;
+      BEGIN
+        FOR fk IN
+          SELECT conrelid::regclass AS tbl, conname FROM pg_constraint
+          WHERE contype = 'f' AND NOT condeferrable
+            AND conrelid::regclass::text = 'equipment_problems'
+        LOOP
+          EXECUTE format('ALTER TABLE %s ALTER CONSTRAINT %I DEFERRABLE INITIALLY IMMEDIATE', fk.tbl, fk.conname);
+        END LOOP;
+      END $$
+      """,
+      ""
+    )
   end
 end
