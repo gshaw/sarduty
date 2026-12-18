@@ -178,6 +178,22 @@ defmodule App.Operation.TestIntegrationTest do
              TestIntegration.call("maps", %{}, user)
   end
 
+  test "ai: asks the report model for a word", %{user: user} do
+    App.Repo.insert!(%App.Model.AISettings{report_model: "claude-opus-5-5"})
+    test = self()
+
+    Req.Test.stub(App.Adapter.Claude, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(test, {:model, Jason.decode!(body)["model"]})
+      Req.Test.json(conn, %{"content" => [%{"type" => "text", "text" => "OK"}]})
+    end)
+
+    assert {:ok, "works", "The Claude API key works. Claude Opus 5.5 answered."} =
+             TestIntegration.call("ai", %{}, user)
+
+    assert_received {:model, "claude-opus-5-5"}
+  end
+
   test "health: a log ping on each set-up check", %{user: user} do
     assert {:error, "failed", _} = TestIntegration.call("health", %{}, user)
 
