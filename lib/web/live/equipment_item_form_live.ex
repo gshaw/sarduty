@@ -4,6 +4,7 @@ defmodule Web.EquipmentItemFormLive do
   alias App.Adapter.D4H
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentKind
+  alias App.Model.EquipmentProblem
   alias App.Model.Member
   alias App.Operation.SaveEquipmentItem
   alias App.Repo
@@ -13,12 +14,13 @@ defmodule Web.EquipmentItemFormLive do
     team = socket.assigns.current_team
 
     item = if id = params["id"], do: team |> EquipmentItem.find!(id) |> Repo.preload(:member)
-    form = EquipmentItemFormViewModel.from_item(item, team.timezone)
+    problem = if !item, do: from_problem(team, params["problem"])
+    form = item |> EquipmentItemFormViewModel.from_item(team.timezone) |> fill_in(problem)
 
     socket =
       socket
       |> assign(page_title: page_title(item, socket.assigns.live_action))
-      |> assign(item: item, form_data: form)
+      |> assign(item: item, form_data: form, problem: problem)
       |> assign_choices(team, item)
       |> assign(records?: D4H.records?(team), service: D4H.service(team))
       |> assign(service_name: D4H.service_name(team))
@@ -39,6 +41,16 @@ defmodule Web.EquipmentItemFormLive do
       <:item label={breadcrumb(@live_action)} />
     </.breadcrumbs>
     <h1 class="title">{@page_title}</h1>
+
+    <.banner
+      :if={@problem}
+      id="equipment-item-from-problem"
+      kind={:info}
+      title={from_check(@problem, @current_team)}
+      class="measure"
+    >
+      Found in {@problem.equipment_item.title}. Adding it closes the problem.
+    </.banner>
 
     <.form
       for={@form}
@@ -174,6 +186,43 @@ defmodule Web.EquipmentItemFormLive do
     )
   end
 
+  defp from_problem(_team, nil), do: nil
+
+  defp from_problem(team, id) do
+    case EquipmentProblem.get(team, id) do
+      %EquipmentProblem{closed_at: nil} = problem ->
+        if EquipmentProblem.kind(problem) == :not_in_d4h, do: problem
+
+      _closed_or_none ->
+        nil
+    end
+  end
+
+  defp fill_in(form, nil), do: form
+
+  defp fill_in(form, problem) do
+    %{
+      form
+      | title: problem.found_title,
+        place: "Equipment:#{problem.equipment_item.d4h_equipment_id}",
+        barcode: problem.found_barcode,
+        notes: if(problem.note != "", do: problem.note)
+    }
+  end
+
+  defp from_check(%{check: %{member: %{name: name}}} = problem, team),
+    do: "From #{name}’s check on #{found_day(problem, team)}"
+
+  defp from_check(problem, team), do: "From a check on #{found_day(problem, team)}"
+
+  defp found_day(problem, team) do
+    today = Service.Period.today(DateTime.utc_now(), team.timezone)
+
+    problem.inserted_at
+    |> Service.Period.today(team.timezone)
+    |> Service.Format.day_in_year(today)
+  end
+
   defp page_title(nil, :new), do: "Add item"
   defp page_title(item, :edit), do: "Change #{item.title}"
 
@@ -190,9 +239,9 @@ defmodule Web.EquipmentItemFormLive do
   end
 
   def handle_event("save", %{"form" => params} = submit, socket) do
-    %{current_team: team, current_user: user, item: item} = socket.assigns
+    %{current_team: team, current_user: user, item: item, problem: problem} = socket.assigns
 
-    case SaveEquipmentItem.call(team, item, params, user, DateTime.utc_now()) do
+    case SaveEquipmentItem.call(team, item, params, user, DateTime.utc_now(), closes: problem) do
       {:ok, saved} -> {:noreply, saved(socket, saved, params, is_map_key(submit, "another"))}
       {:error, %Ecto.Changeset{} = changeset} -> {:noreply, assign_form(socket, changeset)}
       {:error, text} -> {:noreply, put_flash(socket, :error, text)}
@@ -222,7 +271,7 @@ defmodule Web.EquipmentItemFormLive do
 
     socket
     |> put_flash(:info, "Added #{values.title}. Add the next one.")
-    |> assign(form_data: next)
+    |> assign(form_data: next, problem: nil)
     |> assign_form(EquipmentItemFormViewModel.changeset(next, %{}, service))
     |> push_event("focus-field", %{id: "form_barcode"})
   end

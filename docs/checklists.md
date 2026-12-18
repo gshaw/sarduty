@@ -154,20 +154,41 @@ compartments' category and gets every compartment. Its typed lines are optional.
   note (Where it was last) and the out-of-service box for the container, unticked.
   Problems, Mark fixed, Needs attention, and out of service work unchanged; Mark fixed
   means found. Nothing is sent to D4H about the missing item: a team admin sets Lost from
-  Change item if it's gone.
+  Change item if it's gone. It closes by itself, as `:moved`, once a sync puts the item
+  somewhere else (`EquipmentProblem.close_moved/2`, from
+  `RefreshD4HData.UpsertEquipmentItems`).
 - **The problem is keyed by the missing item** (`equipment_problems.missing_item_id`,
   `EquipmentProblem.key/1`), not its words, so renaming it in D4H never opens a second
   one. A unique index holds one open problem a missing item on a container. Deleting the
   missing item deletes its problem.
 - **Scan barcodes** replaces Check several on a contents checklist. It reads item
   barcodes (`EquipmentItem.find_by_code/2`): a listed item is marked Here, with the ok
-  tone; an item elsewhere says where it is, with the error tone, and changes nothing.
+  tone. An item D4H has elsewhere joins **Also here**, with the error tone, saying where
+  D4H has it. An item inside a listed kit only says so, with the ok tone.
+- **Add label** on a line makes the next scan its label, with the ok tone ("CR0611 is
+  Tourniquet 2's label."); the line reads "New label, sent to D4H when you save" until
+  Undo label. A code another item has is refused (`EquipmentItem.claim_code/3`), under
+  the lock again on save. Saving sends each label as the item's barcode in the check's
+  change set, with its status, source `:checks`, then syncs. The answer keeps it
+  (`check_answers.label`).
+- **Also here** is a problem on the container, "Also here: Headlamp 9"
+  (`equipment_problems.found_item_id`), with where D4H has it. D4H's API can't move an
+  item, so a team admin moves it in D4H and the next sync closes it, as `:moved`.
+- **Something else is here** adds an item D4H doesn't have: a name, and an optional
+  photo, label, and note. It joins Also here as "Not in D4H", and saving makes a "Not in
+  D4H: Pump bag" problem (`found_title`, `found_barcode`, and `photo_token`). The photo
+  goes in the file store (`problem-photo`), never to D4H; it's a 160 px thumbnail on
+  Problems. Members never add items to D4H: the problem's **Add item** opens Add item
+  filled in from it (`/equipment/new?problem=:id`), with the container as Where it is,
+  and saving the item closes it, as `:added`. It has no Mark fixed.
+- **Check inside next** on a kit with its own contents check opens that check once this
+  one saves. A check stays one level.
 - **Saving checks the contents again** under the item's lock: when the copy's list
   differs from the page's, nothing is saved and the page lists them again.
 - **A check keeps what it listed**: each contents line's answer keeps the item's title
   as it read and its id (`check_answers.contents_item_id`).
 - **Not in v1**: D4H locations as containers (a place has no status), counts for
-  supplies, and Check several.
+  supplies, Check several, a separate stocktake, and moving an item through D4H.
 
 ## Tables
 

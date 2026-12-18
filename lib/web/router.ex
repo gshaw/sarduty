@@ -547,6 +547,7 @@ defmodule Web.Router do
       # A file on an equipment item, its own or its model's (find_visible_on_item!/4).
       get "/equipment/:id/files/:file_id/file", RecordFileController, :item_file
       get "/equipment/models/:id/files/:file_id/file", RecordFileController, :model_file
+      get "/equipment/:id/problems/:problem_id/photo", EquipmentProblemController, :photo
     end
 
     scope "/teams/:subdomain" do

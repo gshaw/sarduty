@@ -48,7 +48,14 @@ defmodule Web.CheckLive do
         <h2 :if={answer.heading} class="subheading">{answer.text}</h2>
         <div :if={!answer.heading}>
           <span>{answer.text}</span>
-          <strong class="ml-2">{CheckText.answer(answer)}</strong>
+          <strong class="ml-2">{CheckText.answer(answer, @current_team)}</strong>
+          <span
+            :if={label = CheckText.label(answer)}
+            id={"check-answer-#{answer.position}-label"}
+            class="block"
+          >
+            {label}
+          </span>
           <span :if={answer.note} class="block">{answer.note}</span>
           <span :if={answer.out_of_service} id={"check-answer-#{answer.position}-out"} class="block">
             {CheckText.out_of_service(@check, @item)}

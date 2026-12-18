@@ -136,6 +136,29 @@ defmodule App.Model.EquipmentItem do
     )
   end
 
+  @doc "The item the copy has `item` directly inside, or nil."
+  def container(%EquipmentItem{d4h_container_id: nil}), do: nil
+
+  def container(%EquipmentItem{team_id: team_id, d4h_container_id: id}),
+    do: Repo.get_by(EquipmentItem, team_id: team_id, d4h_equipment_id: id)
+
+  @doc "Whether the copy has `item` inside `container` at any depth, down to 10 levels."
+  def within?(%EquipmentItem{} = item, %EquipmentItem{} = container),
+    do: within?(item, container, @max_depth)
+
+  defp within?(_item, _container, 0), do: false
+  defp within?(%EquipmentItem{d4h_container_id: nil}, _container, _depth), do: false
+
+  defp within?(%EquipmentItem{d4h_container_id: id}, %EquipmentItem{d4h_equipment_id: id}, _),
+    do: true
+
+  defp within?(item, container, depth) do
+    case container(item) do
+      nil -> false
+      parent -> within?(parent, container, depth - 1)
+    end
+  end
+
   @doc """
   How many items the copy locates directly inside each of `items`, In service or
   Unserviceable, by item id. An item with nothing inside is left out.
