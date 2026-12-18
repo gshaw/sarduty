@@ -1,12 +1,13 @@
 defmodule Web.Components.Equipment do
   @moduledoc """
   Equipment's shared pieces (#490): the table of what a member holds, shown on their
-  Equipment tab, on Your membership, and in Equipment's member place, and the items of a
-  brand, place, or category on its page in Equipment settings (#1149), and of a model.
+  Equipment tab, on Your membership, and in Equipment's member place, the items of a
+  brand, place, or category on its page (#1149), and of a model, and a category's link.
   """
 
   use Web, :function_component
 
+  import Web.Components.A
   import Web.Components.Columns
   import Web.Components.Table
 
@@ -57,7 +58,6 @@ defmodule Web.Components.Equipment do
     doc: "false on a model's page, whose title and sidebar say the model and category"
 
   attr :under, :atom, default: nil, doc: ":place on a place's page, whose title names it"
-  attr :team_admin?, :boolean, default: false
 
   @doc "The items of a brand, place, category, or model, with where each is."
   def items_table(assigns) do
@@ -67,10 +67,23 @@ defmodule Web.Components.Equipment do
       <:col :let={row} label="Item"><.item_cell item={row.item} team={@team} /></:col>
       <:col :let={row} :if={@model} label="Model">{EquipmentItem.model_label(row.item)}</:col>
       <:col :let={row} label="Where">
-        <.where_cell row={row} team={@team} under={@under} team_admin?={@team_admin?} />
+        <.where_cell row={row} team={@team} under={@under} />
       </:col>
       <:col :let={row} :if={@model} label="Category">{row.item.kind}</:col>
     </.table>
+    """
+  end
+
+  attr :title, :string, required: true, doc: "the category's name, as the item has it"
+  attr :category, :any, required: true, doc: "its EquipmentKind, or nil when the copy has none"
+  attr :team, :map, required: true
+
+  @doc "A category, linked to its page when the team's copy has it (#1250)."
+  def category_link(assigns) do
+    ~H"""
+    <.a :if={@category} navigate={~p"/teams/#{@team}/equipment/categories/#{@category.id}"}>{@title}</.a><span :if={
+      !@category
+    }>{@title}</span>
     """
   end
 end

@@ -720,7 +720,7 @@ defmodule Web.StyleGuideHTML.SampleData do
       {"Qualification", "qualification_cell", "Left", nil, "Every table of qualifications."},
       {"Group", "group_cell", "Left", nil, "Every table of groups."},
       {"Where", "where_cell", "Left", nil,
-       "Where an item is, on every table of equipment and an item's page. The place, the member who has it, and the items it's inside link to their pages. A place's page is for team admins, so pass team_admin?; without it the place is text. Pass under={:place} or under={:holder} when the page or the table's heading already names it."},
+       "Where an item is, on every table of equipment and an item's page. The place, the member who has it, and the items it's inside link to their pages. Pass under={:place} or under={:holder} when the page or the table's heading already names it."},
       {"Date", "date_cell", "Left", "date_fit/2",
        "A day: when an activity started, a chore, a milestone. Also Joined, Retired, Start, and Sent. Pass activity={…} for an activity's start, so a chore activity reads as its month, \"Oct 2026\". The Activities list alone adds times, for its start and end under the date, with +1 when it ends the next day."},
       {"Expires", "expires_cell", "Left", "expires_fit/1",

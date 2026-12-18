@@ -464,17 +464,20 @@ defmodule Web.EquipmentSettingsLiveTest do
     assert_redirect(lv, ~p"/teams/#{team}/equipment/settings/categories")
   end
 
-  test "the item page links Brand and Model to their pages, when the copy has them",
+  test "the item page links Brand, Model, and Category to their pages, when the copy has them",
        %{conn: conn, team: team} do
     motorola = brand(team, 1, "Motorola")
     apx_900 = model(team, 10, 1, "APX 900")
+    radio = kind(team, 1, "Radio")
 
     item =
       equipment_item_fixture(team, %{
         d4h_brand_id: 1,
         brand: "Motorola",
         d4h_model_id: 10,
-        model: "APX 900"
+        model: "APX 900",
+        d4h_kind_id: 1,
+        kind: "Radio"
       })
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}")
@@ -482,12 +485,120 @@ defmodule Web.EquipmentSettingsLiveTest do
     assert has_element?(lv, ~s|#item-brand a[href="#{path}"]|, "Motorola")
     path = ~p"/teams/#{team}/equipment/models/#{apx_900.id}"
     assert has_element?(lv, ~s|#item-model a[href="#{path}"]|, "APX 900")
+    path = ~p"/teams/#{team}/equipment/categories/#{radio.id}"
+    assert has_element?(lv, ~s|#item-category a[href="#{path}"]|, "Radio")
 
-    other = equipment_item_fixture(team, %{d4h_brand_id: 9, brand: "Kenwood", model: "NX"})
+    other =
+      equipment_item_fixture(team, %{
+        d4h_brand_id: 9,
+        brand: "Kenwood",
+        model: "NX",
+        d4h_kind_id: 9,
+        kind: "Pager"
+      })
+
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{other.id}")
     assert has_element?(lv, "#item-brand", "Kenwood")
+    assert has_element?(lv, "#item-category", "Pager")
     refute has_element?(lv, "#item-brand a")
     refute has_element?(lv, "#item-model a")
+    refute has_element?(lv, "#item-category a")
+  end
+
+  describe "a member (#1250)" do
+    setup %{team: team} do
+      team = team |> Ecto.Changeset.change(member_logins: true) |> Repo.update!()
+      cam = member_fixture(team, %{name: "Cameron Ruiz", d4h_permission: 2})
+      user = App.AccountsFixtures.user_fixture(%{email: cam.email})
+      hall = place(team, 1, "Hall")
+      motorola = brand(team, 1, "Motorola")
+      model(team, 10, 1, "APX 900")
+      radio = kind(team, 1, "Radio")
+
+      item =
+        equipment_item_fixture(team, %{
+          title: "Radio 5",
+          d4h_location_id: 1,
+          location_title: "Hall",
+          d4h_brand_id: 1,
+          brand: "Motorola",
+          d4h_model_id: 10,
+          model: "APX 900",
+          d4h_kind_id: 1,
+          kind: "Radio"
+        })
+
+      %{
+        team: team,
+        as_cam: log_in_user(build_conn(), user),
+        hall: hall,
+        motorola: motorola,
+        radio: radio,
+        item: item
+      }
+    end
+
+    test "opens a place's, a brand's, and a category's page with no Actions (DW2)", ctx do
+      %{team: team, item: item} = ctx
+      equipment = ~s|.breadcrumbs a[href="#{~p"/teams/#{team}/equipment"}"]|
+
+      for path <- [
+            ~p"/teams/#{team}/equipment/places/#{ctx.hall.id}",
+            ~p"/teams/#{team}/equipment/brands/#{ctx.motorola.id}"
+          ] do
+        {:ok, lv, _html} = live(ctx.as_cam, path)
+        assert has_element?(lv, "#items-#{item.id}", "Radio 5")
+        assert has_element?(lv, equipment, "Equipment")
+        refute has_element?(lv, ".breadcrumbs", "Equipment settings")
+        refute has_element?(lv, ".content-wrapper aside")
+
+        {:ok, lv, _html} = live(ctx.conn, path)
+        assert has_element?(lv, ".breadcrumbs a", "Equipment settings")
+        assert has_element?(lv, ".content-wrapper aside")
+      end
+
+      {:ok, lv, _html} = live(ctx.as_cam, ~p"/teams/#{team}/equipment/brands/#{ctx.motorola.id}")
+      assert has_element?(lv, "#brand-models a", "APX 900")
+      refute has_element?(lv, "#brand-actions")
+
+      {:ok, lv, _html} = live(ctx.as_cam, ~p"/teams/#{team}/equipment/categories/#{ctx.radio.id}")
+      assert has_element?(lv, "#items-#{item.id}", "Radio 5")
+      assert has_element?(lv, "#category-details", "Equipment")
+      refute has_element?(lv, "#record-actions")
+      refute has_element?(lv, ".breadcrumbs", "Equipment settings")
+    end
+
+    test "a member's delete on a place, a brand, or a category deletes nothing", ctx do
+      %{team: team} = ctx
+      yard = place(team, 2, "Yard")
+      garmin = brand(team, 2, "Garmin")
+      spare = kind(team, 2, "Spare")
+      RecordsStub.stub(fn "DELETE", _path, _body -> {200, %{}} end)
+
+      for path <- [
+            ~p"/teams/#{team}/equipment/places/#{yard.id}",
+            ~p"/teams/#{team}/equipment/brands/#{garmin.id}",
+            ~p"/teams/#{team}/equipment/categories/#{spare.id}"
+          ] do
+        {:ok, lv, _html} = live(ctx.as_cam, path)
+        render_hook(lv, "delete", %{})
+      end
+
+      refute_received {:records, "DELETE", _path, _body}
+      assert Repo.reload(yard) && Repo.reload(garmin) && Repo.reload(spare)
+    end
+
+    test "on an item's page, the trail, the place, Brand, and Category link (DW3)", ctx do
+      %{team: team} = ctx
+      {:ok, lv, _html} = live(ctx.as_cam, ~p"/teams/#{team}/equipment/#{ctx.item.id}")
+      assert has_element?(lv, ~s|.breadcrumbs a[href="#{~p"/teams/#{team}/equipment"}"]|)
+      place = ~p"/teams/#{team}/equipment/places/#{ctx.hall.id}"
+      assert has_element?(lv, ~s|#item-where a[href="#{place}"]|, "Hall")
+      brand = ~p"/teams/#{team}/equipment/brands/#{ctx.motorola.id}"
+      assert has_element?(lv, ~s|#item-brand a[href="#{brand}"]|, "Motorola")
+      category = ~p"/teams/#{team}/equipment/categories/#{ctx.radio.id}"
+      assert has_element?(lv, ~s|#item-category a[href="#{category}"]|, "Radio")
+    end
   end
 
   describe "on a Records team" do

@@ -1,5 +1,5 @@
 defmodule Web.EquipmentBrandLive do
-  use Web, :live_view_app_layout
+  use Web, {:live_view_app_layout, access: :team}
 
   import Web.Components.Equipment
 
@@ -33,13 +33,17 @@ defmodule Web.EquipmentBrandLive do
     ~H"""
     <.breadcrumbs>
       <:item label="Equipment" path={~p"/teams/#{@current_team}/equipment"} />
-      <:item label="Equipment settings" path={~p"/teams/#{@current_team}/equipment/settings"} />
+      <:item
+        :if={@team_admin?}
+        label="Equipment settings"
+        path={~p"/teams/#{@current_team}/equipment/settings"}
+      />
       <:item label={@brand.title} />
     </.breadcrumbs>
     <h1 class="title">{@brand.title}</h1>
 
     <div class="content-wrapper">
-      <aside class="content-1/3">
+      <aside :if={@team_admin?} class="content-1/3">
         <dl :if={!@brand.organization_owned}>
           <dt>Actions</dt>
           <dd>
@@ -92,7 +96,6 @@ defmodule Web.EquipmentBrandLive do
             id="items"
             rows={@item_rows}
             team={@current_team}
-            team_admin?={@team_admin?}
           />
           <p :if={@item_rows == []} class="hint">No items have this brand.</p>
         </section>

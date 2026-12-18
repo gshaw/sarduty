@@ -71,6 +71,12 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/activities/:id/files/:file_id",
     "/teams/:subdomain/activities/:id/files/:file_id/file",
     "/teams/:subdomain/activities/:id/members",
+    # Equipment and its brand, place, and category pages (#1250): members browse the
+    # gear, with no Add item, Equipment settings, or Actions.
+    "/teams/:subdomain/equipment",
+    "/teams/:subdomain/equipment/brands/:id",
+    "/teams/:subdomain/equipment/categories/:id",
+    "/teams/:subdomain/equipment/places/:id",
     # An equipment item's page and its tabs (#1184 Part 3): members see what
     # a team admin sees, minus Actions and what's kept from them. Its files' pages and
     # the files themselves as on an activity. History 404s for a member.
@@ -133,6 +139,7 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/members",
     "/teams/:subdomain/members/:id",
     "/teams/:subdomain/members/:id/chores",
+    "/teams/:subdomain/members/:id/equipment",
     "/teams/:subdomain/members/:id/groups",
     "/teams/:subdomain/members/:id/image",
     "/teams/:subdomain/members/:id/image/original",
