@@ -164,8 +164,9 @@ defmodule Web.EquipmentBatchRunLive do
   defp beside_label(socket, _codes, _printed),
     do: pause(socket, "More than 1 code in view. Show only the serial number.")
 
+  # Postgres refuses a null character in text, which a scanner can send.
   defp printed(%{assigns: %{current_team: team}}, codes),
-    do: EquipmentLabel.reserved(team.id, codes)
+    do: EquipmentLabel.reserved(team.id, Enum.reject(codes, &EquipmentBatchScan.unreadable?/1))
 
   defp label_then(socket, label, rest) do
     case read(assign(socket, step: :label, label: nil), :label, label) do
