@@ -1,6 +1,7 @@
 defmodule App.Model.EquipmentLabel do
   use App, :model
 
+  alias App.Lock
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentLabel
   alias App.Model.EquipmentLabelRun
@@ -30,4 +31,11 @@ defmodule App.Model.EquipmentLabel do
 
     MapSet.new(Repo.all(reserved) ++ Enum.map(Repo.all(barcodes), &EquipmentItem.code_key/1))
   end
+
+  @doc """
+  Holds the team's labels until the transaction ends, so a second print waits, on
+  either server, and then skips the first's codes. The unique index on `code_key` refuses
+  a shared code even without it.
+  """
+  def hold!(team_id), do: Lock.hold!("equipment_labels:#{team_id}")
 end
