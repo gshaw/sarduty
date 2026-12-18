@@ -5,8 +5,9 @@ defmodule App.Operation.ReserveLabels do
   the team hasn't reserved and none of its items has as a barcode, lost and retired
   ones too, ignoring case and spaces at the ends (`EquipmentLabel.taken_keys/1`); a run
   skips every other. A reserved code stays the team's until an item has it, printed or
-  not. The database holds each code once a team, and the transaction holds the write
-  lock from its start, so two prints never get the same code.
+  not. The database holds each code once a team, and the transaction holds the team's
+  labels from its start (`EquipmentLabel.hold!/1`), so two prints never get the same
+  code.
   """
 
   alias App.Accounts.User
@@ -32,6 +33,7 @@ defmodule App.Operation.ReserveLabels do
   end
 
   defp reserve(team, user, form, now) do
+    EquipmentLabel.hold!(team.id)
     codes = codes(form.prefix, form.first_number, @per_sheet, EquipmentLabel.taken_keys(team.id))
 
     run =
