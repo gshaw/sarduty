@@ -4,6 +4,7 @@ defmodule App.Model.EquipmentBatch do
   alias App.Accounts.User
   alias App.Adapter.D4H
   alias App.Field.TrimmedString
+  alias App.Lock
   alias App.Model.EquipmentBatch
   alias App.Model.EquipmentBatchFlag
   alias App.Model.EquipmentBatchItem
@@ -81,6 +82,12 @@ defmodule App.Model.EquipmentBatch do
       _refused -> nil
     end
   end
+
+  @doc """
+  Holds batch `id` until the transaction ends, so changes to it, and the claim of a send,
+  go one at a time on either server. Take it before reading the batch.
+  """
+  def hold!(id), do: Lock.hold!("equipment_batch:#{id}")
 
   @doc "Whether `who` manages the team now, whatever the page they have open says."
   def admin?(_team, %{team_admin?: false}, _now), do: false

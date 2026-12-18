@@ -50,4 +50,32 @@ defmodule App.LockTest do
     send(pid, :go)
     assert Task.await(again) == :done
   end
+
+  # Two changes to one equipment batch, or two prints of labels, on two servers.
+  test "hold!/1 makes a second transaction wait until the first ends" do
+    test = self()
+
+    holder = fn ->
+      Task.async(fn ->
+        Sandbox.unboxed_run(Repo, fn ->
+          Repo.transaction(fn ->
+            Lock.hold!("lock-test:6")
+            send(test, {:held, self()})
+            receive do: (:go -> :done)
+          end)
+        end)
+      end)
+    end
+
+    first = holder.()
+    assert_receive {:held, first_pid}
+    second = holder.()
+    refute_receive {:held, _pid}, 100
+
+    send(first_pid, :go)
+    assert Task.await(first) == {:ok, :done}
+    assert_receive {:held, second_pid}
+    send(second_pid, :go)
+    assert Task.await(second) == {:ok, :done}
+  end
 end
