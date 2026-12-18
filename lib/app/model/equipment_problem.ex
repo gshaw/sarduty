@@ -124,13 +124,15 @@ defmodule App.Model.EquipmentProblem do
   Closes, as `:moved`, the team's open problems a sync settled (#1224): a Missing whose
   item the copy has outside its container now, and an Also here whose item the copy has
   inside it. D4H's API can't move an item, so a team admin moves it in D4H and the next
-  sync lands here. The number closed.
+  sync lands here. The number closed. Postgres checks `closed_at` again on each row it
+  locks, so a problem Mark fixed closes meanwhile stays fixed.
   """
   def close_moved(team_id, now) do
     {count, _} =
       EquipmentProblem
       |> where([p], p.id in subquery(moved_query(team_id, :missing_item_id)))
       |> or_where([p], p.id in subquery(moved_query(team_id, :found_item_id)))
+      |> where([p], is_nil(p.closed_at))
       |> Repo.update_all(set: [closed_at: now, closed_as: :moved, updated_at: now])
 
     count
