@@ -185,7 +185,8 @@ defmodule App.Operation.SaveEquipmentBatchPhotoTest do
     {:ok, _deleted} = DeleteTeam.purge(context.team, reason: :admin)
     assert Repo.aggregate(EquipmentBatchItem, :count) == 0
     assert Repo.aggregate(EquipmentBatchPhoto, :count) == 0
-    assert %{rows: []} = Repo.query!("PRAGMA foreign_key_check")
+    # The sandbox never commits, so check the keys the commit would.
+    assert Repo.query!("SET CONSTRAINTS ALL IMMEDIATE")
     refute stored?(photo)
   end
 end
