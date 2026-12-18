@@ -3,13 +3,13 @@
 ## Big picture
 
 - SAR Duty is a **Phoenix 1.8 LiveView** app for search and rescue team managers. D4H is
-  each team's system of record; SAR Duty copies it into a local **SQLite** database and
+  each team's system of record; SAR Duty copies it into its own **Postgres** database and
   builds what D4H doesn't: tax credit letters, mileage reports, attendance cleanup, and
   group qualification rules.
 - It is multi-team. Team pages live under `/teams/:subdomain/…`, and every query that
   reads team data filters by `team_id`. URL rules and the URLs that can't move are in
   [docs/urls.md](docs/urls.md).
-- Production is one Fly machine with SQLite on a volume, replicated by Litestream. See
+- Production is two servers and one Postgres database in AWS's Calgary region. See
   [docs/deployment.md](docs/deployment.md).
 - Start with [docs/README.md](docs/README.md) for the map.
 
@@ -95,7 +95,6 @@
 - **Cloudflare Email Sending** through Swoosh, with our own adapter in
   [lib/app/adapter/cloudflare_email.ex](lib/app/adapter/cloudflare_email.ex): mail in
   production. Dev keeps email and texts in the Outbox at `/dev/outbox` (docs/outbox.md).
-- **Litestream to Cloudflare R2**: continuous SQLite backup.
 - **Claude API**: AI writing. A team admin describes a report and Claude writes its query,
   with SAR Duty's checks as its tools ([lib/app/adapter/claude.ex](lib/app/adapter/claude.ex),
   [App.Operation.AskAI](lib/app/operation/ask_ai.ex)). Never a member or a record in a
@@ -169,9 +168,9 @@ fi
   Bunter deploys with `mise run deploy`, on Gerry's Deploy or Ship, from a worktree of a
   merge commit with CI green.
 - **Production data only through `bin/prod`** ([docs/production.md](docs/production.md)).
-  Read tasks run whenever a question needs production; `bin/prod fix` and `backup` only
-  when asked. A question no task answers gets a task in a PR. The repo's hook refuses raw
-  `fly ssh` and `bin/prod console`, which is for people. Run `bin/prod` as one plain
+  Read tasks run whenever a question needs production; `bin/prod fix` only
+  when asked. A question no task answers gets a task in a PR. The repo's hook refuses a raw
+  shell on a server and `bin/prod console`, which is for people. Run `bin/prod` as one plain
   command, nothing chained, so a prompt shows only that command.
 - Create migrations with `mix ecto.gen.migration name_with_underscores`. Migrations run
   when the app boots (`App.Release.migrate/0` in `App.Application.start/2`), in every
@@ -258,8 +257,8 @@ fi
   not-a-person members; nothing else does. A bot logs in, gets reminders, and is listed
   with its badge (#740). See [Retiring](docs/members.md#retiring) and
   [Not a person](docs/members.md#not-a-person).
-- **SQL says its case and its blanks**, as SQLite and Postgres differ with no error
-  (#109). Text matches in any case with `lower()` on both sides, and `LIKE` is
+- **SQL says its case, its blanks, and its order.** Rows with no `order_by` come back in
+  any order, so a list people see always has one. Text matches in any case with `lower()` on both sides, and `LIKE` is
   `Service.Like.like_any_case/2`; `App.AnyCaseTest` fails on a bare `LIKE` or `NOCASE`. A
   sort on a column that can be blank says where blanks go, such as `asc_nulls_first` or
   `desc_nulls_last`.
@@ -268,7 +267,13 @@ fi
 - **Scope every team query, including joins and deletes.** Filter the member's or
   qualification's `team_id`, not just the row you started from, and look a record up
   through the current team before changing it — never by a bare id from the client.
-- **Files go in the file store, never SQLite**: `App.Adapter.FileStore`, with keys only
+- **Two servers run at once.** A read that decides a write needs a unique index,
+  `App.Lock.hold!/1`, or a row lock, since another transaction can do the same between them.
+  Nothing lives in one server's memory. See
+  [Two servers](docs/deployment.md#two-servers).
+- **Text columns are `:text`, and foreign keys are `deferrable: :initially_immediate`**;
+  `App.SchemaTest` fails on others.
+- **Files go in the file store, never the database**: `App.Adapter.FileStore`, with keys only
   from `FileStore.key/5`. A test fails on a new `:binary` schema field. See
   [docs/files.md](docs/files.md).
 - **Cloak is for credentials**: D4H access keys and pass tokens use
@@ -387,7 +392,7 @@ change, read the relevant doc:
 - **Group qualification rules** → [docs/group-rules.md](docs/group-rules.md).
 - **Every external service and its credentials** →
   [docs/external-services.md](docs/external-services.md).
-- **Fly, Litestream, and changing production data** →
+- **Servers, deploys, migrations, and changing production data** →
   [docs/deployment.md](docs/deployment.md).
 - **Background jobs: job or inline, retries, queues** → [docs/jobs.md](docs/jobs.md).
 - **What is tested and why** → [docs/testing-strategy.md](docs/testing-strategy.md).

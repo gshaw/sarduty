@@ -4,7 +4,7 @@ defmodule Service.Typst do
   longer than `@timeout_ms` is killed.
 
   It sees only the fonts in `priv/fonts`, never the machine's or its own, so a PDF
-  looks the same on a Mac as on Fly. Any warning fails the run: an unknown font
+  looks the same on a Mac as in production. Any warning fails the run: an unknown font
   family is a warning, and a letter shouldn't go out in the wrong font.
   """
 

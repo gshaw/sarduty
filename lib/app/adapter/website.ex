@@ -1,7 +1,7 @@
 defmodule App.Adapter.Website do
   @moduledoc """
-  SAR Duty's own `/health` (Web.Health), fetched from outside like Fly's check: through
-  DNS, the certificate, and Fly's proxy, to the app and its database.
+  SAR Duty's own `/health` (Web.Health), fetched from outside: through
+  DNS, the certificate, and the proxies, to the app and its database.
   """
 
   @doc "`:ok` for a 200, or `{:error, reason}`."

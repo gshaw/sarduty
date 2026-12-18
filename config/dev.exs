@@ -2,16 +2,19 @@ import Config
 
 # Configure your database
 config :sarduty, App.SampleRepo,
-  database: Path.expand("../db/sarduty_sample_dev.db", Path.dirname(__ENV__.file))
+  database: "sarduty_sample_dev",
+  hostname: "localhost"
 
 config :sarduty, App.Repo,
-  database: Path.expand("../db/sarduty_dev.db", Path.dirname(__ENV__.file)),
-  pool_size: 5,
+  # One for every checkout: tools/dev-server.sh serves whichever on the same data.
+  database: System.get_env("DEV_DB", "sarduty_dev"),
+  hostname: "localhost",
+  pool_size: 10,
   stacktrace: true,
   log: false,
   show_sensitive_data_on_connection_error: true
 
-# The file store (App.Adapter.FileStore, docs/files.md) is a folder beside the database,
+# The file store (App.Adapter.FileStore, docs/files.md) is the db/files folder,
 # unless FILES_BUCKET points dev at sarduty-files-dev (config/runtime.exs).
 config :sarduty, App.Adapter.FileStore,
   dir: Path.expand("../db/files", Path.dirname(__ENV__.file))
@@ -107,7 +110,3 @@ if System.get_env("DEV_SEND_EMAIL") == "true" and System.get_env("CLOUDFLARE_EMA
     account_id: System.fetch_env!("CLOUDFLARE_ACCOUNT_ID"),
     api_token: System.fetch_env!("CLOUDFLARE_EMAIL_TOKEN")
 end
-
-# A team delete copies the database here first (App.Operation.DeleteTeam).
-config :sarduty, App.Operation.DeleteTeam,
-  snapshot_dir: Path.expand("../db/deleted-teams", Path.dirname(__ENV__.file))

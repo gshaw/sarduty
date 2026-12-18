@@ -53,7 +53,11 @@ defmodule App.Model.MilestoneTest do
         count <- Milestone.lines(kind, max) do
       %{rows: [[text]]} =
         Repo.query!(
-          ["SELECT ", Milestone.text_sql(), " FROM (SELECT ? AS kind, ? AS count)"],
+          [
+            "SELECT ",
+            Milestone.text_sql(),
+            " FROM (SELECT $1::text AS kind, $2::integer AS count) AS m"
+          ],
           [Atom.to_string(kind), count]
         )
 

@@ -113,12 +113,11 @@ Not built yet. When an organization wants `verify.bcsara.com`:
 
 1. **They add a DNS record**: `verify` CNAME `verify.sarduty.com`. Organization settings
    will show the exact record once #87 builds this. The target is the verify host, not the app, so if
-   verify ever moves, one record of ours moves every organization. On Cloudflare it must
-   be DNS only (grey cloud), or Fly can't issue the certificate.
+   verify ever moves, one record of ours moves every organization.
 2. **They agree** to give notice before removing it, so cards can move back to
    `verify.sarduty.com` first.
-3. **We add the certificate**: `fly certs add verify.bcsara.com`, then
-   `fly certs show verify.bcsara.com` until it's issued.
+3. **We add the host** to Cloudflare as a custom hostname of sarduty.com, and wait until
+   its certificate is issued.
 4. **We ship the code** that reads the host, below, and set it on the organization.
 
 The router already serves the verify site on any `verify.` host, so the page renders on
@@ -131,7 +130,7 @@ What the code for step 4 needs:
 - `MemberCard.qr_url/2` and `MemberCard.how_to_check/1` take the team's host. The QR
   change alters every pass's fingerprint, so each phone gets one silent update.
 - `check_origin` as an MFA that allows `sarduty.com`, `verify.sarduty.com`, and every
-  organization host. Not `:conn`: behind Fly's proxy the app sees http on 8080.
+  organization host. Not `:conn`: behind the proxy the app sees http on 8080.
 - The page's scanner trusts every organization host
   ([Web.VerifyHost.trusted_hosts/0](../lib/web/verify_host.ex)).
 - Branding by host: a `verify.` host that matches an organization shows its brand on the

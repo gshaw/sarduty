@@ -2,18 +2,15 @@ defmodule App.SampleRepo do
   @moduledoc """
   Coast Range SAR's own database (#816): the made-up team an agent's report runs on
   (`App.Report.run_sample/3`), never a real team's rows, with Silver Basin SAR beside it
-  in their organization, WESARA (#963). Same migrations as App.Repo,
-  in a SQLite file of its own beside it, rebuilt from `App.CoastRange` at boot and
-  again every night (App.Worker.ReseedSampleWorker), so "last 30 days" always has rows.
-
-  A file rather than `:memory:`: a report that runs past 2 seconds disconnects its
-  connection (App.Report.Runner), and an in-memory database closes with it. See
+  in their organization, WESARA (#963). Same migrations as App.Repo, in a database of its
+  own, rebuilt from `App.CoastRange` at boot and again every night
+  (App.Worker.ReseedSampleWorker), so "last 30 days" always has rows. See
   docs/reports.md, Coast Range SAR.
   """
 
   use Ecto.Repo,
     otp_app: :sarduty,
-    adapter: Ecto.Adapters.SQLite3
+    adapter: Ecto.Adapters.Postgres
 
   import Ecto.Query, only: [from: 2]
 
@@ -31,12 +28,11 @@ defmodule App.SampleRepo do
   def now, do: Application.get_env(:sarduty, :sample_now) || DateTime.utc_now()
 
   @doc """
-  Before the supervisor, as App.Release.migrate/0 is: migrates the file and seeds it, on
-  one connection so no migration is prepared against a stale schema. A failure is
-  logged, never raised: the site runs without Coast Range SAR, and run_sample/3 says so.
+  Before the supervisor, as App.Release.migrate/0 is: migrates the database and seeds it. A
+  failure is logged, never raised: the site runs without Coast Range SAR, and run_sample/3 says so.
   """
   def prepare(now \\ now()) do
-    {:ok, {:ok, _rows}, _} = Ecto.Migrator.with_repo(__MODULE__, &prepare(&1, now), pool_size: 1)
+    {:ok, {:ok, _rows}, _} = Ecto.Migrator.with_repo(__MODULE__, &prepare(&1, now), pool_size: 2)
     :ok
   rescue
     error ->
@@ -67,9 +63,11 @@ defmodule App.SampleRepo do
   """
   def reseed!(now \\ now()) do
     transaction(fn ->
-      query!("PRAGMA defer_foreign_keys = ON")
+      # Two servers can boot at once, and the second one's rows would take the first's ids.
+      query!("SELECT pg_advisory_xact_lock(hashtext('reseed_sample'))")
+      query!("SET CONSTRAINTS ALL DEFERRED")
       Enum.each(tables(), &query!(~s(DELETE FROM "#{&1}")))
-      query!("DELETE FROM sqlite_sequence")
+      Enum.each(sequences(), &query!(~s(ALTER SEQUENCE "#{&1}" RESTART)))
       organization = insert!(CoastRange.organization())
       attrs = %{organization_id: organization.id}
       rows = SeedCoastRange.call(__MODULE__, now, attrs)
@@ -82,8 +80,15 @@ defmodule App.SampleRepo do
   defp tables do
     %{rows: rows} =
       query!(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'schema_migrations'"
+        "SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename != 'schema_migrations'"
       )
+
+    List.flatten(rows)
+  end
+
+  defp sequences do
+    %{rows: rows} =
+      query!("SELECT sequencename FROM pg_sequences WHERE schemaname = current_schema()")
 
     List.flatten(rows)
   end

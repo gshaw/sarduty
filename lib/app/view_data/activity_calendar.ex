@@ -29,6 +29,7 @@ defmodule App.ViewData.ActivityCalendar do
     |> Activity.not_deleted()
     |> where([a], a.started_at < ^finish)
     |> where([a], a.started_at >= ^start or a.finished_at > ^start)
+    |> order_by([a], asc: a.started_at, asc: a.id)
     |> Repo.all()
     |> Enum.filter(&(DateTime.compare(&1.started_at, start) != :lt or full_day?(&1)))
     |> Activity.put_logged_minutes(team.id)

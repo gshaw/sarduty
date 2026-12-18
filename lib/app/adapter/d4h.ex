@@ -3,6 +3,7 @@ defmodule App.Adapter.D4H do
   alias App.Model.Coordinate
   alias App.Model.Event
   alias App.Model.Team
+  alias App.Staging
 
   require Logger
 
@@ -130,7 +131,7 @@ defmodule App.Adapter.D4H do
 
   def build_context(access_key: access_key, api_host: api_host, d4h_team_id: d4h_team_id) do
     [
-      base_url: "https://#{api_host}/v3/team/#{d4h_team_id}",
+      base_url: base_url(api_host) <> "/team/#{d4h_team_id}",
       headers: %{"User-Agent" => "sarduty.com"},
       auth: {:bearer, access_key || ""},
       # Req 0.6+ no longer asks for gzip by default. api_host is always one of
@@ -216,9 +217,17 @@ defmodule App.Adapter.D4H do
     end
   end
 
+  defp base_url(api_host) do
+    # A copied team's key works on production's Records.
+    if api_host == @records_host and Staging.on?(),
+      do: raise("Staging called production's Records.")
+
+    "https://#{api_host}/v3"
+  end
+
   defp whoami_context(access_key, api_host) do
     [
-      base_url: "https://#{api_host}/v3",
+      base_url: base_url(api_host),
       headers: %{"User-Agent" => "sarduty.com"},
       auth: {:bearer, access_key || ""}
     ]

@@ -115,10 +115,11 @@ defmodule App.Model.Check do
       [c],
       fragment(
         """
-        (SELECT group_concat((r.value ->> 'name') || ' ' ||
-          CASE WHEN r.value ->> 'value' GLOB '*[^-0-9]*' THEN r.value ->> 'value'
-          ELSE printf('%,d', r.value ->> 'value') END, '; ' ORDER BY r.key)
-        FROM json_each(?) AS r)
+        (SELECT string_agg((r.value->>'name') || ' ' ||
+          CASE WHEN r.value->>'value' ~ '^-{0,1}[0-9]+$'
+          THEN to_char((r.value->>'value')::numeric, 'FM999,999,999,999,999,990')
+          ELSE r.value->>'value' END, '; ' ORDER BY r.n)
+        FROM jsonb_array_elements(?) WITH ORDINALITY AS r(value, n))
         """,
         c.readings
       )

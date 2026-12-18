@@ -1,6 +1,6 @@
 defmodule App.Adapter.FileStore do
   @moduledoc """
-  Where SAR Duty keeps files (#1067): never in SQLite, which Litestream copies whole.
+  Where SAR Duty keeps files (#1067): never in the database, where they slow every backup.
   This module is the only place that knows where they are, and the only one that makes
   a key. Callers make one with `key/5`, then put, get, and delete by it. docs/files.md
   has the layout, every kind, and the bucket's settings.
@@ -16,7 +16,7 @@ defmodule App.Adapter.FileStore do
 
   `virus_check: true` says the bucket has GuardDuty Malware Protection for S3 on, which
   tags each new object with its answer (`virus_check/1`). Production's does
-  (FILES_VIRUS_CHECK in fly.toml); dev and tests have none, so a file is clean at once.
+  (FILES_VIRUS_CHECK); dev and tests have none, so a file is clean at once.
   """
 
   alias App.Worker.DeleteFilesWorker

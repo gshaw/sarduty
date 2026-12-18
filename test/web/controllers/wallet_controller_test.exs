@@ -162,7 +162,7 @@ defmodule Web.WalletControllerTest do
       ExUnit.CaptureLog.capture_log(fn ->
         conn
         |> put_req_header("content-type", "application/json")
-        |> put_req_header("fly-client-ip", "wallet-#{System.unique_integer([:positive])}")
+        |> put_req_header("cf-connecting-ip", "wallet-#{System.unique_integer([:positive])}")
         |> post("/wallet/v1/log", %{logs: List.duplicate(long, 12)})
       end)
 

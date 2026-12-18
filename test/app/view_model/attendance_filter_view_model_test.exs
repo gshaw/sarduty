@@ -3,6 +3,7 @@ defmodule App.ViewModel.AttendanceFilterViewModelTest do
 
   import App.DataFixtures
 
+  alias App.Model.Activity
   alias App.ViewModel.AttendanceFilterViewModel
 
   # 60 rows over two pages of 50: three activities of 20 rows each (D4H can keep several
@@ -66,5 +67,35 @@ defmodule App.ViewModel.AttendanceFilterViewModelTest do
 
     assert found.("rOpE") == ids
     assert found.("X\\R") == [List.last(ids)]
+  end
+
+  test "each hours choice finds the activities with its tags", %{member: member} do
+    team = member.team
+    tags = Activity.hours_tags(team)
+
+    ids =
+      Map.new([primary: [tags.primary], secondary: [tags.secondary], other: ["Rope"]], fn {key,
+                                                                                           tags} ->
+        {key, attendance_fixture(activity_fixture(team, %{tags: tags}), member).id}
+      end)
+
+    found = fn tag ->
+      {:ok, options, _} = AttendanceFilterViewModel.validate(%{"when" => "all", "tag" => tag})
+      entries = AttendanceFilterViewModel.build_paginated_content(member, options).entries
+      for {key, id} <- ids, id in Enum.map(entries, & &1.id), do: key
+    end
+
+    results =
+      Map.new(AttendanceFilterViewModel.tag_kinds(), fn {_label, tag} ->
+        {tag, Enum.sort(found.(tag))}
+      end)
+
+    assert results == %{
+             "all" => [:other, :primary, :secondary],
+             "both" => [:primary, :secondary],
+             "primary" => [:primary],
+             "secondary" => [:secondary],
+             "other" => [:other]
+           }
   end
 end

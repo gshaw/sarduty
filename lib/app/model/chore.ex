@@ -245,7 +245,7 @@ defmodule App.Model.Chore do
   def years(team_id) do
     Chore
     |> where([c], c.team_id == ^team_id)
-    |> select([c], fragment("CAST(substr(?, 1, 4) AS INTEGER)", c.date))
+    |> select([c], fragment("EXTRACT(YEAR FROM ?)::integer", c.date))
     |> distinct(true)
     |> Repo.all()
     |> Enum.sort(:desc)
@@ -323,6 +323,7 @@ defmodule App.Model.Chore do
     |> where([c], c.team_id == ^team.id and c.status == :waiting)
     |> where([c], c.inserted_at >= ^start and c.inserted_at < ^finish)
     |> without_readers(team, reader_ids)
+    |> order_by([c], asc: c.id)
     |> preload(:member)
     |> Repo.all()
   end

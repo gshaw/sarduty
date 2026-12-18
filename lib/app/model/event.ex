@@ -294,14 +294,6 @@ defmodule App.Model.Event do
   defp scope(query, ip_key: nil), do: query
   defp scope(query, ip_key: ip_key), do: where(query, [e], e.ip_key == ^ip_key)
 
-  defp scope(query, data: data) do
-    Enum.reduce(data, query, fn {key, value}, query ->
-      where(query, [e], fragment("json_extract(?, ?)", e.data, ^"$.#{key}") == ^json(value))
-    end)
-  end
-
-  # json_extract gives JSON's true and false as 1 and 0.
-  defp json(true), do: 1
-  defp json(false), do: 0
-  defp json(value), do: value
+  defp scope(query, data: data),
+    do: where(query, [e], fragment("? @> ?", e.data, type(^Map.new(data), :map)))
 end

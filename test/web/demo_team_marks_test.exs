@@ -12,7 +12,7 @@ defmodule Web.DemoTeamMarksTest do
   defp verify_conn(conn) do
     conn
     |> Map.put(:host, Web.VerifyHost.host())
-    |> put_req_header("fly-client-ip", "10.9.#{System.unique_integer([:positive])}")
+    |> put_req_header("cf-connecting-ip", "10.9.#{System.unique_integer([:positive])}")
   end
 
   test "a demo team's card verifies with the Sample band, a real team's without", %{conn: conn} do

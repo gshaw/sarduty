@@ -95,8 +95,7 @@ enforces the top-level list and the held URLs.
 - **Files crawlers and agents look for** (#824): `/.well-known/security.txt` on both
   hosts, with `/security.txt` redirecting to it; `/llms.txt`, the agents lander plus the
   style guide; `/robots.txt`, which blocks nothing; and the root `apple-touch-icon` copies
-  and `manifest.webmanifest`. `sarduty.fly.dev` redirects to
-  the app in production only (`Web.FlyHostRedirect`, exact hosts).
+  and `manifest.webmanifest`.
 - **Search vs agents** (#824): nothing is blocked. Routes kept out of search pipe
   through `:noindex`, which sends `X-Robots-Tag: noindex`: the whole verify host,
   `/replies/:token`, `/reminders/:token`, `/cards/:token`, `/photos/:token`, wallet, and `/maps`. Public pages, `/agents` and `/styles` included, stay indexable. The router

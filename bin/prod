@@ -5,8 +5,10 @@
 #   bin/prod list                            the tasks, one line each
 #   bin/prod TASK [ARGS...] --why "..."      a task that reads
 #   bin/prod fix TASK [ARGS...] --why "..."  a task that changes data
-#   bin/prod backup --why "..."              an encrypted copy in backups/
-#   bin/prod console --why "..."             a shell on the machine, for people
+#   bin/prod console --why "..."             a shell in the app's container, for people
+#
+# It goes through a sarduty-ops checkout, ~/Developer/sarduty-ops or $SARDUTY_OPS, and its
+# AWS sign-in (`mise run login` there). SARDUTY_PLACE=trial asks the trial instead.
 #
 # --why is an issue number or a sentence. You are the SAR Duty admin with
 # `git config sarduty.email`, or `user.email` when that isn't set. Agents are kept off
@@ -17,16 +19,11 @@
 
 set -uo pipefail
 
-APP=sarduty
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-# App.Ops.Backup writes the copy here, and backup tars it.
-SNAPSHOT=tmp/backup.db
-# The public half of the backup age key: it can only encrypt, so it lives here. The
-# private half is in the password manager and fnox (SARDUTY_BACKUP_AGE_IDENTITY).
-BACKUP_RECIPIENT=age197jas6vrlj6m79mrpjzp63faa8m3rdz2uvsu0xukgsxkpw2dk4rq5u5scf
+OPS=${SARDUTY_OPS:-$HOME/Developer/sarduty-ops}
+PLACE=${SARDUTY_PLACE:-production}
 
 usage() {
-  sed -n '5,9p' "$0" | sed 's/^# //' >&2
+  sed -n '5,8p' "$0" | sed 's/^# //' >&2
   exit 2
 }
 
@@ -86,15 +83,14 @@ request=$(jq -cn --arg task "$task" --arg why "$why" --arg email "$email" \
     fix: $fix, args: $args}') || exit 2
 encoded=$(printf '%s' "$request" | base64 | tr -d '\n')
 
-token=$(fnox get FLY_SARDUTY_SSH_TOKEN) || {
-  echo "bin/prod: fnox has no FLY_SARDUTY_SSH_TOKEN." >&2
+[ -x "$OPS/bin/rpc" ] || {
+  echo "bin/prod: no sarduty-ops checkout at $OPS. Clone it there, or set SARDUTY_OPS." >&2
   exit 2
 }
 
-out=$(FLY_ACCESS_TOKEN=$token fly ssh console -a "$APP" -q \
-  -C "/app/bin/sarduty rpc 'App.Ops.main(\"$encoded\")'" 2>&1)
+out=$("$OPS/bin/rpc" sarduty "$PLACE" "App.Ops.main(\"$encoded\")" 2>&1)
 
-# App.Ops prints its answer between markers; the rest is Fly's and the VM's own noise.
+# App.Ops prints its answer between markers; the rest is ssh's and the VM's own noise.
 printf '%s\n' "$out" | awk '
   $0 == "--- bin/prod ---" { on = 1; next }
   on && $0 == "--- ok ---" { code = 0; done = 1; exit }
@@ -104,32 +100,15 @@ printf '%s\n' "$out" | awk '
 status=$?
 
 if [ $status -eq 3 ]; then
-  echo "bin/prod: no answer from the app. fly ssh said:" >&2
-  printf '%s\n' "$out" | grep -v -e ESOCK -e libsctp -e UNIX-ESSIO | tail -20 >&2
+  echo "bin/prod: no answer from the app. bin/rpc said:" >&2
+  printf '%s\n' "$out" | tail -20 >&2
 fi
 
-export FLY_ACCESS_TOKEN=$token
-
+# A shell is for when the app can't help, so it opens even when the app didn't answer.
 case $task:$status in
-  # A shell is for when the app can't help, so it opens even when the app didn't answer.
   console:0 | console:3)
     [ $status -eq 0 ] || echo "bin/prod: this shell isn't recorded. Say what you do on the issue." >&2
-    exec fly ssh console -a "$APP"
-    ;;
-  # The copy comes down encrypted, so no plain copy lands on disk. Decrypt with the
-  # identity from the password manager: age -d -i <identity file> <backup> | tar xz
-  backup:0)
-    mkdir -p "$ROOT/backups"
-    file="$ROOT/backups/data_backup_$(date +%F-%H%M).tar.gz.age"
-    if fly ssh console -a "$APP" -q \
-      -C "sh -c 'tar cz -C / $SNAPSHOT && rm /$SNAPSHOT'" |
-      age -r "$BACKUP_RECIPIENT" > "$file"; then
-      echo "$file"
-    else
-      rm -f "$file"
-      echo "bin/prod: the copy didn't come down." >&2
-      exit 1
-    fi
+    exec "$OPS/bin/kamal" sarduty "$PLACE" app exec --interactive --reuse bash
     ;;
 esac
 exit $status

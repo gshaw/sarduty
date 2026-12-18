@@ -6,16 +6,20 @@ defmodule Web.DevOutboxLive do
   alias App.Model.OutboxMessage
 
   # Dev's Outbox (docs/outbox.md): every email and text the server kept instead of
-  # sending, newest first, login codes among them. Dev routes only.
+  # sending, newest first, login codes among them: at /dev/outbox in dev, and at
+  # /admin/outbox on staging, for SAR Duty admins.
 
   def mount(_params, _session, socket) do
+    staging? = socket.assigns.live_action == :staging
+    if staging? and not App.Staging.on?(), do: raise(Web.Status.NotFound)
     if connected?(socket), do: Phoenix.PubSub.subscribe(App.PubSub, OutboxMessage.topic())
-    {:ok, assign(socket, page_title: "Outbox", timezone: "America/Vancouver")}
+    home = if staging?, do: ~p"/admin/outbox", else: "/dev/outbox"
+    {:ok, assign(socket, page_title: "Outbox", timezone: "America/Vancouver", home: home)}
   end
 
   def handle_params(%{"id" => id}, _uri, socket) do
     case OutboxMessage.get(:all, id) do
-      nil -> {:noreply, push_navigate(socket, to: ~p"/dev/outbox")}
+      nil -> {:noreply, push_navigate(socket, to: socket.assigns.home)}
       message -> {:noreply, assign(socket, message: message, messages: nil)}
     end
   end
@@ -27,11 +31,11 @@ defmodule Web.DevOutboxLive do
     ~H"""
     <div class="page-frame py-6">
       <%= if @message do %>
-        <p class="mb-4"><.a patch={~p"/dev/outbox"}>Outbox</.a></p>
+        <p class="mb-4"><.a patch={@home}>Outbox</.a></p>
         <.outbox_message
           message={@message}
           timezone={@timezone}
-          attachment_path={&~p"/dev/outbox/#{@message.id}/attachments/#{&1.id}"}
+          attachment_path={&"#{@home}/#{@message.id}/attachments/#{&1.id}"}
         />
       <% else %>
         <h1 class="title">Outbox</h1>
@@ -50,7 +54,7 @@ defmodule Web.DevOutboxLive do
         <.outbox_list
           id="outbox"
           messages={@messages}
-          path={&~p"/dev/outbox/#{&1.id}"}
+          path={&"#{@home}/#{&1.id}"}
           timezone={@timezone}
         />
       <% end %>

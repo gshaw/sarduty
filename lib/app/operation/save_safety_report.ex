@@ -14,6 +14,7 @@ defmodule App.Operation.SaveSafetyReport do
 
   alias App.Accounts.User
   alias App.Adapter.FileStore
+  alias App.Lock
   alias App.Model.Activity
   alias App.Model.Member
   alias App.Model.SafetyReport
@@ -313,19 +314,19 @@ defmodule App.Operation.SaveSafetyReport do
   @doc """
   Runs `fun` while nothing else changes the report: a send to D4H, a member's change or
   delete, a team admin's change, decline, or delete. Take it before a transaction, never
-  inside one: a transaction waiting here would hold SQLite's write lock.
+  inside one (App.Lock).
   """
-  def locked(%SafetyReport{id: id}, fun), do: :global.trans({{SafetyReport, id}, self()}, fun)
+  def locked(%SafetyReport{id: id}, fun), do: Lock.run("safety_report:#{id}", fun)
 
   @doc """
   Runs `fun` while nothing else writes the team's reports to D4H or copies them from it.
   An accept writes the report, then its files, then the approval; a copy saved between
   those would add the report twice or delete the one being accepted.
   """
-  def team_locked(%Team{id: id}, fun), do: :global.trans({{:safety_reports, id}, self()}, fun)
+  def team_locked(%Team{id: id}, fun), do: Lock.run("safety_reports:#{id}", fun)
 
-  # Each file ready to keep, before any transaction: a photo's resize would hold SQLite's
-  # write lock (#385). Up to 5 with those it keeps.
+  # Each file ready to keep, before any transaction, which a photo's resize would hold open
+  # (#385). Up to 5 with those it keeps.
   defp prepare(files, kept, changeset) do
     files = files || []
 

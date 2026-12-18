@@ -63,7 +63,7 @@ defmodule App.Report.CustomFieldsTest do
         ctx.team
       )
 
-    assert rows == [["Search", 2], ["Rescue", 1], [nil, 1]]
+    assert rows == [["Search", 2], [nil, 1], ["Rescue", 1]]
     assert [[1]] = run!("select count(id) from activities where `Task Type` = 'Rescue'", ctx.team)
   end
 

@@ -14,7 +14,7 @@ defmodule App.RateLimit do
   @doc """
   Adds one to the key's count and returns it, each number to one caller only. The count
   stops at `last`, the highest one the caller acts on: from there this returns `last + 1`
-  and only reads, so a flood doesn't hold SQLite's one writer.
+  and only reads, so a flood doesn't queue on one row.
   """
   def inc(key, scale, last) do
     expires_at = window_end(scale)

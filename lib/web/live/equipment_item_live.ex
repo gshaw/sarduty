@@ -305,7 +305,7 @@ defmodule Web.EquipmentItemLive do
 
   def handle_info({:activity_changed, _id}, socket), do: {:noreply, socket}
   def handle_info({:synced, _lists}, socket), do: {:noreply, socket}
-  def handle_info({:team_refreshed, _team}, socket), do: {:noreply, socket}
+  def handle_info({:team_refreshed, _id}, socket), do: {:noreply, socket}
   def handle_info(:to_do_changed, socket), do: {:noreply, socket}
 
   defp templates_with(item) do

@@ -4,12 +4,10 @@ defmodule App.ViewData.ActivityMembers do
   status, signed up first, then can't make it, then no reply, each by name. Before the
   start the statuses are replies; from it, D4H's attendance.
   """
-  import Ecto.Query
   import Service.Convert, only: [local_date: 2]
 
   alias App.Model.Activity
   alias App.Model.Attendance
-  alias App.Repo
 
   @statuses ["attending", "absent", "requested"]
 
@@ -21,11 +19,8 @@ defmodule App.ViewData.ActivityMembers do
   member, as `Attendance.one_per_member/1` picks.
   """
   def load(%Activity{} = activity) do
-    Attendance
-    |> join(:inner, [r], m in assoc(r, :member))
-    |> where([r, m], r.activity_id == ^activity.id and m.team_id == ^activity.team_id)
-    |> preload([r, m], member: m)
-    |> Repo.all()
+    activity
+    |> Attendance.get_for_activity()
     |> Attendance.one_per_member()
     |> Enum.filter(&(&1.status in @statuses))
     |> sort()

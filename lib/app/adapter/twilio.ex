@@ -8,6 +8,7 @@ defmodule App.Adapter.Twilio do
 
   alias App.Model.DemoTeam
   alias App.Model.OutboxMessage
+  alias App.Staging
 
   require Logger
 
@@ -55,7 +56,7 @@ defmodule App.Adapter.Twilio do
   def send_sms_with_reason(to, body, :no_team), do: deliver(to, body, nil)
 
   defp deliver(to, body, team_id) do
-    if delivers?() do
+    if delivers?() and Staging.sends_to?([to]) do
       post_message(config(), to, body)
     else
       OutboxMessage.add_text!(to, body, team_id)

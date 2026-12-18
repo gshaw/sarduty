@@ -12,6 +12,7 @@ defmodule Web.Router do
   end
 
   pipeline :browser do
+    plug Web.NullCharacter
     plug :accepts, ["html"]
     plug :fetch_session
     plug :fetch_live_flash
@@ -26,6 +27,7 @@ defmodule Web.Router do
   # and the app's session cookie never reaches it, since that cookie is host-only. First,
   # so `/` on this host is the check rather than the home page.
   pipeline :verify do
+    plug Web.NullCharacter
     plug :accepts, ["html"]
     plug :fetch_session
     plug :fetch_live_flash
@@ -38,6 +40,7 @@ defmodule Web.Router do
   # token: it only reads. "api" has an I, which card codes never do. Apps hold v1, so a
   # change that breaks them goes in /api/v2 beside it.
   pipeline :verify_api do
+    plug Web.NullCharacter
     plug :accepts, ["json"]
   end
 
@@ -139,8 +142,8 @@ defmodule Web.Router do
       pipe_through :browser
 
       live_session :dev_outbox do
-        live "/outbox", DevOutboxLive
-        live "/outbox/:id", DevOutboxLive
+        live "/outbox", DevOutboxLive, :dev
+        live "/outbox/:id", DevOutboxLive, :dev
       end
 
       get "/outbox/:id/attachments/:attachment_id", OutboxAttachmentController, :dev
@@ -269,6 +272,14 @@ defmodule Web.Router do
       live "/admin/orgs", Admin.OrganizationCollectionLive
       live "/admin/orgs/new", Admin.OrganizationNewLive
       live "/admin/integrations", Admin.IntegrationsLive
+      # Staging's (App.Staging); a 404 elsewhere.
+      live "/admin/outbox", DevOutboxLive, :staging
+      live "/admin/outbox/:id", DevOutboxLive, :staging
+    end
+
+    scope "/admin" do
+      pipe_through :require_admin
+      get "/outbox/:id/attachments/:attachment_id", OutboxAttachmentController, :staging
     end
 
     # The Wallet and Typst tests on Adminland › Integrations (#789): downloads and a

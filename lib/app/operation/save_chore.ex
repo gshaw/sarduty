@@ -49,7 +49,13 @@ defmodule App.Operation.SaveChore do
   # it may have left, retired, or been removed since.
   defp current_people(team, people) do
     ids = people |> Enum.map(& &1.id) |> Enum.uniq()
-    found = Member |> where([m], m.team_id == ^team.id and m.id in ^ids) |> Repo.all()
+
+    found =
+      Member
+      |> where([m], m.team_id == ^team.id and m.id in ^ids)
+      |> order_by([m], asc: m.name, asc: m.id)
+      |> Repo.all()
+
     if length(found) == length(ids), do: {:ok, found}, else: {:error, :not_listed}
   end
 
@@ -164,6 +170,7 @@ defmodule App.Operation.SaveChore do
         select: c.logged_together_id
 
     Repo.transaction(fn ->
+      ChoreEvent.hold!(team.id)
       rows = team.id |> Chore.get_all_for_team(:waiting) |> WaitingChores.rows()
       chores = to_accept(rows, ids, Repo.all(together), filter)
 
@@ -259,7 +266,12 @@ defmodule App.Operation.SaveChore do
   defp others_wait(_chore, :member), do: :ok
 
   defp transaction(team_id, fun) do
-    result = Repo.transaction(fn -> fun.() |> ok_or_rollback() end)
+    result =
+      Repo.transaction(fn ->
+        ChoreEvent.hold!(team_id)
+        fun.() |> ok_or_rollback()
+      end)
+
     Team.to_do_changed(result, team_id)
   end
 

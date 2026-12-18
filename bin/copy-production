@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Copies production's SQLite database into a SAR Duty on Postgres: staging as often as
+# wanted, and once for the move (docs/deployment.md#staging).
+#
+#   bin/copy-production <command that runs a command in the container>
+#
+# It restores Litestream's copy in R2 and never asks the server, so it works once the server
+# is stopped. The command passes its input on and keeps quoted words whole, as `docker exec
+# -i <container>` does. The restored file is real people's data: it stays in a private
+# folder here and in the container, and both are deleted at the end, whatever happens.
+#
+# Needs Docker, fnox's SARDUTY_R2_* keys, and CLOUDFLARE_ACCOUNT_ID. To rehearse on made-up
+# data, REHEARSE=<folder> restores the Litestream file replica in that folder instead.
+
+set -euo pipefail
+
+if [ $# -eq 0 ]; then
+  sed -n '5p' "$0" | sed 's/^# *//' >&2
+  exit 2
+fi
+
+image=litestream/litestream:0.5.17 # the version production writes with
+started=$SECONDS
+umask 077
+work=$(mktemp -d)
+file=/tmp/$(basename "$work").db
+sent=false
+
+cleanup() {
+  rm -rf "$work"
+  ! $sent || "$@" rm -f "$file" "$file-wal" "$file-shm" < /dev/null ||
+    echo "bin/copy-production: delete $file in the container by hand. It is real data." >&2
+}
+trap 'cleanup "$@"' EXIT
+
+if [ "$("$@" printf '%s' 'a  b' < /dev/null)" != 'a  b' ]; then
+  echo "bin/copy-production: that command splits quoted words. Nothing sent." >&2
+  exit 1
+fi
+
+if [ -n "${REHEARSE:-}" ]; then
+  docker run --rm --user "$(id -u):$(id -g)" -v "$work:/work" -v "$REHEARSE:/replica:ro" \
+    "$image" restore -o /work/production.db file:///replica
+else
+  : "${CLOUDFLARE_ACCOUNT_ID:?set it to the account with the sarduty-db bucket}"
+  R2_ACCESS_KEY_ID=$(fnox get SARDUTY_R2_ACCESS_KEY_ID)
+  R2_SECRET_ACCESS_KEY=$(fnox get SARDUTY_R2_SECRET_ACCESS_KEY)
+  export CLOUDFLARE_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY
+  # Litestream fills in ${...} itself, so no key is written to disk.
+  cat > "$work/litestream.yml" << 'YML'
+dbs:
+  - path: /production.db
+    replica:
+      type: s3
+      bucket: sarduty-db
+      path: database
+      endpoint: https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com
+      region: auto
+      access-key-id: ${R2_ACCESS_KEY_ID}
+      secret-access-key: ${R2_SECRET_ACCESS_KEY}
+YML
+  docker run --rm --user "$(id -u):$(id -g)" -v "$work:/work" \
+    -e CLOUDFLARE_ACCOUNT_ID -e R2_ACCESS_KEY_ID -e R2_SECRET_ACCESS_KEY \
+    "$image" restore -config /work/litestream.yml \
+    -o /work/production.db /production.db
+fi
+echo "Restored in $((SECONDS - started)) s, $(du -h "$work/production.db" | cut -f1 | tr -d ' ')"
+
+# As text, since `docker exec -i` on a Mac can cut a binary file short without an error.
+sent=true
+gzip -1 < "$work/production.db" | base64 | "$@" sh -c "umask 077; base64 -d | gunzip > $file"
+sum=$(shasum -a 256 < "$work/production.db" | cut -d' ' -f1)
+if [ "$("$@" sha256sum "$file" < /dev/null | cut -d' ' -f1)" != "$sum" ]; then
+  echo "bin/copy-production: the file changed on its way. Nothing copied." >&2
+  exit 1
+fi
+echo "Sent, $((SECONDS - started)) s so far"
+
+"$@" /app/bin/sarduty eval "App.Release.copy_sqlite(\"$file\")" < /dev/null
+echo "Done in $((SECONDS - started)) s"

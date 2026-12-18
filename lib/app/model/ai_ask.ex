@@ -128,7 +128,7 @@ defmodule App.Model.AIAsk do
   defp by_team(query) do
     query
     |> with_owner()
-    |> group_by([a], [a.team_id, a.organization_id])
+    |> group_by([a, team: t, organization: o], [a.team_id, a.organization_id, t.name, o.name])
     |> select([a, team: t, organization: o], %{
       id: fragment("coalesce('team-' || ?, 'organization-' || ?)", a.team_id, a.organization_id),
       name: coalesce(t.name, o.name)
@@ -140,7 +140,10 @@ defmodule App.Model.AIAsk do
     query
     |> with_owner()
     |> join(:left, [a], u in assoc(a, :user), as: :user)
-    |> group_by([a, user: u], [u.id, u.email, a.team_id, a.organization_id])
+    |> group_by(
+      [a, team: t, organization: o, user: u],
+      [u.id, u.email, a.team_id, a.organization_id, t.name, o.name]
+    )
     |> select([team: t, organization: o, user: u], %{
       id: u.id,
       email: u.email,

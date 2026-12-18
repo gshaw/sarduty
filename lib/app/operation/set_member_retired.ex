@@ -51,7 +51,7 @@ defmodule App.Operation.SetMemberRetired do
   defp save_copy(team, member, false = _retired?, _left_at, user, now) do
     {:ok, {saved, period}} =
       Repo.transact(fn ->
-        current = Repo.reload!(member)
+        current = Member.lock_by(id: member.id, team_id: team.id)
 
         saved =
           current

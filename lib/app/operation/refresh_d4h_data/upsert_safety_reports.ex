@@ -146,7 +146,7 @@ defmodule App.Operation.RefreshD4HData.UpsertSafetyReports do
       |> Enum.uniq_by(& &1[key])
       |> Enum.map(&Map.merge(&1, %{team_id: team_id, inserted_at: now, updated_at: now}))
 
-    # SQLite takes at most 32,766 parameters a statement, and a report has 17.
+    # Postgres takes at most 65,535 parameters a statement, and a report has 17.
     for chunk <- Enum.chunk_every(rows, 1000) do
       Repo.insert_all(schema, chunk,
         on_conflict: {:replace, replaced(rows)},

@@ -21,6 +21,7 @@ defmodule Web.LoginLimit do
   Web.SecurityEvent.record/3 takes: a conn, or a LiveView's assigns.
   """
 
+  alias App.Lock
   alias App.Model.Event
   alias App.RateLimit
   alias App.Repo
@@ -46,13 +47,16 @@ defmodule Web.LoginLimit do
     hash = Event.who(who)
     attrs = [email_or_phone: who, data: %{via: via}]
 
-    # The flood caps come before the transaction, which takes SQLite's write lock: past
-    # them, a request only reads.
+    # The flood caps come before the transaction and its lock: past them, a request only
+    # reads.
     case check_flood(who, hash, ip) do
       :ok ->
-        # One writer at a time, so two requests at once can't both be the 30th text.
+        # One at a time for each person, so two requests at once can't both be the 30th text.
         {:ok, send?} =
-          Repo.transaction(fn -> who |> check_texts(hash, ip) |> record(source, attrs) end)
+          Repo.transaction(fn ->
+            Lock.hold!("login_request:#{hash}")
+            who |> check_texts(hash, ip) |> record(source, attrs)
+          end)
 
         send?
 
@@ -133,8 +137,8 @@ defmodule Web.LoginLimit do
   and returns what it blocked: `:account`, `:ip`, both, or neither. Each block is
   recorded as `login_blocked`. A known browser's misses don't count against the account.
 
-  The miss and the count are one transaction, and SQLite has one writer, so two misses at
-  once count 20 and 21, and only one of them blocks. The count looks back 24 hours, so it
+  The miss and the count are one transaction, one miss at a time, so two misses at once
+  count 20 and 21, and only one of them blocks. The count looks back 24 hours, so it
   drops below the cap as old misses age out, and one more wrong code takes it back to the
   cap. That isn't a new block while one stands from the last 24 hours, so the owner gets
   one email a day, not one per aged-out miss.
@@ -144,6 +148,9 @@ defmodule Web.LoginLimit do
 
     {:ok, blocks} =
       Repo.transaction(fn ->
+        # One lock for every miss, not one each for the account and the IP, which two
+        # misses could take in opposite orders.
+        Lock.hold!("login_miss")
         SecurityEvent.record(source, :login_code_missed, email_or_phone: who, data: data)
         since = day_ago()
 

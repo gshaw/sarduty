@@ -43,6 +43,7 @@ defmodule App.Operation.IssueMemberCard do
   defp issue(team, member, now) do
     {:ok, card} =
       Repo.transaction(fn ->
+        MemberCard.hold!(team)
         serial_number = MemberCard.next_serial_number(team, member)
         team |> MemberCard.revoke_all!(member, now) |> UpdateCardWorker.enqueue_all()
 

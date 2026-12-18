@@ -200,8 +200,8 @@ send, so a team admin who accepted chores every day got an activity a day (2026-
 - **A send that does not go through** leaves its event with changes to send and D4H's
   error beside it. The Chores page then shows Send changes, and the team home a warning.
   The next decision tries it again too.
-- **A team's sends run one at a time** (`:global.trans`), so two team admins accepting at
-  once cannot make a month's event twice. Production is one machine.
+- **A team's sends run one at a time** (`App.Lock`), on both servers, so two team admins
+  accepting at once cannot make a month's event twice.
 - **Each send of an event is a change set** of source `chores`, so it shows in the
   activity's and each member's history.
 

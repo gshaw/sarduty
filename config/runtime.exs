@@ -31,8 +31,9 @@ if config_env() != :test do
         else: System.get_env("MAPBOX_ACCESS_TOKEN")
       )
 
-  # SAR Duty Records (docs/records.md) is records.sarduty.com. Dev can call a local copy.
-  if config_env() == :dev and System.get_env("RECORDS_HOST") do
+  # SAR Duty Records (docs/records.md) is records.sarduty.com. Dev can call a local copy,
+  # and staging calls its own.
+  if System.get_env("RECORDS_HOST") not in [nil, ""] do
     config :sarduty, :records_host, System.get_env("RECORDS_HOST")
   end
 
@@ -76,21 +77,23 @@ if config_env() != :test do
   # Its own Healthchecks check, with a 10-minute period, for the D4H sync (#163).
   config :sarduty, :healthchecks_sync_url, System.get_env("HEALTHCHECKS_SYNC_URL")
 
+  secret_text = fn name -> name |> System.get_env() |> Service.SecretText.read(name) end
+
   # Apple Wallet passes for member ID cards. Optional: without them the ID Card tab
-  # offers no pass. The certificate and key are PEM text.
+  # offers no pass. The certificate and key are PEM text, or its base64.
   config :sarduty, :apple_pass,
     pass_type_id: System.get_env("APPLE_PASS_TYPE_ID"),
     team_id: System.get_env("APPLE_TEAM_ID"),
-    certificate: System.get_env("APPLE_PASS_CERTIFICATE"),
-    private_key: System.get_env("APPLE_PASS_PRIVATE_KEY")
+    certificate: secret_text.("APPLE_PASS_CERTIFICATE"),
+    private_key: secret_text.("APPLE_PASS_PRIVATE_KEY")
 
   # Google Wallet passes for member ID cards. Optional, like Apple's. The service account
-  # is the key file's JSON. Google refuses a pass whose images it can't load, and it can't
-  # reach a dev server, so only production passes have a logo and photo, and only
-  # production's class asks Google for save and delete callbacks.
+  # is the key file's JSON, or its base64. Google refuses a pass whose images it can't
+  # load, and it can't reach a dev server, so only production passes have a logo and
+  # photo, and only production's class asks Google for save and delete callbacks.
   config :sarduty, :google_wallet,
     issuer_id: System.get_env("GOOGLE_WALLET_ISSUER_ID"),
-    service_account: System.get_env("GOOGLE_WALLET_SERVICE_ACCOUNT"),
+    service_account: secret_text.("GOOGLE_WALLET_SERVICE_ACCOUNT"),
     images: config_env() == :prod,
     callbacks: config_env() == :prod
 
@@ -112,6 +115,17 @@ if config_env() != :test do
 end
 
 if config_env() == :prod do
+  # By its host, so no forgotten switch can have it message every team.
+  staging? = "PHX_HOST" |> System.fetch_env!() |> String.starts_with?("staging.")
+
+  # Staging moves teams at boot and empties its database before each copy.
+  if staging? != App.Staging.database?(System.fetch_env!("DATABASE_URL")),
+    do: raise("DATABASE_URL and PHX_HOST disagree on whether this is staging.")
+
+  config :sarduty, App.Staging,
+    on: staging?,
+    send_to: App.Staging.parse_list(System.get_env("STAGING_SEND_TO", ""))
+
   config :sarduty, Web.Endpoint,
     secret_key_base: System.fetch_env!("SECRET_KEY_BASE"),
     http: [
@@ -124,35 +138,37 @@ if config_env() == :prod do
       scheme: "https"
     ],
     # The verify site's LiveView connects from its own host (Web.VerifyHost). Not :conn:
-    # behind Fly's proxy the app sees http on 8080, which no browser origin matches.
+    # behind the proxy the app sees http on 8080, which no browser origin matches.
     check_origin: [
       "//#{System.fetch_env!("PHX_HOST")}",
       "//verify.#{System.fetch_env!("PHX_HOST")}"
     ]
 
-  # Fly's own host for the app, sent to PHX_HOST (Web.FlyHostRedirect). Exact hosts only.
-  config :sarduty, :redirect_hosts, ["#{System.get_env("FLY_APP_NAME", "sarduty")}.fly.dev"]
-
-  config :sarduty, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
+  # RDS's certificate authority (DATABASE_CA_FILE) checks that the server is ours. Only
+  # CI, whose Postgres is on the same machine, goes without.
+  database_ssl =
+    case System.get_env("DATABASE_CA_FILE") do
+      file when file in [nil, ""] -> false
+      file -> [cacertfile: file]
+    end
 
   config :sarduty, App.Repo,
-    database: System.fetch_env!("DATABASE_PATH"),
+    url: System.fetch_env!("DATABASE_URL"),
+    ssl: database_ssl,
     # As many as Oban's job slots, so busy jobs can't leave pages without one.
     pool_size: String.to_integer(System.get_env("DATABASE_POOL_SIZE") || "10")
 
-  # Beside the database on the volume, so a deploy runs only new migrations on it. Not in
-  # litestream.yml: it is rebuilt at every boot.
   config :sarduty, App.SampleRepo,
-    database: Path.join(Path.dirname(System.fetch_env!("DATABASE_PATH")), "sarduty_sample.db")
+    url: System.fetch_env!("SAMPLE_DATABASE_URL"),
+    ssl: database_ssl
 
-  # Copies of a team's rows that a team delete takes first, on the volume for 7 days. Not in
-  # litestream.yml, which replicates only the database.
-  config :sarduty, App.Operation.DeleteTeam,
-    snapshot_dir: Path.join(Path.dirname(System.fetch_env!("DATABASE_PATH")), "deleted-teams")
-
-  # Beside the database on the volume, so it outlives a deploy (#416).
-  config :sarduty, App.Repo.SlowLog,
-    file: Path.join(Path.dirname(System.fetch_env!("DATABASE_PATH")), "repo_slow.log")
+  # bin/prod query's login, which can only read.
+  config :sarduty,
+         App.Ops.Query,
+         "DATABASE_READONLY_URL"
+         |> System.fetch_env!()
+         |> Ecto.Repo.Supervisor.parse_url()
+         |> Keyword.put(:ssl, database_ssl)
 
   config :sarduty, App.Vault,
     ciphers: [
@@ -161,15 +177,6 @@ if config_env() == :prod do
         tag: "AES.GCM.V1", iv_length: 12, key: Base.decode64!(System.fetch_env!("CLOAK_KEY"))
       }
     ]
-
-  # Litestream's replica (litestream.yml), for Adminland's backup check (#789). The
-  # bucket and path repeat litestream.yml's; the keys are the ones Litestream reads.
-  config :sarduty, App.Adapter.R2,
-    account_id: System.fetch_env!("CLOUDFLARE_ACCOUNT_ID"),
-    bucket: "sarduty-db",
-    path: "database",
-    access_key_id: System.get_env("R2_ACCESS_KEY_ID"),
-    secret_access_key: System.get_env("R2_SECRET_ACCESS_KEY")
 
   config :sarduty, App.Mailer,
     adapter: App.Adapter.CloudflareEmail,

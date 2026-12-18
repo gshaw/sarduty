@@ -69,7 +69,8 @@ defmodule App.Operation.BuildDemoTeam do
   @doc "The settings a demo copies from Coast Range SAR."
   def settings, do: @settings
 
-  @doc "The topic a demo's build tells, as `{:demo_built, demo_id, result}`."
+  @doc "The topic a demo's build tells, as `{:demo_built, demo_id, outcome}`:
+  `{:ok, subdomain}`, or `:error`."
   def topic(%DemoTeam{id: id}), do: "demo:#{id}"
 
   @doc "`{:ok, team}`, Coast Range's, or `{:error, reason}` with nothing left behind."
@@ -120,7 +121,9 @@ defmodule App.Operation.BuildDemoTeam do
   end
 
   defp tell(demo, result) do
-    Phoenix.PubSub.broadcast(App.PubSub, topic(demo), {:demo_built, demo.id, result})
+    outcome = with {:ok, team} <- result, do: {:ok, team.subdomain}
+    outcome = if match?({:error, _reason}, outcome), do: :error, else: outcome
+    Phoenix.PubSub.broadcast(App.PubSub, topic(demo), {:demo_built, demo.id, outcome})
     result
   end
 

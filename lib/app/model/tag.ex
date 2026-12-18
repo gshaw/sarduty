@@ -39,10 +39,9 @@ defmodule App.Model.Tag do
     |> select([t], %{
       title: t.title,
       teams: count(t.team_id, :distinct),
-      organisation?: fragment("max(? = 'Organisation')", t.owner_type)
+      organisation?: fragment("coalesce(bool_or(? = 'Organisation'), false)", t.owner_type)
     })
     |> Repo.all()
-    |> Enum.map(&%{&1 | organisation?: &1.organisation? in [1, true]})
     |> Enum.sort_by(&{not &1.organisation?, String.downcase(&1.title)})
   end
 
@@ -62,8 +61,8 @@ defmodule App.Model.Tag do
   """
   def use_counts(team_id, %DateTime{} = since) do
     sql = """
-    SELECT j.value, count(*) FROM activities a, json_each(a.tags) j
-    WHERE a.team_id = ?1 AND a.deleted_at IS NULL AND a.started_at >= ?2
+    SELECT j.value, count(*) FROM activities a, jsonb_array_elements_text(a.tags) AS j(value)
+    WHERE a.team_id = $1 AND a.deleted_at IS NULL AND a.started_at >= $2
     GROUP BY j.value
     """
 

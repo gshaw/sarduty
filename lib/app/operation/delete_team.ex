@@ -14,11 +14,11 @@ defmodule App.Operation.DeleteTeam do
   Records too: Records switches it off at once and deletes it 7 days on, so a Records
   admin can switch it back on until then (App.Adapter.D4H.delete_records_team/1).
 
-  `snapshot: true` first copies the team's rows to a file beside the database, so
-  App.Operation.RestoreTeam can undo a mistake for 7 days. The file has every table, and
-  in them only this team's rows (`write_copy/3`). The team's files in the store stay as
+  `snapshot: true` first copies the team's rows to a schema of their own in the same
+  database, so App.Operation.RestoreTeam can undo a mistake for 7 days. It has every
+  table, and in them only this team's rows (`write_copy/2`). The team's files in the store stay as
   long as the copy does, so a restored team has them. App.Worker.PruneEventsWorker
-  deletes older copies, and their teams' files with them (`prune_snapshots/2`).
+  deletes older copies, and their teams' files with them (`prune_snapshots/1`).
   """
 
   alias App.Accounts.User
@@ -28,7 +28,6 @@ defmodule App.Operation.DeleteTeam do
   alias App.Model.Team
   alias App.Repo
   alias App.Worker.NotifyTeamDeletedWorker
-  alias Exqlite.Sqlite3
 
   require Logger
 
@@ -47,6 +46,8 @@ defmodule App.Operation.DeleteTeam do
                   safety_report_categories safety_report_severities sign_requests tags
                   team_notification_members team_notifications templates trips
                   whiteboard_notes)
+
+  @timeout :timer.minutes(2)
 
   # Table, its key, and the team table that key points at.
   @child_tables [
@@ -113,10 +114,9 @@ defmodule App.Operation.DeleteTeam do
 
   - `reason:` why, kept in the event: `:admin`, or `:demo`
   - `by:` the user who deleted it, or nil
-  - `snapshot:` true copies the team's rows first (nil when no directory is set, as in
-    tests)
+  - `snapshot:` true copies the team's rows first
 
-  Returns `{:ok, %{rows: count, snapshot: path_or_nil}}`, or `{:error, %D4H.Error{}}`
+  Returns `{:ok, %{rows: count, snapshot: schema_or_nil}}`, or `{:error, %D4H.Error{}}`
   when Records refused. Each caller tells its own people.
   """
   def purge(%Team{} = team, opts) do
@@ -127,13 +127,16 @@ defmodule App.Operation.DeleteTeam do
         delete(team, snapshot, opts)
 
       {:error, _error} = error ->
-        if snapshot, do: File.rm(snapshot)
+        if snapshot, do: drop_copy(snapshot)
         error
     end
   end
 
   defp delete_in_records(team),
     do: if(D4H.records?(team), do: D4H.delete_records_team(team), else: :ok)
+
+  @doc "How long deleting, copying, or restoring a whole team may take, over 80 tables."
+  def timeout, do: @timeout
 
   defp delete(team, snapshot, opts) do
     reason = Keyword.fetch!(opts, :reason)
@@ -142,22 +145,25 @@ defmodule App.Operation.DeleteTeam do
 
     # A table missing from the lists fails the commit, and nothing is deleted.
     {:ok, _event} =
-      Repo.transaction(fn ->
-        delete_rows(team)
-        cancel_jobs(team)
+      Repo.transaction(
+        fn ->
+          delete_rows(team)
+          cancel_jobs(team)
 
-        Event.record!(event_kind(reason),
-          user_id: by && by.id,
-          data: %{
-            reason: reason,
-            team_id: team.id,
-            d4h_team_id: team.d4h_team_id,
-            subdomain: team.subdomain,
-            records: D4H.records?(team),
-            rows: rows
-          }
-        )
-      end)
+          Event.record!(event_kind(reason),
+            user_id: by && by.id,
+            data: %{
+              reason: reason,
+              team_id: team.id,
+              d4h_team_id: team.d4h_team_id,
+              subdomain: team.subdomain,
+              records: D4H.records?(team),
+              rows: rows
+            }
+          )
+        end,
+        timeout: @timeout
+      )
 
     if snapshot == nil, do: remove_files(team.id)
     Logger.info("Deleted team #{team.id} (#{team.subdomain}), #{reason}; snapshot #{snapshot}")
@@ -179,10 +185,10 @@ defmodule App.Operation.DeleteTeam do
   @doc """
   Each table that holds the team's rows, with the WHERE that finds them: child tables
   first, so their WHERE still finds the parents, then team tables, and `teams` last.
-  The WHERE reads parents in `schema`: "main", or an attached copy for
-  App.Operation.RestoreTeam and the snapshot.
+  The WHERE reads parents in `schema`: the app's own, or a copy's for
+  App.Operation.RestoreTeam.
   """
-  def scopes(team_id, schema \\ "main") when is_integer(team_id) do
+  def scopes(team_id, schema \\ "public") when is_integer(team_id) do
     children =
       @child_tables
       |> Enum.group_by(&elem(&1, 0), fn {_table, key, parent} ->
@@ -198,9 +204,9 @@ defmodule App.Operation.DeleteTeam do
     ])
   end
 
-  # defer_foreign_keys holds the checks to commit, when every row is gone.
+  # The keys are checked at commit, when every row is gone.
   defp delete_rows(%Team{id: team_id}) do
-    Repo.query!("PRAGMA defer_foreign_keys = ON")
+    Repo.query!("SET CONSTRAINTS ALL DEFERRED")
 
     for {table, where} <- scopes(team_id) do
       Repo.query!(~s|DELETE FROM "#{table}" WHERE #{where}|)
@@ -210,90 +216,61 @@ defmodule App.Operation.DeleteTeam do
   # Jobs waiting to run for the team. One running now finds the team gone.
   defp cancel_jobs(%Team{id: team_id}) do
     Repo.query!(
-      "DELETE FROM oban_jobs WHERE state IN ('available', 'scheduled', 'retryable') AND json_extract(args, '$.team_id') = ?",
+      "DELETE FROM oban_jobs WHERE state IN ('available', 'scheduled', 'retryable') AND args->'team_id' = to_jsonb($1::bigint)",
       [team_id]
     )
   end
 
-  # The team's rows, before anything is deleted. Tests set no directory: the copy reads
-  # the database file on its own connection, which can't see a test's sandbox rows.
-  defp take_snapshot(%Team{} = team) do
-    case snapshot_dir() do
-      nil ->
-        nil
+  # The team's rows, before anything is deleted.
+  defp take_snapshot(%Team{id: team_id}) do
+    schema = copy_name(team_id, DateTime.utc_now())
+    {:ok, _} = Repo.transaction(fn -> write_copy(schema, team_id) end, timeout: @timeout)
+    schema
+  end
 
-      dir ->
-        File.mkdir_p!(dir)
-        stamp = Calendar.strftime(DateTime.utc_now(), "%Y%m%d-%H%M%S")
-        path = Path.join(dir, "#{team.subdomain}-#{stamp}.db")
-        write_copy(path, Repo.config()[:database], team.id)
-        path
+  @doc "Pure. The schema that holds team `team_id`'s copy taken at `now`: its id and the time."
+  def copy_name(team_id, now),
+    do: "deleted_team_#{team_id}_#{Calendar.strftime(now, "%Y%m%d%H%M%S")}"
+
+  @doc "Pure. `{:ok, {team_id, taken_at}}` for a copy's schema, or :error for any other name."
+  def parse_copy(name) when is_binary(name) do
+    with [_, id, stamp] <- Regex.run(~r/\Adeleted_team_(\d+)_(\d{14})\z/, name),
+         <<y::binary-4, m::binary-2, d::binary-2, h::binary-2, min::binary-2, s::binary-2>> <-
+           stamp,
+         {:ok, taken_at, 0} <- DateTime.from_iso8601("#{y}-#{m}-#{d}T#{h}:#{min}:#{s}Z") do
+      {:ok, {String.to_integer(id), taken_at}}
+    else
+      _ -> :error
     end
   end
 
   @doc """
-  Writes team `team_id`'s rows from the database file at `source` to a new file at
-  `path`: every table, and in them only this team's rows, as `scopes/2` finds them.
-
-  It works on a connection of its own, not the Repo's, so it takes none of the app's
-  connections and holds no write lock: one read transaction over the live file, and
-  writes only to the new one. It reads only the team's rows, so a small team's copy is
-  quick however big the database is, and no other team's data is ever written. Keys
-  are off on this connection: a row may name a login the copy has no table rows for.
-  A failure removes the file and raises.
+  Writes team `team_id`'s rows to a new schema: every table, and in them only this team's
+  rows, as `scopes/2` finds them. Run it in a transaction, so a failure leaves nothing.
   """
-  def write_copy(path, source, team_id) when is_integer(team_id) do
-    {:ok, db} = Sqlite3.open(path)
+  def write_copy(schema, team_id) when is_integer(team_id) do
+    Repo.query!(~s|CREATE SCHEMA "#{schema}"|)
 
-    try do
-      copy_rows(db, source, team_id)
-      :ok = Sqlite3.close(db)
-    rescue
-      error ->
-        Sqlite3.close(db)
-        File.rm(path)
-        reraise error, __STACKTRACE__
-    end
-  end
-
-  # One read transaction over the live file, so every table is read as of one moment.
-  defp copy_rows(db, source, team_id) do
-    exec!(db, "PRAGMA busy_timeout = 30000")
-    exec!(db, "ATTACH DATABASE '#{String.replace(source, "'", "''")}' AS live")
-    exec!(db, "BEGIN")
-
-    for sql <- table_sql(db), do: exec!(db, sql)
-
-    for {table, where} <- scopes(team_id, "live") do
-      exec!(db, ~s|INSERT INTO main."#{table}" SELECT * FROM live."#{table}" WHERE #{where}|)
-    end
-
-    exec!(db, "COMMIT")
-    exec!(db, "DETACH DATABASE live")
-  end
-
-  # Every table's CREATE statement in the live database. sqlite_sequence comes with the
-  # first AUTOINCREMENT table.
-  defp table_sql(db) do
-    {:ok, statement} =
-      Sqlite3.prepare(
-        db,
-        "SELECT sql FROM live.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+    for {table, where} <- scopes(team_id) do
+      Repo.query!(
+        ~s|CREATE TABLE "#{schema}"."#{table}" AS SELECT * FROM "public"."#{table}" WHERE #{where}|
       )
+    end
 
-    {:ok, rows} = Sqlite3.fetch_all(db, statement)
-    :ok = Sqlite3.release(db, statement)
-    Enum.map(rows, &hd/1)
+    :ok
   end
 
-  defp exec!(db, sql) do
-    case Sqlite3.execute(db, sql) do
-      :ok -> :ok
-      {:error, reason} -> raise "Copying the team failed: #{reason}\n#{sql}"
+  defp drop_copy(schema), do: Repo.query!(~s|DROP SCHEMA "#{schema}" CASCADE|)
+
+  @doc "The copies kept now: `{schema, team_id, taken_at}`."
+  def copies do
+    %{rows: rows} =
+      Repo.query!("SELECT nspname FROM pg_namespace WHERE starts_with(nspname, 'deleted_team_')")
+
+    for [schema] <- rows, {:ok, {team_id, taken_at}} <- [parse_copy(schema)] do
+      {schema, team_id, taken_at}
     end
   end
-
-  defp snapshot_dir, do: Application.get_env(:sarduty, __MODULE__, [])[:snapshot_dir]
 
   @doc """
   Deletes snapshots older than #{@snapshot_days} days, each with its team's files in the
@@ -301,38 +278,22 @@ defmodule App.Operation.DeleteTeam do
   or a newer snapshot still holds it. A snapshot whose files the store refused to delete
   waits for the next night. Returns how many snapshots went.
   """
-  def prune_snapshots(now, dir \\ snapshot_dir())
-  def prune_snapshots(_now, nil), do: 0
-
-  def prune_snapshots(now, dir) do
-    cutoff = now |> DateTime.add(-@snapshot_days, :day) |> DateTime.to_unix()
-
-    {expired, kept} =
-      dir
-      |> Path.join("*.db")
-      |> Path.wildcard()
-      |> Enum.split_with(fn path -> File.stat!(path, time: :posix).mtime < cutoff end)
-
-    restorable = Enum.flat_map(kept, &team_ids/1)
+  def prune_snapshots(now) do
+    cutoff = DateTime.add(now, -@snapshot_days, :day)
+    {expired, kept} = Enum.split_with(copies(), fn {_, _, at} -> DateTime.before?(at, cutoff) end)
+    restorable = Enum.map(kept, &elem(&1, 1))
     Enum.count(expired, &prune_snapshot(&1, restorable))
   end
 
-  defp prune_snapshot(path, restorable) do
-    deleted =
-      for id <- team_ids(path), id not in restorable, Repo.get(Team, id) == nil do
-        remove_files(id)
-      end
+  defp prune_snapshot({schema, team_id, _taken_at}, restorable) do
+    keep_files? = team_id in restorable or Repo.get(Team, team_id) != nil
 
-    Enum.all?(deleted, &(&1 == :ok)) and File.rm!(path) == :ok
-  end
-
-  defp team_ids(path) do
-    {:ok, db} = Sqlite3.open(path, mode: :readonly)
-    {:ok, statement} = Sqlite3.prepare(db, "SELECT id FROM teams")
-    {:ok, rows} = Sqlite3.fetch_all(db, statement)
-    :ok = Sqlite3.release(db, statement)
-    :ok = Sqlite3.close(db)
-    Enum.map(rows, &hd/1)
+    if keep_files? or remove_files(team_id) == :ok do
+      drop_copy(schema)
+      true
+    else
+      false
+    end
   end
 
   defp remove_files(team_id) do

@@ -13,6 +13,8 @@ Email and texts SAR Duty keeps instead of sending, as `App.Model.OutboxMessage` 
   `DEV_SEND_EMAIL=true` sets Cloudflare's adapter, and `App.Adapter.Twilio` keeps a text
   unless `DEV_SEND_SMS=true`. Login codes land there. `/dev/outbox` shows them all,
   linked from the foot of every page, with Empty the outbox.
+- **On staging, whatever isn't for the people testing it**
+  ([deployment.md](deployment.md#staging)), at `/admin/outbox`, for SAR Duty admins.
 
 Tests use `Swoosh.Adapters.Test` for real teams' email; a demo team's lands in the
 Outbox in tests too. Twilio is stubbed with `Req.Test`.

@@ -537,6 +537,7 @@ defmodule App.Model.Activity do
     |> where([a], a.started_at >= ^DateTime.truncate(since, :second))
     |> where([a], a.started_at <= ^DateTime.truncate(now, :second))
     |> where([a], not is_nil(a.address) and a.address != "")
+    |> order_by([a], asc: a.started_at, asc: a.id)
     |> select([a], %{address: a.address, coordinate: a.coordinate, started_at: a.started_at})
     |> Repo.all()
   end
@@ -570,14 +571,14 @@ defmodule App.Model.Activity do
   `hours_tag_count` (#768).
   """
   def hours_tag_count_dynamic(hours_tags) do
-    titles = hours_tags |> hours_titles() |> Jason.encode!()
+    titles = hours_titles(hours_tags)
 
     dynamic(
       [r],
       fragment(
-        "(SELECT COUNT(DISTINCT j.value) FROM json_each(?) j WHERE j.value IN (SELECT value FROM json_each(?)))",
+        "(SELECT COUNT(DISTINCT j.value) FROM jsonb_array_elements_text(?) AS j(value) WHERE j.value = ANY(?))",
         r.tags,
-        ^titles
+        type(^titles, {:array, :string})
       )
     )
   end
@@ -606,7 +607,7 @@ defmodule App.Model.Activity do
           """
           EXISTS (SELECT 1 FROM custom_fields f
           WHERE f.team_id = ? AND f.target = ? AND f.required AND f.archived_at IS NULL
-          AND json_extract(?, '$."' || f.d4h_custom_field_id || '"') IS NULL)
+          AND ?->>f.d4h_custom_field_id::text IS NULL)
           """,
           r.team_id,
           r.activity_kind,
@@ -658,7 +659,7 @@ defmodule App.Model.Activity do
     dynamic(
       [activity: a, logged: l],
       fragment(
-        "CAST(ROUND(COALESCE(?, (JULIANDAY(?) - JULIANDAY(?)) * 1440.0)) AS INTEGER)",
+        "ROUND(COALESCE(?, EXTRACT(EPOCH FROM ? - ?) / 60))::integer",
         l.minutes,
         a.finished_at,
         a.started_at
@@ -676,7 +677,7 @@ defmodule App.Model.Activity do
       where(
         query,
         [r],
-        fragment("EXISTS (SELECT 1 FROM json_each(?) WHERE value = ?)", r.tags, ^title)
+        fragment("jsonb_exists(?, ?)", r.tags, ^title)
       )
 
   @doc "The years `query`'s rows in `repo` span, newest first, in `timezone`."

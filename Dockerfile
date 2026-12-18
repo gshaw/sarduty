@@ -98,7 +98,6 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends libstdc++6 openssl libncurses6 ca-certificates libvips42t64 mupdf-tools \
   && rm -rf /var/lib/apt/lists/*
 
-COPY --from=docker.io/litestream/litestream:0.5.17 /usr/local/bin/litestream /usr/local/bin/litestream
 COPY --from=typst /usr/local/bin/typst /usr/local/bin/typst
 
 # Debian's built-in UTF-8 locale; the BEAM needs UTF-8 for filenames and I/O
@@ -113,9 +112,6 @@ ENV MIX_ENV="prod"
 
 # Only copy the final release from the build stage
 COPY --from=builder --chown=nobody:root /app/_build/${MIX_ENV}/rel/sarduty ./
-
-# Copy Litestream configuration
-COPY --chown=nobody:root litestream.yml /app/litestream.yml
 
 USER nobody
 

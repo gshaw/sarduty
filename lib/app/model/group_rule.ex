@@ -13,7 +13,7 @@ defmodule App.Model.GroupRule do
   # recreating its row.
   schema "group_rules" do
     belongs_to :team, App.Model.Team
-    has_many :references, GroupRuleReference, on_delete: :delete_all
+    has_many :references, GroupRuleReference, on_delete: :delete_all, preload_order: [asc: :id]
     field :d4h_group_id, :integer
     field :kind, Ecto.Enum, values: [:in, :not_in, :standing]
     timestamps(type: :utc_datetime_usec)

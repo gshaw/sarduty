@@ -7,7 +7,13 @@ release=_build/prod/rel/sarduty/bin/sarduty
 port=4111
 dir=$(mktemp -d)
 
-export DATABASE_PATH="$dir/sarduty.db"
+for db in sarduty sarduty_sample; do
+  psql -q -d postgres -c "create database $db locale_provider builtin builtin_locale 'C.UTF-8' template template0"
+done
+server="${PGUSER:-$USER}:${PGPASSWORD:-}@${PGHOST:-localhost}"
+export DATABASE_URL="ecto://$server/sarduty"
+export SAMPLE_DATABASE_URL="ecto://$server/sarduty_sample"
+export DATABASE_READONLY_URL="$DATABASE_URL"
 export PHX_SERVER=true
 export PHX_HOST=localhost
 export PORT=$port

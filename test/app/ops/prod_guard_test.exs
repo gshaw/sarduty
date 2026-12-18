@@ -34,6 +34,19 @@ defmodule App.Ops.ProdGuardTest do
     end
   end
 
+  test "refuses sarduty-ops's own ways into production" do
+    for command <- [
+          ~s|bin/rpc sarduty production 'IO.puts(1)'|,
+          "cd ~/Developer/sarduty-ops && bin/psql sarduty production",
+          "timeout 90 /Users/someone/sarduty-ops/bin/psql sarduty production --write",
+          "bin/kamal sarduty production app exec --reuse bash",
+          "bin/server sarduty-1 docker ps",
+          "aws --profile sarduty ssm start-session --target i-1"
+        ] do
+      assert decision(command) == "deny", command
+    end
+  end
+
   test "keeps agents off bin/prod console, and asks before fix" do
     assert decision("bin/prod console --why x") == "deny"
     assert decision("/Users/someone/sarduty/bin/prod console --why x") == "deny"
@@ -44,18 +57,23 @@ defmodule App.Ops.ProdGuardTest do
     assert reason(~s|bin/prod fix make-admin a@example.org --why "#517 test"|) ==
              "Run make-admin in production? It changes data. Why: #517 test"
 
-    assert reason("bin/prod fix restore-team x.db 15 --why='mistaken delete'") ==
+    assert reason(
+             "bin/prod fix restore-team deleted_team_15_20261217000000 --why='mistaken delete'"
+           ) ==
              "Run restore-team in production? It changes data. Why: mistaken delete"
   end
 
   test "lets reads, deploys, logs, and text that only mentions them through" do
     for command <- [
           ~s|bin/prod query "select 1" --why "#517"|,
-          ~s|bin/prod backup --why "dev copy"|,
           "bin/prod list",
           ~s|grep -rn "fly ssh" docs|,
           ~s|git commit -m "bin/prod fix make-admin"|,
           "mise run deploy",
+          "bin/rpc sarduty trial 'IO.puts(1)'",
+          "bin/psql sarduty trial",
+          "cat bin/server lib/database.sh",
+          "bin/kamal sarduty production app logs",
           "fly logs -a sarduty --no-tail"
         ] do
       assert decision(command) == "allow", command

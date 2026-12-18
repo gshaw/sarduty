@@ -2,6 +2,7 @@ defmodule App.Model.PublishedPDF do
   use App, :model
 
   alias App.Accounts.User
+  alias App.Lock
   alias App.Model.Activity
   alias App.Model.Form
   alias App.Model.Member
@@ -147,6 +148,7 @@ defmodule App.Model.PublishedPDF do
   """
   def publish(attrs, printed, current_id) do
     Repo.transaction(fn ->
+      Lock.hold!("published_pdf:#{attrs.team_id}:#{attrs.name}:#{attrs.subject}")
       current = get_current(attrs.team_id, attrs.name, attrs.subject)
 
       if (current && current.id) != current_id,

@@ -72,27 +72,25 @@ defmodule App.Model.TeamNotification do
   (App.Notification.starts/1) when nothing is.
   """
   def get_setting(%Team{} = team, kind) do
-    # One read, so a save between the two can't pair the old choice with the new picks.
-    {:ok, setting} =
-      Repo.transaction(fn ->
-        who =
-          TeamNotification
-          |> where([n], n.team_id == ^team.id and n.kind == ^kind)
-          |> select([n], n.who)
-          |> Repo.one()
-
-        %{who: who || App.Notification.starts(kind), pick_ids: pick_ids(team, kind)}
-      end)
-
-    setting
+    # One query, so a save between two can't pair the old choice with the new picks.
+    case team |> setting_query(kind) |> Repo.all() do
+      [] -> %{who: App.Notification.starts(kind), pick_ids: []}
+      [{who, _id} | _] = rows -> %{who: who, pick_ids: picks(rows)}
+    end
   end
 
-  defp pick_ids(team, kind) do
-    TeamNotificationMember
-    |> where([p], p.team_id == ^team.id and p.kind == ^kind)
-    |> select([p], p.member_id)
-    |> Repo.all()
+  defp setting_query(team, kind) do
+    TeamNotification
+    |> where([n], n.team_id == ^team.id and n.kind == ^kind)
+    |> join(:left, [n], p in TeamNotificationMember,
+      on: p.team_id == n.team_id and p.kind == n.kind
+    )
+    |> order_by([_n, p], p.member_id)
+    |> select([n, p], {n.who, p.member_id})
   end
+
+  # One row with no member when nobody is picked.
+  defp picks(rows), do: for({_who, id} <- rows, id, do: id)
 
   @doc "Who gets `kind` on `team` at `now`: recipients/4 with what the database holds."
   def get_recipients(%Team{} = team, kind, now) do

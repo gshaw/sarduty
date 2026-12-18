@@ -15,9 +15,10 @@ defmodule Web.Endpoint do
     websocket: [connect_info: [:user_agent, session: @session_options]],
     longpoll: [connect_info: [:user_agent, session: @session_options]]
 
-  # Fly's check, before anything that logs, reads the session, or checks the host.
+  # The proxy's check, before anything that logs, reads the session, or checks the host.
   plug Web.Health
-  plug Web.FlyHostRedirect
+
+  plug :noindex_staging
 
   # Serve at "/" the static files from "priv/static" directory.
   #
@@ -52,4 +53,10 @@ defmodule Web.Endpoint do
   plug Plug.Head
   plug Plug.Session, @session_options
   plug Web.Router
+
+  defp noindex_staging(conn, _opts) do
+    if App.Staging.on?(),
+      do: Plug.Conn.put_resp_header(conn, "x-robots-tag", "noindex, nofollow"),
+      else: conn
+  end
 end

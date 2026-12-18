@@ -22,7 +22,7 @@ defmodule Web.VerifyDocumentTest do
   end
 
   defp unique_ip, do: "10.2.#{System.unique_integer([:positive])}"
-  defp with_ip(conn, ip), do: put_req_header(conn, "fly-client-ip", ip)
+  defp with_ip(conn, ip), do: put_req_header(conn, "cf-connecting-ip", ip)
 
   defp letter(member, attrs \\ %{}) do
     attrs =

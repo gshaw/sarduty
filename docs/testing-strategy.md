@@ -103,7 +103,7 @@ The report language is the one place where typed text, from a team admin or an a
 becomes SQL, so it is fuzzed with [ex_fuzz](https://hex.pm/packages/ex_fuzz). A fuzzer
 runs a test on generated inputs and keeps each input that reaches new code, so it finds
 the cases nobody thought to write. Each test's rule: any text runs, or gives a report
-error. A crash, or SQL that SQLite refuses, fails it.
+error. A crash, or SQL that Postgres refuses, fails it.
 
 - `parser_fuzz_test.exs`: any bytes through `App.Report.Parser`. Its first run found
   two crashes: text that isn't UTF-8, and a number of 35 digits (Decimal's cap is 34).

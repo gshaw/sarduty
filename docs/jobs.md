@@ -1,7 +1,7 @@
 # Background jobs
 
-Oban runs jobs from the app's own SQLite database (`Oban.Engines.Lite`, set up in
-`config/config.exs`). A job retries by itself, so it suits work nobody waits on. Work a
+Oban runs jobs from the app's own database, set up in `config/config.exs`. Each job runs
+once, on either server. A job retries by itself, so it suits work nobody waits on. Work a
 person needs the answer to stays inline. The workers are in
 [lib/app/worker/](../lib/app/worker).
 
@@ -22,7 +22,7 @@ under `App.TaskSupervisor` with `Task.Supervisor.async_nolink/2`, as Add files d
 ## How a job is shaped
 
 - **Args are ids and plain values**, like `%{reminder_id: 42}`. Never a struct, a code,
-  a token, or personal data: job rows stay a week, and they are in the replica and
+  a token, or personal data: job rows stay a week, and they are in
   every backup. An email address is fine only when no row holds it, as for a login code.
 - **Safe to run twice.** A deploy can kill a job that Lifeline later reruns, and a retry
   can follow a call that worked but timed out. Check a status or a fingerprint before
@@ -63,16 +63,17 @@ discarded without a word, so a job that matters gets 2 or more, or a status.
 | `demos`   | 1     | Building a Try a demo copy, while its visitor waits (#857)       |
 | `files`   | 1     | Copying a team's files from D4H, one file in memory (#1184)      |
 
-`bulk` keeps a long send from holding up a login code, and leaves the one CPU for
-pages. `refresh`, `sync`, and `demos` take 1 so two teams' copies never hold the write
-lock together; `demos` keeps a visitor from waiting behind the nightly refresh. Add a
-queue only when a job needs a new limit.
+Each limit is for one server, so there are twice as many in all. One team's refresh, sync,
+or file copy runs once at a time across both, by its worker's `unique`. `bulk` keeps a
+long send from holding up a login code, and leaves the CPU for pages. `refresh`, `sync`,
+and `files` take 1 to keep memory down; `demos` keeps a visitor from waiting behind the
+nightly refresh. Add a queue only when a job needs a new limit.
 
 ## Why
 
-- **SQLite has one writer.** A job costs three short writes. What hurts is a long
-  transaction, so never wrap one around an HTTP call.
-- **A deploy gives running jobs 15 seconds** (`kill_timeout = 20` in `fly.toml`). A job
+- **A long transaction holds its rows**, and a connection, from everyone else, so never
+  wrap one around an HTTP call.
+- **A deploy gives running jobs 15 seconds** (Oban's `shutdown_grace_period`). A job
   still running is put back by Lifeline an hour later, or discarded if it was the last
   attempt.
 - **A click that takes over 30 seconds reloads the page**, and its flash is lost. Work

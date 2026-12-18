@@ -10,6 +10,7 @@ defmodule App.Operation.SaveCertificate do
   """
 
   alias App.Accounts.User
+  alias App.Lock
   alias App.Model.Certificate
   alias App.Model.CertificateFile
   alias App.Model.Member
@@ -98,8 +99,8 @@ defmodule App.Operation.SaveCertificate do
   """
   def rotate(%Team{} = team, %Certificate{team_id: team_id} = certificate, direction)
       when team_id == team.id do
-    # Turned under the lock but outside a transaction, which would hold SQLite's write
-    # lock while the photo decodes (#385).
+    # Turned under the lock but outside a transaction, which would stay
+    # open while the photo decodes (#385).
     locked(certificate, fn -> rotate_now(team, certificate, direction) end)
   end
 
@@ -129,10 +130,10 @@ defmodule App.Operation.SaveCertificate do
   @doc """
   Runs `fun` while nothing else changes the certificate: an accept, a member's change or
   delete, or a decline. An accept holds it while it waits on D4H, so the others read the
-  certificate only once it is done. Take it before a transaction, never inside one: a
-  transaction waiting here would hold SQLite's write lock that the accept needs.
+  certificate only once it is done. Take it before a transaction, never inside one
+  (App.Lock).
   """
-  def locked(%Certificate{id: id}, fun), do: :global.trans({{Certificate, id}, self()}, fun)
+  def locked(%Certificate{id: id}, fun), do: Lock.run("certificate:#{id}", fun)
 
   defp decline_now(current, reason, user, now) do
     with {:ok, declined} <-
@@ -142,8 +143,8 @@ defmodule App.Operation.SaveCertificate do
     end
   end
 
-  # The file ready to keep, before any transaction: a photo's resize would hold SQLite's
-  # write lock (#385). `:missing` on a new certificate is an error, `:keep` keeps the one
+  # The file ready to keep, before any transaction: a photo's resize would hold
+  # it open (#385). `:missing` on a new certificate is an error, `:keep` keeps the one
   # sent.
   defp prepare(:missing), do: {:error, @missing_file}
   defp prepare(:keep), do: {:ok, nil}

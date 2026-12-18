@@ -4,6 +4,7 @@ defmodule App.Model.MemberPhoto do
   alias App.Accounts.User
   alias App.Adapter.FileStore
   alias App.Field.TrimmedString
+  alias App.Lock
   alias App.Model.Member
   alias App.Model.MemberPhoto
   alias App.Model.Team
@@ -88,10 +89,10 @@ defmodule App.Model.MemberPhoto do
   @doc """
   Runs `fun` while nothing else changes the member's waiting photo: the member adding
   another, an accept, or a decline. An accept holds it while the photo is sent. Take it
-  before a transaction, never inside one, as SaveCertificate.locked/2 says.
+  before a transaction, never inside one (App.Lock).
   """
   def locked(member_id, fun) when is_integer(member_id),
-    do: :global.trans({{MemberPhoto, member_id}, self()}, fun)
+    do: Lock.run("member_photo:#{member_id}", fun)
 
   @doc "The member's photo that waits for a team admin, or nil. A member has at most one."
   def waiting_for_member(%Member{} = member) do

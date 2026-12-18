@@ -104,7 +104,7 @@ defmodule App.Model.AttendanceTest do
     blank =
       from(
         r in fragment(
-          "SELECT NULL AS started_at, NULL AS finished_at, NULL AS duration_in_minutes"
+          "SELECT NULL::timestamp AS started_at, NULL::timestamp AS finished_at, NULL::integer AS duration_in_minutes"
         )
       )
 

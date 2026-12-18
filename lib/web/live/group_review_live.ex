@@ -26,7 +26,9 @@ defmodule Web.GroupReviewLive do
     {:noreply, socket}
   end
 
-  def handle_info({:team_refreshed, %Team{} = team}, socket) do
+  def handle_info({:team_refreshed, team_id}, socket) do
+    team = Team.get!(team_id)
+
     if Team.refresh_state(team.d4h_refresh_result) == :ok,
       do: {:noreply, socket |> assign(:current_team, team) |> load_preview()},
       else: {:noreply, assign(socket, :current_team, team)}

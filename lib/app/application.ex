@@ -10,10 +10,6 @@ defmodule App.Application do
   # credo:disable-for-next-line Credo.Check.Readability.ImplTrue
   @impl true
   def start(_type, _args) do
-    # Before the supervisor, on a Repo of its own with 2 connections. Phoenix's SQLite
-    # template migrates from an Ecto.Migrator child on the app's pool instead, but with 5
-    # connections a migration can be prepared against another one's stale schema: a
-    # fresh database failed at an ALTER TABLE every time (2026-10-23).
     App.Release.migrate()
     App.SampleRepo.prepare()
 
@@ -22,18 +18,18 @@ defmodule App.Application do
     :ok = Web.RequestLog.attach()
 
     children = [
-      # Before the Repo, so it sees every transaction.
-      App.Repo.SlowLog,
       App.Repo,
       App.SampleRepo,
+      # Before Oban, whose jobs call each team's host.
+      %{id: App.Staging, start: {App.Application, :prepare_staging, []}, restart: :temporary},
       # Before Oban: jobs broadcast refresh progress, and children stop in reverse
-      # order, so a job still draining at shutdown needs PubSub running.
-      {Phoenix.PubSub, name: App.PubSub},
+      # order, so a job still draining at shutdown needs PubSub running. After the Repo,
+      # which carries its messages between servers.
+      {Phoenix.PubSub, [name: App.PubSub] ++ Application.get_env(:sarduty, App.PubSub, [])},
       App.Vault,
       {Oban, Application.fetch_env!(:sarduty, Oban)},
       # Work a page starts that must finish if the person leaves it, such as Add files.
       {Task.Supervisor, name: App.TaskSupervisor},
-      {DNSCluster, query: Application.get_env(:sarduty, :dns_cluster_query) || :ignore},
       # Start to serve requests, typically the last entry
       Web.Endpoint
     ]
@@ -42,6 +38,12 @@ defmodule App.Application do
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: App.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  @doc false
+  def prepare_staging do
+    App.Staging.move_records_teams()
+    :ignore
   end
 
   # Tell Phoenix to update the endpoint configuration

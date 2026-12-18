@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Serves this checkout, a worktree or the main one, as the one dev server: port 4025, on
-# the main checkout's dev database, with watchers and live reload. Stop any other server
+# the dev database every checkout shares (sarduty_dev), with watchers and live reload. Stop any other server
 # on 4025 first.
 #
 #   tools/dev-server.sh            # in the foreground
@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 
 # awk reads every line: exiting early closes the pipe, and git's SIGPIPE fails the script.
 main=$(git worktree list --porcelain | awk '/^worktree / && !found {print $2; found = 1}')
-export DEV_DB="$main/db/sarduty_dev.db"
+export DEV_DB=${DEV_DB:-sarduty_dev}
 [ -e .mise.local.toml ] || cp "$main/.mise.local.toml" .
 [ -d priv/static/assets ] || mise exec -- mix assets.setup
 

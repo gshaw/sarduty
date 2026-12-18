@@ -12,20 +12,20 @@ bin/prod list                                       # the tasks, one line each
 bin/prod query "select count(*) from teams" --why "#970 who signs"
 bin/prod jobs RenewLetterCodes --minutes 15 --why "#970 backfill after v491"
 bin/prod fix make-admin someone@example.org --why "new admin"
-bin/prod backup --why "dev copy for #584"
 bin/prod console --why "app won't boot"
 ```
 
 - **`--why` is required**: an issue number or a sentence. It's what makes the record
   readable later.
 - **Who you are** is the SAR Duty admin with your `git config sarduty.email`, or
-  `user.email` when that isn't set. It's self-declared, as with any shell. The ssh token
-  is the boundary, and each app has its own, expiring
-  ([deployment.md](deployment.md#deploying)).
+  `user.email` when that isn't set. It's self-declared, as with any shell. The AWS
+  sign-in is the boundary, and it ends after 8 hours.
 - **Reads run any time a question needs production.** A task that changes data runs as
   `bin/prod fix TASK`, and only when asked.
-- **Transport:** `fly ssh` with `FLY_SARDUTY_SSH_TOKEN`, which `bin/prod` reads from
-  fnox, then `bin/sarduty rpc` calls `App.Ops.main/1` with the request as base64 JSON.
+- **Transport:** the `bin/rpc` of a `sarduty-ops` checkout, the private repo that runs the
+  servers, at `~/Developer/sarduty-ops` or `$SARDUTY_OPS`. It reaches a server through AWS
+  and calls `App.Ops.main/1` with the request as base64 JSON. It needs `mise run login`
+  there first. `SARDUTY_PLACE=trial` runs a task on the trial instead.
   `bin/prod` prints only what's between `App.Ops`'s markers, and exits 1 when the task
   failed and 3 when the app didn't answer.
 
@@ -33,9 +33,9 @@ bin/prod console --why "app won't boot"
 
 `query` runs one SQL statement on its own read-only connection, so a write fails however
 it's written. It stops at 10 s and prints at most 50 rows. A heavy query competes with
-every page and the D4H sync on one shared CPU, and on 2026-10-25 one ran the machine
-throttled for 7 minutes. Aggregate in SQL and return a few rows. Analysis that needs
-every row runs on a `backup` copy, decrypted locally.
+every page and the D4H sync for the database's CPU, and on 2026-10-25 one slowed every
+page for 7 minutes. Aggregate in SQL and return a few rows. Analysis that needs
+every row runs on a decrypted copy of a nightly backup, which `sarduty-ops` gets.
 
 A query's SQL is kept in its event. Find rows by id, not by a person's name or email,
 where you can.
@@ -51,15 +51,10 @@ reviewed in its PR like any code, before it ever runs.
 - A task that changes data says `write: true`, so it runs only through `bin/prod fix`.
 - A one-off fix is a task deleted after it ran; git keeps it.
 
-## backup and console
+## console
 
-`backup` has the app write a consistent copy of the database (`App.Ops.Backup`), then
-`bin/prod` tars it over `fly ssh`, encrypts it to the backup key's public half, and saves
-it in `backups/`. No plain copy lands on disk, and it needs no setup beyond `age`, which
-mise installs.
-
-`console` records that a shell opened, then opens one on the machine. It's for people,
-when no task does the job: rolling back a migration, reading `repo_slow.log`, or letting
+`console` records that a shell opened, then opens one in the running app's container. It's for people,
+when no task does the job: rolling back a migration, or letting
 an admin back in when D4H drops both admins. It opens even when the app doesn't answer,
 since that's when it's needed. What's done in the shell isn't recorded, so say it on the
 issue. Anything done there twice becomes a task.
@@ -67,11 +62,11 @@ issue. Anything done there twice becomes a task.
 ## The hook
 
 [.claude/hooks/prod-guard](../.claude/hooks/prod-guard) runs before every Bash command an
-agent runs in this repo. It refuses `fly ssh`, `fly console`, `fly machine exec`,
-reading `FLY_SARDUTY_SSH_TOKEN`, and `bin/prod console`. It asks you before `bin/prod fix`,
-naming the task and why. `backup` runs without asking: it changes nothing, comes down
-encrypted, and is recorded. The hook checks the command's text, so it stops habits, not a
-determined person. The token is the boundary.
+agent runs in this repo. It refuses `sarduty-ops`'s own ways into production
+(`bin/rpc`, `bin/psql`, `bin/server`, and Kamal's `app exec`), `aws ssm start-session`, and
+`bin/prod console`. It asks you before `bin/prod fix`,
+naming the task and why. The hook checks the command's text, so it stops habits, not a
+determined person. The sign-in is the boundary.
 
 An agent runs `bin/prod` as one plain command, with nothing chained before or after it,
 so a prompt shows only that command. The hook reads the whole command text, so a commit

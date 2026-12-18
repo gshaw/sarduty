@@ -80,7 +80,11 @@ defmodule App.Model.MemberAwayPeriod do
 
   @doc "Every away period of the team's members."
   def get_all_for_team(team_id),
-    do: MemberAwayPeriod |> where([p], p.team_id == ^team_id) |> Repo.all()
+    do:
+      MemberAwayPeriod
+      |> where([p], p.team_id == ^team_id)
+      |> order_by([p], asc: p.id)
+      |> Repo.all()
 
   def find(%Team{} = team, id), do: Repo.get_by(MemberAwayPeriod, id: id, team_id: team.id)
 end

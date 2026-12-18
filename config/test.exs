@@ -1,29 +1,36 @@
 import Config
 
+# Each checkout has its own databases, so two worktrees' tests never share one.
+checkout =
+  case __DIR__ |> Path.dirname() |> Path.basename() do
+    "sarduty" -> ""
+    name -> "_" <> String.replace(name, ~r/[^a-zA-Z0-9]+/, "_")
+  end
+
 # Configure your database
 #
 # The MIX_TEST_PARTITION environment variable can be used
 # to provide built-in test partitioning in CI environment.
 # Run `mix help test` for more information.
 config :sarduty, App.Repo,
-  database: Path.expand("../db/sarduty_test.db", Path.dirname(__ENV__.file)),
-  pool_size: 5,
+  database: "sarduty_test#{checkout}#{System.get_env("MIX_TEST_PARTITION")}",
+  hostname: "localhost",
+  username: System.get_env("PGUSER", System.get_env("USER")),
+  password: System.get_env("PGPASSWORD"),
+  pool_size: 10,
+  # On a busy Mac a test can wait longer than the default 50 ms for a connection.
+  queue_target: 5_000,
   pool: Ecto.Adapters.SQL.Sandbox,
-  # Each test's sandbox is an immediate transaction, so it holds SQLite's one write lock
-  # until it ends, and the rest wait their turn. By default the pool drops a wait past
-  # 50 ms once it's busy, which failed 10 to 20 tests at random in a run.
-  queue_target: 30_000,
-  queue_interval: 60_000,
-  # A write that waits out busy_timeout (30 s) must not be cut off first by the 15 s
-  # default, which failed a fixture insert as "Database busy" on a slow CI runner.
-  timeout: 60_000,
   # `mix test` migrates first, and the :warning level below isn't applied until the app
   # starts, so each migration query would print at :debug.
   log: false
 
 # No sandbox: seeded once at boot, and tests only read it.
 config :sarduty, App.SampleRepo,
-  database: Path.expand("../db/sarduty_sample_test.db", Path.dirname(__ENV__.file))
+  database: "sarduty_sample_test#{checkout}#{System.get_env("MIX_TEST_PARTITION")}",
+  hostname: "localhost",
+  username: System.get_env("PGUSER", System.get_env("USER")),
+  password: System.get_env("PGPASSWORD")
 
 # Coast Range SAR's date (App.SampleRepo.now/0): fixed, so its rows never move.
 config :sarduty, :sample_now, ~U[2026-11-17 00:00:00Z]
@@ -43,6 +50,12 @@ config :sarduty, Web.Endpoint,
 
 # In test we don't send emails.
 config :sarduty, App.Mailer, adapter: Swoosh.Adapters.Test
+
+# The default adapter, since a test's queries never leave its sandbox.
+# App.PubSub.PostgresTest tries the real one.
+config :sarduty, App.PubSub, adapter: App.PubSub.Checked
+
+config :sarduty, App.Lock, shared_connection: true
 
 # Configure Oban for inline testing
 config :sarduty, Oban, testing: :inline
@@ -79,14 +92,7 @@ config :sarduty, :google_wallet, []
 # Healthchecks pings too, when a test sets a check's URL.
 config :sarduty, App.Adapter.Healthchecks, plug: {Req.Test, App.Adapter.Healthchecks}
 
-# Adminland's checks (#789): the backup's metrics and bucket, and the site's /health.
-config :sarduty, App.Adapter.Litestream, plug: {Req.Test, App.Adapter.Litestream}
-
-config :sarduty, App.Adapter.R2,
-  plug: {Req.Test, App.Adapter.R2},
-  bucket: "sarduty-db",
-  path: "database"
-
+# Adminland's check of the site's /health (#789).
 config :sarduty, App.Adapter.Website, plug: {Req.Test, App.Adapter.Website}
 
 config :sarduty, App.Adapter.CleanUp, plug: {Req.Test, App.Adapter.CleanUp}

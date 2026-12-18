@@ -60,8 +60,8 @@ organization gets its branding: see [organizations.md](organizations.md).
   code, since it can't guess one: at a command post everyone shares one IP, and an app
   that sends every barcode it reads would otherwise lock the post out (#299). The counts are rows in
   the database ([App.RateLimit](../lib/app/rate_limit.ex)), so every server adds to one
-  count and a deploy doesn't reset it. The IP is Fly's
-  `Fly-Client-IP`, read on the HTTP request and carried into the LiveView's session,
+  count and a deploy doesn't reset it. The IP is Cloudflare's
+  `CF-Connecting-IP`, read on the HTTP request and carried into the LiveView's session,
   since a websocket can't see that header.
 - **Misses across the site raise an alarm, never a block.** 500 misses in an hour from
   any mix of IPs records a Verify alarm event and tells Honeybadger. A site-wide block

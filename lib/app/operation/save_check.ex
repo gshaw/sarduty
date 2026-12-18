@@ -20,6 +20,7 @@ defmodule App.Operation.SaveCheck do
 
   alias App.Accounts.User
   alias App.Adapter.D4H
+  alias App.Lock
   alias App.Model.ChangeSetRow
   alias App.Model.Check
   alias App.Model.CheckAnswer
@@ -38,9 +39,9 @@ defmodule App.Operation.SaveCheck do
 
   @doc """
   Runs `fun` holding the item's lock, which saving a check, Mark fixed, and Retire item
-  take before any transaction, so one waits for another. In memory, on the one machine.
+  take before any transaction, so one waits for another.
   """
-  def locked(%EquipmentItem{id: id}, fun), do: :global.trans({{EquipmentItem, id}, self()}, fun)
+  def locked(%EquipmentItem{id: id}, fun), do: Lock.run("equipment_item:#{id}", fun)
 
   @doc """
   The run page's answers and readings, read against `checklist`. `params` has

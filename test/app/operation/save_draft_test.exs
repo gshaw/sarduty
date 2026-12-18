@@ -77,7 +77,7 @@ defmodule App.Operation.SaveDraftTest do
              Form.sha256("new page") => "new page"
            }
 
-    # As SQLite gives it back: JSON, with string keys.
+    # As the database gives it back: JSON, with string keys.
     draft = %AIDraft{
       fields: json(row_fields),
       asks: json(row_asks),

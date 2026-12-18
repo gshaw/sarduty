@@ -25,7 +25,8 @@ Records team's API host is Records' host and its key a Records key, both in the 
 like a D4H team's. The same adapter calls it, and a Records team's edits are writes
 D4H doesn't have. See [records.md](records.md).
 
-- `RECORDS_HOST` — dev only, optional: points SAR Duty at a local Records.
+- `RECORDS_HOST` — dev and staging: points SAR Duty at a Records other than production's.
+  Staging needs it ([deployment.md](deployment.md#staging)).
 - `RECORDS_SARDUTY_KEY` — SAR Duty's own key for deleting a team in Records (#889), the
   same value as Records' `SARDUTY_KEY`. Unset, deleting a Records team is refused.
 
@@ -150,13 +151,15 @@ Not built yet: an inbound webhook for replies (`/webhooks/twilio/sms`, checking
 
 Signs member ID card passes ([BuildApplePass](../lib/app/operation/build_apple_pass.ex),
 [Service.ApplePass](../lib/service/apple_pass.ex)) with a Pass Type ID certificate from
-Gerry's Apple developer account. Signing runs the `openssl` CLI, which the Fly image
+Gerry's Apple developer account. Signing runs the `openssl` CLI, which the Docker image
 installs. Apple's WWDR G4 intermediate is public and lives in `priv/apple/`. All four
 variables are optional: without them SAR Duty offers no pass.
 
 - `APPLE_PASS_TYPE_ID` — `pass.com.sarduty.member-card`.
 - `APPLE_TEAM_ID` — the developer account's team ID.
 - `APPLE_PASS_CERTIFICATE` — the pass certificate, PEM text.
+  On AWS this, the private key, and Google's service account are stored as base64: Kamal's
+  env file breaks a value with line breaks in it (`Service.SecretText`).
 - `APPLE_PASS_PRIVATE_KEY` — its private key, PEM text.
 
 The same certificate signs in to Apple Push Notification service
@@ -199,7 +202,7 @@ SAR Duty uses that square as it is. Nothing is kept: the Worker stores and cache
 photo. The call is made while the person waits, and gives up after 30 seconds.
 
 **Production runs with Clean up on** since 2026-12-12, with `CLEAN_UP_URL` and
-`CLEAN_UP_KEY` set on Fly. The adapter has three modes, set by
+`CLEAN_UP_KEY` set. The adapter has three modes, set by
 `config :sarduty, App.Adapter.CleanUp, mode:`:
 
 - `:off`, the default.
@@ -211,7 +214,7 @@ Its variables, read by config/runtime.exs in dev and production:
 
 - `CLEAN_UP_URL` — optional: the service's URL, `https://headshot.gshaw.ca/`.
 - `CLEAN_UP_KEY` — optional: the service's key, sent as `Authorization: Bearer <key>`.
-  In fnox as `HEADSHOT_KEY`; in production, a Fly secret.
+  In fnox as `HEADSHOT_KEY`; in production, a secret of the app's.
 - `CLEAN_UP` — dev only, optional: `CLEAN_UP=stand-in` turns the stand-in on unless
   both of the other two are set. Production and tests never read it.
 
@@ -225,29 +228,19 @@ finished, so nothing places it (#1181). It answers 401 without the key. Any othe
 Clean up did not answer. Without the service, nothing else breaks: the person places
 the photo by hand.
 
-## Litestream and Cloudflare R2
+## Postgres
 
-Litestream replicates `/mnt/sarduty/sarduty.db` to the `sarduty-db` R2 bucket in
-[litestream.yml](../litestream.yml), using the account in `CLOUDFLARE_ACCOUNT_ID`.
-See [deployment.md](deployment.md).
+Everything but files: Amazon RDS for PostgreSQL 18 in production, with a standby in a
+second zone and its own backups. See [deployment.md](deployment.md#database-and-backups).
+Without it every page answers 503, and nothing else works.
 
-- `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` — Fly secrets, from an R2 API token
-  with **Object Read & Write** on `sarduty-db` only. Without them Litestream logs
-  errors and the app runs without a backup. The app reads them too, to list the bucket
-  for the backup test.
-
-Litestream lists the bucket from its background loops, and each list is an R2 Class A
-operation. At the defaults the two buckets passed R2's free million a month, so
-`litestream.yml` runs the L0 retention check and the first compaction level every 5
-minutes, not every 15 and 30 seconds (#810). Syncs stay every second.
-
-Litestream 0.5 has no client-side encryption, so the replica holds readable data. R2
-encrypts it at rest; reading it takes the bucket token or the Cloudflare account.
-
-- The backup [age](https://age-encryption.org) key: `bin/prod backup` encrypts each
-  local snapshot to its public half, written in `bin/prod`. The private half is in the
-  password manager and fnox (`SARDUTY_BACKUP_AGE_IDENTITY`), and nothing decrypts a
-  snapshot without it.
+- `DATABASE_URL` — the app's database. `DATABASE_POOL_SIZE` is each server's connections,
+  10 unless set.
+- `SAMPLE_DATABASE_URL` — Coast Range SAR's ([reports.md](reports.md#coast-range-sar)).
+- `DATABASE_READONLY_URL` — the same database through a login that can only read, for
+  `bin/prod query` ([production.md](production.md#query)).
+- `DATABASE_CA_FILE` — the certificate authority the app checks the database's certificate
+  against. Without it the app connects with no TLS, which only CI does.
 
 ## Amazon S3
 
@@ -256,12 +249,12 @@ Files: logos, photos, forms' drafts, and the files teams add. The bucket is `sar
 lifecycle are in [files.md](files.md); the bucket and user are in the private
 `sarduty-ops` repo.
 
-- `FILES_BUCKET`, `FILES_ACCESS_KEY_ID`, and `FILES_SECRET_ACCESS_KEY` — Fly secrets,
-  from fnox `AWS_SARDUTY_FILES_*`. `FILES_REGION` defaults to `ca-west-1`. Without
+- `FILES_BUCKET`, `FILES_ACCESS_KEY_ID`, and `FILES_SECRET_ACCESS_KEY` — secrets.
+  `FILES_REGION` defaults to `ca-west-1`. Without
   them production has no file store: logos don't show, a new one isn't
   saved, and Integrations says Files is not set up here. Dev uses `sarduty-files-dev`
   when they're set, and `db/files/` when not.
-- `FILES_VIRUS_CHECK = "on"` — in `fly.toml`: GuardDuty Malware Protection for S3 scans
+- `FILES_VIRUS_CHECK = "on"` — in production: GuardDuty Malware Protection for S3 scans
   every new object in `sarduty-files` and tags it with its answer, which the app reads
   before the team sees a file (#1184). It must be on, with tagging, before a release
   with it deploys: without it every new file is refused after an hour, with an email to
@@ -285,7 +278,7 @@ their last attempt through [App.Worker.ErrorReporter](../lib/app/worker/error_re
 A team refresh with a missing or rejected D4H key cancels instead of failing, so it shows
 on `/admin` and never reaches Honeybadger. Dev and test send nothing.
 
-- `HONEYBADGER_API_KEY` — a Fly secret, read by the `honeybadger` library itself.
+- `HONEYBADGER_API_KEY` — a secret, read by the `honeybadger` library itself.
   Without it in production the app still boots, logs
   `Mandatory config key :api_key not set`, and reports nothing.
 
@@ -297,7 +290,7 @@ process's context keeps only its method and path, never its headers or body; a L
 socket keeps only its view; a schema drops its `redact: true` fields; and a changeset
 keeps only its errors. Attendance tokens, short
 link codes and card codes are cut from paths, URLs and the referrer, the same way
-[Web.RequestLog](../lib/web/request_log.ex) cuts them from Fly's request logs (#176).
+[Web.RequestLog](../lib/web/request_log.ex) cuts them from the request logs (#176).
 
 ## Claude API
 
@@ -309,7 +302,7 @@ AI writing picks the model and the monthly budget.
 
 - `ANTHROPIC_API_KEY` — optional. A key from SAR Duty's own workspace in the Console org
   linked to Gerry's Max plan, so asks spend the plan's monthly API credit. In fnox as
-  `SARDUTY_ANTHROPIC_API_KEY` and in Fly secrets. Without it, AI writing is off and the
+  `SARDUTY_ANTHROPIC_API_KEY` and in production's secrets. Without it, AI writing is off and the
   box never shows. With no bought credit and no auto-reload, asks stop when the credit
   is spent, and the box says AI writing is paused.
 
@@ -319,15 +312,11 @@ AI writing picks the model and the monthly budget.
 | ----------------- | ---------------------------------------------------------------- |
 | `SECRET_KEY_BASE` | Phoenix endpoint secret. Production only.                        |
 | `CLOAK_KEY`       | Base64 AES-GCM key for credentials. Production only.             |
-| `DATABASE_PATH`   | SQLite file. Set in `fly.toml`.                                  |
-| `PHX_HOST`        | Public host. Set in `fly.toml`.                                  |
-| `RELEASE_COOKIE`  | A secret shared by clustered servers. Needed off Fly.            |
-| `NODE_IP`         | This server's private address in a cluster. Off Fly only.        |
+| `PHX_HOST`        | Public host.                                                     |
+| `RELEASE_COOKIE`  | A secret that lets `bin/sarduty rpc` reach the running app.      |
 
-Clustering off Fly is in [deployment.md](deployment.md#clustering). Phoenix's release
-scripts and `fly.toml` set `PHX_SERVER`, `PORT`, `DNS_CLUSTER_QUERY`, and
-`RELEASE_NAME`. `DATABASE_POOL_SIZE` defaults to 5. None of these is a secret;
-`RELEASE_COOKIE` is.
+`PHX_SERVER` and `PORT` aren't secrets. How two servers work together is in
+[deployment.md](deployment.md#two-servers).
 
 Losing `CLOAK_KEY` makes every D4H and Records access key, Apple pass token, attendance
 link, and short link target unreadable.

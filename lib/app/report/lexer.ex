@@ -101,7 +101,7 @@ defmodule App.Report.Lexer do
   end
 
   # A number, or a percent: 15% is 0.15, worked out from the digits so 14.3% is 0.143.
-  # Capped so it fits SQLite's integers and Decimal's 34 digits.
+  # Capped so it fits a bigint and Decimal's 34 digits.
   defp number(text, line, acc) do
     [digits | _] = Regex.run(~r/^\d+(\.\d+)?%?/, text)
 

@@ -39,6 +39,7 @@ defmodule App.Operation.IssueEveryMemberCard do
 
   defp set_fresh(team, enabled, user, now) do
     Repo.transaction(fn ->
+      MemberCard.hold!(team)
       team = team |> Ecto.Changeset.change(every_member_card: enabled) |> Repo.update!()
       made = call(team, now)
       kind = if enabled, do: :feature_turned_on, else: :feature_turned_off
@@ -62,6 +63,8 @@ defmodule App.Operation.IssueEveryMemberCard do
   def call(%Team{every_member_card: true, id_cards_enabled: true} = team, now) do
     {:ok, made} =
       Repo.transaction(fn ->
+        MemberCard.hold!(team)
+
         team
         |> waiting(now)
         |> Enum.count(&match?({:ok, _card}, SendMemberCard.issue_in_rollout(team, &1, now)))

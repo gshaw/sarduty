@@ -131,8 +131,8 @@ letter`, for its member's year, `member:45:2026` ([App.Model.TaxCreditLetter](..
   is left out when it's missing, and a team without a logo never gets SAR Duty's. Logos
   are the ones the team has when the PDF is drawn, and the saved PDF keeps them.
 - **Making a letter publishes it** (#918, #970): its PDF prints once with a new ID and
-  is kept as it was made, one of the [published PDFs](documents.md#published-pdfs). It prints before the write transaction, which holds SQLite's one
-  write lock, and a print that fails makes nothing
+  is kept as it was made, one of the [published PDFs](documents.md#published-pdfs). It prints before the write transaction, which would
+  otherwise stay open while Typst runs, and a print that fails makes nothing
   ([PublishTaxCreditLetter](../lib/app/operation/publish_tax_credit_letter.ex)).
   Downloads and emails serve the saved file, so a member gets the same file every time.
   A team admin downloads any published PDF, a letter's or a form's, from `/pdfs/:id`.

@@ -18,7 +18,21 @@ jobs:
     # A normal run takes about 5 minutes. Without this, a hang runs for 6 hours.
     timeout-minutes: 20
 
+    services:
+      # The version production runs (docs/deployment.md).
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s
+          --health-retries 30
+
     env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
       # Fail fast instead of spending ten minutes compiling Erlang from source
       # if mise ever can't find a precompiled build for this runner.
       MISE_ERLANG_COMPILE: "false"
@@ -136,7 +150,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
+    services:
+      # The version production runs (docs/deployment.md).
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s
+          --health-retries 30
+
     env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
       MIX_ENV: prod
       MISE_ERLANG_COMPILE: "false"
       VIX_COMPILATION_MODE: PLATFORM_PROVIDED_LIBVIPS

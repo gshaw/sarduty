@@ -219,7 +219,7 @@ defmodule App.ReportTest do
   end
 
   # A report's rows are plain lists, with no redact: true, so they hold contact details
-  # in the clear (#827). Only SQLite's message reaches the log.
+  # in the clear (#827). Only Postgres's message reaches the log.
   test "nothing in the report code logs rows" do
     for path <- ["lib/app/report.ex" | Path.wildcard("lib/app/report/**/*.ex")],
         line <- path |> File.read!() |> String.split("\n"),
@@ -254,8 +254,7 @@ defmodule App.ReportTest do
     assert run!("select count(id) from members totals", team).totals == [2]
   end
 
-  # Only an interrupted run took too long. Any other error is bad SQL, logged as a bug. The
-  # slow run goes last: its timeout drops the test's connection.
+  # Only a canceled run took too long. Any other error is bad SQL, logged as a bug.
   test "a run past the time limit says to narrow it; other errors say it could not run" do
     log =
       capture_log(fn ->
@@ -264,7 +263,7 @@ defmodule App.ReportTest do
                  Runner.run(%Plan{sql: "SELECT 1 GROUP BY", params: []}, "Etc/UTC", App.Repo)
       end)
 
-    assert log =~ "Report could not run: incomplete input"
+    assert log =~ "Report could not run: ERROR 42601 (syntax_error)"
 
     slow =
       "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 1000000000) SELECT count(*) FROM c"
@@ -1012,7 +1011,7 @@ defmodule App.ReportTest do
            ]
   end
 
-  test "text compares in any case, and a number beside it as before" do
+  test "text compares in any case, and with a number as text" do
     team = team_fixture()
     field = custom_field_fixture(team, %{target: "member", title: "Vest", field_type: "text"})
     key = Integer.to_string(field.d4h_custom_field_id)
@@ -1041,13 +1040,13 @@ defmodule App.ReportTest do
           {"position like 'TEAM%'", ["Avery"]},
           {"position like '%E \\ _'", ["BLAKE"]},
           {"position starts with 'É_LITE'", ["BLAKE"]},
-          {"position starts with 'é_lite'", []},
+          {"position starts with 'é_lite'", ["BLAKE"]},
           {"position starts with '%'", []},
           {"position ends with '\\ 1'", ["BLAKE"]},
           {"`Vest` = 'RED'", ["BLAKE"]},
           {"`Vest` in ('red', '12')", ["Avery", "BLAKE"]},
-          {"`Vest` = 12", []},
-          {"`Vest` in (12, 'RED')", ["BLAKE"]},
+          {"`Vest` = 12", ["Avery"]},
+          {"`Vest` in (12, 'RED')", ["Avery", "BLAKE"]},
           {"ref_id = 7", ["Avery"]},
           {"ref_id in (7, 'X7')", ["Avery", "BLAKE"]},
           {"ref_id not in (7, 'X7')", ["casey"]},
@@ -1058,7 +1057,7 @@ defmodule App.ReportTest do
     end
   end
 
-  test "a list matches text in any case, and never a number" do
+  test "a list matches text in any case, and a number as text" do
     team = team_fixture()
     tagged = activity_fixture(team, %{tags: ["Rope Rescue", "2026"]})
     other = activity_fixture(team, %{tags: ["Swiftwater"]})
@@ -1069,7 +1068,7 @@ defmodule App.ReportTest do
           {"tags like 'ROPE%'", [[tagged.id]]},
           {"tags starts with 'swift'", [[other.id]]},
           {"tags includes ('2026')", [[tagged.id]]},
-          {"tags includes (2026)", []}
+          {"tags includes (2026)", [[tagged.id]]}
         ],
         do:
           assert(

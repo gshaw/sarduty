@@ -1,5 +1,5 @@
 defmodule App.Operation.DeleteTeamTest do
-  # Not async: the snapshot and store tests change the app's config.
+  # Not async: the store tests change the app's config.
   use App.DataCase, async: false
 
   import App.AccountsFixtures
@@ -68,14 +68,16 @@ defmodule App.Operation.DeleteTeamTest do
     other_counts = DeleteTeam.row_counts(other)
     assert map_size(DeleteTeam.row_counts(team)) > 15
 
-    assert {:ok, %{rows: rows, snapshot: nil}} = DeleteTeam.call(team, "coast range sar ", admin)
+    assert {:ok, %{rows: rows, snapshot: "deleted_team_" <> _}} =
+             DeleteTeam.call(team, "coast range sar ", admin)
+
     assert rows > 15
 
     refute Repo.get(Team, team.id)
     assert DeleteTeam.row_counts(team) == %{}
     assert DeleteTeam.row_counts(other) == other_counts
     # The sandbox never commits, so check the keys the commit would.
-    assert %{rows: []} = Repo.query!("PRAGMA foreign_key_check")
+    assert Repo.query!("SET CONSTRAINTS ALL IMMEDIATE")
   end
 
   test "refuses a name that doesn't match", %{admin: admin, team: team} do
@@ -138,41 +140,42 @@ defmodule App.Operation.DeleteTeamTest do
   end
 
   describe "a delete with a snapshot" do
-    @describetag :tmp_dir
     @now ~U[2026-12-07 12:00:00Z]
-    @old @now |> DateTime.add(-8, :day) |> DateTime.to_unix()
+    @old DateTime.add(@now, -8, :day)
 
-    test "keeps the team's files, so a restore has them", %{team: team, tmp_dir: dir} do
-      config = Application.get_env(:sarduty, DeleteTeam, [])
-      Application.put_env(:sarduty, DeleteTeam, Keyword.put(config, :snapshot_dir, dir))
-      on_exit(fn -> Application.put_env(:sarduty, DeleteTeam, config) end)
+    test "keeps the team's rows and files, and nobody else's", %{team: team} do
+      full_team("Valley SAR")
       photo = member_photo_fixture(member_fixture(team))
+      counts = DeleteTeam.row_counts(team)
 
-      {:ok, %{snapshot: snapshot}} = DeleteTeam.purge(team, reason: :admin, snapshot: true)
+      {:ok, %{snapshot: copy}} = DeleteTeam.purge(team, reason: :admin, snapshot: true)
 
-      assert File.exists?(snapshot)
+      assert DeleteTeam.copies() |> Enum.map(&elem(&1, 0)) == [copy]
       assert is_binary(AddOwnPhoto.bytes(photo))
+
+      for {table, _where} <- DeleteTeam.scopes(team.id) do
+        %{rows: [[count]]} = Repo.query!(~s|SELECT count(*) FROM "#{copy}"."#{table}"|)
+        assert {table, count} == {table, Map.get(counts, table, 0)}
+      end
     end
 
     test "its files go with the snapshot, unless the team is back or a newer one holds it",
-         %{team: back, tmp_dir: dir} do
+         %{team: back} do
       [gone, twice] = [9_000_001, 9_000_002]
-      snapshot!(dir, "gone.db", gone, @old)
-      snapshot!(dir, "back.db", back.id, @old)
-      snapshot!(dir, "twice-old.db", twice, @old)
-      snapshot!(dir, "twice-new.db", twice, DateTime.to_unix(@now))
+      for id <- [gone, back.id, twice], do: snapshot!(id, @old)
+      newer = snapshot!(twice, @now)
       [gone_file, back_file, twice_file] = Enum.map([gone, back.id, twice], &file!/1)
 
-      assert DeleteTeam.prune_snapshots(@now, dir) == 3
+      assert DeleteTeam.prune_snapshots(@now) == 3
 
-      assert File.ls!(dir) == ["twice-new.db"]
+      assert DeleteTeam.copies() == [{newer, twice, @now}]
       assert FileStore.get(gone_file) == {:error, :not_found}
       assert {:ok, _bytes} = FileStore.get(back_file)
       assert {:ok, _bytes} = FileStore.get(twice_file)
     end
 
-    test "a snapshot whose files the store refuses to delete waits", %{tmp_dir: dir} do
-      snapshot!(dir, "gone.db", 9_000_001, @old)
+    test "a snapshot whose files the store refuses to delete waits" do
+      copy = snapshot!(9_000_001, @old)
       FileStoreOff.use_s3()
 
       Req.Test.stub(
@@ -180,17 +183,22 @@ defmodule App.Operation.DeleteTeamTest do
         &Plug.Conn.send_resp(&1, 403, "<Error><Code>AccessDenied</Code></Error>")
       )
 
-      assert DeleteTeam.prune_snapshots(@now, dir) == 0
-      assert File.ls!(dir) == ["gone.db"]
+      assert DeleteTeam.prune_snapshots(@now) == 0
+      assert DeleteTeam.copies() == [{copy, 9_000_001, @old}]
     end
 
-    defp snapshot!(dir, name, team_id, mtime) do
-      path = Path.join(dir, name)
-      {:ok, copy} = Exqlite.Sqlite3.open(path)
-      :ok = Exqlite.Sqlite3.execute(copy, "CREATE TABLE teams (id INTEGER PRIMARY KEY)")
-      :ok = Exqlite.Sqlite3.execute(copy, "INSERT INTO teams VALUES (#{team_id})")
-      :ok = Exqlite.Sqlite3.close(copy)
-      File.touch!(path, mtime)
+    test "a copy's name holds its team and its time, and no other schema reads as one" do
+      name = DeleteTeam.copy_name(15, @now)
+      assert name == "deleted_team_15_20261207120000"
+      assert DeleteTeam.parse_copy(name) == {:ok, {15, @now}}
+      assert DeleteTeam.parse_copy("deleted_team_15") == :error
+      assert DeleteTeam.parse_copy("public") == :error
+    end
+
+    defp snapshot!(team_id, taken_at) do
+      schema = DeleteTeam.copy_name(team_id, taken_at)
+      DeleteTeam.write_copy(schema, team_id)
+      schema
     end
 
     defp file!(team_id) do
@@ -236,51 +244,35 @@ defmodule App.Operation.DeleteTeamTest do
     end
   end
 
-  # The copy reads the database file on its own connection, which can't see this test's
-  # sandbox rows, so this checks the schema and every table's WHERE, not the rows.
-  @tag :tmp_dir
-  test "write_copy/3 writes every table, with the team's rows only", %{tmp_dir: dir} do
-    path = Path.join(dir, "copy.db")
-    assert :ok = DeleteTeam.write_copy(path, Repo.config()[:database], 999_999)
-
-    {:ok, copy} = Exqlite.Sqlite3.open(path)
-
-    for {table, _where} <- DeleteTeam.scopes(999_999) do
-      {:ok, statement} = Exqlite.Sqlite3.prepare(copy, ~s|SELECT count(*) FROM "#{table}"|)
-      assert {:row, [0]} = Exqlite.Sqlite3.step(copy, statement)
-    end
-
-    Exqlite.Sqlite3.close(copy)
-  end
-
-  @tag :tmp_dir
-  test "a copy that fails leaves no file", %{tmp_dir: dir} do
-    path = Path.join(dir, "copy.db")
-
-    assert_raise RuntimeError, fn ->
-      DeleteTeam.write_copy(path, Path.join(dir, "none/x.db"), 1)
-    end
-
-    refute File.exists?(path)
-  end
-
   defp tables do
     %{rows: rows} =
       Repo.query!(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations', 'teams')"
+        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('schema_migrations', 'teams')"
       )
 
     List.flatten(rows)
   end
 
   defp columns(table) do
-    %{rows: rows} = Repo.query!(~s{SELECT name FROM pragma_table_info('#{table}')})
+    %{rows: rows} =
+      Repo.query!(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1",
+        [table]
+      )
+
     List.flatten(rows)
   end
 
   defp keys(table) do
     %{rows: rows} =
-      Repo.query!(~s{SELECT "from", "table" FROM pragma_foreign_key_list('#{table}')})
+      Repo.query!(
+        """
+        SELECT a.attname, c.confrelid::regclass::text
+        FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+        WHERE c.contype = 'f' AND c.conrelid = $1::text::regclass
+        """,
+        [table]
+      )
 
     Enum.map(rows, &List.to_tuple/1)
   end

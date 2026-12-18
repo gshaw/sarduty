@@ -93,19 +93,13 @@ defmodule App.ViewModel.TaxCreditLetterFilterViewModelTest do
     assert [%{primary_minutes: 60}] = find_all(team, 2025)
   end
 
-  test "midnight on January 1 starts the year, with or without a stored Z",
+  test "midnight on January 1 starts the year",
        %{team: team, member: member} do
     attend(team, member, ~U[2026-01-01 08:00:00Z], 60)
 
-    attendance =
-      attend(team, member, ~U[2026-01-01 08:00:00Z], 60, %{
-        activity: %{tags: ["Secondary Hours"]}
-      })
-
-    # Older rows were written without the Z.
-    Repo.query!("UPDATE attendances SET started_at = '2026-01-01T08:00:00' WHERE id = ?", [
-      attendance.id
-    ])
+    attend(team, member, ~U[2026-01-01 08:00:00Z], 60, %{
+      activity: %{tags: ["Secondary Hours"]}
+    })
 
     assert find_all(team, 2025) == []
     assert [%{primary_minutes: 60, secondary_minutes: 0}] = find_all(team, 2026)

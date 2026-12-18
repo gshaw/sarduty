@@ -109,6 +109,7 @@ defmodule App.ViewModel.TaxCreditLetterFilterViewModel do
         l in subquery(team.id |> TaxCreditLetter.query() |> TaxCreditLetter.current()),
         on: l.member_id == m.id and l.year == ^year
       )
+      |> order_by([m], asc: m.id)
       |> select([m, l], %{member: m, letter: l})
       |> Repo.all()
       |> Enum.map(fn row -> %{row | letter: if(row.letter && row.letter.id, do: row.letter)} end)

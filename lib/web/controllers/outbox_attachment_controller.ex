@@ -19,6 +19,12 @@ defmodule Web.OutboxAttachmentController do
   def dev(conn, %{"id" => id, "attachment_id" => attachment_id}),
     do: send_attachment(conn, OutboxMessage.get(:all, id), attachment_id)
 
+  @doc "Any message's, on staging's /admin/outbox."
+  def staging(conn, params) do
+    if !App.Staging.on?(), do: raise(Web.Status.NotFound)
+    dev(conn, params)
+  end
+
   defp send_attachment(_conn, nil, _attachment_id), do: raise(Web.Status.NotFound)
 
   defp send_attachment(conn, message, attachment_id) do

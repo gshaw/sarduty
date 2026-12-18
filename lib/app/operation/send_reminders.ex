@@ -13,7 +13,6 @@ defmodule App.Operation.SendReminders do
   per reminder with its job, in one transaction. App.Worker.SendReminderWorker then
   sends each with deliver/3, retrying a refusal.
   """
-  import Ecto.Query
 
   alias App.Accounts.User
   alias App.Mailer.ActivityMailer
@@ -108,7 +107,9 @@ defmodule App.Operation.SendReminders do
 
   defp queue_picked(team, activity, user, ids, message, now) do
     retiring = Standing.retiring_ids(team)
-    %{send: emails} = plan(invited_rows(activity), Reminder.for_activity(activity), retiring)
+
+    %{send: emails} =
+      plan(Attendance.get_for_activity(activity), Reminder.for_activity(activity), retiring)
 
     for email <- emails,
         MapSet.member?(ids, email.member.id),
@@ -132,15 +133,6 @@ defmodule App.Operation.SendReminders do
 
   def error_text(:deleted), do: "This activity is deleted. Nothing can be sent to it."
   def error_text(:started), do: "Reminders closed when the activity started."
-
-  # The activity's rows, scoped through the team.
-  defp invited_rows(activity) do
-    Attendance
-    |> join(:inner, [r], m in assoc(r, :member))
-    |> where([r, m], r.activity_id == ^activity.id and m.team_id == ^activity.team_id)
-    |> preload([r, m], member: m)
-    |> Repo.all()
-  end
 
   # The row and its job commit together, or neither does.
   defp queue(activity, member, user, message, now) do

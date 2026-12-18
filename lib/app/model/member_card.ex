@@ -2,6 +2,7 @@ defmodule App.Model.MemberCard do
   use App, :model
 
   alias App.Field.EncryptedString
+  alias App.Lock
   alias App.Model.Member
   alias App.Model.MemberCard
   alias App.Model.Organization
@@ -327,6 +328,12 @@ defmodule App.Model.MemberCard do
   end
 
   def insert!(%MemberCard{} = card), do: Repo.insert!(card)
+
+  @doc """
+  Makes and cancels the team's cards one at a time until the transaction ends, so a member
+  never has two live ones. Take it before reading who has a card.
+  """
+  def hold!(%Team{id: id}), do: Lock.hold!("member_cards:#{id}")
 
   @doc "A secret for the pass web service, 32 random bytes as hex."
   def generate_authentication_token, do: Service.Random.hex(32)

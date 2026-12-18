@@ -36,14 +36,14 @@ defmodule App.Ops.JobsTest do
 
     assert rows == [
              ["PruneEventsWorker", "completed", 1],
-             ["SendReminderWorker", "completed", 2],
-             ["SendReminderWorker", "retryable", 1]
+             ["SendReminderWorker", "retryable", 1],
+             ["SendReminderWorker", "completed", 2]
            ]
   end
 
   test "one worker's jobs, with the newest error, however the worker is named" do
     for name <- ["SendReminder", "SendReminderWorker", "App.Worker.SendReminderWorker"] do
-      assert {:ok, %{rows: [["completed", 2], ["retryable", 1]], note: "Newest error: boom"}} =
+      assert {:ok, %{rows: [["retryable", 1], ["completed", 2]], note: "Newest error: boom"}} =
                Jobs.run([name])
     end
 

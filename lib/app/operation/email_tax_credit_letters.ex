@@ -174,7 +174,13 @@ defmodule App.Operation.EmailTaxCreditLetters do
       end
 
     record_event(team, user_id, summary)
-    Phoenix.PubSub.broadcast(App.PubSub, topic(team.id), {:tax_credit_letters_emailed, summary})
+
+    Phoenix.PubSub.broadcast(
+      App.PubSub,
+      topic(team.id),
+      {:tax_credit_letters_emailed, shown(summary)}
+    )
+
     summary
   end
 
@@ -313,6 +319,16 @@ defmodule App.Operation.EmailTaxCreditLetters do
       not_emailed: for({member, {:published, :no_email}} <- results, do: member),
       refused: for({member, {:refused, message}} <- results, do: {member, message}),
       stale: Enum.count(results, &(elem(&1, 1) == :stale))
+    }
+  end
+
+  # What the list's banner says. Never the members, whose team holds its D4H key: a
+  # broadcast goes through the database.
+  defp shown(summary) do
+    %{
+      summary
+      | not_emailed: Enum.map(summary.not_emailed, & &1.name),
+        refused: for({member, message} <- summary.refused, do: {member && member.name, message})
     }
   end
 

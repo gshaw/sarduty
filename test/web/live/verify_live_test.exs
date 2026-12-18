@@ -16,7 +16,7 @@ defmodule Web.VerifyLiveTest do
   end
 
   defp unique_ip, do: "10.0.#{System.unique_integer([:positive])}"
-  defp with_ip(conn, ip), do: put_req_header(conn, "fly-client-ip", ip)
+  defp with_ip(conn, ip), do: put_req_header(conn, "cf-connecting-ip", ip)
 
   # A check by ?code=, which works from a result too, where the form isn't shown.
   defp check(lv, code), do: render_patch(lv, ~p"/?#{[code: code]}")

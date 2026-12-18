@@ -21,7 +21,7 @@ SAR Duty builds on a team's D4H records with tools made for volunteer teams. It 
 ## Setup
 
 ```sh
-brew install mise flyctl mupdf  # mupdf's mutool reads a form's page
+brew install mise mupdf postgresql@18  # mupdf's mutool reads a form's page
 cp .mise.example.toml .mise.local.toml
 # All optional in dev; tests need none
 mise trust
@@ -29,7 +29,7 @@ mise install
 mix setup
 ```
 
-Then `mise run server` and open <https://sd.dev.gshaw.ca>. Caddy on Gerry's Mac serves
+`brew services start postgresql@18` runs the database. Then `mise run server` and open <https://sd.dev.gshaw.ca>. Caddy on Gerry's Mac serves
 that name and forwards it to 4025, which listens on 127.0.0.1 only.
 
 ## Tasks

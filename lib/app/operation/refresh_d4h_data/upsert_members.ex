@@ -81,11 +81,11 @@ defmodule App.Operation.RefreshD4HData.UpsertMembers do
       custom_values: d4h_member.custom_values
     }
 
-    # One write lock from the read to the time away, so a Mark as rejoined can't land
+    # The member stays locked from the read to the time away, so a Mark as rejoined can't land
     # between them and add it twice (#1189).
     {:ok, _saved} =
       Repo.transact(fn ->
-        member = Member.get_by(team_id: team.id, d4h_member_id: d4h_member.d4h_member_id)
+        member = Member.lock_by(team_id: team.id, d4h_member_id: d4h_member.d4h_member_id)
         saved = if member, do: Member.update!(member, params), else: Member.insert!(params)
         RecordD4HChanges.record(:member, member, saved)
         add_time_away(team, member, saved, now)

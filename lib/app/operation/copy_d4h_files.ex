@@ -34,7 +34,7 @@ defmodule App.Operation.CopyD4HFiles do
   require Logger
 
   # Add files' 25 MB guards a browser upload. This guards the server's 1 GB of memory
-  # (fly.toml), and still takes a large manual (#1184 AS28).
+  # and still takes a large manual (#1184 AS28).
   @max_bytes 100_000_000
 
   @activity_kinds %{event: "event", exercise: "exercise", incident: "incident"}

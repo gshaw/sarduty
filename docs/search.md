@@ -14,9 +14,8 @@ and 400 members, and a LIKE over all its activities takes a few ms. With no inde
 nothing to keep in step, so a refresh from D4H or a record added in SAR Duty is found on
 the next keystroke.
 
-Move to SQLite FTS5 if a team passes about 50,000 rows, or for typo tolerance. exqlite,
-the SQLite driver, builds SQLite with FTS5. Keep the index current with triggers, not Ecto
-callbacks, so every write path updates it, including the refresh's bulk writes.
+Move to Postgres's trigram index (`pg_trgm`) if a team passes about 50,000 rows, or for
+typo tolerance. Postgres keeps it current with every write, including the refresh's.
 
 ## Matching and ranking
 

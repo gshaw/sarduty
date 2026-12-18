@@ -272,7 +272,7 @@ defmodule App.ViewData.TeamDashboardViewData do
     Oban.Job
     |> where([j], j.worker == "App.Worker.RefreshTeamDataWorker")
     |> where([j], j.state in ["available", "scheduled", "executing", "retryable"])
-    |> where([j], fragment("json_extract(?, '$.team_id') = ?", j.args, ^team.id))
+    |> where([j], fragment("? @> ?", j.args, type(^%{team_id: team.id}, :map)))
     |> Repo.exists?()
   end
 

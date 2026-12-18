@@ -15,12 +15,11 @@ describing it.
 
 SAR Duty is a Phoenix LiveView app for search and rescue team managers. D4H is each
 team's system of record. Oban jobs copy each team's members, activities, attendance,
-qualifications, and groups from the D4H API into a local SQLite database, syncing what
+qualifications, and groups from the D4H API into its own Postgres database, syncing what
 changed every 10 minutes, and the pages read from that copy. A team without D4H keeps
 its records in SAR Duty Records, which serves the same API. On top of it the app builds
 what D4H doesn't: tax credit letters as PDFs, mileage reports, attendance cleanup, and
-group qualification rules. It runs as one Fly machine with Litestream replicating the
-database.
+group qualification rules. It runs on two servers with one Postgres database, in Calgary.
 
 ## The layers and the calling rules
 
@@ -122,7 +121,7 @@ have decided since the page loaded, stays in `call`.
   behaviour, listed in the job that offers it. See [ai-writing.md](ai-writing.md).
 - **New kind of file** (a logo, a photo, a document people upload) → the file store,
   `App.Adapter.FileStore`, with its key from `FileStore.key/5`, never a column in
-  SQLite. See [files.md](files.md#adding-a-kind).
+  the database. See [files.md](files.md#adding-a-kind).
 - **New displayed value** → a function in `Service.Format`, not arithmetic in a template.
 - **New thing to do with members a team admin checks** → pick them on the tab, then act
   in place or on a step of the same LiveView, never a page of its own that picks them
@@ -169,7 +168,7 @@ have decided since the page loaded, stays in `call`.
 - [notifications.md](notifications.md) — which team admins SAR Duty emails when a member sends the team something.
 - [files.md](files.md) — the file store: S3 in Calgary, the key's shape, every kind of file and how long it's kept, and adding a kind.
 - [external-services.md](external-services.md) — every third-party boundary, its credentials, and what breaks without it.
-- [deployment.md](deployment.md) — Fly, Litestream, migrations, backups, and changing production data.
+- [deployment.md](deployment.md) — the two servers, deploys, migrations, backups, and changing production data.
 - [production.md](production.md) — `bin/prod`, the one way into production: its tasks, the record each run leaves, and adding a task.
 - [testing-strategy.md](testing-strategy.md) — what the test suite covers and why.
 - [writing.md](writing.md) — the rules and glossary for every word a person reads in the app.

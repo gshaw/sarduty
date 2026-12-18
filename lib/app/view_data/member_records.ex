@@ -97,6 +97,7 @@ defmodule App.ViewData.MemberRecords do
     MemberQualificationAward
     |> join(:inner, [a], q in assoc(a, :qualification))
     |> where([a, q], a.member_id == ^member.id and q.team_id == ^member.team_id)
+    |> order_by([a], asc: a.id)
     |> preload([a, q], qualification: q)
     |> Repo.all()
     |> qualification_rows(now)

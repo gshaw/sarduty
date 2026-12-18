@@ -350,7 +350,7 @@ defmodule Web.DemoFlowTest do
     end
 
     test "the limits answer 429 and 503", %{conn: conn} do
-      conn = put_req_header(conn, "fly-client-ip", ip())
+      conn = put_req_header(conn, "cf-connecting-ip", ip())
       for _n <- 1..5, do: post(conn, ~p"/api/demos")
 
       assert %{"error" => "Too many demos" <> _} =

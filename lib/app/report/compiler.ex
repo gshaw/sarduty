@@ -85,7 +85,7 @@ defmodule App.Report.Compiler do
         select_list(parts, false),
         from_sql(st.subject, used(parts), st.context),
         where_sql(parts.where),
-        group_by(parts.group)
+        group_by(parts)
       ])
     else
       SQL.join([
@@ -163,8 +163,6 @@ defmodule App.Report.Compiler do
        when type in [:year, :month, :quarter, :weekday, :hour, :text, :number] do
     {sql, params} = Expr.id_sql(e)
 
-    # GROUP BY, not DISTINCT: with DISTINCT, SQLite scans a parent's rows once per row
-    # (Hours by member's Year menu took 1.3 s on South Fraser's 37,000 attendances).
     query =
       SQL.join([
         {["SELECT ", sql], params},
@@ -187,7 +185,7 @@ defmodule App.Report.Compiler do
         SQL.join([Expr.id_sql(e), Expr.sort_sql(e), {started.sql, started.params}], ", "),
         from_sql(st.subject, Enum.reject([e, started, w], &is_nil/1), st.context),
         where_sql(w),
-        {" GROUP BY 1", []}
+        {" GROUP BY 1, 2, 3", []}
       ])
 
     {:records, query, :activity}
@@ -197,10 +195,10 @@ defmodule App.Report.Compiler do
     query =
       SQL.join([
         {["SELECT "], []},
-        SQL.join([Expr.id_sql(e), Expr.sort_sql(e), {"NULL", []}], ", "),
+        SQL.join([Expr.id_sql(e), Expr.sort_sql(e), {"NULL::timestamp", []}], ", "),
         from_sql(st.subject, Enum.reject([e, w], &is_nil/1), st.context),
         where_sql(w),
-        {" GROUP BY 1", []}
+        {" GROUP BY 1, 2", []}
       ])
 
     {:records, query, kind}
@@ -354,7 +352,6 @@ defmodule App.Report.Compiler do
       fail(Query.line(ast), "Add #{text} to group by, or count it: count(#{text}).")
     end)
 
-    # SQLite sorts by any one row of a group otherwise, so the order would be chance.
     query.order_by
     |> Enum.map(&elem(&1, 0))
     |> Enum.zip(Enum.map(parts.order, &elem(&1, 0)))
@@ -486,8 +483,8 @@ defmodule App.Report.Compiler do
       select_list(parts, pivot?),
       from_sql(st.subject, used, st.context),
       where,
-      grouped?(query, parts) && group_by(parts.group ++ parts.pivot),
-      !pivot? && order_by(parts.order),
+      grouped?(query, parts) && group_by(parts),
+      order_by(order(query, parts)),
       !pivot? && limit_offset(query, st)
     ])
   end
@@ -606,20 +603,39 @@ defmodule App.Report.Compiler do
 
         source ->
           query = from(s in subquery(Source.query(source, columns)), select: s)
-          context.repo.to_sql(:all, query)
+          SQL.from_query(query, context.repo)
       end
 
-    {sql, Enum.map(params, &SQL.param/1)}
+    {sql, params}
   end
 
   defp where_sql(nil), do: nil
   defp where_sql(where), do: SQL.join([{" WHERE ", []}, {where.sql, where.params}])
 
   # count(id) with nothing to group by counts every row, with no GROUP BY at all.
-  defp group_by([]), do: nil
+  defp group_by(%{group: [], pivot: []}), do: nil
 
-  defp group_by(es),
-    do: SQL.join([{" GROUP BY ", []}, SQL.join(Enum.map(es, &Expr.id_sql/1), ", ")])
+  # What's shown or sorted by beside a group is one value for each (grouped_by?/2), such
+  # as `member.name` and a member's own name, but Postgres wants it named here too.
+  defp group_by(parts) do
+    plain = Enum.reject(parts.select ++ Enum.map(parts.order, &elem(&1, 0)), & &1.agg)
+
+    keys =
+      [parts.group, parts.pivot, plain]
+      |> Enum.concat()
+      |> Enum.flat_map(&[Expr.id_sql(&1), Expr.sort_sql(&1)])
+      |> Enum.uniq_by(fn {sql, params} -> {IO.iodata_to_binary(sql), params} end)
+
+    SQL.join([{" GROUP BY ", []}, SQL.join(keys, ", ")])
+  end
+
+  # Postgres gives rows in any order without one, so rows a report doesn't sort come by
+  # id, and groups by what they group.
+  defp order(query, parts) do
+    last = if grouped?(query, parts), do: parts.group, else: [own_column(:id)]
+    own = if parts.pivot == [], do: parts.order, else: []
+    own ++ Enum.map(last, &{&1, {:asc, :nulls_first}})
+  end
 
   defp order_by([]), do: nil
 
@@ -634,12 +650,13 @@ defmodule App.Report.Compiler do
   defp nulls(:nulls_first), do: " NULLS FIRST"
   defp nulls(:nulls_last), do: " NULLS LAST"
 
-  # One more row than a report shows, to tell when there are more. SQLite has no offset
-  # without a limit, and reads -1 as none.
+  # One more row than a report shows, to tell when there are more. A limit of nil is none.
   defp limit_offset(query, st),
-    do: {" LIMIT ? OFFSET ?", [query.limit || all_rows(st.max_rows), query.offset || 0]}
+    do:
+      {" LIMIT ?::bigint OFFSET ?::bigint",
+       [query.limit || all_rows(st.max_rows), query.offset || 0]}
 
-  defp all_rows(:infinity), do: -1
+  defp all_rows(:infinity), do: nil
   defp all_rows(max_rows), do: max_rows + 1
 
   defp fail(line, message), do: Expr.fail(line, message)

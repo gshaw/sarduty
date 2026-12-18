@@ -40,6 +40,7 @@ defmodule App.ViewData.TeamSummary do
     Member
     |> where([m], m.team_id in ^ids and not is_nil(m.email))
     |> Member.managers_query(now)
+    |> order_by([m], asc: m.name, asc: m.id)
     |> select([m], {m.team_id, m.email})
     |> Repo.all()
   end

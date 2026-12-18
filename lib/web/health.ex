@@ -1,6 +1,6 @@
 defmodule Web.Health do
   @moduledoc """
-  `GET /health` for Fly's check (#106): 200 `ok` when the database answers `SELECT 1`,
+  `GET /health` for the proxy's check (#106): 200 `ok` when the database answers `SELECT 1`,
   503 when it doesn't. It runs ahead of everything else in Web.Endpoint, so it needs no
   session or host, and skips the request log and Honeybadger Insights, which the check
   would fill every 15 seconds.

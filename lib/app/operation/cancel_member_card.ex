@@ -24,6 +24,8 @@ defmodule App.Operation.CancelMemberCard do
       when team_id == team.id do
     result =
       Repo.transaction(fn ->
+        MemberCard.hold!(team)
+
         case MemberCard.revoke_all!(team, member, now) do
           [] ->
             Repo.rollback(:no_card)

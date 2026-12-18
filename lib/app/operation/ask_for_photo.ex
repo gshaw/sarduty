@@ -103,7 +103,10 @@ defmodule App.Operation.AskForPhoto do
   def call(%Team{} = team, %User{} = user, member_ids, acknowledged, now)
       when is_list(member_ids) and is_list(acknowledged) do
     members =
-      Member |> where([m], m.team_id == ^team.id and m.id in ^member_ids) |> Repo.all()
+      Member
+      |> where([m], m.team_id == ^team.id and m.id in ^member_ids)
+      |> order_by([m], asc: m.name, asc: m.id)
+      |> Repo.all()
 
     rows = team |> load_plan(members, now) |> askable()
 

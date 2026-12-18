@@ -34,7 +34,8 @@ defmodule App.ViewData.EquipmentSettings do
     }
   end
 
-  defp all(schema, team), do: schema |> where([r], r.team_id == ^team.id) |> Repo.all()
+  defp all(schema, team),
+    do: schema |> where([r], r.team_id == ^team.id) |> order_by([r], asc: r.id) |> Repo.all()
 
   @doc """
   The Brands and models table: a row per brand, `%{brand:, count:, models:}`, with
