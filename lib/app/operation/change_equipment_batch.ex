@@ -5,8 +5,8 @@ defmodule App.Operation.ChangeEquipmentBatch do
   (SaveEquipmentBatchItem, SaveEquipmentBatchPhoto, SaveEquipmentBatchCategories,
   FlagEquipmentItem).
 
-  Each change is one transaction, which holds the write lock from its start. Inside it
-  the person is checked again (`EquipmentBatch.open/5`) and the batch read again, so two
+  Each change is one transaction, which holds the batch (`EquipmentBatch.hold!/1`) from
+  its start. Inside it the person is checked again (`EquipmentBatch.open/5`) and the batch read again, so two
   phones never save over each other, and a forged event or a login that ended does
   nothing. While a batch is sending nobody changes it; after a send that left some out,
   only a team admin does. Nothing here writes to D4H.
@@ -31,6 +31,8 @@ defmodule App.Operation.ChangeEquipmentBatch do
   def run(%Team{} = team, who, batch_id, role, now, change) do
     result =
       Repo.transaction(fn ->
+        EquipmentBatch.hold!(batch_id)
+
         with %EquipmentBatch{} = batch <- EquipmentBatch.open(team, who, batch_id, role, now),
              :ok <- may_change(batch, who),
              {:ok, result} <- change.(EquipmentBatchTree.load(team, batch)) do

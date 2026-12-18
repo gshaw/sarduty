@@ -35,9 +35,9 @@ defmodule App.Model.EquipmentLabel do
   end
 
   @doc """
-  Holds the team's labels until the transaction ends, so a second print waits, on
-  either server, and then skips the first's codes. The unique index on `code_key` refuses
-  a shared code even without it.
+  Holds the team's codes until the transaction ends, so a second print, or a draft's
+  barcode in a batch, waits on either server and then skips the first's codes. The unique
+  indexes on `code_key` refuse a shared code even without it.
   """
   def hold!(team_id), do: Lock.hold!("equipment_labels:#{team_id}")
 

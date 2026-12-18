@@ -103,6 +103,8 @@ defmodule App.Operation.RunEquipmentBatch do
 
   defp settle_stopped(batch) do
     Repo.transaction(fn ->
+      EquipmentBatch.hold!(batch.id)
+
       if stopped?(batch) do
         @steps |> Enum.flat_map(&asked(&1, batch)) |> Enum.each(&settle_step/1)
         finish!(batch, "The send stopped early. Review the batch and send what's left.")

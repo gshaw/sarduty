@@ -2,12 +2,14 @@ defmodule App.Operation.SaveEquipmentBatchItem do
   @moduledoc """
   Adds a draft to an equipment batch, or changes one (#1224), as the crew's phones save
   them. A barcode is claimed for the draft in the same transaction that saves it
-  (`EquipmentItem.claim_code/3`, backed by a unique index), so 2 phones never give one
-  code to 2 items. Nothing here writes to D4H.
+  (`EquipmentItem.claim_code/3`, backed by a unique index), holding the team's codes
+  (`EquipmentLabel.hold!/1`), so 2 phones never give one code to 2 items, even in two
+  batches. Nothing here writes to D4H.
   """
 
   alias App.Model.EquipmentBatchItem
   alias App.Model.EquipmentItem
+  alias App.Model.EquipmentLabel
   alias App.Operation.ChangeEquipmentBatch
   alias App.Operation.SaveEquipmentBatchPhoto
   alias App.Repo
@@ -46,6 +48,8 @@ defmodule App.Operation.SaveEquipmentBatchItem do
     do: ChangeEquipmentBatch.run(team, who, batch_id, :crew, now, add)
 
   defp add_to(tree, place, params, tokens, added) do
+    EquipmentLabel.hold!(tree.team.id)
+
     with {:ok, values} <- values(tree, nil, %EquipmentBatchItemFormViewModel{}, params),
          :ok <- EquipmentBatchTree.takes(tree, place) do
       ChangeEquipmentBatch.unpack(tree, place)
@@ -88,6 +92,8 @@ defmodule App.Operation.SaveEquipmentBatchItem do
   """
   def change(team, who, batch_id, draft_id, version, form, params, now) do
     ChangeEquipmentBatch.run(team, who, batch_id, :crew, now, fn tree ->
+      EquipmentLabel.hold!(team.id)
+
       with {:ok, draft} <- ChangeEquipmentBatch.find_open(tree, draft_id),
            :ok <- same_version(draft, version),
            {:ok, values} <- values(tree, draft, form, params) do
