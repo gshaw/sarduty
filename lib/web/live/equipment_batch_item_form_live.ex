@@ -48,7 +48,7 @@ defmodule Web.EquipmentBatchItemFormLive do
 
   defp start(%{live_action: :new, tree: tree}, params) do
     with place when place != nil <- BatchPages.place(tree, params["in"]) do
-      like = like(tree, params["like"])
+      like = like_draft(tree, params["like"])
 
       form =
         if like,
@@ -70,9 +70,9 @@ defmodule Web.EquipmentBatchItemFormLive do
     end
   end
 
-  defp like(_tree, nil), do: nil
+  defp like_draft(_tree, nil), do: nil
 
-  defp like(tree, id) do
+  defp like_draft(tree, id) do
     with {:draft, id} <- BatchPages.place(tree, "draft-#{id}"),
          do: EquipmentBatchTree.draft(tree, id)
   end
