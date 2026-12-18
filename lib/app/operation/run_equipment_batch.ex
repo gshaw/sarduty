@@ -3,7 +3,9 @@ defmodule App.Operation.RunEquipmentBatch do
   The one thing at a time that writes a batch (#1224) to D4H: a send
   (SendEquipmentBatch) or a photo sent again (RetryBatchPhoto). `start/3` runs it under
   App.TaskSupervisor, not the page that asked, so closing the page stops nothing, and
-  under a name only one process on any machine can hold, so it never runs twice at once.
+  under a lock only one process on either server can hold (App.Lock.try_run/2), so it
+  never runs twice at once. A server that dies lets go of it. Its name on this server is
+  for the pages here to watch.
 
   Every step is saved as `:sending` before its write. `settle/1` is for what a process
   that died left behind: a step whose change set row says it was applied is added, with
@@ -14,6 +16,7 @@ defmodule App.Operation.RunEquipmentBatch do
   import Ecto.Query
 
   alias App.Adapter.FileStore
+  alias App.Lock
   alias App.Model.ChangeSetRow
   alias App.Model.EquipmentBatch
   alias App.Model.EquipmentBatchItem
@@ -47,19 +50,27 @@ defmodule App.Operation.RunEquipmentBatch do
   end
 
   defp run(batch, claim, work, answer) do
-    case batch |> name() |> :global.register_name(self()) do
-      :yes -> claimed(batch, claim, work, answer)
-      :no -> answer.({:error, :sending})
+    case batch |> key() |> Lock.try_run(fn -> named(batch, claim, work, answer) end) do
+      {:ok, _done} -> after_run(batch)
+      :busy -> answer.({:error, :sending})
     end
+  catch
+    kind, reason ->
+      after_run(batch)
+      :erlang.raise(kind, reason, __STACKTRACE__)
   end
 
-  # The name goes before the pages are told, so what they do next isn't refused.
-  defp claimed(batch, claim, work, answer) do
+  defp named(batch, claim, work, answer) do
+    :yes = batch |> name() |> :global.register_name(self())
     result = claim.()
     answer.(result)
     with {:ok, claimed} <- result, do: work.(claimed)
   after
     batch |> name() |> :global.unregister_name()
+  end
+
+  # The lock goes before the pages are told, so what they do next isn't refused.
+  defp after_run(batch) do
     settle(batch)
     EquipmentBatch.changed(batch)
   end
@@ -67,7 +78,16 @@ defmodule App.Operation.RunEquipmentBatch do
   # The time keeps 2 databases with the same ids, as tests have, apart.
   defp name(batch), do: {__MODULE__, batch.id, batch.inserted_at}
 
-  @doc "The process writing the batch now, or nil. Watch it, then settle/1 once it's down."
+  defp key(batch),
+    do: "equipment_batch_run:#{batch.id}:#{DateTime.to_unix(batch.inserted_at, :microsecond)}"
+
+  @doc "Whether something is writing the batch to D4H now, on either server."
+  def running?(%EquipmentBatch{} = batch), do: batch |> key() |> Lock.held?()
+
+  @doc """
+  The process writing the batch on this server now, or nil. Watch it, then settle/1 once
+  it's down.
+  """
   def pid(%EquipmentBatch{} = batch) do
     case batch |> name() |> :global.whereis_name() do
       :undefined -> nil
@@ -88,9 +108,9 @@ defmodule App.Operation.RunEquipmentBatch do
     Repo.get!(EquipmentBatch, batch.id)
   end
 
-  # What's saved is read before the process is looked for: one that has finished since
+  # What's saved is read before the lock is looked for: a send that has finished since
   # saved its answers first.
-  defp stopped?(batch), do: sending?(batch) and pid(batch) == nil
+  defp stopped?(batch), do: sending?(batch) and not running?(batch)
 
   defp sending?(batch) do
     status = EquipmentBatch |> where(id: ^batch.id) |> select([b], b.status) |> Repo.one!()

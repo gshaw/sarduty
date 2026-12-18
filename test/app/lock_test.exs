@@ -51,6 +51,21 @@ defmodule App.LockTest do
     assert Task.await(again) == :done
   end
 
+  # A send of an equipment batch on each server (RunEquipmentBatch).
+  test "try_run/2 refuses while another holds the key, and held?/1 sees it from elsewhere" do
+    first = holding_try("lock-test:4", self())
+    assert_receive {:held, pid}
+    unboxed = &Sandbox.unboxed_run(Repo, &1)
+
+    assert unboxed.(fn -> Lock.held?("lock-test:4") end)
+    assert unboxed.(fn -> Lock.try_run("lock-test:4", fn -> flunk("ran twice") end) end) == :busy
+    refute unboxed.(fn -> Lock.held?("lock-test:5") end)
+
+    send(pid, :go)
+    assert Task.await(first) == {:ok, :done}
+    refute unboxed.(fn -> Lock.held?("lock-test:4") end)
+  end
+
   # Two changes to one equipment batch, or two prints of labels, on two servers.
   test "hold!/1 makes a second transaction wait until the first ends" do
     test = self()
@@ -77,5 +92,14 @@ defmodule App.LockTest do
     assert_receive {:held, second_pid}
     send(second_pid, :go)
     assert Task.await(second) == {:ok, :done}
+  end
+
+  defp holding_try(key, test) do
+    held = fn ->
+      send(test, {:held, self()})
+      receive do: (:go -> :done)
+    end
+
+    Task.async(fn -> Sandbox.unboxed_run(Repo, fn -> Lock.try_run(key, held) end) end)
   end
 end
