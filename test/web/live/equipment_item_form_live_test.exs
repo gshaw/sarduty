@@ -7,6 +7,8 @@ defmodule Web.EquipmentItemFormLiveTest do
 
   alias App.Model.ChangeSetRow
   alias App.Model.EquipmentKind
+  alias App.Model.EquipmentLabel
+  alias App.Model.EquipmentLabelRun
   alias App.Operation.ApplyEdit
   alias App.RecordsStub
   alias App.Repo
@@ -119,6 +121,55 @@ defmodule Web.EquipmentItemFormLiveTest do
 
     assert html =~ "Enter a name."
     assert html =~ "Enter the new place."
+  end
+
+  test "Add item refuses a barcode another item has, as it's typed and on save (#1224 DW3)",
+       %{conn: conn, team: team} do
+    stub()
+    records_item(team, %{title: "Radio 4", barcode: "CR-0101", status: "retired"})
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+
+    html = lv |> form("#equipment-item-form", form: %{barcode: " cr-0101"}) |> render_change()
+    assert html =~ "Radio 4 has this barcode."
+
+    html =
+      lv
+      |> form("#equipment-item-form",
+        form: %{title: "Radio 5", d4h_kind_id: "7", barcode: "cr-0101"}
+      )
+      |> render_submit()
+
+    assert html =~ "Radio 4 has this barcode."
+    refute_received {:records, "POST", "/equipment", _body}
+  end
+
+  test "Add item takes a reserved code, and Change item keeps the item's own (#1224 DW3)",
+       %{conn: conn, team: team} do
+    stub()
+    item = records_item(team, %{title: "Radio 4", barcode: "CR-0101", d4h_equipment_id: 30})
+    run = Repo.insert!(%EquipmentLabelRun{team_id: team.id, prefix: "CR-", first_number: "0102"})
+
+    Repo.insert!(%EquipmentLabel{
+      team_id: team.id,
+      equipment_label_run_id: run.id,
+      code: "CR-0102",
+      code_key: "cr-0102"
+    })
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/new")
+
+    lv
+    |> form("#equipment-item-form",
+      form: %{title: "Radio 5", d4h_kind_id: "7", barcode: "CR-0102"}
+    )
+    |> render_submit()
+
+    assert_received {:records, "POST", "/equipment", %{"barcode" => "CR-0102"}}
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+    lv |> form("#equipment-item-form", form: %{barcode: "cr-0101"}) |> render_submit()
+
+    assert_received {:records, "PATCH", "/equipment/30", %{"barcode" => "cr-0101"}}
   end
 
   test "a change sends only what changed, and an item cannot go inside itself",
@@ -556,6 +607,18 @@ defmodule Web.EquipmentItemFormLiveTest do
 
       [row] = Repo.all(ChangeSetRow)
       assert {row.action, row.status} == {:update_equipment_item, :applied}
+    end
+
+    test "Change item refuses a barcode another item has (#1224 DW3)", %{conn: conn, team: team} do
+      stub()
+      equipment_item_fixture(team, %{title: "Radio 4", barcode: "1042", status: "lost"})
+      item = equipment_item_fixture(team, %{d4h_equipment_id: 22, barcode: "OLD"})
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment/#{item.id}/edit")
+
+      html = lv |> form("#equipment-item-form", form: %{barcode: "1042"}) |> render_submit()
+
+      assert html =~ "Radio 4 has this barcode."
+      refute_received {:records, "PATCH", _path, _body}
     end
 
     test "a barcode change saves on an item with a model and no brand (#1142)",

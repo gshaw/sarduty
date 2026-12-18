@@ -114,6 +114,17 @@ window.addEventListener("phx:focus-field", event => {
   requestAnimationFrame(() => document.getElementById(event.detail.id)?.focus())
 })
 
+// A file a LiveView event made, such as Print labels' sheet, downloads by its link, so
+// the page stays put, as for a link the person selects.
+window.addEventListener("phx:download", event => {
+  const link = document.createElement("a")
+  link.href = event.detail.url
+  link.download = ""
+  document.body.append(link)
+  link.click()
+  link.remove()
+})
+
 // connect if there are any LiveViews on the page
 liveSocket.connect()
 

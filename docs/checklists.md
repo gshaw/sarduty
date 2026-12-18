@@ -91,7 +91,9 @@ nothing.
   sheets of 2 × 4 in labels, 10 a sheet, where Avery 5163 puts them, so plain paper
   works too. Print stickers on Checks prints every covered item once, A to Z; Print
   sticker on an item fills the first label. Team admins only. The QR code is the run
-  page's full address, from `Web.CheckSticker.url/2`, and never moves.
+  page's full address, from `Web.CheckSticker.url/2`, and never moves. A sticker is
+  never an item's own code: that's a label, from Print labels on Equipment
+  ([equipment.md](equipment.md#labels)).
 - **A check keeps the name and lines it was saved with**, so a change to its checklist
   reaches only checks to come. Deleting a checklist leaves its checks and problems.
 - **Checks and problems go with their item**: deleting it, by Delete item or by the
