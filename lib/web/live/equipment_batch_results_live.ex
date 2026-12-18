@@ -63,7 +63,8 @@ defmodule Web.EquipmentBatchResultsLive do
     for %{id: id, d4h_id: d4h_id} <- added, id in parents, item = tree.copy[d4h_id], do: item
   end
 
-  # The process writing the batch can die without a word, and this page settles it then.
+  # A send on this server can die without a word, and this page settles it then. One on
+  # the other server is settled when a page next opens the batch.
   defp watch(%{assigns: %{batch: batch, watching: watching}} = socket) do
     case connected?(socket) && RunEquipmentBatch.pid(batch) do
       pid when is_pid(pid) and pid != watching ->
