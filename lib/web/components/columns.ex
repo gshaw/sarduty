@@ -167,22 +167,19 @@ defmodule Web.Components.Columns do
     default: nil,
     doc: "what the page or the table's heading already names, so the cell leaves it out"
 
-  attr :team_admin?, :boolean, default: false, doc: "links the place: its page is team admins'"
-
   @doc """
   Where: an item's place, or "With" who has it, then each item it's inside, such as
-  "Hall › Truck 1". Each links to its page, the place for team admins only. An item's own
-  page shows it too.
+  "Hall › Truck 1". Each links to its page. An item's own page shows it too.
   """
   def where_cell(assigns) do
-    %{row: row, team: team, under: under, team_admin?: team_admin?} = assigns
+    %{row: row, team: team, under: under} = assigns
 
     parts =
       for {{text, record}, index} <- row |> where_parts(under) |> Enum.with_index() do
         %{
           before: if(index > 0, do: " › ", else: held_with(record, under)),
           text: text,
-          path: record_path(team, record, team_admin?)
+          path: record_path(team, record)
         }
       end
 
@@ -203,10 +200,10 @@ defmodule Web.Components.Columns do
   defp where_parts(row, :place), do: EquipmentList.where_parts(row)
   defp where_parts(row, :holder), do: EquipmentList.inside_parts(row)
 
-  defp record_path(team, {:member, id}, _admin?), do: ~p"/teams/#{team}/members/#{id}"
-  defp record_path(team, {:item, id}, _admin?), do: ~p"/teams/#{team}/equipment/#{id}"
-  defp record_path(team, {:place, id}, true), do: ~p"/teams/#{team}/equipment/places/#{id}"
-  defp record_path(_team, _place_or_none, _admin?), do: nil
+  defp record_path(team, {:member, id}), do: ~p"/teams/#{team}/members/#{id}"
+  defp record_path(team, {:item, id}), do: ~p"/teams/#{team}/equipment/#{id}"
+  defp record_path(team, {:place, id}), do: ~p"/teams/#{team}/equipment/places/#{id}"
+  defp record_path(_team, _none), do: nil
 
   attr :value, :any, default: nil, doc: "a DateTime, shown in `timezone`, or a Date"
 

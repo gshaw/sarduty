@@ -1,5 +1,5 @@
 defmodule Web.EquipmentPlaceLive do
-  use Web, :live_view_app_layout
+  use Web, {:live_view_app_layout, access: :team}
 
   import Web.Components.Equipment
 
@@ -50,18 +50,22 @@ defmodule Web.EquipmentPlaceLive do
     ~H"""
     <.breadcrumbs>
       <:item label="Equipment" path={~p"/teams/#{@current_team}/equipment"} />
-      <:item label="Equipment settings" path={tab_path(@current_team, @live_action)} />
+      <:item
+        :if={@team_admin?}
+        label="Equipment settings"
+        path={tab_path(@current_team, @live_action)}
+      />
       <:item label={@record.title} />
     </.breadcrumbs>
     <h1 class="title">{@record.title}</h1>
 
     <div class="content-wrapper">
-      <aside class="content-1/3">
+      <aside :if={@team_admin? or @live_action == :category} class="content-1/3">
         <dl :if={@live_action == :category} id="category-details">
           <dt>Type</dt>
           <dd>{Web.EquipmentSettingsLive.type_label(@record.item_type)}</dd>
         </dl>
-        <dl :if={@blocker != :owned}>
+        <dl :if={@team_admin? and @blocker != :owned}>
           <dt>Actions</dt>
           <dd>
             <ul id="record-actions" class="action-list">
@@ -92,7 +96,6 @@ defmodule Web.EquipmentPlaceLive do
             rows={@item_rows}
             team={@current_team}
             under={if @live_action == :place, do: :place}
-            team_admin?={@team_admin?}
           />
           <p :if={@item_rows == []} class="hint">
             No items {if @live_action == :place, do: "are in this place", else: "have this category"}.

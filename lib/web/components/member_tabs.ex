@@ -27,17 +27,17 @@ defmodule Web.Components.MemberTabs do
 
   attr :team_admin?, :boolean,
     default: false,
-    doc: "adds Equipment, Standing, ID card, Fields, and History"
+    doc: "adds Standing, ID card, Fields, and History"
 
   attr :photo_waiting?, :boolean,
     default: false,
     doc: "from load_sidebar/1: a photo the member added waits for a check, which ID card counts"
 
   # Chores shows on a team with chores on (#1102), to members too, with only the accepted
-  # ones. Standing, ID card, Fields, and History are team admins' own records (#440, #681), and
-  # the team's equipment pages are theirs too. A member sees what they hold, and their
-  # own fields, on Your membership. ID card counts the photo the member added that waits
-  # for a check (#1029), so it shows from every tab.
+  # ones, and Equipment too (#1250), as Equipment's Where lists the same items. Standing,
+  # ID card, Fields, and History are team admins' own records (#440, #681). A member sees
+  # their own fields on Your membership. ID card counts the photo the member added that
+  # waits for a check (#1029), so it shows from every tab.
   def member_tabs(assigns) do
     ~H"""
     <.tabs label="Member">
@@ -67,7 +67,7 @@ defmodule Web.Components.MemberTabs do
         Chores
       </:tab>
       <:tab
-        :if={@team_admin? and (@equipment != [] or @active_tab == :equipment)}
+        :if={@equipment != [] or @active_tab == :equipment}
         navigate={~p"/teams/#{@member.team}/members/#{@member.id}/equipment"}
         current={@active_tab == :equipment}
       >

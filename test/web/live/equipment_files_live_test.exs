@@ -427,8 +427,6 @@ defmodule Web.EquipmentFilesLiveTest do
       assert_raise Web.Status.NotFound, fn ->
         live(ctx.as_cam, ~p"/teams/#{ctx.team}/equipment/#{ctx.truck1.id}/history")
       end
-
-      assert_error_sent 404, fn -> get(ctx.as_cam, ~p"/teams/#{ctx.team}/equipment") end
     end
 
     test "has no link to Team settings on Fields when none is filled in", ctx do
@@ -476,16 +474,15 @@ defmodule Web.EquipmentFilesLiveTest do
       assert_error_sent 404, fn -> get(ctx.as_cam, route(ctx.team, ctx.truck1, hidden)) end
     end
 
-    test "finds the item in search, with no All equipment link", ctx do
+    test "finds the item in search, with the All equipment link (#1250)", ctx do
       for n <- 1..6, do: item(ctx.team, "Truck spare #{n}", %{})
 
-      groups = Web.Search.run(ctx.team, "truck", team_admin?: false, member?: true)
-      equipment = Enum.find(groups, &(&1.kind == :equipment))
-      assert equipment.hits != []
-      refute equipment.more?
-
-      groups = Web.Search.run(ctx.team, "truck", team_admin?: true, member?: false)
-      assert Enum.find(groups, &(&1.kind == :equipment)).more?
+      for who <- [[team_admin?: false, member?: true], [team_admin?: true, member?: false]] do
+        groups = Web.Search.run(ctx.team, "truck", who)
+        equipment = Enum.find(groups, &(&1.kind == :equipment))
+        assert equipment.hits != []
+        assert equipment.more?
+      end
     end
 
     test "opens the item from an activity's Equipment tab", ctx do
