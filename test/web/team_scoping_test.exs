@@ -9,6 +9,7 @@ defmodule Web.TeamScopingTest do
   alias App.Model.EquipmentKind
   alias App.Model.EquipmentModel
   alias App.Model.EquipmentPlace
+  alias App.Model.EquipmentProblem
   alias App.Model.OutboxMessage
   alias App.Repo
 
@@ -57,6 +58,7 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/equipment/:id/checks",
     "/teams/:subdomain/equipment/:id/checks/new",
     "/teams/:subdomain/equipment/:id/checks/:check_id",
+    "/teams/:subdomain/equipment/:id/problems/:problem_id/photo",
     "/teams/:subdomain/equipment/:id/sticker/pdf",
     "/teams/:subdomain/equipment/labels/:id/pdf",
     "/teams/:subdomain/checks/:id",
@@ -229,6 +231,22 @@ defmodule Web.TeamScopingTest do
         })
     }
 
+    other =
+      Map.put(
+        other,
+        :problem,
+        Repo.insert!(%EquipmentProblem{
+          team_id: other_team.id,
+          equipment_item_id: item.id,
+          check_id: other.check.id,
+          line_text: "Not in D4H: Theirs",
+          line_key: "theirs",
+          note: "",
+          found_title: "Theirs",
+          photo_token: "theirs"
+        })
+      )
+
     %{conn: log_in_user(conn, user), team: team, other: other}
   end
 
@@ -399,6 +417,9 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/equipment/:id/checks/:check_id", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}/checks/#{o.check.id}"
+
+  defp path_for("/teams/:subdomain/equipment/:id/problems/:problem_id/photo", s, o),
+    do: ~p"/teams/#{s}/equipment/#{o.item.id}/problems/#{o.problem.id}/photo"
 
   defp path_for("/teams/:subdomain/equipment/:id/sticker/pdf", s, o),
     do: ~p"/teams/#{s}/equipment/#{o.item.id}/sticker/pdf"

@@ -174,6 +174,73 @@ defmodule App.Operation.SaveCheckTest do
     end
   end
 
+  describe "what a contents check finds (#1224)" do
+    @kit %EquipmentItem{id: 303, title: "Trauma kit 4", d4h_equipment_id: 33, barcode: nil}
+    @found %EquipmentItem{id: 400, title: "Headlamp 9"}
+
+    defp found_form(extras, labels \\ %{}) do
+      answers = answers(:ok, :ok, :ok)
+      here = %{answer: :here, note: nil, out_of_service: false}
+
+      %{
+        lines: @lines,
+        contents: [@kit],
+        answers: Map.put(answers, {:item, 303}, here),
+        shown: %{},
+        labels: labels,
+        extras: extras,
+        service: "D4H"
+      }
+    end
+
+    @bag %{kind: :not_in_d4h, title: "Pump bag", barcode: "CR0612", note: "Red bag", photo: nil}
+
+    test "a new label is a barcode row and stays on its line" do
+      assert {:ok, %{answers: [kit | _rest], labels: [row], row: nil}} =
+               plan(found_form([], %{303 => "CR0611"}), [])
+
+      assert kit.label == "CR0611"
+
+      assert row == %ChangeSetRow{
+               action: :update_equipment_item,
+               d4h_record_id: 33,
+               old_value: %{"barcode" => nil},
+               new_value: %{"barcode" => "CR0611"}
+             }
+    end
+
+    test "Also here and Not in D4H follow the contents, each a new problem" do
+      form = found_form([%{kind: :also_here, item: @found}, @bag, @bag])
+
+      assert {:ok, %{answers: [_kit, also, bag, %{heading: true} | _rest], labels: []}} =
+               plan(form, [])
+
+      assert %{text: "Headlamp 9", answer: :also_here, problem: :new, contents_item_id: 400} =
+               also
+
+      assert %{
+               text: "Pump bag",
+               answer: :not_in_d4h,
+               problem: :new,
+               label: "CR0612",
+               note: "Red bag",
+               problem_text: "Not in D4H: Pump bag"
+             } = bag
+    end
+
+    test "each reports the open problem with its key instead" do
+      form = found_form([%{kind: :also_here, item: @found}, %{@bag | title: "pump BAG "}])
+
+      open = [
+        %{id: 5, found_item_id: 400, line_key: "also here: headlamp 9 (old)"},
+        %{id: 6, found_title: "Pump bag", line_key: "not in d4h: pump bag"}
+      ]
+
+      assert {:ok, %{answers: [_kit, %{problem: {:open, 5}}, %{problem: {:open, 6}} | _rest]}} =
+               plan(form, open)
+    end
+  end
+
   describe "read_form/3" do
     test "every line needs an answer, a new problem a note, and each reading a number" do
       params = %{

@@ -54,7 +54,9 @@ enforces the top-level list and the held URLs.
   page `/checks/:id`, and `/checks/new` and `/checks/:id/edit`. A check belongs to its
   item: the item's Checks tab is `/equipment/:id/checks`, running one
   `/equipment/:id/checks/new`, the sticker's link, and a check's page
-  `/equipment/:id/checks/:check_id`. Stickers print from `/checks/stickers/pdf` and an
+  `/equipment/:id/checks/:check_id`. A Not in D4H problem's photo is
+  `/equipment/:id/problems/:problem_id/photo`, and its Add item
+  `/equipment/new?problem=:id` (#1224). Stickers print from `/checks/stickers/pdf` and an
   item's from `/equipment/:id/sticker/pdf`. Print labels is `/equipment/labels`, and a
   run's sheet `/equipment/labels/:id/pdf` (#1224); the router puts both before
   `/equipment/:id`.

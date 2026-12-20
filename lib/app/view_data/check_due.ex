@@ -55,9 +55,11 @@ defmodule App.ViewData.CheckDue do
   defp checks([], _item_ids), do: %{}
 
   defp checks(checklist_ids, item_ids) do
+    answers = CheckAnswer.problem_answers()
+
     problems =
       from a in CheckAnswer,
-        where: a.answer in [:problem, :missing],
+        where: a.answer in ^answers,
         select: %{check_id: a.check_id}
 
     Check
