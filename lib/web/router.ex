@@ -382,6 +382,31 @@ defmodule Web.Router do
       live "/teams/:subdomain/equipment", EquipmentCollectionLive
       live "/teams/:subdomain/equipment/new", EquipmentItemFormLive, :new
       live "/teams/:subdomain/equipment/labels", EquipmentLabelsLive
+      live "/teams/:subdomain/equipment/batches/new", EquipmentBatchNewLive
+      live "/teams/:subdomain/equipment/batches/:batch_id", EquipmentBatchLive, :start
+
+      live "/teams/:subdomain/equipment/batches/:batch_id/items/new",
+           EquipmentBatchItemFormLive,
+           :new
+
+      live "/teams/:subdomain/equipment/batches/:batch_id/items/:id", EquipmentBatchLive, :draft
+
+      live "/teams/:subdomain/equipment/batches/:batch_id/items/:id/edit",
+           EquipmentBatchItemFormLive,
+           :edit
+
+      live "/teams/:subdomain/equipment/batches/:batch_id/existing/:id",
+           EquipmentBatchLive,
+           :existing
+
+      live "/teams/:subdomain/equipment/batches/:batch_id/scan", EquipmentBatchScanLive
+      live "/teams/:subdomain/equipment/batches/:batch_id/scan-more", EquipmentBatchRunLive
+
+      live "/teams/:subdomain/equipment/batches/:batch_id/categories",
+           EquipmentBatchCategoriesLive
+
+      live "/teams/:subdomain/equipment/batches/:batch_id/review", EquipmentBatchReviewLive
+      live "/teams/:subdomain/equipment/batches/:batch_id/results", EquipmentBatchResultsLive
       live "/teams/:subdomain/equipment/settings", EquipmentSettingsLive, :brands
       live "/teams/:subdomain/equipment/settings/places", EquipmentSettingsLive, :places
       live "/teams/:subdomain/equipment/settings/categories", EquipmentSettingsLive, :categories
@@ -548,6 +573,7 @@ defmodule Web.Router do
       get "/equipment/:id/files/:file_id/file", RecordFileController, :item_file
       get "/equipment/models/:id/files/:file_id/file", RecordFileController, :model_file
       get "/equipment/:id/problems/:problem_id/photo", EquipmentProblemController, :photo
+      get "/equipment/batches/:batch_id/photos/:id", EquipmentBatchPhotoController, :show
     end
 
     scope "/teams/:subdomain" do

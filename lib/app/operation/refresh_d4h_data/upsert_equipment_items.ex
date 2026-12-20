@@ -26,12 +26,8 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
   def call(d4h, team, progress) do
     case fetch(d4h) do
       {:ok, %{items: items} = equipment} ->
-        replace_lists(team.id, equipment, DateTime.utc_now())
         progress = Progress.update_stage(progress, "Equipment", length(items))
-        members = member_ids(team.id)
-        existing = existing(team.id)
-        Enum.each(items, &upsert(team.id, &1, members, existing))
-        after_copy(team.id, items)
+        copy(team.id, equipment)
         {length(items), Progress.add_page(progress, length(items))}
 
       :none ->
@@ -39,7 +35,15 @@ defmodule App.Operation.RefreshD4HData.UpsertEquipmentItems do
     end
   end
 
-  defp after_copy(team_id, items) do
+  @doc """
+  Saves `equipment`, as D4H.fetch_equipment/1 read all of it, over the team's copy. An
+  equipment batch (#1224) reads and copies it itself, before it sends and after.
+  """
+  def copy(team_id, %{items: items} = equipment) do
+    replace_lists(team_id, equipment, DateTime.utc_now())
+    members = member_ids(team_id)
+    existing = existing(team_id)
+    Enum.each(items, &upsert(team_id, &1, members, existing))
     delete_stale(team_id, MapSet.new(items, & &1.d4h_equipment_id))
     EquipmentProblem.close_moved(team_id, DateTime.utc_now())
   end

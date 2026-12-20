@@ -149,9 +149,9 @@ another pair. So a feature gets one home, picked by these rules in order.
    and how to reach you. A feature's list never gets a section there, at most a line that
    links to the feature's Yours view, as Chores has.
 4. **Needs you now? For you to do, on the Dashboard.** A check due, a declined chore, a
-   letter to download. Only an urgent state gets a strip on every page, such as a trip
-   home in progress (#261). Off call lasts days, so it stays on the Dashboard and in your
-   header.
+   letter to download, an equipment batch to add items to (#1224). Only an urgent state
+   gets a strip on every page, such as a trip home in progress (#261). Off call lasts
+   days, so it stays on the Dashboard and in your header.
 5. **No wrong door.** Where someone looks for an action, it is there. A team admin's queue
    has the member's Add too: Log chore on Chores, Add certificate on Certificates.
    A team admin on their own member page gets the team admin's view, with a banner that

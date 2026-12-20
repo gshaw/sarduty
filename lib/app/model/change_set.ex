@@ -37,6 +37,8 @@ defmodule App.Model.ChangeSet do
     # approves it, or changes an accepted one: unapprove, change, approve again (#841).
     # :checks sets an item's status from a check that found a problem, or from a team
     # admin marking a problem fixed and returning the item to service (#407).
+    # :batches adds an equipment batch's items, a set each, with the place, groups, and
+    # categories they need first and their photos after (#1224).
     field :source, Ecto.Enum,
       values: [
         :door,
@@ -55,7 +57,8 @@ defmodule App.Model.ChangeSet do
         :remove,
         :change_attendance,
         :safety_reports,
-        :checks
+        :checks,
+        :batches
       ]
 
     field :summary, :string

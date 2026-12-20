@@ -7,6 +7,8 @@ defmodule App.ViewData.MemberToDo do
     request ends.
   - `:check`: each checklist with items due now for them (#407), one line a checklist,
     until each item is checked: `checklist`, `due` the soonest, and `items`.
+  - `:batch`: each equipment batch a team admin asked them to add items to (#1224), until
+    its sending starts: `batch`.
   - `:card`: their ID card, until it's in Wallet (`MemberCard.in_wallet?/1`).
   - `:qualification`: each one expiring within 60 days, until it's renewed, or while a
     certificate for it waits (#493).
@@ -35,19 +37,24 @@ defmodule App.ViewData.MemberToDo do
   `photo_ask:` their open ask for a photo as `%{ask, asked_by}`, or nil,
   `declined_photo:` their declined photo or nil, `no_photo?:` whether they have no
   photo and none waiting, and `checks:` the checks due now for them, soonest first, each
-  `%{checklist:, item:, due:}` (App.ViewData.CheckDue.due_now_for/3).
+  `%{checklist:, item:, due:}` (App.ViewData.CheckDue.due_now_for/3), and `batches:` the
+  equipment batches they're asked to add to (`EquipmentBatch.asked/2`).
   """
   def items(card, in_wallet?, rows, extras \\ []) do
     certificates = Keyword.get(extras, :certificates, [])
-    sign = Keyword.get(extras, :sign, [])
 
-    Enum.map(sign, &Map.put(&1, :key, :sign)) ++
-      check_items(Keyword.get(extras, :checks, [])) ++
+    asked(extras) ++
       card_items(card, in_wallet?) ++
       qualification_items(rows, certificates) ++
       declined(extras, certificates) ++
       photo_items(extras) ++
       travel_items(Keyword.get(extras, :trips, []), Keyword.get(extras, :unset, []))
+  end
+
+  defp asked(extras) do
+    sign = extras |> Keyword.get(:sign, []) |> Enum.map(&Map.put(&1, :key, :sign))
+    batches = extras |> Keyword.get(:batches, []) |> Enum.map(&%{key: :batch, batch: &1})
+    sign ++ check_items(Keyword.get(extras, :checks, [])) ++ batches
   end
 
   defp check_items(due) do

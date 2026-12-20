@@ -209,13 +209,8 @@ defmodule App.Model.Checklist do
   inside it, In service or Unserviceable, A to Z, never deeper. None on any other
   checklist.
   """
-  def contents(%Checklist{contents: true}, %EquipmentItem{} = item) do
-    EquipmentItem
-    |> where([i], i.team_id == ^item.team_id and i.d4h_container_id == ^item.d4h_equipment_id)
-    |> where([i], i.status in ^covered_statuses() and i.id != ^item.id)
-    |> Repo.all()
-    |> NameSort.by_title()
-  end
+  def contents(%Checklist{contents: true}, %EquipmentItem{} = item),
+    do: EquipmentItem.contents(item)
 
   def contents(%Checklist{}, %EquipmentItem{}), do: []
 

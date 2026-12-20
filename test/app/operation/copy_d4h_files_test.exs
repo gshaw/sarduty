@@ -4,12 +4,15 @@ defmodule App.Operation.CopyD4HFilesTest do
   import App.DataFixtures
 
   alias App.Adapter.D4H
+  alias App.EquipmentBatchFixtures
+  alias App.EquipmentStub
   alias App.Model.Activity
   alias App.Model.D4HFileCopy
   alias App.Model.EquipmentItem
   alias App.Model.EquipmentModel
   alias App.Model.RecordFile
   alias App.Operation.CopyD4HFiles
+  alias App.Operation.RefreshD4HData.UpsertEquipmentItems
   alias App.Worker.RefreshTeamDataWorker
   alias Web.Components.Files
 
@@ -341,6 +344,47 @@ defmodule App.Operation.CopyD4HFilesTest do
       {:d4h, method, path, query} -> collect_requests([{method, path, query} | acc])
     after
       0 -> Enum.reverse(acc)
+    end
+  end
+
+  describe "photos an equipment batch sent (#1224)" do
+    defp send_case(files_on) do
+      context = %{team: team, crew: crew} = EquipmentBatchFixtures.batch_team_fixture()
+      team = team |> Ecto.Changeset.change(files_enabled: files_on) |> Repo.update!()
+      batch = EquipmentBatchFixtures.batch_fixture(context)
+      photos = [EquipmentBatchFixtures.prepared_photo(), EquipmentBatchFixtures.prepared_photo()]
+      params = %{"title" => "Radio case", "category" => "kind:1"}
+      EquipmentBatchFixtures.draft_fixture(team, crew, batch, :start, params, photos: photos)
+      stub = EquipmentStub.start(team)
+      EquipmentBatchFixtures.send_batch(%{context | team: team}, batch)
+
+      # The next 2 full refreshes copy the equipment again, then the files.
+      d4h = D4H.build_context_from_team(team)
+      for _refresh <- 1..2, do: UpsertEquipmentItems.copy(team.id, D4H.fetch_equipment(d4h))
+      assert length(EquipmentStub.list(stub, "/documents")) == 2
+      team
+    end
+
+    test "come back to the item once each, for every member" do
+      team = send_case(true)
+      assert {:ok, %{copied: 2}} = CopyD4HFiles.call(team.id)
+      assert {:ok, %{copied: 0}} = CopyD4HFiles.call(team.id)
+
+      assert [item] = EquipmentItem.get_all(team.id)
+      files = RecordFile |> order_by(:d4h_document_id) |> Repo.all()
+
+      assert Enum.map(files, & &1.name) == [
+               "Radio case · Photo 1.jpeg",
+               "Radio case · Photo 2.jpeg"
+             ]
+
+      assert Enum.all?(files, &(&1.equipment_item_id == item.id and not &1.admins_only))
+    end
+
+    test "stay in D4H with Files off" do
+      team = send_case(false)
+      assert CopyD4HFiles.call(team.id) == {:ok, :off}
+      assert Repo.all(RecordFile) == []
     end
   end
 end

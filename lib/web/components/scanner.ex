@@ -24,12 +24,16 @@ defmodule Web.Components.Scanner do
     default: nil,
     doc: "under the aim square, such as Hold the ID card in the square"
 
+  attr :stop, :boolean,
+    default: true,
+    doc: "false where the page has its own button that leaves, as Scan and Type code have"
+
   attr :class, :any, default: nil
 
   attr :rest, :global,
-    include: ~w(data-autostart data-continuous data-override-input),
+    include: ~w(data-autostart data-continuous data-each-once data-override-input),
     doc:
-      "data-autostart opens the camera on load; data-continuous keeps scanning after a read; data-override-input names a time box"
+      "data-autostart opens the camera on load; data-continuous keeps scanning after a read; data-each-once, with it, skips each code while it stays in view, not only the last one; data-override-input names a time box"
 
   slot :result, doc: "what the last read did, drawn over the picture" do
     attr :kind, :atom, required: true, values: [:success, :info, :danger]
@@ -58,7 +62,13 @@ defmodule Web.Components.Scanner do
             </.button>
           </div>
           <div class="hidden group-data-scanning:flex gap-2 mt-2">
-            <.button type="button" class="flex-1" data-scan-stop>Stop scanning</.button>
+            <.button
+              type="button"
+              class={if @stop, do: "flex-1", else: "hidden"}
+              data-scan-stop
+            >
+              Stop scanning
+            </.button>
             <div class="flex-1" data-scan-flip hidden>
               <.button type="button" class="w-full">Switch camera</.button>
             </div>

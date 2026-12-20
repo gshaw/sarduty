@@ -66,7 +66,9 @@ defmodule App.ViewData.EquipmentList do
     }
   end
 
-  # The items holding `item`, outermost first.
+  @doc "The items holding `item`, outermost first, from the team's items by D4H id."
+  def containers(%EquipmentItem{} = item, by_d4h_id), do: containers(item, by_d4h_id, [], 0)
+
   defp containers(_item, _by_d4h_id, chain, @max_depth), do: chain
 
   defp containers(%EquipmentItem{d4h_container_id: nil}, _by_d4h_id, chain, _depth), do: chain

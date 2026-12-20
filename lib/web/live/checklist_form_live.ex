@@ -23,7 +23,7 @@ defmodule Web.ChecklistFormLive do
       end
 
     choices = SaveChecklist.choices(team)
-    form_params = SaveChecklist.form_params(checklist)
+    form_params = checklist |> SaveChecklist.form_params() |> ask_for(params)
 
     socket
     |> assign(
@@ -35,6 +35,18 @@ defmodule Web.ChecklistFormLive do
     |> assign_form(form_params, nil)
     |> then(&{:ok, &1})
   end
+
+  # `contents=true&items=1,2` is an equipment batch's Set up contents checks (#1224): the
+  # items it added that hold others.
+  defp ask_for(form_params, %{"contents" => "true", "items" => ids}) do
+    Map.merge(form_params, %{
+      "contents" => "true",
+      "covers" => "items",
+      "item_ids" => String.split(ids, ",")
+    })
+  end
+
+  defp ask_for(form_params, _params), do: form_params
 
   defp assign_form(socket, params, action) do
     %{current_team: team, checklist: checklist, choices: choices} = socket.assigns

@@ -114,7 +114,9 @@ defmodule App.Operation.ApplyChangeSetTest do
              delete_location_bookmark create_custom_field update_custom_field
              delete_custom_field create_custom_field_option update_custom_field_option
              create_resource_bundle update_team create_safety_report
-             update_safety_report approve_safety_report upload_safety_report_document)
+             update_safety_report approve_safety_report upload_safety_report_document
+             create_equipment_place create_equipment_group create_equipment_kind
+             create_equipment_kind_in upload_equipment_photo)
   @applier "lib/app/operation/apply_change_set.ex"
 
   test "only the applier calls D4H's write functions" do

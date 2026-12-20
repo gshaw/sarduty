@@ -255,6 +255,8 @@ and must not be used for it.
 | equipment                           | gear, assets, inventory                        | What a team owns and logs in D4H: vehicles, radios, supplies.                                            |
 | item                                | asset, piece, unit                             | One piece of equipment in D4H. A truck is an item, and so is a drawer in it.                             |
 | no location                         | the team, unassigned, unknown                  | Where an item is when it has no place, no member, and isn't inside an item. D4H says "Team".             |
+| batch                               | load, import, inventory, draft list            | Items a crew records on phones and a team admin sends to D4H together, such as Truck 2.                  |
+| packed                              | checked, done, complete, finished              | A container in a batch whose contents are all recorded. A note for the crew; a send doesn't need it.     |
 | label                               | sticker, tag, barcode label                    | An item's own code, printed with its QR code on Print labels. It becomes the item's barcode.             |
 | sticker                             | label, tag                                     | A checklist's QR code on an item, which runs its check. Never the item's own code: that's a label.       |
 | checklist                           | inspection, pre-trip form, template            | The lines a member answers for an item, such as Weekly truck check. A team admin adds it on Checks.      |

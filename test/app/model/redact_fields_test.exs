@@ -38,6 +38,13 @@ defmodule App.Model.RedactFieldsTest do
       "the label on a piece of equipment a check found, not in D4H",
     {App.Model.EquipmentProblem, :photo_token} =>
       "the file store's random folder for a problem's photo, reached only through the app",
+    {App.Model.EquipmentBatchFlag, :code} => "an equipment item's barcode",
+    {App.Model.EquipmentBatchItem, :barcode} => "an equipment item's barcode",
+    {App.Model.EquipmentBatchItem, :code_key} =>
+      "an equipment item's barcode, as a scan matches it",
+    {App.Model.EquipmentBatchPhoto, :file_token} =>
+      "the file store's random folder for a draft's photo, reached only through the app",
+    {App.Model.EquipmentBatchSetup, :title_key} => "a place's, group's, or category's name",
     {App.Model.EquipmentLabel, :code} => "a printed label's code, for an item's barcode",
     {App.Model.EquipmentLabel, :code_key} => "a printed label's code, as a scan matches it",
     {App.Model.Event, :ip_key} => "an event's IP, or its IPv6 /64, shown like `ip`",

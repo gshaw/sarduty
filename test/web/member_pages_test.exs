@@ -7,8 +7,11 @@ defmodule Web.MemberPagesTest do
   use Web.ConnCase
 
   import App.DataFixtures
+  import App.EquipmentBatchFixtures, only: [draft_fixture: 5, place_fixture: 3, prepared_photo: 0]
   import Phoenix.LiveViewTest
 
+  alias App.Operation.SaveEquipmentBatchPhoto
+  alias App.Operation.StartEquipmentBatch
   alias App.Repo
 
   setup %{conn: conn} do
@@ -22,7 +25,8 @@ defmodule Web.MemberPagesTest do
         member_photos_enabled: true,
         safety_reports_enabled: true,
         files_enabled: true,
-        checklists_enabled: true
+        checklists_enabled: true,
+        equipment_batches_enabled: true
       )
       |> Repo.update!()
 
@@ -139,6 +143,9 @@ defmodule Web.MemberPagesTest do
       ended_why: :cancelled
     })
 
+    # A batch that puts what's in a truck into the team's copy (#1224), which Sam is in.
+    {batch, case_draft} = batch(team, admin, sam, sam_user)
+
     viewing_as =
       build_conn()
       |> log_in_user(admin)
@@ -173,6 +180,13 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/equipment/#{item.id}/checks/new",
       "/teams/#{s}/equipment/#{item.id}/checks/#{check.id}",
       "/teams/#{s}/checks",
+      "/teams/#{s}/equipment/batches/#{batch.id}",
+      "/teams/#{s}/equipment/batches/#{batch.id}/existing/#{batch_item(team).id}",
+      "/teams/#{s}/equipment/batches/#{batch.id}/items/new?in=draft-#{case_draft.id}",
+      "/teams/#{s}/equipment/batches/#{batch.id}/items/#{case_draft.id}",
+      "/teams/#{s}/equipment/batches/#{batch.id}/items/#{case_draft.id}/edit",
+      "/teams/#{s}/equipment/batches/#{batch.id}/scan",
+      "/teams/#{s}/equipment/batches/#{batch.id}/scan-more?like=#{case_draft.id}",
       "/teams/#{s}/activities/#{coming.id}",
       "/teams/#{s}/activities/#{coming.id}/members",
       "/teams/#{s}/take-attendance",
@@ -212,6 +226,38 @@ defmodule Web.MemberPagesTest do
       chore: chore
     }
   end
+
+  defp batch(team, admin, sam, sam_user) do
+    hall = place_fixture(team, 70, "Hall")
+
+    equipment_item_fixture(team, %{
+      title: "Trailer",
+      d4h_location_id: 70,
+      location_title: hall.title
+    })
+
+    now = DateTime.utc_now()
+    who = %{user: admin, member: nil, team_admin?: true, viewing_as: nil}
+    params = %{"name" => "Trailer", "start" => "place:70"}
+    {:ok, batch} = StartEquipmentBatch.call(team, who, params, [sam.id], now)
+    who = %{user: sam_user, member: %{sam | team: team}, team_admin?: false, viewing_as: nil}
+    draft = draft_fixture(team, who, batch, :start, "Radio case")
+
+    {:ok, _photo} =
+      SaveEquipmentBatchPhoto.add(
+        team,
+        who,
+        batch.id,
+        draft.id,
+        prepared_photo(),
+        now
+      )
+
+    {batch, draft}
+  end
+
+  defp batch_item(team),
+    do: Repo.get_by!(App.Model.EquipmentItem, team_id: team.id, title: "Trailer")
 
   # The Members tab's steps (#895) are its own LiveView's routes, but offer a member
   # nothing: they land on the tab. Web.ActivityMembersLiveTest opens one as a member.
@@ -328,6 +374,8 @@ defmodule Web.MemberPagesTest do
   end
 
   defp route(path) do
+    %{path: path} = URI.parse(path)
+
     case Phoenix.Router.route_info(Web.Router, "GET", path, "www.example.com") do
       %{phoenix_live_view: {view, _action, _opts, _extra}} = info -> Map.put(info, :view, view)
       :error -> nil

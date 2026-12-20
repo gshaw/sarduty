@@ -474,7 +474,8 @@ The team's Dashboard, `/teams/:subdomain`
   the other. A member's page doesn't work out Needs attention at all.
 - **For you to do** comes from [MemberToDo](../lib/app/view_data/member_to_do.ex), pure:
   each form a team admin asked you to sign (#993, a team admin without a member login
-  gets these too), add your ID card to Wallet (on a team with ID cards on, until
+  gets these too), each equipment batch a team admin asked you to add items
+  to (#1224, until it's sent), add your ID card to Wallet (on a team with ID cards on, until
   `MemberCard.in_wallet?/1`), each qualification expiring within 60 days (until it's
   renewed), a team admin's ask for a photo (#1030, until one is added:
   [photos.md](photos.md#asking-for-a-photo)), and a photo of theirs a team admin declined
@@ -735,6 +736,13 @@ check's page, and the run page, which saves a check as their own member. The che
 a checklist's page, and its form stay team admins', so a checklist's name is plain text
 for a member on Checks. On an item's page, its sidebar names and Run check run a check,
 for everyone. See [checklists.md](checklists.md).
+
+An equipment batch (#1224) is narrower than the team: only the members it was started with
+open it, its photos, and its pages to add, scan, change, move, pack, and delete, and
+only until it's sent. Equipment itself, the batch's categories, its review, and its
+results stay team admins'. The pages pass no role around: `EquipmentBatch.open/5` decides
+who gets in, on each visit, event, photo, and write, so a member who leaves the team or
+the crew is out at once ([Web.EquipmentBatchAccessTest](../test/web/equipment_batch_access_test.exs)).
 
 Each guard gets a test: an element id that must be absent (`member-phone`), a member's
 URL params, and an event from a member that changes nothing.

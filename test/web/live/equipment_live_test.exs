@@ -1323,4 +1323,51 @@ defmodule Web.EquipmentLiveTest do
       assert_redirect(lv, ~p"/teams/#{ctx.team}/equipment/#{item.id}")
     end
   end
+
+  # #1224. A draft opens where the person last worked; the rest open their results.
+  describe "batches" do
+    setup do
+      context = App.EquipmentBatchFixtures.batch_team_fixture()
+      Map.put(context, :conn, log_in_user(build_conn(), context.user))
+    end
+
+    test "lists each with its status, linked to where it stands (DW1)", context do
+      %{conn: conn, team: team} = context
+      base = "/teams/#{team.subdomain}/equipment/batches"
+
+      batches =
+        for status <- [:draft, :sending, :needs_attention, :sent], into: %{} do
+          batch = App.EquipmentBatchFixtures.batch_fixture(context, %{"name" => "#{status}"})
+          {status, batch |> Ecto.Changeset.change(status: status) |> Repo.update!()}
+        end
+
+      # One said to be sending with nothing running is settled before it shows.
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment")
+      refute has_element?(lv, "#equipment-batches", "Sending")
+      assert has_element?(lv, ~s(#equipment-add-batch[href="#{base}/new"]), "Add batch")
+
+      for {status, label, rest} <- [
+            {:draft, "Draft", "?resume=true"},
+            {:needs_attention, "Needs attention", "/results"},
+            {:sent, "Sent", "/results"}
+          ] do
+        row = "#batch-#{batches[status].id}"
+        assert has_element?(lv, row, label)
+        assert has_element?(lv, ~s(#{row} a[href="#{base}/#{batches[status].id}#{rest}"]))
+      end
+    end
+
+    test "aren't there with the switch off, or before the first one", context do
+      %{conn: conn, team: team} = context
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment")
+      assert has_element?(lv, "#equipment-add-batch")
+      refute has_element?(lv, "#equipment-batches")
+
+      App.EquipmentBatchFixtures.batch_fixture(context)
+      team |> Ecto.Changeset.change(equipment_batches_enabled: false) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/equipment")
+      refute has_element?(lv, "#equipment-add-batch")
+      refute has_element?(lv, "#equipment-batches")
+    end
+  end
 end

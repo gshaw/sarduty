@@ -20,6 +20,8 @@ defmodule Web.FormCancelTest do
     "lib/web/live/demo_build_live.ex" => "Try again rebuilds the demo on the same page",
     "lib/web/live/demo_live.ex" => "trying a demo has no page to go back to",
     "lib/web/live/endorsement_collection_live.ex" => "ID card ticks saved on the list",
+    "lib/web/live/equipment_batch_categories_live.ex" =>
+      "saves and stays, and Back to batch leaves (#1224)",
     "lib/web/live/equipment_labels_live.ex" =>
       "Print labels stays on its page, which lists each sheet printed",
     "lib/web/live/member_card_live.ex" => "ID card actions on the member's tab",

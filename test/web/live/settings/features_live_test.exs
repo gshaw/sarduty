@@ -140,6 +140,23 @@ defmodule Web.Settings.FeaturesLiveTest do
     assert render(lv) =~ "Checklists turned off."
   end
 
+  test "Equipment batches is off on a new team, turns on and off, and isn't on Records (#1224)",
+       %{conn: conn, team: team} do
+    refute %Team{}.equipment_batches_enabled
+    {:ok, lv, _html} = open(conn, team)
+    refute has_element?(lv, "#feature-equipment-batches[checked]")
+    assert has_element?(lv, "#feature-equipment-batches-beta", "Beta")
+    flip(lv, "equipment-batches")
+    assert Repo.reload!(team).equipment_batches_enabled
+    assert has_element?(lv, "#flash-info", "Equipment batches turned on.")
+    flip(lv, "equipment-batches")
+    refute Repo.reload!(team).equipment_batches_enabled
+
+    %{user: user, team: records} = records_team_with_user_fixture()
+    {:ok, lv, _html} = build_conn() |> log_in_user(user) |> open(records)
+    refute has_element?(lv, "#feature-equipment-batches")
+  end
+
   describe "the whiteboard (#515)" do
     setup %{team: team} do
       team = team |> Ecto.Changeset.change(whiteboard_enabled: false) |> Repo.update!()
