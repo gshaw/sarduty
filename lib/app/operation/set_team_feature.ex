@@ -15,6 +15,9 @@ defmodule App.Operation.SetTeamFeature do
   - `:safety_reports` (#841), the same way with read_safety_reports/1. Never on a SAR
     Duty Records team, which has no reports. Turning it on presets the report fields
     already copied, before settings can save over them.
+  - `:on_call` (#1267), the same way with read_on_call/1. It needs no member logins. The
+    page shows only while D4H has on call on for the team (App.Model.Team.on_call?/1),
+    and only such a team sees the switch. Off hides the page and deletes nothing.
   - `:member_photos` (#1028), which needs no member logins. Once it's on, the page calls
     check_photos/2, so Members knows who has one without waiting for the night's check.
   - `:files` (#1184), which needs no member logins: with them off, only team admins add
@@ -29,6 +32,7 @@ defmodule App.Operation.SetTeamFeature do
   alias App.Model.SafetyReportField
   alias App.Model.Team
   alias App.Operation.CheckMemberPhoto
+  alias App.Operation.RefreshD4HData.UpsertOffCallTimes
   alias App.Operation.RefreshD4HData.UpsertSafetyReports
   alias App.Operation.RefreshD4HData.UpsertWhiteboardNotes
   alias App.Repo
@@ -44,6 +48,7 @@ defmodule App.Operation.SetTeamFeature do
     safety_reports: :safety_reports_enabled,
     travel: :travel_enabled,
     member_photos: :member_photos_enabled,
+    on_call: :on_call_enabled,
     files: :files_enabled,
     checklists: :checklists_enabled
   }
@@ -111,4 +116,19 @@ defmodule App.Operation.SetTeamFeature do
   end
 
   def read_safety_reports(team), do: team
+
+  @doc """
+  Reads the off call times from D4H for a team that just turned On call on, and returns
+  the team with `d4h_on_call` as the read found it. A failed read leaves it as it was: the
+  next sync or the night's refresh reads them.
+  """
+  def read_on_call(%Team{d4h_access_key: key} = team) when key not in [nil, ""] do
+    team |> D4H.build_context_from_team() |> UpsertOffCallTimes.call(team)
+  rescue
+    error in D4H.Error ->
+      Logger.warning("Off call read failed for team #{team.id}: #{Exception.message(error)}")
+      team
+  end
+
+  def read_on_call(team), do: team
 end

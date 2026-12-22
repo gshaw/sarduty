@@ -27,7 +27,7 @@ defmodule Web.StyleGuideHTML.Values do
 
   defp dates do
     {"Dates and times", "In the team's time zone, month first, 24-hour clock.",
-     calendar_dates() ++ calendar_page() ++ due_dates() ++ date_times()}
+     calendar_dates() ++ calendar_page() ++ due_dates() ++ on_call() ++ date_times()}
   end
 
   defp calendar_dates do
@@ -107,6 +107,45 @@ defmodule Web.StyleGuideHTML.Values do
        [
          {"due_day(~D[2026-10-20], today)", Format.due_day(~D[2026-10-20], @today)},
          {"due_day(~D[2026-10-12], today)", Format.due_day(~D[2026-10-12], @today)}
+       ]}
+    ]
+  end
+
+  defp on_call do
+    [
+      {:datetime_coming_up,
+       "When someone is on or off call until, with the year from a year away",
+       [
+         {"datetime_coming_up(now + 5 days, now, zone)",
+          Format.datetime_coming_up(~U[2026-10-25 19:00:00Z], @now, @zone)},
+         {"datetime_coming_up(now + 1 year, now, zone)",
+          Format.datetime_coming_up(~U[2027-10-20 19:00:00Z], @now, @zone)}
+       ]},
+      {:datetime_range_coming_up, "An off call time to come",
+       [
+         {"datetime_range_coming_up(now + 5 days, then + 3h, now, zone)",
+          Format.datetime_range_coming_up(
+            ~U[2026-10-25 19:00:00Z],
+            ~U[2026-10-25 22:00:00Z],
+            @now,
+            @zone
+          )},
+         {"datetime_range_coming_up(now + 5 days, now + 7 days, now, zone)",
+          Format.datetime_range_coming_up(
+            ~U[2026-10-25 19:00:00Z],
+            ~U[2026-10-27 22:00:00Z],
+            @now,
+            @zone
+          )}
+       ]},
+      {:date_medium, "A day with its weekday, such as the last day away",
+       [{"date_medium(~D[2027-01-11])", Format.date_medium(~D[2027-01-11])}]},
+      {:date_medium_span, "The days of an away period to come, on On call",
+       [
+         {"date_medium_span(~D[2027-01-04], ~D[2027-01-11])",
+          Format.date_medium_span(~D[2027-01-04], ~D[2027-01-11])},
+         {"date_medium_span(~D[2027-01-04], ~D[2027-01-04])",
+          Format.date_medium_span(~D[2027-01-04], ~D[2027-01-04])}
        ]}
     ]
   end

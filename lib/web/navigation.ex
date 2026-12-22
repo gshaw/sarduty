@@ -123,7 +123,7 @@ defmodule Web.Navigation do
   defp member_sections(team) do
     [
       dashboard_links(team),
-      [activities_link(team), take_attendance_link(team)],
+      [activities_link(team), take_attendance_link(team)] ++ on_call_links(team),
       member_links(team),
       equipment_links(team)
     ]
@@ -142,11 +142,11 @@ defmodule Web.Navigation do
 
   # Activities' pages for team admins, each its own link so Templates is easy to find.
   defp activity_links(team) do
-    [
-      activities_link(team),
-      take_attendance_link(team),
-      link("templates", "Templates", ~p"/teams/#{team}/templates")
-    ]
+    Enum.concat([
+      [activities_link(team), take_attendance_link(team)],
+      on_call_links(team),
+      [link("templates", "Templates", ~p"/teams/#{team}/templates")]
+    ])
   end
 
   # The Whiteboard page is where notes are posted and read in full (#515); the Dashboard
@@ -165,6 +165,14 @@ defmodule Web.Navigation do
   # make the menu harder to learn (#475).
   defp take_attendance_link(team),
     do: link("take-attendance", "Take attendance", ~p"/teams/#{team}/take-attendance")
+
+  # On call is one page for everyone (#1267), beside Take attendance: who could come, then
+  # who came. It shows while D4H has on call on for the team.
+  defp on_call_links(team) do
+    if Team.on_call?(team),
+      do: [link("on-call", "On call", ~p"/teams/#{team}/on-call")],
+      else: []
+  end
 
   # Equipment is one page for everyone (#1250): members browse the gear, and team admins
   # also add and change it.

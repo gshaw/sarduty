@@ -227,11 +227,4 @@ defmodule App.Model.OnCallTest do
     assert %OnCall{on?: false, until: nil, upcoming: [], count: 0} =
              of([off(from, to)], [], member: @starts_off)
   end
-
-  test "the lists count members who are active or away" do
-    away = {:away, away(~D[2026-12-12], ~D[2027-01-11])}
-    assert Enum.all?([:active, away], &OnCall.counted?/1)
-
-    refute Enum.any?([:retired, :retiring, :not_a_person], &OnCall.counted?/1)
-  end
 end

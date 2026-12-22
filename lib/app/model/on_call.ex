@@ -10,7 +10,6 @@ defmodule App.Model.OnCall do
   alias App.Model.Member
   alias App.Model.MemberAwayPeriod
   alias App.Model.OffCallTime
-  alias App.Model.Standing
   alias App.Model.Team
   alias Service.Convert
 
@@ -24,9 +23,6 @@ defmodule App.Model.OnCall do
     as one.
   """
   defstruct [:on?, :until, :note, :away?, :starts_off?, :upcoming, :count]
-
-  @doc "Whether the lists and their counts have a member of this standing (App.Model.Standing)."
-  def counted?(standing), do: Standing.kind(standing) in [:active, :away]
 
   @doc "Whether D4H has the member off call unless an on call time says otherwise."
   def starts_off?(%Team{d4h_on_call: d4h}, %Member{starts_off_call: off?}),

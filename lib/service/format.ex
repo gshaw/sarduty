@@ -43,6 +43,15 @@ defmodule Service.Format do
   def date_span(%Date{} = first, %Date{} = last),
     do: "#{date_short(first)} to #{date_short(last)}"
 
+  @doc ~s(A day with its weekday and year, such as the last day away: "Mon Jan 11, 2027".)
+  def date_medium(%Date{} = date), do: Calendar.strftime(date, "%a %b %-d, %Y")
+
+  @doc ~s(A first and last day, as date_medium/1: "Mon Jan 4, 2027 to Mon Jan 11, 2027", or "Mon Jan 4, 2027" for one.)
+  def date_medium_span(%Date{} = first, %Date{} = first), do: date_medium(first)
+
+  def date_medium_span(%Date{} = first, %Date{} = last),
+    do: "#{date_medium(first)} to #{date_medium(last)}"
+
   def month_year(datetime, timezone), do: datetime(datetime, timezone, "%b %Y")
 
   # A time always follows its date after a comma: "Oct 20, 12:00", "Oct 20, 2026, 12:00".
@@ -291,6 +300,34 @@ defmodule Service.Format do
       1 -> "Tomorrow"
       _days -> datetime(datetime, timezone, "%a %b %-d")
     end
+  end
+
+  @doc """
+  A time coming up, such as when someone is on call again: "Wed Dec 30, 08:00". One a
+  year or more away adds its year: "Fri Dec 24, 2027, 08:00".
+  """
+  def datetime_coming_up(datetime, now, timezone),
+    do: "#{weekday_coming_up(datetime, now, timezone)}, #{time_short(datetime, timezone)}"
+
+  @doc """
+  When something coming up starts and ends: "Sat Jan 2, 08:00–18:00" on one day, or "Thu
+  Dec 24, 17:00 to Sat Dec 26, 18:00". Each end takes a year as datetime_coming_up/3's.
+  """
+  def datetime_range_coming_up(starts_at, ends_at, now, timezone) do
+    if local_date(starts_at, timezone) == local_date(ends_at, timezone),
+      do:
+        "#{weekday_coming_up(starts_at, now, timezone)}, #{time_range(starts_at, ends_at, timezone)}",
+      else:
+        "#{datetime_coming_up(starts_at, now, timezone)} to #{datetime_coming_up(ends_at, now, timezone)}"
+  end
+
+  defp weekday_coming_up(datetime, now, timezone) do
+    date = local_date(datetime, timezone)
+    year_away = now |> local_date(timezone) |> Date.shift(year: 1)
+
+    if Date.before?(date, year_away),
+      do: Calendar.strftime(date, "%a %b %-d"),
+      else: date_medium(date)
   end
 
   @doc """

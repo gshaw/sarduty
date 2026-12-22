@@ -45,6 +45,10 @@ defmodule Web.TableColumnsTest do
     {"lib/web/live/whiteboard_live.ex", "@team_admin?"} => "note actions, for team admins only",
     {"lib/web/live/equipment_item_live.ex", "@team_admin?"} =>
       "Mark fixed on the Checks tab's problems, for team admins only (#407)",
+    {"lib/web/live/on_call_live.ex", "@team_admin?"} =>
+      "Until: members see who is on call, never when that changes (#1267)",
+    {"lib/web/live/on_call_live.ex", "@team_admin? and @view == :off"} =>
+      "Note: team admins only, and only off call time has one worth a column (#1267)",
     {"lib/web/live/activity_org_form_live.ex", "@table.kind == :member"} =>
       "a form's rows are a report's members or its items, never both: Member for people",
     {"lib/web/live/activity_org_form_live.ex", "@table.kind == :item"} =>

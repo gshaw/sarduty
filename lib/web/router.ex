@@ -465,6 +465,7 @@ defmodule Web.Router do
       live "/teams/:subdomain/safety-reports/new", SafetyReportFormLive, :new
       live "/teams/:subdomain/safety-reports/:id", SafetyReportLive
       live "/teams/:subdomain/safety-reports/:id/edit", SafetyReportFormLive, :edit
+      live "/teams/:subdomain/on-call", OnCallLive
       live "/teams/:subdomain/chores/:id", ChoreLive
       live "/teams/:subdomain/chores/:id/edit", ChoreFormLive, :edit
       live "/teams/:subdomain/tax-credit-letters", TaxCreditLetterCollectionLive
