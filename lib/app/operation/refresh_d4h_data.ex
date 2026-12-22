@@ -81,8 +81,6 @@ defmodule App.Operation.RefreshD4HData do
   defp refresh(d4h, team, progress) do
     started_at = DateTime.utc_now()
     # Seen before any stage, so the next sync fetches whatever changes while this runs.
-    team = ask_on_call(d4h, team)
-
     heads =
       SyncD4HChanges.fetch_heads(d4h,
         safety_reports?: team.safety_reports_enabled,
@@ -282,20 +280,23 @@ defmodule App.Operation.RefreshD4HData do
     end
   end
 
-  # Every D4H team, with the page on or off, so SAR Duty knows who can have it (#1267).
-  # SAR Duty Records has no on call to ask about.
-  defp ask_on_call(d4h, team),
-    do: if(D4H.records?(team), do: team, else: RefreshD4HData.UpsertOffCallTimes.ask(d4h, team))
-
-  # Reads the whole list even when its head hasn't moved: two changes in one second can
-  # look like none to the syncs.
+  # A team that shows its On call page gets the whole list even when its head hasn't
+  # moved: two changes in one second can look like none to the syncs. Every other D4H
+  # team is asked too, so SAR Duty knows who can have the page (#1267). SAR Duty Records
+  # has no on call to ask about.
   defp refresh_on_call(d4h, team, progress) do
-    if Team.on_call?(team) do
-      progress = RefreshD4HData.Progress.update_stage(progress, "On call")
-      RefreshD4HData.UpsertOffCallTimes.call(d4h, team)
-      RefreshD4HData.Progress.finish_stage(progress)
-    else
-      progress
+    cond do
+      Team.on_call?(team) ->
+        progress = RefreshD4HData.Progress.update_stage(progress, "On call")
+        RefreshD4HData.UpsertOffCallTimes.call(d4h, team)
+        RefreshD4HData.Progress.finish_stage(progress)
+
+      D4H.records?(team) ->
+        progress
+
+      true ->
+        RefreshD4HData.UpsertOffCallTimes.ask(d4h, team)
+        progress
     end
   end
 

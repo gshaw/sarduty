@@ -23,18 +23,24 @@ defmodule App.Operation.RefreshD4HData.UpsertOffCallTimes do
   require Logger
 
   @doc """
-  Asks D4H whether the team has on call on (#1267), every night and whatever the team's
-  switch says, and returns the team with its answer in `d4h_on_call`. Without a yes or no
-  the last answer stays.
+  Asks D4H whether a team that doesn't show its On call page has on call on (#1267), and
+  keeps the answer in `d4h_on_call`. With the team's switch on, a yes shows the page, so
+  the times are read first. Without a yes or no the last answer stays, and nothing fails:
+  no page is waiting for it.
   """
   def ask(d4h, %Team{} = team) do
     case D4H.fetch_duties_head(d4h) do
+      {:ok, _head} when team.on_call_enabled -> call(d4h, team)
       {:ok, _head} -> set_d4h_on_call(team, true)
       :off -> set_d4h_on_call(team, false)
-      {:refused, _error} -> team
+      {:refused, _error} -> :ok
     end
+
+    :ok
   rescue
-    _error in D4H.Error -> team
+    error in [D4H.Error, Req.TransportError] ->
+      Logger.warning("No on call answer for team #{team.id}: #{Exception.message(error)}")
+      :ok
   end
 
   @doc """

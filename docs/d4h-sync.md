@@ -279,9 +279,10 @@ D4H starts off call (#1267), are copied to `off_call_times` by
   it has said. `teams.on_call_enabled` is the team's switch on the Features tab, off on a
   new team. The page needs both (`Team.on_call?/1`), and the switch shows only once D4H
   says yes. It reads the times before it turns on, and a read that fails leaves it off:
-  without them the page says everyone is on call. The full refresh asks D4H every night, with the switch on or off, so a team
-  that turns the module on in D4H sees the switch the next day. A SAR Duty Records team is
-  never asked.
+  without them the page says everyone is on call. The full refresh asks D4H every night,
+  with the switch on or off, so a team that turns the module on in D4H sees the switch the
+  next day. No answer for a team that doesn't show the page keeps the last one, and the
+  refresh goes on. A SAR Duty Records team is never asked.
 - **Only D4H's own words mean off**: a 403 with "The required modules are not enabled for
   this context". Any other 403 is a key without the right, and keeps the last answer.
   Neither stops the team's syncs. The whiteboard and safety reports take any 403 as off.

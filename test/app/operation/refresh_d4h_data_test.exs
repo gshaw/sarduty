@@ -279,17 +279,35 @@ defmodule App.Operation.RefreshD4HDataTest do
         stub_on_call(&DutyStub.no_right/1)
         team = refreshed(team)
         assert team.d4h_on_call == answer
-        assert_received {:duties, "GET", %{"size" => "1"}}
+        assert_received {:duties, "GET", _params}
 
         stub_on_call(&DutyStub.answer(&1, []))
         assert refreshed(team).d4h_on_call == true
       end
     end
 
-    test "a D4H that can't answer for on call keeps the last answer and refreshes the rest" do
-      team = key_team(on_call_enabled: false, d4h_on_call: true)
-      stub_on_call(&Plug.Conn.send_resp(&1, 404, "Not found"))
+    test "no answer for a team that doesn't show the page keeps the last one and refreshes the rest" do
+      for {on?, answer} <- [{false, true}, {false, nil}, {true, false}, {true, nil}],
+          no_answer <- [
+            &Plug.Conn.send_resp(&1, 404, "Not found"),
+            &Plug.Conn.send_resp(&1, 500, "Oops"),
+            &Req.Test.transport_error(&1, :timeout)
+          ] do
+        team = key_team(on_call_enabled: on?, d4h_on_call: answer)
+        stub_on_call(no_answer)
+        assert refreshed(team).d4h_on_call == answer
+        assert_received {:duties, "GET", _params}
+      end
+    end
+
+    test "on call turned back on in D4H shows the page with its times read" do
+      team = key_team(on_call_enabled: true, d4h_on_call: false)
+      member = member_fixture(team)
+      now = DateTime.utc_now(:second)
+      duty = DutyStub.duty(1, member, now, DateTime.add(now, 1, :day))
+      stub_on_call(&DutyStub.answer(&1, [duty]))
       assert refreshed(team).d4h_on_call == true
+      assert [%{d4h_duty_id: 1}] = Repo.all(App.Model.OffCallTime)
     end
 
     test "with the page on, the night reads the times, even when the list's head hasn't moved" do
