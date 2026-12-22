@@ -675,17 +675,24 @@ defmodule App.Adapter.D4H do
   sent and those added in D4H. The team key reads RESTRICTED ones too. `{:ok,
   documents}`, or `:off` as for fetch_safety_reports/1.
   """
-  def fetch_safety_report_documents(context) do
-    {:ok,
-     fetch_all(context, "/documents", &D4H.Document.build/1,
-       target_resource_type: "HealthSafetyReport"
-     )}
-  rescue
-    error in D4H.Error -> if error.status == 403, do: :off, else: reraise(error, __STACKTRACE__)
-  end
+  def fetch_safety_report_documents(context),
+    do:
+      fetch_module(context, "/documents", &D4H.Document.build/1,
+        target_resource_type: "HealthSafetyReport"
+      )
 
-  defp fetch_module(context, url, build) do
-    {:ok, fetch_all(context, url, build)}
+  @doc """
+  The team's equipment repairs (#1258), completed or not, answered as
+  fetch_safety_reports/1. SAR Duty Records has no repairs.
+  """
+  def fetch_repairs(context), do: fetch_module(context, "/repairs", &D4H.Repair.build/1)
+
+  @doc "Every file on the team's repairs (#1258), answered as fetch_safety_reports/1."
+  def fetch_repair_documents(context),
+    do: fetch_module(context, "/documents", &D4H.Document.build/1, target_resource_type: "Repair")
+
+  defp fetch_module(context, url, build, params \\ []) do
+    {:ok, fetch_all(context, url, build, params)}
   rescue
     error in D4H.Error -> if error.status == 403, do: :off, else: reraise(error, __STACKTRACE__)
   end
