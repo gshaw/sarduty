@@ -18,16 +18,19 @@ bin/prod console --why "app won't boot"
 - **`--why` is required**: an issue number or a sentence. It's what makes the record
   readable later.
 - **Who you are** is the SAR Duty admin with your `git config sarduty.email`, or
-  `user.email` when that isn't set. It's self-declared, as with any shell. The AWS
-  sign-in is the boundary, and it ends after 8 hours.
+  `user.email` when that isn't set. It's self-declared, as with any shell.
+- **What holds** is the rules and [the hook](#the-hook), and they aren't a lock.
+  `sarduty-ops` uses a deploy key of its own, which works at any time for any person or
+  agent on Gerry's Mac. The rules: production only through `bin/prod`, and a deploy only
+  when Gerry asks.
 - **Reads run any time a question needs production.** A task that changes data runs as
   `bin/prod fix TASK`, and only when asked.
 - **Transport:** the `bin/rpc` of a `sarduty-ops` checkout, the private repo that runs the
   servers, at `~/Developer/sarduty-ops` or `$SARDUTY_OPS`. It reaches a server through AWS
-  and calls `App.Ops.main/1` with the request as base64 JSON. It needs `mise run login`
-  there first. `SARDUTY_PLACE=trial` runs a task on the trial instead.
-  `bin/prod` prints only what's between `App.Ops`'s markers, and exits 1 when the task
-  failed and 3 when the app didn't answer.
+  and calls `App.Ops.main/1` with the request as base64 JSON.
+  `SARDUTY_PLACE=trial` runs a task on the trial instead. `bin/prod` prints only what's
+  between `App.Ops`'s markers, and exits 1 when the task failed and 3 when the app didn't
+  answer.
 
 ## query
 
@@ -66,7 +69,7 @@ agent runs in this repo. It refuses `sarduty-ops`'s own ways into production
 (`bin/rpc`, `bin/psql`, `bin/server`, and Kamal's `app exec`), `aws ssm start-session`, and
 `bin/prod console`. It asks you before `bin/prod fix`,
 naming the task and why. The hook checks the command's text, so it stops habits, not a
-determined person. The sign-in is the boundary.
+determined person. It and the rules are all that hold, and they aren't a lock.
 
 An agent runs `bin/prod` as one plain command, with nothing chained before or after it,
 so a prompt shows only that command. The hook reads the whole command text, so a commit

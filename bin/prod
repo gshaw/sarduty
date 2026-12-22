@@ -8,7 +8,7 @@
 #   bin/prod console --why "..."             a shell in the app's container, for people
 #
 # It goes through a sarduty-ops checkout, ~/Developer/sarduty-ops or $SARDUTY_OPS, and its
-# AWS sign-in (`mise run login` there). SARDUTY_PLACE=trial asks the trial instead.
+# own deploy key. SARDUTY_PLACE=trial asks the trial instead.
 #
 # --why is an issue number or a sentence. You are the SAR Duty admin with
 # `git config sarduty.email`, or `user.email` when that isn't set. Agents are kept off
