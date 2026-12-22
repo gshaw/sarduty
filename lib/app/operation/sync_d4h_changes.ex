@@ -26,6 +26,11 @@ defmodule App.Operation.SyncD4HChanges do
   of its own, total -1, so a module turned off moves the head even on a team with no
   reports. A head that moved runs the copy, which notes D4H's no. A team whose last
   answer was no isn't asked again until the night's refresh.
+
+  Off call times (#1267) are the 18th, `duties`, asked only while the team shows its On
+  call page, and a 403 is a head of its own as for safety reports. The head has no date
+  filter, though the copy reads only what hasn't ended: a time that ends would move a
+  filtered total, and one added or deleted moves this one.
   """
 
   import Ecto.Query
@@ -48,6 +53,7 @@ defmodule App.Operation.SyncD4HChanges do
   alias App.Operation.RefreshD4HData.UpsertGroups
   alias App.Operation.RefreshD4HData.UpsertLocationBookmarks
   alias App.Operation.RefreshD4HData.UpsertMembers
+  alias App.Operation.RefreshD4HData.UpsertOffCallTimes
   alias App.Operation.RefreshD4HData.UpsertQualificationAwards
   alias App.Operation.RefreshD4HData.UpsertQualifications
   alias App.Operation.RefreshD4HData.UpsertSafetyReports
@@ -60,7 +66,7 @@ defmodule App.Operation.SyncD4HChanges do
   @lists ~w(members tags exercises events incidents attendance member-qualifications
             member-qualification-awards award-documents member-groups
             member-group-memberships equipment equipment-usages whiteboard
-            location-bookmarks custom-fields health-safety-reports)
+            location-bookmarks custom-fields health-safety-reports duties)
 
   @doc "Every D4H list the sync copies, by name: what a full refresh changes."
   def lists, do: @lists
@@ -76,13 +82,18 @@ defmodule App.Operation.SyncD4HChanges do
   # activity's usages and reports find it.
   @small_lists ~w(custom-fields members member-qualifications member-qualification-awards award-documents
                   member-groups member-group-memberships equipment equipment-usages
-                  whiteboard location-bookmarks health-safety-reports)
+                  whiteboard location-bookmarks health-safety-reports duties)
 
   @after_activities ~w(equipment-usages health-safety-reports)
 
   # Rows that were skipped for an unknown parent come in once the parent does.
   @dependents %{
-    "members" => ["member-qualification-awards", "award-documents", "member-group-memberships"],
+    "members" => [
+      "member-qualification-awards",
+      "award-documents",
+      "member-group-memberships",
+      "duties"
+    ],
     "member-qualifications" => ["member-qualification-awards", "award-documents"],
     "member-qualification-awards" => ["award-documents"],
     "member-groups" => ["member-group-memberships"],
@@ -194,7 +205,8 @@ defmodule App.Operation.SyncD4HChanges do
     heads =
       fetch_heads(d4h,
         whiteboard?: Team.whiteboard?(team),
-        safety_reports?: asks_for_safety_reports?(team)
+        safety_reports?: asks_for_safety_reports?(team),
+        on_call?: Team.on_call?(team)
       )
 
     changed =
@@ -213,21 +225,25 @@ defmodule App.Operation.SyncD4HChanges do
 
   @empty_head %{total_size: 0, newest_updated_at: nil}
 
-  # D4H's 403 for safety reports, which no list's total can be.
+  # D4H's 403 for safety reports or off call times, which no list's total can be. The
+  # copy it sets off finds out what the 403 means.
   @module_off_head %{total_size: -1, newest_updated_at: nil}
 
   @doc """
   Every list's head, 4 requests at a time. A D4H team without equipment gets empty
   equipment lists, and one with the whiteboard off an empty whiteboard. With
   `whiteboard?: false` the whiteboard isn't asked. Safety reports are asked only with
-  `safety_reports?: true`, and otherwise have no head.
+  `safety_reports?: true`, and off call times with `on_call?: true`, and otherwise have no
+  head.
   """
   def fetch_heads(d4h, opts \\ []) do
     whiteboard? = Keyword.get(opts, :whiteboard?, true)
     safety_reports? = Keyword.get(opts, :safety_reports?, false)
+    on_call? = Keyword.get(opts, :on_call?, false)
+    asked? = %{"health-safety-reports" => safety_reports?, "duties" => on_call?}
 
     @lists
-    |> Enum.reject(&(&1 == "health-safety-reports" and not safety_reports?))
+    |> Enum.filter(&Map.get(asked?, &1, true))
     |> parallel(fn
       "whiteboard" when not whiteboard? -> {"whiteboard", @empty_head}
       list -> {list, fetch_head(d4h, list)}
@@ -249,8 +265,8 @@ defmodule App.Operation.SyncD4HChanges do
       if error.status == 403, do: @empty_head, else: reraise(error, __STACKTRACE__)
   end
 
-  defp fetch_head(d4h, "health-safety-reports") do
-    D4H.fetch_list_head(d4h, "/health-safety-reports")
+  defp fetch_head(d4h, list) when list in ["health-safety-reports", "duties"] do
+    D4H.fetch_list_head(d4h, "/" <> list)
   rescue
     error in D4H.Error ->
       if error.status == 403, do: @module_off_head, else: reraise(error, __STACKTRACE__)
@@ -429,6 +445,11 @@ defmodule App.Operation.SyncD4HChanges do
   # said no last time, reads nothing.
   defp fetch_list("health-safety-reports", d4h, team, _progress),
     do: if(asks_for_safety_reports?(team), do: UpsertSafetyReports.call(d4h, team))
+
+  # A head that moved only because the page is off now reads nothing, and neither does a
+  # new member on a team without it.
+  defp fetch_list("duties", d4h, team, _progress),
+    do: if(Team.on_call?(team), do: UpsertOffCallTimes.call(d4h, team))
 
   defp fetch_list("location-bookmarks", d4h, team, _progress),
     do: UpsertLocationBookmarks.call(d4h, team)

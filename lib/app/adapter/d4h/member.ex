@@ -24,6 +24,7 @@ defmodule App.Adapter.D4H.Member do
             left_on: nil,
             permission: nil,
             status: nil,
+            starts_off_call: false,
             custom_values: %{}
 
   def build(record) do
@@ -42,6 +43,7 @@ defmodule App.Adapter.D4H.Member do
       left_on: Parse.optional_day(record["endsAt"]),
       permission: record["permission"],
       status: record["status"],
+      starts_off_call: record["defaultDuty"] == "OFF",
       custom_values: Parse.custom_values(record["customFieldValues"])
     }
   end

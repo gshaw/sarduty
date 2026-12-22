@@ -4,11 +4,13 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
   import App.DataFixtures
 
   alias App.Adapter.D4H
+  alias App.DutyStub
   alias App.Model.Attendance
   alias App.Model.CustomField
   alias App.Model.Event
   alias App.Model.LocationBookmark
   alias App.Model.MemberCard
+  alias App.Model.OffCallTime
   alias App.Model.SafetyReport
   alias App.Model.Team
   alias App.Model.WhiteboardNote
@@ -537,6 +539,191 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
       after
         0 -> :ok
       end
+    end
+  end
+
+  describe "off call times (#1267)" do
+    # A team that shows its On call page, whose last look saw no times.
+    defp on_call_team(attrs \\ %{}) do
+      team =
+        attrs
+        |> synced_team()
+        |> Ecto.Changeset.change(on_call_enabled: true, d4h_on_call: true)
+        |> Repo.update!()
+
+      empty = %{total_size: 0, newest_updated_at: nil}
+      heads = team |> SyncD4HChanges.previous_heads() |> Map.put("duties", empty)
+      SyncD4HChanges.save_heads(team, heads, DateTime.utc_now())
+    end
+
+    # Every list unchanged but the off call times, whose stub answers. `members` answers
+    # the members list, when it moved.
+    defp stub_duties(duties, members \\ nil) do
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        conn = Plug.Conn.fetch_query_params(conn)
+
+        cond do
+          conn.query_params["starts_after"] ->
+            Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+
+          list_name(conn) == "duties" ->
+            send(test, {:duties, conn.query_params})
+            duties.(conn)
+
+          list_name(conn) == "members" and members != nil ->
+            Req.Test.json(conn, %{"results" => members, "totalSize" => length(members)})
+
+          # The other lists a new member has the sync read again.
+          conn.query_params["size"] == "1000" ->
+            Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+
+          true ->
+            Req.Test.json(conn, head(10))
+        end
+      end)
+    end
+
+    defp in_hours(hours), do: :second |> DateTime.utc_now() |> DateTime.add(hours, :hour)
+
+    defp times(team) do
+      OffCallTime
+      |> where([t], t.team_id == ^team.id)
+      |> order_by([t], asc: t.d4h_duty_id)
+      |> Repo.all()
+    end
+
+    test "a moved head adds, changes, and deletes times, and keeps the ones that ended" do
+      team = on_call_team()
+      member = member_fixture(team)
+      ended = off_call_time_fixture(member, %{d4h_duty_id: 1, ends_at: in_hours(-2)})
+      off_call_time_fixture(member, %{d4h_duty_id: 2, note: "Old note"})
+      off_call_time_fixture(member, %{d4h_duty_id: 3})
+      other_team = off_call_time_fixture(member_fixture(on_call_team()), %{d4h_duty_id: 3})
+
+      starts_at = in_hours(-1)
+
+      changed =
+        DutyStub.duty(2, member, starts_at, in_hours(5), %{"notes" => " Family dinner "})
+
+      added =
+        DutyStub.duty(4, member, in_hours(24), in_hours(30), %{
+          "type" => "ON",
+          "parent" => %{"id" => 4, "resourceType" => "Duty"}
+        })
+
+      no_length = DutyStub.duty(5, member, in_hours(48), in_hours(48))
+      stranger = DutyStub.duty(6, %{member | d4h_member_id: 999_999}, in_hours(1), in_hours(2))
+      rows = [changed, added, no_length, stranger]
+
+      stub_duties(&DutyStub.answer(&1, rows))
+      assert perform(team) == :ok
+
+      assert_received {:duties, %{"size" => "1", "sort" => "updatedAt"} = asked}
+      refute asked["after"]
+      assert_received {:duties, %{"size" => "1000", "after" => _now}}
+
+      assert [^ended, %{d4h_duty_id: 2} = two, %{d4h_duty_id: 4} = four] = times(team)
+      assert %{type: :off, starts_at: ^starts_at, note: "Family dinner", d4h_repeat_id: nil} = two
+      assert %{type: :on, note: nil, d4h_repeat_id: 4, member_id: member_id} = four
+      assert member_id == member.id
+      assert Repo.reload!(other_team)
+
+      # The next sync sees the same head, and reads and changes nothing more.
+      assert perform(Repo.reload!(team)) == :ok
+      assert_received {:duties, %{"size" => "1"}}
+      refute_received {:duties, _}
+      assert times(team) == [ended, two, four]
+    end
+
+    test "a member's first sync brings in the times D4H had for them" do
+      team = on_call_team()
+
+      # The members' head moves, with one member the copy lacks. The times' doesn't.
+      json =
+        App.RecordsStub.member_json(70, %{
+          "permission" => 2,
+          "defaultDuty" => "OFF",
+          "updatedAt" => @newest
+        })
+
+      row = DutyStub.duty(7, %App.Model.Member{d4h_member_id: 70}, in_hours(1), in_hours(2))
+
+      heads =
+        team
+        |> SyncD4HChanges.previous_heads()
+        |> Map.put("duties", %{total_size: 1, newest_updated_at: ~U[2026-12-20 09:00:00.000Z]})
+
+      team = SyncD4HChanges.save_heads(team, heads, DateTime.utc_now())
+      stub_duties(&DutyStub.answer(&1, [row]), [json])
+
+      assert perform(team) == :ok
+      assert [%{d4h_duty_id: 7} = time] = times(team)
+      assert %{d4h_member_id: 70, starts_off_call: true} = Repo.preload(time, :member).member
+    end
+
+    test "D4H turning on call off hides the page, never the key, and the sync stops asking" do
+      team = on_call_team()
+      kept = off_call_time_fixture(member_fixture(team))
+      stub_duties(&DutyStub.module_off/1)
+
+      assert perform(team) == :ok
+      team = Repo.reload!(team)
+      assert team.d4h_on_call == false
+      refute SyncD4HChanges.key_rejected?(team)
+      assert Repo.reload!(kept)
+
+      assert perform(team) == :ok
+      assert_received {:duties, _head}
+      assert_received {:duties, _read}
+      refute_received {:duties, _}
+    end
+
+    test "a key that can't read them changes nothing, and the sync goes on" do
+      team = on_call_team()
+      kept = off_call_time_fixture(member_fixture(team))
+      stub_duties(&DutyStub.no_right/1)
+
+      for _ <- 1..2, do: assert(team |> Repo.reload!() |> perform() == :ok)
+
+      team = Repo.reload!(team)
+      assert team.d4h_on_call
+      refute SyncD4HChanges.key_rejected?(team)
+      assert Repo.reload!(kept)
+
+      # One read says what the 403 means. After that, only the head is asked.
+      assert_received {:duties, %{"size" => "1"}}
+      assert_received {:duties, %{"size" => "1000"}}
+      assert_received {:duties, %{"size" => "1"}}
+      refute_received {:duties, _}
+    end
+
+    test "a team without the page is never asked, one on SAR Duty Records included" do
+      records = %{d4h_api_host: D4H.records_host()}
+
+      for {attrs, change} <- [
+            {%{}, on_call_enabled: false, d4h_on_call: true},
+            {%{}, on_call_enabled: true, d4h_on_call: false},
+            {%{}, on_call_enabled: true, d4h_on_call: nil},
+            {records, on_call_enabled: true, d4h_on_call: nil}
+          ] do
+        team = attrs |> synced_team() |> Ecto.Changeset.change(change) |> Repo.update!()
+        stub_duties(&DutyStub.answer(&1, []))
+
+        assert perform(team) == :ok
+        refute_received {:duties, _}
+      end
+    end
+
+    test "turning the page off reads nothing" do
+      team = on_call_team() |> Ecto.Changeset.change(on_call_enabled: false) |> Repo.update!()
+      kept = off_call_time_fixture(member_fixture(team))
+      stub_duties(&DutyStub.answer(&1, []))
+
+      assert perform(team) == :ok
+      refute_received {:duties, _}
+      assert Repo.reload!(kept)
     end
   end
 

@@ -1,6 +1,7 @@
 defmodule App.Model.OffCallTime do
   use App, :model
 
+  alias App.Adapter.D4H
   alias App.Model.Member
   alias App.Model.OffCallTime
   alias App.Model.Team
@@ -21,6 +22,10 @@ defmodule App.Model.OffCallTime do
     field :d4h_repeat_id, :integer
     timestamps(type: :utc_datetime_usec)
   end
+
+  @doc "A row's fields from a `D4H.Duty`, for an upsert."
+  def fields_from(%D4H.Duty{} = duty),
+    do: Map.take(duty, [:type, :starts_at, :ends_at, :note, :d4h_duty_id, :d4h_repeat_id])
 
   @doc "The team's times that cover `now` or are still to come, as a query."
   def open_query(%Team{} = team, now),

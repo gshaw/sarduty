@@ -78,6 +78,7 @@ defmodule App.Operation.RefreshD4HData.UpsertMembers do
       left_at: Service.Convert.day_start(d4h_member.left_on, team.timezone),
       d4h_permission: d4h_member.permission,
       d4h_status: d4h_member.status,
+      starts_off_call: d4h_member.starts_off_call,
       custom_values: d4h_member.custom_values
     }
 

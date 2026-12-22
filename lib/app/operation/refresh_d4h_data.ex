@@ -13,6 +13,7 @@ defmodule App.Operation.RefreshD4HData do
   alias App.Model.LocationBookmark
   alias App.Model.Member
   alias App.Model.MemberQualificationAward
+  alias App.Model.OffCallTime
   alias App.Model.Qualification
   alias App.Model.SafetyReport
   alias App.Model.Tag
@@ -80,8 +81,13 @@ defmodule App.Operation.RefreshD4HData do
   defp refresh(d4h, team, progress) do
     started_at = DateTime.utc_now()
     # Seen before any stage, so the next sync fetches whatever changes while this runs.
+    team = ask_on_call(d4h, team)
+
     heads =
-      SyncD4HChanges.fetch_heads(d4h, safety_reports?: team.safety_reports_enabled)
+      SyncD4HChanges.fetch_heads(d4h,
+        safety_reports?: team.safety_reports_enabled,
+        on_call?: Team.on_call?(team)
+      )
 
     before = count_rows(team.id)
 
@@ -95,6 +101,7 @@ defmodule App.Operation.RefreshD4HData do
       progress = refresh_equipment(d4h, team, progress)
       progress = refresh_whiteboard(d4h, team, progress)
       progress = refresh_safety_reports(d4h, team, progress)
+      progress = refresh_on_call(d4h, team, progress)
       progress = refresh_location_bookmarks(d4h, team, progress)
       RefreshD4HData.Progress.complete(progress)
     end)
@@ -170,6 +177,8 @@ defmodule App.Operation.RefreshD4HData do
       {:safety_reports, :safety_reports_deleted, where(SafetyReport, team_id: ^team_id),
        :inserted_at},
       {:whiteboard_notes, :whiteboard_notes_deleted, where(WhiteboardNote, team_id: ^team_id),
+       :inserted_at},
+      {:off_call_times, :off_call_times_deleted, where(OffCallTime, team_id: ^team_id),
        :inserted_at},
       {:location_bookmarks, :location_bookmarks_deleted,
        where(LocationBookmark, team_id: ^team_id), :inserted_at}
@@ -267,6 +276,23 @@ defmodule App.Operation.RefreshD4HData do
     if team.safety_reports_enabled do
       progress = RefreshD4HData.Progress.update_stage(progress, "Safety reports")
       RefreshD4HData.UpsertSafetyReports.call(d4h, team)
+      RefreshD4HData.Progress.finish_stage(progress)
+    else
+      progress
+    end
+  end
+
+  # Every D4H team, with the page on or off, so SAR Duty knows who can have it (#1267).
+  # SAR Duty Records has no on call to ask about.
+  defp ask_on_call(d4h, team),
+    do: if(D4H.records?(team), do: team, else: RefreshD4HData.UpsertOffCallTimes.ask(d4h, team))
+
+  # Reads the whole list even when its head hasn't moved: two changes in one second can
+  # look like none to the syncs.
+  defp refresh_on_call(d4h, team, progress) do
+    if Team.on_call?(team) do
+      progress = RefreshD4HData.Progress.update_stage(progress, "On call")
+      RefreshD4HData.UpsertOffCallTimes.call(d4h, team)
       RefreshD4HData.Progress.finish_stage(progress)
     else
       progress

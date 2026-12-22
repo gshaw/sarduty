@@ -5,10 +5,12 @@ defmodule App.Operation.RefreshD4HDataTest do
 
   alias App.Adapter.D4H
   alias App.Adapter.FileStore
+  alias App.DutyStub
   alias App.FileStoreOff
   alias App.Model.SafetyReport
   alias App.Model.Team
   alias App.Operation.RefreshD4HData
+  alias App.Operation.SyncD4HChanges
 
   test "a team without a key isn't refreshed" do
     assert RefreshD4HData.call(team_fixture()) == {:error, :no_key}
@@ -218,6 +220,100 @@ defmodule App.Operation.RefreshD4HDataTest do
         # The stages after it ran too: the heads are saved and the refresh time set.
         assert team.d4h_refreshed_at
       end
+    end
+  end
+
+  describe "on call (#1267)" do
+    # Every list empty but the off call times, whose stub answers. Tells the test each
+    # request for them.
+    defp stub_on_call(duties) do
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        conn = Plug.Conn.fetch_query_params(conn)
+
+        if List.last(conn.path_info) == "duties" do
+          send(test, {:duties, conn.method, conn.query_params})
+          duties.(conn)
+        else
+          # A read of no members keeps the ones the team has.
+          Req.Test.json(conn, %{"results" => [], "totalSize" => 0, "page" => 0})
+        end
+      end)
+    end
+
+    defp key_team(attrs) do
+      {fixture, change} = Keyword.split(attrs, [:d4h_api_host])
+      team = fixture |> Map.new() |> Map.put(:d4h_access_key, "key") |> team_fixture()
+      team |> Ecto.Changeset.change(change) |> Repo.update!()
+    end
+
+    defp refreshed(team) do
+      assert {:ok, team, _missed} = RefreshD4HData.call(team)
+      # Every stage ran, and the key still works.
+      assert team.d4h_refreshed_at
+      refute SyncD4HChanges.key_rejected?(team)
+      Repo.reload!(team)
+    end
+
+    test "every D4H team is asked each night, with the page off too" do
+      team = key_team(on_call_enabled: false)
+      assert team.d4h_on_call == nil
+
+      stub_on_call(&DutyStub.module_off/1)
+      team = refreshed(team)
+      assert team.d4h_on_call == false
+      assert_received {:duties, "GET", %{"size" => "1"}}
+
+      stub_on_call(&DutyStub.answer(&1, []))
+      team = refreshed(team)
+      assert team.d4h_on_call == true
+      # One request finds out. With the page off, the times aren't read.
+      assert_received {:duties, "GET", %{"size" => "1"}}
+      refute_received {:duties, _method, _params}
+    end
+
+    test "any other no keeps the last answer, none included, and the next night asks again" do
+      for answer <- [nil, true, false], on? <- [true, false] do
+        team = key_team(on_call_enabled: on?, d4h_on_call: answer)
+        stub_on_call(&DutyStub.no_right/1)
+        team = refreshed(team)
+        assert team.d4h_on_call == answer
+        assert_received {:duties, "GET", %{"size" => "1"}}
+
+        stub_on_call(&DutyStub.answer(&1, []))
+        assert refreshed(team).d4h_on_call == true
+      end
+    end
+
+    test "a D4H that can't answer for on call keeps the last answer and refreshes the rest" do
+      team = key_team(on_call_enabled: false, d4h_on_call: true)
+      stub_on_call(&Plug.Conn.send_resp(&1, 404, "Not found"))
+      assert refreshed(team).d4h_on_call == true
+    end
+
+    test "with the page on, the night reads the times, even when the list's head hasn't moved" do
+      team = key_team(on_call_enabled: true, d4h_on_call: true)
+      member = member_fixture(team)
+      now = DateTime.utc_now(:second)
+      first = DutyStub.duty(1, member, now, DateTime.add(now, 1, :day))
+      stub_on_call(&DutyStub.answer(&1, [first]))
+      team = refreshed(team)
+      assert [%{note: nil}] = Repo.all(App.Model.OffCallTime)
+
+      # Changed in the same second as the last look, so the head is the same.
+      heads = SyncD4HChanges.previous_heads(team)
+      stub_on_call(&DutyStub.answer(&1, [%{first | "notes" => "Skiing"}]))
+      team = refreshed(team)
+      assert SyncD4HChanges.previous_heads(team)["duties"] == heads["duties"]
+      assert [%{note: "Skiing"}] = Repo.all(App.Model.OffCallTime)
+    end
+
+    test "SAR Duty Records is never asked" do
+      team = key_team(on_call_enabled: true, d4h_api_host: D4H.records_host())
+      stub_on_call(&DutyStub.answer(&1, []))
+      assert refreshed(team).d4h_on_call == nil
+      refute_received {:duties, _method, _params}
     end
   end
 

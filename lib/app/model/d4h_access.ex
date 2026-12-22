@@ -113,6 +113,12 @@ defmodule App.Model.D4HAccess do
         {"Whiteboard", "UPDATE"},
         {"Whiteboard", "DELETE"}
       ]
+    },
+    %{
+      id: :on_call,
+      name: "On call",
+      what: "Who is on call, and when.",
+      needs: [{"Duty", "READ"}]
     }
   ]
 
