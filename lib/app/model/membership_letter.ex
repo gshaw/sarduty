@@ -15,7 +15,6 @@ defmodule App.Model.MembershipLetter do
 
   @name "Membership letter"
 
-  @doc "The letter definition's name, which every letter's PDF has."
   def name, do: @name
 
   @doc "A member's day, which a letter is for: `member:45:2026-12-20`."
@@ -41,7 +40,6 @@ defmodule App.Model.MembershipLetter do
   defp members_get_them?(team),
     do: team.member_logins and team.id_cards_enabled and team.membership_letters_enabled
 
-  @doc "Pure. Whether `who` may get a letter, so whether their page links it."
   def allowed?(team, standing, who), do: refusal(team, standing, who) == nil
 
   @doc """

@@ -53,6 +53,7 @@ import {Toast} from "./toast"
 import {listenForBarMenuKeys} from "./bar_menu_keys"
 import {hideImagesOnError} from "./hide_on_error"
 import {listenForPrivateTaps} from "./private"
+import {keepPageOnDownload} from "./post_download"
 import {ThemeSaved, listenForThemeChoices} from "./theme"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
@@ -68,6 +69,7 @@ listenForScanSounds()
 listenForBarMenuKeys()
 listenForThemeChoices()
 listenForPrivateTaps()
+keepPageOnDownload()
 
 hideImagesOnError()
 

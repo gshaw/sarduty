@@ -527,6 +527,7 @@ defmodule Web.Router do
       get "/card/google-wallet", MeController, :google_pass
       get "/tax-credit-letters/:id/pdf", MeController, :tax_credit_letter
       get "/qualifications/:id/certificate", MeController, :certificate
+      post "/membership-letter", MeController, :membership_letter
     end
 
     # Team routes members reach too, like a LiveView with access: :team. A member's photo,
@@ -566,6 +567,7 @@ defmodule Web.Router do
       # Checklist stickers (#407): Print stickers on Checks, Print sticker on an item.
       get "/checks/stickers/pdf", CheckStickerController, :index
       get "/equipment/:id/sticker/pdf", CheckStickerController, :item
+      post "/members/:id/membership-letter", MembershipLetterController, :create
       post "/members/:id/view-as", ViewAsController, :create
       delete "/view-as", ViewAsController, :delete
       # Delete this demo, on a Try a demo team's banner (#857).

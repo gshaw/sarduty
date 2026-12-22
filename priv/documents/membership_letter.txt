@@ -1,6 +1,3 @@
--- The membership letter (#1260): proof that a member is in good standing on the day it's
--- published. Its verify page adds whether they are still a member today.
-
 document 'Membership letter'
 about 'Says a member is in good standing on the day it is published.'
 for member
@@ -69,7 +66,6 @@ expect with team.signer_email = 'alex.chen@example.com':
   letter contains 'If you have questions, contact me using the details below.'
   and letter ends with 'alex.chen@example.com'
 
--- With no phone or email for the signer, questions go to the team.
 expect with team.legal_name = 'Coast Range Search and Rescue Society',
     team.signer = 'Alex Chen', team.signer_title = 'President':
   letter contains 'If you have questions, contact Coast Range Search and Rescue Society.'

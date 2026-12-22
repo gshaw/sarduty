@@ -122,6 +122,8 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/members/:id/image",
     "/teams/:subdomain/members/:id/image/original",
     "/teams/:subdomain/members/:id/certificates/:award_id",
+    # A membership letter (#1260), a POST.
+    "/teams/:subdomain/members/:id/membership-letter",
     # View as member (#425), a POST.
     "/teams/:subdomain/members/:id/view-as",
     "/teams/:subdomain/groups/:id",
@@ -245,6 +247,9 @@ defmodule Web.TeamScopingTest do
 
   defp request(conn, "/teams/:subdomain/members/:id/view-as", path), do: post(conn, path)
 
+  defp request(conn, "/teams/:subdomain/members/:id/membership-letter", path),
+    do: post(conn, path)
+
   defp request(conn, "/teams/:subdomain/activities/:id/forms/:form_id/pdf", path),
     do: post(conn, path)
 
@@ -255,8 +260,17 @@ defmodule Web.TeamScopingTest do
     @public ["/teams/:subdomain/logo"]
 
     setup %{conn: conn} do
-      %{team: team, user: user} = member_with_login_fixture()
-      %{conn: log_in_user(conn, user), member_team: team}
+      %{team: team, member: member, user: user} = member_with_login_fixture()
+      %{conn: log_in_user(conn, user), member_team: team, member: member}
+    end
+
+    test "gets a 404 for the team admin's way to their own membership letter",
+         %{conn: conn, member_team: team, member: member} do
+      membership_letters_fixture(team)
+
+      assert_error_sent 404, fn ->
+        post(conn, ~p"/teams/#{team}/members/#{member}/membership-letter")
+      end
     end
 
     test "gets a 404 from every team route not listed in Web.RouterTest", %{
@@ -287,6 +301,9 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/me/qualifications/:id/certificate", s, o),
     do: ~p"/teams/#{s}/me/qualifications/#{o.award.id}/certificate"
+
+  defp path_for("/teams/:subdomain/members/:id/membership-letter", s, o),
+    do: ~p"/teams/#{s}/members/#{o.member.id}/membership-letter"
 
   defp path_for("/teams/:subdomain/members/:id/view-as", s, o),
     do: ~p"/teams/#{s}/members/#{o.member.id}/view-as"

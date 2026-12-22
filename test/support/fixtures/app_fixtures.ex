@@ -271,6 +271,14 @@ defmodule App.DataFixtures do
     |> Repo.update!()
   end
 
+  @doc "The team with membership letters on for members (#1260), and what one needs."
+  def membership_letters_fixture(%Team{} = team) do
+    team
+    |> signer_fixture()
+    |> Ecto.Changeset.change(member_logins: true, membership_letters_enabled: true)
+    |> Repo.update!()
+  end
+
   @doc "PNG bytes of a plain image, as D4H sends a photo or logo."
   def png_fixture(width, height) do
     width |> Image.new!(height, color: :steelblue) |> Image.write!(:memory, suffix: ".png")

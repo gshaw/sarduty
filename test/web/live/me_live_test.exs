@@ -681,4 +681,43 @@ defmodule Web.MeLiveTest do
       assert conn |> get(~p"/teams/#{team}/me/card/apple-wallet") |> response(404)
     end
   end
+
+  describe "Membership letter (#1260)" do
+    setup %{team: team}, do: %{team: membership_letters_fixture(team)}
+
+    test "shows under the ID card, with a link that gets it",
+         %{conn: conn, team: team} do
+      lv = open(conn, ~p"/teams/#{team}/me")
+
+      assert has_element?(lv, "#id-card + #membership-letter h2", "Membership letter")
+
+      text = lv |> element("#membership-letter .hint") |> render() |> String.replace(~r/\s+/, " ")
+
+      assert text =~
+               "Says you are a member in good standing of #{team.name}. Anyone you give it to can verify it."
+
+      link =
+        "#get-membership-letter[download][data-method=post][href='/teams/#{team.subdomain}/me/membership-letter']"
+
+      assert has_element?(lv, link, "Get membership letter")
+    end
+
+    test "hides with the switch off, ID cards off, or for someone who is not a person",
+         %{conn: conn, team: team, member: member} do
+      for {record, changes} <- [
+            {team, [membership_letters_enabled: false]},
+            {team, [id_cards_enabled: false]},
+            {member, [not_a_person: true]}
+          ] do
+        changed = record |> Ecto.Changeset.change(changes) |> Repo.update!()
+        refute has_element?(open(conn, ~p"/teams/#{team}/me"), "#membership-letter")
+
+        changed
+        |> Ecto.Changeset.change(Map.take(record, Keyword.keys(changes)))
+        |> Repo.update!()
+      end
+
+      assert has_element?(open(conn, ~p"/teams/#{team}/me"), "#membership-letter")
+    end
+  end
 end

@@ -15,6 +15,7 @@ defmodule Web.Components.MemberSidebar do
   alias App.Model.EquipmentItem
   alias App.Model.Member
   alias App.Model.MemberPhoto
+  alias App.Model.MembershipLetter
   alias App.Model.Milestone
   alias App.Model.Standing
   alias App.Model.Team
@@ -133,7 +134,12 @@ defmodule Web.Components.MemberSidebar do
   attr :team_admin?, :boolean, default: false, doc: "adds contact details and Actions"
   attr :fields?, :boolean, default: false, doc: "from load_sidebar/1: adds Change fields"
   attr :log_chore?, :boolean, default: false, doc: "from load_sidebar/1: adds Log chore"
-  attr :standing, :any, default: :active, doc: "adds Add away period and Record check-in"
+
+  attr :standing, :any,
+    default: :active,
+    doc: "adds Add away period, Record check-in, and Get membership letter"
+
+  attr :tab, :atom, required: true, doc: "the current tab, which a refused letter returns to"
 
   # The header has the photo, role, joined, standing, and last attended, so the
   # sidebar is the member's ID, how to reach them, and D4H. Members see the ID and
@@ -157,6 +163,7 @@ defmodule Web.Components.MemberSidebar do
         fields?={@fields?}
         log_chore?={@log_chore?}
         standing={@standing}
+        tab={@tab}
       />
     </dl>
     """
@@ -166,6 +173,7 @@ defmodule Web.Components.MemberSidebar do
   attr :fields?, :boolean, required: true
   attr :log_chore?, :boolean, required: true
   attr :standing, :any, required: true
+  attr :tab, :atom, required: true
 
   # Details and the photo (#1028) change here on every team, and custom fields on every
   # team that has them (#705). A team on SAR Duty Records has no D4H to open.
@@ -206,6 +214,14 @@ defmodule Web.Components.MemberSidebar do
             id="member-actions-change-fields"
             navigate={~p"/teams/#{@member.team}/members/#{@member.id}/fields/edit"}
           >Change fields</.a>
+        </li>
+        <li :if={MembershipLetter.allowed?(@member.team, @standing, :team_admin)}>
+          <.a
+            id="member-actions-membership-letter"
+            href={~p"/teams/#{@member.team}/members/#{@member.id}/membership-letter?#{[tab: @tab]}"}
+            method="post"
+            download
+          >Get membership letter</.a>
         </li>
         <li :if={!D4H.records?(@member.team)}>
           <.a external={true} href={D4H.member_url(@member)}>Open in {D4H.service_name(@member.team)}</.a>

@@ -1,10 +1,12 @@
 defmodule Web.Settings.FeaturesLive do
   use Web, :live_view_app_layout
 
+  import Web.Components.PublishedPDF, only: [needed_banner: 1]
   import Web.Components.TeamSettingsTabs
 
   alias App.Model.Team
   alias App.Operation.AskForPhoto
+  alias App.Operation.GetMembershipLetter
   alias App.Operation.IssueEveryMemberCard
   alias App.Operation.SetTeamFeature
   alias App.Repo
@@ -12,7 +14,8 @@ defmodule Web.Settings.FeaturesLive do
   alias Web.PhotoAsk
 
   # The team's features, /teams/:subdomain/settings/features: one switch each, saved when
-  # flipped. Certificates and chores need member logins, so they sit under it, A to Z.
+  # flipped. Certificates, chores, and membership letters need member logins, so they sit
+  # under it, A to Z.
   # ID cards and Team forms (#1083) are SAR Duty's to turn on, from /admin/teams/:id
   # (App.Operation.SetTeamIdCards, App.Operation.SetTeamForms), so they show only as on
   # or off; a team asks for ID cards. Team forms shows only once on, so no other team
@@ -30,7 +33,19 @@ defmodule Web.Settings.FeaturesLive do
     )
     |> assign_cards()
     |> assign_photo_asks()
+    |> assign_letter_needs()
     |> then(&{:ok, &1})
+  end
+
+  # What no membership letter can be published without (#1260). A team admin needs it to
+  # get one with the switch off too, so only ID cards hide it.
+  defp assign_letter_needs(%{assigns: %{current_team: team}} = socket) do
+    needed =
+      if team.id_cards_enabled,
+        do: GetMembershipLetter.missing_settings(team, DateTime.utc_now()),
+        else: []
+
+    assign(socket, letter_needs: needed)
   end
 
   defp assign_photo_asks(%{assigns: %{current_team: team}} = socket) do
@@ -184,6 +199,7 @@ defmodule Web.Settings.FeaturesLive do
   defp on?(team, :member_logins), do: team.member_logins
   defp on?(team, :chores), do: team.chores_enabled
   defp on?(team, :certificates), do: team.certificates_enabled
+  defp on?(team, :membership_letters), do: team.membership_letters_enabled
   defp on?(team, :whiteboard), do: team.whiteboard_enabled
   defp on?(team, :travel), do: team.travel_enabled
   defp on?(team, :member_photos), do: team.member_photos_enabled
@@ -199,6 +215,11 @@ defmodule Web.Settings.FeaturesLive do
   defp message(_team, :chores), do: "Chores turned off."
   defp message(%{certificates_enabled: true}, :certificates), do: "Certificates turned on."
   defp message(_team, :certificates), do: "Certificates turned off."
+
+  defp message(%{membership_letters_enabled: true}, :membership_letters),
+    do: "Membership letters turned on."
+
+  defp message(_team, :membership_letters), do: "Membership letters turned off."
   defp message(%{whiteboard_enabled: true}, :whiteboard), do: "Whiteboard turned on."
   defp message(_team, :whiteboard), do: "Whiteboard turned off."
   defp message(%{travel_enabled: true}, :travel), do: "Travel turned on."
@@ -273,9 +294,7 @@ defmodule Web.Settings.FeaturesLive do
           >
             Every current member with a photo gets an ID card, emailed to them. Members who
             join or add a photo get theirs at the next refresh.
-            <span :if={!@current_team.id_cards_enabled} class="block">
-              Works once ID cards are on.
-            </span>
+            <.needs_id_cards :if={!@current_team.id_cards_enabled} />
             <span :if={@without_photo > 0} id="every-member-card-no-photo" class="block">
               {no_photo_text(@without_photo)}
               <.a
@@ -330,6 +349,26 @@ defmodule Web.Settings.FeaturesLive do
               navigate={~p"/teams/#{@current_team}/settings/chore-categories"}
             >Chore categories</.a>
           </.switch>
+
+          <.switch
+            id="feature-membership-letters"
+            label="Membership letters"
+            checked={@current_team.membership_letters_enabled}
+            disabled={!@current_team.member_logins or !@current_team.id_cards_enabled}
+            phx-click="set"
+            phx-value-feature="membership_letters"
+          >
+            Members get a letter signed by {@current_team.authorized_by_name ||
+              "your team's signer"} that says they are a member in good standing. Nobody checks
+            each letter first. <.needs_member_logins :if={!@current_team.member_logins} />
+            <.needs_id_cards :if={!@current_team.id_cards_enabled} />
+          </.switch>
+          <.needed_banner
+            id="membership-letters-needed"
+            what="Membership letters"
+            needed={@letter_needs}
+            team={@current_team}
+          />
         </div>
 
         <.switch
@@ -471,6 +510,12 @@ defmodule Web.Settings.FeaturesLive do
   defp needs_member_logins(assigns) do
     ~H"""
     <span class="block">Turn on member logins first.</span>
+    """
+  end
+
+  defp needs_id_cards(assigns) do
+    ~H"""
+    <span class="block">Works once ID cards are on.</span>
     """
   end
 

@@ -89,6 +89,7 @@ defmodule Web.Components.MemberPage do
           log_chore?={@log_chore?}
           standing={@standing}
           team_admin?={@team_admin?}
+          tab={@tab}
         />
       </aside>
       <main class="content-2/3">
