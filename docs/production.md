@@ -66,8 +66,9 @@ issue. Anything done there twice becomes a task.
 
 [.claude/hooks/prod-guard](../.claude/hooks/prod-guard) runs before every Bash command an
 agent runs in this repo. It refuses `sarduty-ops`'s own ways into production
-(`bin/rpc`, `bin/psql`, `bin/server`, and Kamal's `app exec`), `aws ssm start-session`, and
-`bin/prod console`. It asks you before `bin/prod fix`,
+(`bin/rpc`, `bin/psql`, `bin/exec`, `bin/server`, and Kamal's `app exec`),
+`aws ssm start-session`, reading its deploy key (`fnox get` of either half, or running
+`lib/deploy-key`), and `bin/prod console`. It asks you before `bin/prod fix`,
 naming the task and why. The hook checks the command's text, so it stops habits, not a
 determined person. It and the rules are all that hold, and they aren't a lock.
 
