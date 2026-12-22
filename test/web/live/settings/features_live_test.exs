@@ -501,4 +501,68 @@ defmodule Web.Settings.FeaturesLiveTest do
     assert "Team forms" in labels
     assert labels == Enum.sort_by(labels, &String.downcase/1)
   end
+
+  describe "Membership letters (#1260)" do
+    @switch "#feature-membership-letters"
+
+    defp set(team, changes), do: team |> Ecto.Changeset.change(changes) |> Repo.update!()
+
+    test "turns on and off, and starts off", %{conn: conn, team: team} do
+      refute %Team{}.membership_letters_enabled
+      team |> signer_fixture() |> set(member_logins: true)
+      {:ok, lv, _html} = open(conn, team)
+
+      assert has_element?(lv, "#feature-chores")
+      assert has_element?(lv, "#{@switch}:not([disabled]):not([checked])")
+      assert has_element?(lv, ".switch-row", "Members get a letter signed by Alex Chen that says")
+      refute has_element?(lv, "#membership-letters-needed")
+
+      flip(lv, "membership-letters")
+      assert Repo.reload!(team).membership_letters_enabled
+      assert render(lv) =~ "Membership letters turned on."
+
+      flip(lv, "membership-letters")
+      refute Repo.reload!(team).membership_letters_enabled
+      assert render(lv) =~ "Membership letters turned off."
+    end
+
+    test "waits on member logins and ID cards, says which, and keeps its value",
+         %{conn: conn, team: team} do
+      row = ".switch-row:has(#{@switch}[disabled][checked])"
+      set(team, membership_letters_enabled: true, id_cards_enabled: false)
+
+      {:ok, lv, _html} = open(conn, team)
+      assert has_element?(lv, row, "Turn on member logins first.")
+      assert has_element?(lv, row, "Works once ID cards are on.")
+
+      set(Repo.reload!(team), id_cards_enabled: true)
+      {:ok, lv, _html} = open(conn, team)
+      assert has_element?(lv, row, "Turn on member logins first.")
+      refute has_element?(lv, row, "Works once ID cards are on.")
+
+      set(Repo.reload!(team), member_logins: true, id_cards_enabled: false)
+      {:ok, lv, _html} = open(conn, team)
+      refute has_element?(lv, row, "Turn on member logins first.")
+      assert has_element?(lv, row, "Works once ID cards are on.")
+    end
+
+    test "names what a letter needs, while ID cards are on", %{conn: conn, team: team} do
+      team = team |> signer_fixture() |> set(authorized_by_title: nil)
+      refute team.member_logins or team.membership_letters_enabled
+
+      {:ok, lv, _html} = open(conn, team)
+      assert has_element?(lv, "#membership-letters-needed", "Needed to publish")
+      assert has_element?(lv, "#membership-letters-needed", "without the signer's title")
+      assert has_element?(lv, "#membership-letters-needed-fix[href*='/settings/']")
+
+      set(team, authorized_by_name: nil)
+      {:ok, lv, _html} = open(conn, team)
+      assert has_element?(lv, ".switch-row", "signed by your team's signer that says")
+      assert has_element?(lv, "#membership-letters-needed li", "Signer")
+
+      set(team, id_cards_enabled: false)
+      {:ok, lv, _html} = open(conn, team)
+      refute has_element?(lv, "#membership-letters-needed")
+    end
+  end
 end

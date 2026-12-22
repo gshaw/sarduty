@@ -22,6 +22,11 @@ defmodule App.Operation.ReadDocument do
   alias App.Report.Runner
   alias App.ViewData.ReportRecords
 
+  @picture_labels %{
+    "team.logo" => "Logo",
+    "organization.logo" => "Organization logo"
+  }
+
   @doc """
   `{:ok, %{doc, values, read}}`, the checked document and the values it reads, or
   `{:error, reason}`. `starts` holds what it starts from by name, such as `%{activity:
@@ -46,7 +51,7 @@ defmodule App.Operation.ReadDocument do
 
     with {:ok, doc} <- Document.parse(text),
          {:ok, doc} <- Document.check(doc, context),
-         {:ok, shared} <- shared(doc, context) do
+         {:ok, shared} <- shared(doc, context, Map.keys(@picture_labels)) do
       each(doc, context, shared, starts)
     else
       {:error, %Error{} = error} -> {:error, Error.text(error)}
@@ -66,14 +71,9 @@ defmodule App.Operation.ReadDocument do
     with {:ok, reads} <- result, do: {:ok, Enum.reverse(reads)}
   end
 
-  @picture_labels %{
-    "team.logo" => "Logo",
-    "organization.logo" => "Organization logo"
-  }
-
   @doc """
   `{:ok, %{doc, values, read, labels}}` with only the team's and the organization's
-  values the document reads, and the team's pictures: what its `needs` asks about of the
+  values the document reads, and the pictures its `needs` names: what it asks about of the
   team (#970). `read` lists them as `call/3` does, and `labels` names each, pictures
   too, `"team.signer" => "Signer"`. Runs no other report, so it needs nothing to start
   from.
@@ -83,13 +83,16 @@ defmodule App.Operation.ReadDocument do
 
     with {:ok, doc} <- Document.parse(text),
          {:ok, doc} <- Document.check(doc, context) do
-      {:ok, shared} = shared(doc, context)
+      {:ok, shared} = shared(doc, context, needed_pictures(doc))
       {:ok, values, read} = values(%{doc | reports: []}, context, shared, %{})
       {:ok, %{doc: doc, values: values, read: read, labels: labels(read)}}
     else
       {:error, %Error{} = error} -> {:error, Error.text(error)}
     end
   end
+
+  defp needed_pictures(doc),
+    do: doc.needs |> Enum.map(&Evaluator.name/1) |> Enum.filter(&is_map_key(@picture_labels, &1))
 
   defp labels(read), do: Map.merge(@picture_labels, Map.new(read, &{&1.name, &1.label}))
 
@@ -198,9 +201,10 @@ defmodule App.Operation.ReadDocument do
   # The reports every start reads alike: the team's and its organization's one row.
   @shared ~w(team organization)
 
-  # The team's pictures and today, and each shared report's values and `read`, by name.
-  defp shared(doc, context) do
-    base = context.team |> pictures() |> Map.put("today", context.today)
+  # Today, the team's pictures in `names`, and each shared report's values and `read`, by
+  # name.
+  defp shared(doc, context, names) do
+    base = context.team |> pictures(names) |> Map.put("today", context.today)
 
     doc.reports
     |> Enum.filter(&(&1.name in @shared))
@@ -292,12 +296,12 @@ defmodule App.Operation.ReadDocument do
   # The logos the team has when the PDF is printed; the saved PDF keeps them (#918). A
   # team without a logo gets none, not SAR Duty's. A signature is typed, not a picture
   # (#995): the signer's name, which the team report reads.
-  defp pictures(team) do
-    %{
-      "organization.logo" => organization_logo(team.organization),
-      "team.logo" => if(Team.has_logo?(team), do: LoadImage.logo(team, :square))
-    }
-  end
+  defp pictures(team, names), do: Map.new(names, &{&1, picture(&1, team)})
+
+  defp picture("team.logo", team),
+    do: if(Team.has_logo?(team), do: LoadImage.logo(team, :square))
+
+  defp picture("organization.logo", team), do: organization_logo(team.organization)
 
   defp organization_logo(%Organization{} = organization),
     do: LoadImage.organization_logo(organization, :square)

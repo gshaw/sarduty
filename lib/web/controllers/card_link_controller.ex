@@ -56,12 +56,19 @@ defmodule Web.CardLinkController do
 
         conn
         |> put_resp_header("cache-control", "private, max-age=300")
-        |> send_download({:binary, bytes},
-          filename: filename(card, side),
-          content_type: if(side == :print, do: "application/pdf", else: "image/png"),
-          disposition: :inline
-        )
+        |> send_side(side, bytes, filename(card, side))
     end
+  end
+
+  defp send_side(conn, :print, bytes, filename),
+    do: Web.PDFResponse.send_pdf(conn, bytes, filename)
+
+  defp send_side(conn, :image, bytes, filename) do
+    send_download(conn, {:binary, bytes},
+      filename: filename,
+      content_type: "image/png",
+      disposition: :inline
+    )
   end
 
   defp filename(card, :print), do: "#{card.member.team.subdomain}-id-card.pdf"

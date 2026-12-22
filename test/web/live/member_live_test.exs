@@ -378,4 +378,59 @@ defmodule Web.MemberLiveTest do
 
     refute has_element?(lv, "#member-fields-change")
   end
+
+  describe "Download membership letter (#1260)" do
+    setup %{conn: conn} do
+      %{user: user, team: team} = user_with_team_fixture()
+      %{conn: log_in_user(conn, user), team: team}
+    end
+
+    @link "#member-actions-membership-letter"
+
+    test "is in Actions on every tab, with the switch off", %{conn: conn, team: team} do
+      member = member_fixture(team)
+
+      # Chores is a tab only with both on.
+      team
+      |> Ecto.Changeset.change(member_logins: true, chores_enabled: true)
+      |> App.Repo.update!()
+
+      for tab <-
+            ~w(attendance qualifications groups chores equipment standing card fields history) do
+        path = "/teams/#{team.subdomain}/members/#{member.id}"
+        page = if tab == "attendance", do: path, else: "#{path}/#{tab}"
+        {:ok, lv, _html} = live(conn, page)
+
+        link = "#{@link}[data-method=post][href='#{path}/membership-letter?tab=#{tab}']"
+        assert has_element?(lv, link, "Download membership letter"), "not on #{tab}"
+      end
+    end
+
+    test "is only for a current member, on a team with ID cards", %{conn: conn, team: team} do
+      retiring = group_fixture(team)
+
+      team =
+        team
+        |> Ecto.Changeset.change(retiring_d4h_group_id: retiring.d4h_group_id)
+        |> App.Repo.update!()
+
+      leaving = member_fixture(team)
+      group_member_fixture(retiring, leaving)
+      current = member_fixture(team)
+
+      shown? = fn member ->
+        {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member}")
+        has_element?(lv, @link)
+      end
+
+      assert shown?.(current)
+      refute shown?.(leaving)
+
+      for attrs <- [%{left_at: ~U[2026-08-10 20:00:00Z]}, %{not_a_person: true}],
+          do: refute(team |> member_fixture(attrs) |> shown?.())
+
+      team |> Ecto.Changeset.change(id_cards_enabled: false) |> App.Repo.update!()
+      refute shown?.(current)
+    end
+  end
 end

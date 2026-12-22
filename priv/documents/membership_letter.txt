@@ -1,0 +1,90 @@
+document 'Membership letter'
+about 'Says a member is in good standing on the day it is published.'
+for member
+
+report member
+  select name
+  from members
+  where id = :member
+
+-- No member's name: titles aren't hidden from error reports.
+title 'Membership letter {team.legal_name}' by team.legal_name
+lock print
+
+-- What the tax credit letter needs, so a team that can publish one can publish both.
+needs team.mailing_address, team.signer, team.signer_title
+
+-- The verify page adds whether they are still a member, read when it opens
+-- (App.Model.MembershipLetter).
+verify shows
+  'Name' member.name
+  'Member as of' today as date_long
+
+-- Letter paper, as the tax credit letter's. Lengths are from the page's edges.
+-- The sender wraps before two square logos, and has 7 lines before the letter starts.
+places
+  letterhead flow across, top 0.5in, right 1in, height 0.75in, gap 0.2in
+  sender     flow down, top 0.5in, left 1in, width 4.5in, size 12pt, leading 14.4pt
+  letter     flow down, top 2in, left 1in, right 1in, size 12pt, leading 14.4pt
+
+fill
+  letterhead = organization.logo, team.logo
+
+  -- A blank line drops out. `space` is a blank line, and `space 2` two.
+  sender =
+    team.legal_name
+    team.mailing_address
+    if team.city is not null and team.postal_code is not null
+      then '{team.city} {team.postal_code}'
+      else coalesce(team.city, team.postal_code)
+
+  letter =
+    today as date_long
+    space
+    'To whom it may concern:'
+    space
+    '{member.name} is a member in good standing of {team.legal_name} as of {today as date_long}.'
+    space
+    'To check that this letter is real, and that {member.name} is still a member today, scan the QR code below or go to the link under it.'
+    space
+    if team.signer_phone is null and team.signer_email is null
+      then 'If you have questions, contact {team.legal_name}.'
+      else 'If you have questions, contact me using the details below.'
+    space 2
+    signature team.signer
+    team.signer
+    team.signer_title
+    team.signer_phone
+    team.signer_email
+
+expect with team.legal_name = 'Coast Range Search and Rescue Society':
+  title = 'Membership letter Coast Range Search and Rescue Society'
+
+expect with team.legal_name = 'Coast Range Search and Rescue Society',
+    team.mailing_address = '123 Main St', team.city = 'Cedar Creek BC', team.postal_code = 'V5K 0A1':
+  sender starts with 'Coast Range Search and Rescue Society'
+  and sender contains '123 Main St' and sender ends with 'Cedar Creek BC V5K 0A1'
+
+expect with team.city = 'Cedar Creek BC', team.postal_code = null:
+  sender contains 'Cedar Creek BC'
+
+expect with member.name = 'Cameron Ruiz', today = date '2026-12-20',
+    team.legal_name = 'Coast Range Search and Rescue Society':
+  letter contains 'December 20, 2026'
+  and letter contains 'To whom it may concern:'
+  and letter contains 'Cameron Ruiz is a member in good standing of Coast Range Search and Rescue Society as of December 20, 2026.'
+  and letter contains 'To check that this letter is real, and that Cameron Ruiz is still a member today, scan the QR code below or go to the link under it.'
+
+expect with team.signer_phone = '604-555-0112':
+  letter contains 'If you have questions, contact me using the details below.'
+  and letter ends with '604-555-0112'
+
+expect with team.signer_email = 'alex.chen@example.com':
+  letter contains 'If you have questions, contact me using the details below.'
+  and letter ends with 'alex.chen@example.com'
+
+expect with team.legal_name = 'Coast Range Search and Rescue Society',
+    team.signer = 'Alex Chen', team.signer_title = 'President':
+  letter contains 'If you have questions, contact Coast Range Search and Rescue Society.'
+  and letter contains '/s/ Alex Chen'
+  and letter ends with 'President'

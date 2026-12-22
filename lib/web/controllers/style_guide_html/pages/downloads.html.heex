@@ -1,0 +1,48 @@
+<.shell current={:downloads} theme={@theme}>
+  <h1>Downloads</h1>
+  <p class="lead">What opens in the browser, and what saves to the device.</p>
+
+  <h2 id="pdf">A PDF opens</h2>
+  <p>
+    A PDF SAR Duty makes, such as a letter, a form, an ID card to print, or a sheet of
+    stickers, opens in the browser, in the same tab. So does an agency's blank form, whose
+    link sits beside its sample's. People read it first, then save or print it from there.
+    Back returns to the page.
+  </p>
+  <div class="demo">
+    <.button href="#">Download tax credit letter</.button>
+  </div>
+
+  <h2 id="save">Everything else saves</h2>
+  <p>
+    A CSV, a calendar file, a Wallet pass, or a photo's original saves, since it's for another
+    app. So does Download on a file's page, which already shows the file.
+  </p>
+  <div class="demo">
+    <.button href="#">Download CSV</.button>
+  </div>
+
+  <h2>Its label</h2>
+  <p>
+    Download and what it is, such as Download membership letter. One made only to print says
+    Print, such as Print stickers. The words are in <.a href="/styles/writing">Writing</.a>.
+  </p>
+
+  <h2>How it works</h2>
+  <ul class="list">
+    <li>
+      A controller sends the PDF with <code>Web.PDFResponse.send_pdf/3</code>.
+    </li>
+    <li>
+      The link has a plain <code>href</code>, with no <code>target</code>
+      and no <code>download</code>.
+    </li>
+    <li>
+      A link that makes a record first, such as Download membership letter, posts, and then
+      goes to the PDF's own address, so Back and Refresh never make another.
+    </li>
+    <li>
+      <code>Web.PDFLinkTest</code> fails on a PDF sent or linked any other way.
+    </li>
+  </ul>
+</.shell>

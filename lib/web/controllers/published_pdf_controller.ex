@@ -4,16 +4,12 @@ defmodule Web.PublishedPDFController do
   alias App.Model.PublishedPDF
 
   # A published PDF as it was saved (#970), for the team's admins: a letter's or a form's,
-  # current or replaced or withdrawn, which its page marks as such. Inline, so it opens
-  # in the browser. Another team's is a 404.
+  # current or replaced or withdrawn, which its page marks as such. Another team's is
+  # a 404.
   def show(conn, %{"id" => id}) do
     attachment = conn |> find!(id) |> PublishedPDF.attachment()
 
-    send_download(conn, {:binary, attachment.content},
-      filename: attachment.filename,
-      content_type: attachment.content_type,
-      disposition: :inline
-    )
+    Web.PDFResponse.send_pdf(conn, attachment.content, attachment.filename)
   end
 
   # Page 1 as a picture, for the preview on its letter's or form's page, drawn from the

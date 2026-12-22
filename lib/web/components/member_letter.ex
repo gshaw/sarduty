@@ -1,8 +1,7 @@
 defmodule Web.Components.MemberLetter do
   @moduledoc """
-  A member's tax credit letter for one year (#406), on Your membership and the year page:
-  the year, its primary and secondary hours, and Download letter. With no letter yet for
-  the current year, says when it comes.
+  A member's tax credit letter for one year (#406), on Your membership and the year page.
+  With no letter yet for the current year, says when it comes.
   """
 
   use Web, :function_component
@@ -43,7 +42,7 @@ defmodule Web.Components.MemberLetter do
         id={"#{@id}-download"}
         href={~p"/teams/#{@team}/me/tax-credit-letters/#{@letter.id}/pdf"}
       >
-        Download letter
+        Download tax credit letter
       </.button>
     </div>
     """

@@ -15,6 +15,7 @@ defmodule Web.MeLive do
   alias App.Model.EquipmentItem
   alias App.Model.MemberCard
   alias App.Model.MemberPhoto
+  alias App.Model.MembershipLetter
   alias App.Model.Milestone
   alias App.Model.Standing
   alias App.Model.TaxCreditLetter
@@ -33,8 +34,8 @@ defmodule Web.MeLive do
   # Your membership (#406), /teams/:subdomain/me: a member's own page on one team. One
   # year of their activities (#576), this year unless `?year=` picks another, with its
   # hours as the tax credit letter counts them, and their qualifications and the
-  # equipment they hold in the main column; their ID card, latest
-  # tax credit letter, contact details, and milestones in a sidebar, split by space, not
+  # equipment they hold in the main column; their ID card,
+  # membership letter, latest tax credit letter, contact details, and milestones in a sidebar, split by space, not
   # boxes (/styles/card).
   # `current_member` comes from the login (Web.UserAuth, :ensure_team_access), never from
   # the URL.
@@ -174,6 +175,10 @@ defmodule Web.MeLive do
             member={@member}
             card={@card}
             photo={@photo}
+          />
+          <.membership_letter
+            :if={MembershipLetter.allowed?(@team, @standing, :member)}
+            team={@team}
           />
           <.member_letter
             :if={@letter}
@@ -444,6 +449,28 @@ defmodule Web.MeLive do
           <.a id="change-photo" navigate={Web.MePhotoLive.path(@team)}>{@change_photo}</.a>
         </li>
       </ul>
+    </div>
+    """
+  end
+
+  attr :team, :map, required: true
+
+  # Each day's is a new one (#1260), so there is no list of them here.
+  defp membership_letter(assigns) do
+    ~H"""
+    <div id="membership-letter">
+      <h2 class="chart-title mb-1">Membership letter</h2>
+      <p class="hint mb-2">
+        Says you are a member in good standing of {@team.name}. Anyone you give it to can
+        verify it.
+      </p>
+      <.button
+        id="download-membership-letter"
+        href={~p"/teams/#{@team}/me/membership-letter"}
+        method="post"
+      >
+        Download membership letter
+      </.button>
     </div>
     """
   end

@@ -2,6 +2,12 @@
 
 What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 
+## Dec 21–27
+
+- Membership letters: turn them on under Features and members download a letter that says
+  they're a member in good standing. Whoever they give it to scans the code to check it's
+  real and that they're still a member today.
+
 ## Dec 14–20
 
 - ⭐ Checklists: turn it on under Features, write a checklist for your trucks, AEDs, or

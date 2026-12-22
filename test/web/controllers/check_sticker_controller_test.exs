@@ -15,7 +15,7 @@ defmodule Web.CheckStickerControllerTest do
     %{conn: log_in_user(conn, user), team: team, truck: truck, radio: radio}
   end
 
-  test "Print stickers and Print sticker download a PDF (#407 R44)", ctx do
+  test "Print stickers and Print sticker open a PDF (#407 R44)", ctx do
     for path <- [
           ~p"/teams/#{ctx.team}/checks/stickers/pdf",
           ~p"/teams/#{ctx.team}/equipment/#{ctx.truck}/sticker/pdf"
@@ -23,6 +23,7 @@ defmodule Web.CheckStickerControllerTest do
       conn = get(ctx.conn, path)
       assert "%PDF" <> _rest = response(conn, 200)
       assert ["application/pdf"] = get_resp_header(conn, "content-type")
+      assert ["inline; " <> _] = get_resp_header(conn, "content-disposition")
     end
   end
 

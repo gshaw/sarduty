@@ -22,10 +22,7 @@ defmodule Web.Admin.IntegrationPassController do
   def typst_letter(conn, _params) do
     case TestIntegration.call("typst", %{}, conn.assigns.current_user) do
       {:ok, _outcome, _message, pdf} ->
-        send_download(conn, {:binary, pdf},
-          filename: "sarduty-typst-test.pdf",
-          content_type: "application/pdf"
-        )
+        Web.PDFResponse.send_pdf(conn, pdf, "sarduty-typst-test.pdf")
 
       {:error, _outcome, message} ->
         conn |> put_flash(:error, message) |> redirect(to: ~p"/admin/integrations")

@@ -27,6 +27,8 @@ organization gets its branding: see [organizations.md](organizations.md).
   and every path that issues goes through it. Teams that signed up before the switch have
   it on; a new team starts with it off. Turning it off cancels every live card on the
   team and tells phones, so a team that lost it can't keep showing valid cards.
+  [Membership letters](members.md#membership-letter) need ID cards on too, for the same
+  reason (#1260). Turning them off stops new letters, and those already out still verify.
 
 - **The real check is the server's answer and the photo.** A pass is easy to fake with
   any pass-maker app. What can't be faked is sarduty.com saying the code is active and

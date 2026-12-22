@@ -126,6 +126,26 @@ defmodule App.DocumentTest do
     end
   end
 
+  test "a membership letter ends with the signature, the signer's name, and their title" do
+    {:ok, doc} = "membership_letter" |> Document.read() |> Document.parse()
+    values = %{"team.signer" => "Alex Chen", "team.signer_title" => "President"}
+    places = Map.new(Document.evaluate(doc, values, "Etc/UTC").places, &{&1.name, &1})
+
+    assert [{:signature, "/s/ Alex Chen"}, {:text, "Alex Chen"}, {:text, "President"}] =
+             Enum.take(places["letter"].value, -3)
+  end
+
+  test "a letter's sender wraps before two square logos, and ends above the letter" do
+    for name <- ["membership_letter", "tax_credit_letter"] do
+      {:ok, doc} = name |> Document.read() |> Document.parse()
+      places = Map.new(Document.evaluate(doc, %{}, "Etc/UTC").places, &{&1.name, &1})
+      %{"letterhead" => logos, "sender" => sender, "letter" => letter} = places
+
+      assert sender.left + sender.width < 612 - logos.right - 2 * logos.height - logos.gap
+      assert sender.top + 7 * sender.leading < letter.top
+    end
+  end
+
   describe "the tax credit letter" do
     test "titles the PDF, locks it, and keeps the hours" do
       values = %{
@@ -149,7 +169,7 @@ defmodule App.DocumentTest do
       places = Map.new(Document.evaluate(letter(), values, "Etc/UTC").places, &{&1.name, &1})
 
       # No organization logo: the team's alone, in the top right corner.
-      assert %{across: true, top: 72, right: 72, height: 72, gap: 18.0} = places["letterhead"]
+      assert %{across: true, top: 36.0, right: 72, height: 54.0} = places["letterhead"]
       assert places["letterhead"].value == [{:image, "team png", %{}}]
 
       # A typed signature, then the name: no picture, and no blank lines to sign in.
@@ -159,7 +179,7 @@ defmodule App.DocumentTest do
                Enum.drop_while(items, &(not match?({:signature, _}, &1)))
 
       refute Enum.any?(items, &match?({:image, _, _}, &1))
-      assert %{size: 12, leading: 14.4, top: 72, left: 72, right: 72} = places["letter"]
+      assert %{size: 12, leading: 14.4, top: 144, left: 72, right: 72} = places["letter"]
     end
 
     test "has no picture without a logo, and no signature without a signer" do

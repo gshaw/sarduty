@@ -7,6 +7,8 @@ defmodule App.Operation.SetTeamFeature do
     since every member page checks it.
   - `:chores` (#341) and `:certificates` (#493), which show only while member logins
     are on. Each keeps its value while member logins are off.
+  - `:membership_letters` (#1260), which members get only while member logins and ID cards
+    are on too. It keeps its value while either is off, and team admins don't need it.
   - `:travel` (#230), on incidents only (App.Model.Activity.travel?/2).
   - `:whiteboard` (#515). Once it's on, the page calls read_whiteboard/1, so its notes
     show at once and the page can say when D4H has the module off.
@@ -37,6 +39,7 @@ defmodule App.Operation.SetTeamFeature do
     member_logins: :member_logins,
     chores: :chores_enabled,
     certificates: :certificates_enabled,
+    membership_letters: :membership_letters_enabled,
     whiteboard: :whiteboard_enabled,
     safety_reports: :safety_reports_enabled,
     travel: :travel_enabled,

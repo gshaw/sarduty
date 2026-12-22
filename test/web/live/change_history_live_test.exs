@@ -6,7 +6,9 @@ defmodule Web.ChangeHistoryLiveTest do
 
   alias App.Model.D4HChange
   alias App.Model.MemberStandingChange
+  alias App.Model.PublishedPDF
   alias App.Operation.AddAwayPeriod
+  alias App.Operation.GetMembershipLetter
   alias App.Repo
 
   setup %{conn: conn} do
@@ -56,5 +58,21 @@ defmodule Web.ChangeHistoryLiveTest do
       live(ctx.conn, ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}/history")
 
     assert has_element?(lv, "#activity-history", "Jane Doe attendance changed: attended")
+  end
+
+  test "a membership letter a member got shows once, however often they got it (#1260)", ctx do
+    team = membership_letters_fixture(ctx.team)
+    user = App.AccountsFixtures.user_fixture()
+    now = DateTime.utc_now()
+
+    {:ok, letter} = GetMembershipLetter.call(team, ctx.member, :member, user, now)
+    {:ok, _same} = GetMembershipLetter.call(team, ctx.member, :member, user, now)
+
+    {:ok, lv, _html} = live(ctx.conn, ~p"/teams/#{team}/members/#{ctx.member.id}/history")
+
+    code = PublishedPDF.format_code(letter.code)
+    assert has_element?(lv, "#member-history", "Published Membership letter, #{code}")
+    assert has_element?(lv, "#member-history", user.email)
+    assert [_before, _after] = lv |> render() |> String.split("Published Membership letter")
   end
 end

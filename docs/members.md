@@ -389,9 +389,10 @@ Sep 30, 2026". Neither page shows the member ID: teams number members in very di
   tab, retired items too, with no links (#490,
   [equipment.md](equipment.md#items-members-hold)).
 - **Sidebar**, sections split by space, no boxes (`/styles/card`): the ID card, when the
-  team has ID cards on, then the latest tax credit letter to download, with its hours on
+  team has ID cards on, then the [membership letter](#membership-letter), then the latest
+  tax credit letter to download, with its hours on
   the year page so they aren't mistaken for the year's above; then contact details
-  and every milestone, newest first. On a phone the ID card and letter come first, then
+  and every milestone, newest first. On a phone the ID card and letters come first, then
   the main column, then contact details and milestones.
 - **Contact details** are the mobile number, email, address, and emergency contacts,
   from the copy, so the page never reads D4H (#423). Under them, a Change link for each
@@ -421,6 +422,36 @@ Sep 30, 2026". Neither page shows the member ID: teams number members in very di
   copy would go stale whenever attendance, `joined_at`, or an away period changed.
 - The `/me/card/…` Wallet downloads, `/me/tax-credit-letters/:id/pdf`, and `/wallet/…`
   stay: passes and files hold them.
+
+### Membership letter
+
+A PDF that says a member is in good standing on the day it's published (#1260), for a shop,
+an employer, or a landlord. It's a [published PDF](documents.md#published-pdfs) with a
+verify code, and its verify page says whether they are still a member today.
+[GetMembershipLetter](../lib/app/operation/get_membership_letter.ex) publishes it, and
+[MembershipLetter](../lib/app/model/membership_letter.ex) has the rules.
+
+- **Two ways to it.** A member gets their own on Your membership, and a team admin gets any
+  current member's from Actions on the member's page. Both links post, publish, and
+  download, and email nobody.
+- **Who gets one**: a current member, away or not. Nobody retired, retiring, or not a
+  person. The team needs ID cards on, since the verify site vouches for the team
+  ([member-cards.md](member-cards.md#what-must-stay-true)).
+- **Membership letters on Features**, off on a new team, is for members only. It puts the
+  signer's name on letters nobody checks first, so a team turns it on itself, and it works
+  only with member logins and ID cards on. A team admin needs neither it nor member
+  logins.
+- **One a day**, by the team's clock. Asking again that day gets the same PDF, even after
+  a name or the signer changes, so a link opened ten times isn't ten records. The next day
+  publishes a new one, and the old one stays current: it was true on its day, so it's never
+  Replaced.
+- **The verify page** names the member as printed, never as they are now, so a changed name
+  isn't given to whoever holds an old letter. Still a member today is read each time it opens, by
+  the rule an ID card verifies by (`Member.good_standing?/3`). Once they leave, the band
+  says "No longer a member". Turning off ID cards, member logins, or the switch changes
+  nothing on letters already out.
+- **It opens in the browser**, as every PDF does (`/styles/downloads`). The link posts, to
+  publish, then goes to the letter's own address, so Back and Refresh publish nothing.
 
 ### The year page
 
@@ -650,8 +681,8 @@ on these pages already, on the member's page and its tabs.
   form checks) reach it, and anything else, such as saving contact details or a chore,
   says "You're viewing as …, so nothing is saved" (`UserAuth.view_as_refusal/1`) from
   the team pages' hook (#440). The save and delete buttons on Your membership's forms
-  are greyed out too, so they don't look like they work. Wallet passes redirect back,
-  and the letter downloads without leaving the member's to-do. Nothing reaches D4H and
+  are greyed out too, so they don't look like they work. Wallet passes and the membership
+  letter redirect back, and the tax credit letter downloads without leaving the member's to-do. Nothing reaches D4H and
   no code is sent. Replies, a component's own events, check `viewing_as` themselves.
 - The account menu stays the team admin's, and each start is a `member_viewed_as` event in
   `/admin/events`, kept two years.

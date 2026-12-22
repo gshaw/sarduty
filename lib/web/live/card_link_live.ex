@@ -218,7 +218,6 @@ defmodule Web.CardLinkLive do
         <.a
           id="card-link-print-link"
           href={~p"/cards/#{@token}/pdf"}
-          target="_blank"
           icon="printer"
         >Print ID card</.a>
       </p>

@@ -295,7 +295,7 @@ defmodule Web.Components.PublishedPDF do
         </:col>
         <:col :let={row} label="What">
           {what(row.what)}
-          <.a href={~p"/teams/#{@team}/pdfs/#{row.pdf.id}"} target="_blank" class="mono">{PublishedPDF.format_code(
+          <.a href={~p"/teams/#{@team}/pdfs/#{row.pdf.id}"} class="mono">{PublishedPDF.format_code(
             row.pdf.code
           )}</.a>
           <.status_badge :if={row.what == :published} pdf={row.pdf} />

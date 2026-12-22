@@ -28,6 +28,6 @@ defmodule Web.CheckStickerController do
 
   defp send_pdf(conn, team, items, filename) do
     {:ok, pdf} = DrawStickers.call(team, items)
-    send_download(conn, {:binary, pdf}, filename: filename, content_type: "application/pdf")
+    Web.PDFResponse.send_pdf(conn, pdf, filename)
   end
 end

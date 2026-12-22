@@ -4,6 +4,7 @@ defmodule Web.VerifyDocumentTest do
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
+  alias App.Adapter.D4H
   alias App.Model.PublishedPDF
   alias App.Repo
 
@@ -151,5 +152,147 @@ defmodule Web.VerifyDocumentTest do
     {:ok, lv, _html} = live(conn, path(letter))
     assert has_element?(lv, "#result-limited", "Wait a few minutes")
     refute has_element?(lv, "#result-current")
+  end
+
+  describe "a membership letter (#1260)" do
+    setup %{team: team, member: member} do
+      team =
+        team
+        |> membership_letters_fixture()
+        |> set(d4h_refreshed_at: ~U[2026-10-20 19:50:00.000000Z])
+
+      %{team: team, letter: membership_letter_fixture(team, member)}
+    end
+
+    defp set(record, changes), do: record |> Ecto.Changeset.change(changes) |> Repo.update!()
+
+    defp open(conn, pdf) do
+      {:ok, lv, _html} = live(conn, path(pdf))
+      lv
+    end
+
+    defp text(lv, selector),
+      do:
+        lv
+        |> element(selector)
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.text()
+        |> squish()
+
+    defp squish(text), do: text |> String.split() |> Enum.join(" ")
+
+    test "says whether they are a member today, and names them as printed",
+         %{conn: conn, team: team, member: member, letter: letter} do
+      member = set(member, name: "Nadia Newname")
+
+      lv = open(conn, letter)
+      assert has_element?(lv, ".band-success", "Published by North Shore Rescue")
+      assert text(lv, "#result-title") == "Membership letter"
+      assert has_element?(lv, "#result-shows", "Mercer, Nadia")
+      assert has_element?(lv, ".band-success #result-still-member", "Still a member today")
+      published = Service.Format.date_long(letter.inserted_at, team.timezone)
+      assert text(lv, "#result-shows") =~ ~r/Member as of ?#{published}$/
+
+      assert text(lv, "#result-check") ==
+               "Compare these with the paper. If they are not the same, contact the team."
+
+      assert text(lv, "#result-records") ==
+               "Membership today is from the team's D4H records, last refreshed Oct 20, 2026, 12:50."
+
+      refute render(lv) =~ "Newname"
+
+      group = group_fixture(team)
+      team = set(team, retiring_d4h_group_id: group.d4h_group_id)
+      group_member_fixture(group, member)
+
+      lv = open(conn, letter)
+      assert text(lv, ".band-warning") == "No longer a member"
+      refute has_element?(lv, ".band-success")
+      refute has_element?(lv, "#result-check")
+      refute has_element?(lv, "#result-records")
+
+      assert text(lv, "#result-former") ==
+               "Mercer, Nadia is no longer a member. North Shore Rescue published this letter " <>
+                 "on #{published}, and it was true that day. " <>
+                 "This letter does not qualify for member benefits."
+
+      refute render(lv) =~ "Newname"
+
+      set(team, retiring_d4h_group_id: nil)
+      member = set(member, left_at: ~U[2026-08-10 20:00:00Z])
+      lv = open(conn, letter)
+      assert text(lv, ".band-warning") == "No longer a member Retired Aug 2026"
+      refute render(lv) =~ "Newname"
+
+      set(member, left_at: nil)
+      lv = open(conn, letter)
+      assert has_element?(lv, "#result-still-member")
+      refute render(lv) =~ "Newname"
+    end
+
+    test "stands after ID cards, member logins, and the switch go off",
+         %{conn: conn, team: team, member: member, letter: letter} do
+      set(team, id_cards_enabled: false, member_logins: false, membership_letters_enabled: false)
+      assert conn |> open(letter) |> has_element?("#result-still-member")
+
+      set(member, left_at: ~U[2026-08-10 20:00:00Z])
+      assert conn |> open(letter) |> has_element?(".band-warning", "No longer a member")
+    end
+
+    test "Still a member today is on no other document, even a form of the same name",
+         %{conn: conn, team: team, member: member} do
+      form = form_fixture(team, %{name: "Membership letter"})
+
+      {:ok, form_pdf} =
+        PublishedPDF.publish(
+          %{
+            team_id: team.id,
+            name: form.name,
+            subject: "activity:1",
+            code: PublishedPDF.generate_code(),
+            form_id: form.id
+          },
+          %{
+            attachment: %{content: "%PDF", title: "A form", filename: "form.pdf"},
+            shows: [%{"label" => "Name", "text" => "Task 7"}]
+          },
+          nil
+        )
+
+      for pdf <- [form_pdf, letter(member)] do
+        lv = open(conn, pdf)
+        assert has_element?(lv, ".band-success")
+        refute has_element?(lv, "#result-still-member")
+        refute has_element?(lv, "#result-records")
+
+        assert text(lv, "#result-check") ==
+                 "Compare these with the paper. If they are not the same, contact the team."
+      end
+    end
+
+    test "a team on SAR Duty Records names its records", %{conn: conn, team: team, letter: letter} do
+      set(team, d4h_api_host: D4H.records_host())
+
+      assert conn |> open(letter) |> text("#result-records") =~
+               "Membership today is from SAR Duty Records, last refreshed Oct 20, 2026, 12:50."
+    end
+
+    test "a demo team's has the Sample band", %{conn: conn, team: team, letter: letter} do
+      demo_team_fixture(team)
+      lv = open(conn, letter)
+
+      assert has_element?(lv, "#result-sample", "Sample")
+      assert has_element?(lv, "#result-still-member")
+    end
+
+    test "scanning a former member's letter sounds like a problem",
+         %{conn: conn, member: member, letter: letter} do
+      set(member, left_at: ~U[2026-08-10 20:00:00Z])
+      {:ok, lv, _html} = live(conn, ~p"/")
+      lv |> form("#check-form", check: %{code: letter.code}) |> render_submit()
+
+      assert_push_event(lv, "scan-sound", %{sound: :error})
+    end
   end
 end

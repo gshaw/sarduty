@@ -3,8 +3,10 @@
 A document is a PDF SAR Duty prints from a text file in `priv/documents/` (#918). The
 file holds what the document reads, what it says, where each part sits on the page, and
 worked examples CI checks. The tax credit letter,
-[tax_credit_letter.txt](../priv/documents/tax_credit_letter.txt), is the first. In code
-it's `App.Document`: "template" is taken by kit templates.
+[tax_credit_letter.txt](../priv/documents/tax_credit_letter.txt), was the first, and the
+[membership letter](members.md#membership-letter),
+[membership_letter.txt](../priv/documents/membership_letter.txt), the second (#1260). In
+code it's `App.Document`: "template" is taken by kit templates.
 
 A [form](#forms) is a document an organization hosts, such as EMCR's Task report (#950).
 It prints for an activity, asks what SAR Duty can't know, and prints on the agency's own
@@ -89,8 +91,9 @@ it's typed (`signature team.signer`, below, or a form's `signer.signature`).
 
 ```sql
 places
-  letterhead flow across, top 1in, right 1in, height 1in, gap 0.25in
-  letter     flow down, top 1in, left 1in, right 1in, size 12pt, leading 14.4pt
+  letterhead flow across, top 0.5in, right 1in, height 0.75in, gap 0.2in
+  sender     flow down, top 0.5in, left 1in, width 4.5in, size 12pt, leading 14.4pt
+  letter     flow down, top 2in, left 1in, right 1in, size 12pt, leading 14.4pt
 ```
 
 A place is `text`, `image`, `flow`, `tick`, or `signature`, and lengths are in `in`, `pt`, or `mm`
@@ -194,7 +197,8 @@ While one is missing, publishing refuses with the same words its page's warning 
 Needed to publish, shows under the title: "This letter cannot be published without the
 signer's title." The banner names each, with the page that fills it, or says when
 the activity finishes and links its page to publish it in D4H. The check is in the
-operations, `PublishTaxCreditLetter` and `PrintForm` (App.Operation.ReadDocument.needed/3),
+operations, `PublishTaxCreditLetter`, `GetMembershipLetter`, and `PrintForm`
+(App.Operation.ReadDocument.needed/3),
 so no page can skip it. A draft prints without them, and a form's Missing section
 leaves them out. Needs attention lists a letter's blank team settings in letter season
 (App.Operation.ReadDocument.settings/2 reads only those). Activities' `finished` is
@@ -763,12 +767,13 @@ prints once with an ID and the verify code, and keeps the PDF, so a download or 
 serves the same file, whatever the team's logos or the definition say now. Tax credit
 letters publish when Email needs one: there's none, or it's out of date
 ([tax-credit-letters.md](tax-credit-letters.md)); forms on Publish
-([On an activity](#on-an-activity)).
+([On an activity](#on-an-activity)); membership letters the first time one is asked for
+that day ([members.md](members.md#membership-letter)).
 
 [App.Model.PublishedPDF](../lib/app/model/published_pdf.ex) is one table,
 `published_pdfs`, with the bytes in `published_pdf_files`, so lists never load them.
-Each row has its team, the definition's name, its subject (`member:45:2026` or
-`activity:812`), its ID, title, filename, size, SHA-256, and when it was published; the
+Each row has its team, the definition's name, its subject (`member:45:2026`,
+`member:45:2026-12-20`, or `activity:812`), its ID, title, filename, size, SHA-256, and when it was published; the
 values `keep` names, its answers, and what `verify shows` printed; and for a signed form,
 who signed it and whom for.
 
@@ -778,7 +783,8 @@ who signed it and whom for.
 - **Out of date** is one rule for every published PDF (#995): its document, read today,
   would put different values on its verify page (`PublishedPDF.changes/2`). A team
   decides what counts by what it puts under `verify shows`. A PDF of a document with no
-  `verify shows`, such as EMCR's forms, compares the values it kept instead.
+  `verify shows`, such as EMCR's forms, compares the values it kept instead. A membership
+  letter is never out of date: it says what was true on its day.
 - **One current PDF** per subject and definition, held by a unique index. Publishing
   again (`publish/3`) keeps the old one, Replaced. It takes the current PDF's id the
   person saw, and refuses when another took its place meanwhile.
@@ -788,5 +794,6 @@ who signed it and whom for.
 
 The verify site's root takes a card code or a document ID, and the length says which:
 10 characters is a card, 15 a document. A current one shows its title, team, date, and
-what `verify shows` printed; a replaced or withdrawn one says so and shows nothing from
-the PDF. An old letter's reference number, or its old link, is not found.
+what `verify shows` printed. A membership letter's band adds Still a member today, the one line read when
+the page opens (`MembershipLetter.member_today/2`). A replaced or withdrawn one says so
+and shows nothing from the PDF. An old letter's reference number, or its old link, is not found.
