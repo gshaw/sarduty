@@ -14,6 +14,7 @@ defmodule App.Operation.RefreshD4HData.UpsertOffCallTimes do
   import Ecto.Query
 
   alias App.Adapter.D4H
+  alias App.Lock
   alias App.Model.Member
   alias App.Model.OffCallTime
   alias App.Model.Team
@@ -38,9 +39,15 @@ defmodule App.Operation.RefreshD4HData.UpsertOffCallTimes do
 
   @doc """
   `{:ok, team}` once the times are copied, `:off`, or `{:refused, error}`, as
-  D4H.fetch_duties/2 answers.
+  D4H.fetch_duties/2 answers. One read a team at a time, D4H's answer and the copy
+  together: a sync, the full refresh, and a team admin turning the page on can overlap,
+  and the slower one would put back an older list. Never call it inside a transaction
+  (App.Lock).
   """
-  def call(d4h, %Team{} = team, now \\ DateTime.utc_now()) do
+  def call(d4h, %Team{} = team, now \\ DateTime.utc_now()),
+    do: Lock.run("off_call_times:#{team.id}", fn -> copy(d4h, team, now) end)
+
+  defp copy(d4h, team, now) do
     case D4H.fetch_duties(d4h, now) do
       {:ok, duties} ->
         {:ok, count} = Repo.transaction(fn -> replace(team, duties, now) end)

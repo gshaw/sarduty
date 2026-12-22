@@ -285,6 +285,8 @@ D4H starts off call (#1267), are copied to `off_call_times` by
 - **Only D4H's own words mean off**: a 403 with "The required modules are not enabled for
   this context". Any other 403 is a key without the right, and keeps the last answer.
   Neither stops the team's syncs. The whiteboard and safety reports take any 403 as off.
+- **One read a team at a time** (`App.Lock`), since a sync, the full refresh, and turning
+  the page on can overlap, and the slower one would put back an older list.
 - **The read asks for what ends after now** (`after`), every page, and replaces what is
   still open in one transaction, keyed by D4H id. Times D4H no longer has go. Ones that
   have ended stay, since D4H isn't asked for them. A time that starts and ends at the same
