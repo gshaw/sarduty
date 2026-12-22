@@ -543,7 +543,6 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
   end
 
   describe "off call times (#1267)" do
-    # A team that shows its On call page, whose last look saw no times.
     defp on_call_team(attrs \\ %{}) do
       team =
         attrs
@@ -556,8 +555,6 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
       SyncD4HChanges.save_heads(team, heads, DateTime.utc_now())
     end
 
-    # Every list unchanged but the off call times, whose stub answers. `members` answers
-    # the members list, when it moved.
     defp stub_duties(duties, members \\ nil) do
       test = self()
 
@@ -630,7 +627,6 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
       assert member_id == member.id
       assert Repo.reload!(other_team)
 
-      # The next sync sees the same head, and reads and changes nothing more.
       assert perform(Repo.reload!(team)) == :ok
       assert_received {:duties, %{"size" => "1"}}
       refute_received {:duties, _}

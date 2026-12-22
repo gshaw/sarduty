@@ -1,5 +1,4 @@
 defmodule Web.OnCallLive do
-  # Everyone filters the lists: "change" is the filter bar's.
   use Web, {:live_view_app_layout, access: :team, view_events: ["change"]}
 
   import Web.Components.FilterBar
@@ -15,17 +14,11 @@ defmodule Web.OnCallLive do
   alias App.ViewModel.OnCallFilterViewModel
   alias Service.Format
 
-  # On call (#1267), /teams/:subdomain/on-call: one page for everyone on the team, while
-  # the team has it on (Team.on_call?/1). Who is on call and who is off, and for a member,
-  # Yours: their own times. Members see only who is on each list. When someone's answer
-  # changes, their note, and that they are away are team admins' and their own.
-
   def mount(_params, _session, socket) do
     if !Team.on_call?(socket.assigns.current_team), do: raise(Web.Status.NotFound)
     {:ok, assign(socket, page_title: "On call")}
   end
 
-  # A group narrows the two lists, never Yours, so Yours takes none.
   def handle_params(params, _uri, socket) do
     %{current_team: team, current_member: reader, team_admin?: team_admin?} = socket.assigns
     now = DateTime.utc_now()
@@ -62,8 +55,6 @@ defmodule Web.OnCallLive do
     Enum.filter(people, &MapSet.member?(ids, &1.member.id))
   end
 
-  # The tiles, in order, and the one the page opens on: On call for a team admin, Yours for
-  # a member.
   defp views(team_admin?, yours) do
     views = [on: "On call", off: "Off call"] ++ if(yours, do: [yours: "Yours"], else: [])
     %{tiles: views, first: if(yours && !team_admin?, do: :yours, else: :on)}

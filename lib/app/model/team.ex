@@ -94,9 +94,7 @@ defmodule App.Model.Team do
     # module, false while it answers 403. Set only by the reports' read.
     field :safety_reports_enabled, :boolean, default: false
     field :d4h_safety_reports, :boolean, default: true
-    # On call (#1267): whether the team turned the page on, set by
-    # App.Operation.SetTeamFeature, and whether D4H has on call on for the team. Nil until
-    # D4H answers, and set only by the nightly ask.
+    # On call (#1267). `d4h_on_call` is nil until D4H answers.
     field :on_call_enabled, :boolean, default: false
     field :d4h_on_call, :boolean
     # Travel (#230): the Travel tab, Your travel, and the Dashboard's travel to-do, on

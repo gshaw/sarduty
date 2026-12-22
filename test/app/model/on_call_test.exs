@@ -7,9 +7,8 @@ defmodule App.Model.OnCallTest do
   alias App.Model.OnCall
   alias App.Model.Team
 
-  # Tuesday, 10:30 in Vancouver, which is UTC-7.
   @timezone "America/Vancouver"
-  @now ~U[2026-12-22 17:30:00Z]
+  @now Service.Convert.local_to_utc(~D[2026-12-22], ~T[10:30:00], @timezone)
 
   @team %Team{timezone: @timezone, d4h_on_call: true}
   @member %Member{name: "Avery Chen"}
@@ -21,7 +20,6 @@ defmodule App.Model.OnCallTest do
     OnCall.of(team, member, times, periods, Keyword.get(opts, :now, @now))
   end
 
-  # A time from and to a day and time on the team's clock.
   defp off(from, to, attrs \\ []), do: time(:off, from, to, attrs)
   defp on(from, to, attrs \\ []), do: time(:on, from, to, attrs)
 

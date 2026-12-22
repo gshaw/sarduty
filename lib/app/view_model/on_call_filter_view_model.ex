@@ -10,6 +10,5 @@ defmodule App.ViewModel.OnCallFilterViewModel do
     field :group, :integer
   end
 
-  # A field that doesn't cast, such as `group=abc`, stays out of the changes.
   def validate(params), do: %__MODULE__{} |> cast(params, [:group]) |> apply_changes()
 end

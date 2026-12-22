@@ -6,8 +6,6 @@ defmodule Web.OnCallLiveTest do
 
   alias App.Repo
 
-  # A team with the page on and three members: Alex Chen, a team admin; Avery Kowal, off
-  # call; and Sam Rivera, who logs in as a member. The team's clock is Vancouver's.
   setup do
     %{team: team, member: sam, user: sam_user} = member_with_login_fixture(%{name: "Sam Rivera"})
 
@@ -329,7 +327,6 @@ defmodule Web.OnCallLiveTest do
       assert lv |> element("#on-call-times") |> render() |> text() =~ "Day 1"
       refute lv |> element("#on-call-times") |> render() |> text() =~ "Day 2"
 
-      # Its first day has ended.
       ended = [starts_at: in_hours(-5), ends_at: in_hours(-3)]
       days |> hd() |> Ecto.Changeset.change(ended) |> Repo.update!()
 

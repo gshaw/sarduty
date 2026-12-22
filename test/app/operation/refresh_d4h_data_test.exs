@@ -224,8 +224,6 @@ defmodule App.Operation.RefreshD4HDataTest do
   end
 
   describe "on call (#1267)" do
-    # Every list empty but the off call times, whose stub answers. Tells the test each
-    # request for them.
     defp stub_on_call(duties) do
       test = self()
 
