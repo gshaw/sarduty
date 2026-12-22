@@ -40,6 +40,24 @@ defmodule Web.MemberStandingLiveTest do
     team |> D4H.build_context_from_team() |> UpsertMembers.call(team, Progress.quiet(team.id))
   end
 
+  defp open_tab(conn, team, member) do
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/standing")
+    lv
+  end
+
+  defp texts(lv, selector) do
+    for node <- lv |> render() |> LazyHTML.from_document() |> LazyHTML.query(selector),
+        do: node |> LazyHTML.text() |> String.split() |> Enum.join(" ")
+  end
+
+  defp sections(lv) do
+    lv
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("main > section")
+    |> LazyHTML.attribute("id")
+  end
+
   test "a member with no away period is active, and the header shows no badge", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     member = member_fixture(team)
@@ -192,7 +210,7 @@ defmodule Web.MemberStandingLiveTest do
     assert has_element?(lv, "#standing-now", "Not a person")
   end
 
-  test "a bot's tab is the Standing section alone, and it gets no away period or check-in (#1053)",
+  test "a bot's tab is Change standing alone, and it gets no away period or check-in (#1053)",
        %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     member = member_fixture(team, %{name: "Duty pager", not_a_person: true})
@@ -203,10 +221,8 @@ defmodule Web.MemberStandingLiveTest do
     assert has_element?(lv, "#standing", "A bot or a shared account.")
     assert has_element?(lv, "#mark-person[data-confirm*='Mark Duty pager as a person?']")
     assert has_element?(lv, "#mark-retired")
-    refute has_element?(lv, "#retire-hint")
-
-    for id <- ~w(away-periods check-ins no-shows not-a-person),
-        do: refute(has_element?(lv, "##{id}"))
+    refute has_element?(lv, "#standing-hint")
+    assert sections(lv) == ["standing"]
 
     params = %{"starts_on" => today(team), "ends_on" => day(team, 10), "reason" => "Leave"}
     assert AddAwayPeriod.call(team, member.id, user, params) == :not_a_person
@@ -312,10 +328,10 @@ defmodule Web.MemberStandingLiveTest do
     assert_raise Ecto.NoResultsError, fn -> AddAwayPeriod.call(team, other.id, user, %{}) end
   end
 
-  test "this year's no-shows are counted and listed, with who followed up (#650)",
+  test "this year's no-shows are listed, with who followed up (#650)",
        %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
-    member = member_fixture(team)
+    member = member_fixture(team, %{name: "Quinn Laval"})
     activity = activity_fixture(team, %{title: "MIT training"})
     no_show = NoShow.record!(activity, member)
 
@@ -333,10 +349,46 @@ defmodule Web.MemberStandingLiveTest do
     {:ok, lv, _html} =
       conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{member.id}/standing")
 
-    assert has_element?(lv, "#no-show-count", "1 no-show in #{year}.")
+    assert texts(lv, "#no-shows h2") == ["No-shows in #{year}"]
+
+    assert texts(lv, "#no-shows p") == [
+             "Activities Quinn Laval signed up for and did not arrive at."
+           ]
+
+    refute has_element?(lv, "#no-shows-count")
     assert has_element?(lv, "#no-show-#{no_show.id}", "MIT training")
     assert has_element?(lv, "#no-show-#{no_show.id}", "sick, told the trainer")
     assert has_element?(lv, "#no-show-#{no_show.id}", "Followed up by #{user.email}")
+  end
+
+  test "No-shows shows only when there is one this year, and counts them from 6",
+       %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    member = member_fixture(team)
+    conn = log_in_user(conn, user)
+
+    last_year = DateTime.add(DateTime.utc_now(), -366, :day)
+    team |> activity_fixture(%{started_at: last_year}) |> NoShow.record!(member)
+    team |> activity_fixture() |> NoShow.record!(member_fixture(team))
+    refute conn |> open_tab(team, member) |> has_element?("#no-shows")
+
+    for _ <- 1..6, do: team |> activity_fixture() |> NoShow.record!(member)
+    lv = open_tab(conn, team, member)
+    assert texts(lv, "#no-shows-count") == ["6 no-shows"]
+  end
+
+  test "the hints say what an away period and a check-in do", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    member = member_fixture(team, %{name: "Quinn Laval"})
+    lv = conn |> log_in_user(user) |> open_tab(team, member)
+
+    assert texts(lv, "#away-periods > .hint") == [
+             "Days not to expect Quinn Laval at anything, such as during parental leave. Their attendance clock starts again when they are back, and they never see the reason."
+           ]
+
+    assert texts(lv, "#check-ins > .hint") == [
+             "Record when you reach a member who has not been coming. It restarts their attendance clock."
+           ]
   end
 
   test "a check-in lists the day, who recorded it, and what they heard", %{conn: conn} do
@@ -422,7 +474,6 @@ defmodule Web.MemberStandingLiveTest do
     {:ok, lv, _html} =
       conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{bot.id}/standing")
 
-    assert has_element?(lv, "#not-a-person h2", "Not a person")
     assert has_element?(lv, "#not-a-person-suggestion")
 
     assert has_element?(
@@ -435,26 +486,12 @@ defmodule Web.MemberStandingLiveTest do
 
     assert Repo.reload!(bot).not_a_person
     assert has_element?(lv, "#standing-now", "Not a person")
-    refute has_element?(lv, "#not-a-person")
     assert [%{action: :not_a_person}] = Repo.all(MemberStandingChange)
 
     assert lv |> element("#mark-person") |> render_click() =~ "Marked Roster Bot as a person."
 
     refute Repo.reload!(bot).not_a_person
     assert has_element?(lv, "#mark-not-a-person")
-  end
-
-  test "a retired bot is marked as a person at the end of the tab", %{conn: conn} do
-    %{user: user, team: team} = user_with_team_fixture()
-    bot = member_fixture(team, %{not_a_person: true, left_at: ~U[2025-06-01 00:00:00Z]})
-
-    {:ok, lv, _html} =
-      conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{bot.id}/standing")
-
-    assert has_element?(lv, "#standing-now", "Retired")
-    assert has_element?(lv, "#still-not-a-person", "is marked as not a person.")
-    assert has_element?(lv, "#not-a-person #mark-person")
-    refute has_element?(lv, "#mark-not-a-person")
   end
 
   test "does not suggest marking a member with attendance", %{conn: conn} do
@@ -495,6 +532,103 @@ defmodule Web.MemberStandingLiveTest do
       %{user: user, team: team, leavers: leavers}
     end
 
+    test "Change standing is last for a member the team expects, and first for anyone else",
+         %{conn: conn, user: user, team: team, leavers: leavers} do
+      conn = log_in_user(conn, user)
+      active = member_fixture(team)
+      away = member_fixture(team)
+      away_period_fixture(away, today(team), day(team, 10))
+      retiring = member_fixture(team)
+      group_member_fixture(leavers, retiring)
+      retired = member_fixture(team)
+      bot = member_fixture(team)
+
+      for member <- [active, away, retiring, retired, bot] do
+        away_period_fixture(member, day(team, -40), day(team, -30))
+        {:ok, _} = RecordCheckIn.call(team, member.id, user, %{"checked_in_on" => today(team)})
+        team |> activity_fixture() |> NoShow.record!(member)
+      end
+
+      retired |> Ecto.Changeset.change(d4h_status: "RETIRED") |> Repo.update!()
+      bot |> Ecto.Changeset.change(not_a_person: true) |> Repo.update!()
+
+      for member <- [active, away] do
+        lv = open_tab(conn, team, member)
+        assert sections(lv) == ~w(away-periods check-ins no-shows standing)
+      end
+
+      for member <- [retiring, retired, bot] do
+        lv = open_tab(conn, team, member)
+        assert sections(lv) == ~w(standing away-periods check-ins no-shows)
+      end
+
+      lv = open_tab(conn, team, retiring)
+      assert has_element?(lv, "#add-away.btn-primary")
+      assert has_element?(lv, "#record-check-in.btn-secondary")
+    end
+
+    test "each standing has its own buttons, in one row, and its lines",
+         %{conn: conn, user: user, team: team, leavers: leavers} do
+      conn = log_in_user(conn, user)
+      left_at = ~U[2025-06-01 19:00:00Z]
+      botlike = %{phone: nil, email: nil}
+
+      member = &member_fixture(team, Map.merge(%{name: "Robin Tse"}, &1))
+
+      retiring = fn attrs ->
+        member = member.(attrs)
+        group_member_fixture(leavers, member)
+        member
+      end
+
+      away = member.(%{})
+      period = away_period_fixture(away, today(team), day(team, 10))
+
+      retiring_hint =
+        "Retiring members cannot log in, and SAR Duty stops counting and contacting them."
+
+      retired_hint =
+        "Mark as retired retires them in D4H too, and they keep their attendance and letters."
+
+      person_hint = "Not a person is for a bot or a shared account."
+      hint = Enum.join([retiring_hint, retired_hint, person_hint], " ")
+      suggestion = "This looks like a bot: no email, no mobile phone, and no attendance."
+      retired_on = "Robin Tse retired on June 1, 2025."
+
+      active_buttons = ["Mark as retiring", "Mark as not a person", "Mark as retired"]
+      retiring_buttons = ["Mark as not retiring", "Mark as not a person", "Mark as retired"]
+      retired_buttons = ["Mark as rejoined", "Mark as not a person"]
+
+      cases = [
+        {member.(%{}), active_buttons, ["Active", hint]},
+        {member.(botlike), active_buttons, ["Active", suggestion, hint]},
+        {away, active_buttons,
+         ["Away until #{Service.Format.date_long(period.ends_on)} (#{period.reason})", hint]},
+        {retiring.(%{}), retiring_buttons, ["Retiring", "Robin Tse holds no items.", hint]},
+        {retiring.(botlike), retiring_buttons,
+         ["Retiring", "Robin Tse holds no items.", suggestion, hint]},
+        {member.(%{left_at: left_at}), retired_buttons, ["Retired", retired_on, person_hint]},
+        {member.(%{d4h_status: "RETIRED"}), retired_buttons, ["Retired", person_hint]},
+        {member.(%{left_at: left_at, phone: nil, email: nil}), retired_buttons,
+         ["Retired", retired_on, suggestion, person_hint]},
+        {member.(%{left_at: left_at, not_a_person: true}),
+         ["Mark as rejoined", "Mark as a person"],
+         ["Retired", retired_on, "Robin Tse is marked as not a person."]},
+        {member.(%{not_a_person: true}), ["Mark as a person", "Mark as retired"],
+         [
+           "Not a person",
+           "A bot or a shared account. It logs in and gets email like any member, as a team admin if it has that access. SAR Duty never counts it or offers it when you pick people."
+         ]}
+      ]
+
+      for {member, buttons, lines} <- cases do
+        lv = open_tab(conn, team, member)
+        assert texts(lv, "#standing h2") == ["Change standing"]
+        assert texts(lv, "#standing p") == lines
+        assert texts(lv, "#standing .form-actions button") == buttons
+      end
+    end
+
     test "Mark as retiring adds the member to the team's group, and Remove takes them out",
          %{conn: conn, user: user, team: team, leavers: leavers} do
       team |> Ecto.Changeset.change(member_logins: true, chores_enabled: true) |> Repo.update!()
@@ -505,19 +639,24 @@ defmodule Web.MemberStandingLiveTest do
 
       assert has_element?(lv, "#mark-retiring[data-confirm*='Mark Avery Chen as retiring?']")
       assert has_element?(lv, "#member-actions-log-chore")
-      lv |> element("#mark-retiring") |> render_click()
+      assert lv |> sections() |> List.last() == "standing"
+
+      assert lv |> element("#mark-retiring") |> render_click() =~
+               "Marked Avery Chen as retiring."
 
       assert_received {:d4h, "POST", _path}
+      assert lv |> sections() |> hd() == "standing"
       assert has_element?(lv, "#standing-now", "Retiring")
       assert has_element?(lv, "#member-head-standing", "Retiring")
       assert has_element?(lv, "#retiring-items", "Avery Chen holds no items.")
-      assert has_element?(lv, "#unmark-retiring + #mark-retired")
       refute has_element?(lv, "#member-actions-log-chore")
       assert GroupMember.get_by(group_id: leavers.id, member_id: member.id)
 
-      lv |> element("#unmark-retiring", "Mark as not retiring") |> render_click()
+      assert lv |> element("#unmark-retiring") |> render_click() =~
+               "Marked Avery Chen as not retiring."
 
       assert_received {:d4h, "DELETE", _path}
+      assert lv |> sections() |> List.last() == "standing"
       assert has_element?(lv, "#standing-now", "Active")
       assert has_element?(lv, "#member-actions-log-chore")
       refute GroupMember.get_by(group_id: leavers.id, member_id: member.id)
@@ -641,6 +780,25 @@ defmodule Web.MemberStandingLiveTest do
         conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{member.id}/standing")
 
       refute has_element?(lv, "#mark-retiring")
+      refute has_element?(lv, "#unmark-retiring")
+      refute has_element?(lv, "#standing-hint", "Retiring members")
+    end
+
+    test "Mark as not a person works for a retiring member, and undoing it leaves them retiring",
+         %{conn: conn, user: user, team: team, leavers: leavers} do
+      member = member_fixture(team, %{name: "Sam Rivera"})
+      group_member_fixture(leavers, member)
+      lv = conn |> log_in_user(user) |> open_tab(team, member)
+
+      assert lv |> element("#mark-not-a-person") |> render_click() =~
+               "Marked Sam Rivera as not a person."
+
+      assert Repo.reload!(member).not_a_person
+      assert has_element?(lv, "#standing-now", "Not a person")
+
+      assert lv |> element("#mark-person") |> render_click() =~ "Marked Sam Rivera as a person."
+      refute Repo.reload!(member).not_a_person
+      assert has_element?(lv, "#standing-now", "Retiring")
     end
   end
 
@@ -656,8 +814,6 @@ defmodule Web.MemberStandingLiveTest do
       member = member_fixture(team, %{name: "Casey Dhillon"})
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/standing")
-
-      assert has_element?(lv, "#retire-hint", "Mark as retired retires them in D4H too.")
 
       assert has_element?(
                lv,
@@ -809,7 +965,10 @@ defmodule Web.MemberStandingLiveTest do
       {:ok, lv, _html} =
         conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{member.id}/standing")
 
-      assert has_element?(lv, "#retire-hint", "retires them in SAR Duty Records too.")
+      assert texts(lv, "#standing-hint") == [
+               "Mark as retired retires them in SAR Duty Records too, and they keep their attendance and letters. Not a person is for a bot or a shared account."
+             ]
+
       lv |> element("#mark-retired") |> render_click()
 
       path = "/members/#{member.d4h_member_id}/retire"

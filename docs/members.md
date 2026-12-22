@@ -149,12 +149,16 @@ or **Retired**. Decided 2026-10-18; the issue has the reasons. Retired was added
   row through `SetGroupMember`, as the Groups tab sends, and the line "Avery Chen holds 3
   items. Get them back and move them in D4H before you retire them." Every member but a
   retired one has **Mark as retired**, and a retired one **Mark as rejoined**: see
-  [Retiring](#retiring). **Mark as not a person** is the tab's last section, with a
-  heading; a bot's **Mark as a person** is in Standing. Every button asks first.
-- **The tab shows only what fits the standing.** A bot's tab is the Standing section
-  alone: Away periods, Check-ins, and No-shows show for it only when they hold rows, and
-  never a form. A retired member has no away period form and no check-in form, since
-  they have no attendance clock to restart; their past rows still show. `AddAwayPeriod`
+  [Retiring](#retiring). **Mark as not a person** and **Mark as a person** are in the same
+  row, for every standing. Every button asks first and says what it did.
+- **Change standing**, the section with those buttons, is last for an active or away
+  member: Away periods, Check-ins, No-shows, Change standing. For a retiring, retired, or
+  not a person member it is first, since it is what the team admin came to finish: Change
+  standing, Away periods, Check-ins, No-shows (#1267).
+- **The tab shows only what fits the standing.** No-shows shows only when there is one this
+  year. A bot's tab has Away periods and Check-ins only when they hold rows, and never a
+  form. A retired member has no away period form and no check-in form, since they have no
+  attendance clock to restart; their past rows still show. `AddAwayPeriod`
   and `RecordCheckIn` refuse both. The header on every member tab badges a standing other than
   Active: amber for Away until a date and Retiring, grey for Retired and Not a person. Each change goes in the member's history, from
   `member_standing_changes`, which keeps the reason and dates.
@@ -178,7 +182,7 @@ skip more than that; see [Retiring](#retiring).
 
 ### Not a person
 
-One rule, decided 2026-10-30, and the Standing tab's hint says it: **a bot or shared account
+One rule, decided 2026-10-30, and a bot's own Standing tab says it: **a bot or shared account
 logs in, gets email, and has the access D4H gives it, like any member. SAR Duty never
 counts it as one of the team's people or offers it when you pick people.**
 

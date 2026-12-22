@@ -220,8 +220,8 @@ Following up (#650):
   mistake. A plain delete, with no history
   ([change-history.md](change-history.md#what-gets-history)). Sending again doesn't bring
   it back: D4H has the member absent, so the plan offers nothing for them.
-- **The member's Standing tab** counts their no-shows this year and lists each, for team
-  admins only. Removed ones don't count. Your membership never shows them.
+- **The member's Standing tab** lists their no-shows this year, for team admins only.
+  Removed ones don't count. Your membership never shows them.
 - A follow-up is not a check-in: it never restarts the attendance clock. And nothing
   clears a no-show because the member came to a later activity.
 
