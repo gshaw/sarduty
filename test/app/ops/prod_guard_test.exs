@@ -39,9 +39,29 @@ defmodule App.Ops.ProdGuardTest do
           ~s|bin/rpc sarduty production 'IO.puts(1)'|,
           "cd ~/Developer/sarduty-ops && bin/psql sarduty production",
           "timeout 90 /Users/someone/sarduty-ops/bin/psql sarduty production --write",
+          "bin/exec sarduty production ls",
+          "~/Developer/sarduty-ops/bin/exec sarduty production ls /app",
+          "bin/exec sarduty-records production sh -c 'cat >/tmp/x' <x",
           "bin/kamal sarduty production app exec --reuse bash",
           "bin/server sarduty-1 docker ps",
           "aws --profile sarduty ssm start-session --target i-1"
+        ] do
+      assert decision(command) == "deny", command
+    end
+  end
+
+  test "refuses reading the deploy key" do
+    for command <- [
+          "fnox get AWS_SARDUTY_DEPLOY_ACCESS_KEY_ID",
+          "fnox get AWS_SARDUTY_DEPLOY_SECRET_ACCESS_KEY | wc -c",
+          "AWS_SECRET_ACCESS_KEY=$(fnox get AWS_SARDUTY_DEPLOY_SECRET_ACCESS_KEY) aws s3 ls",
+          "lib/deploy-key",
+          "cd ~/Developer/sarduty-ops && lib/deploy-key | jq .",
+          "key=$(~/Developer/sarduty-ops/lib/deploy-key)",
+          "timeout 9 sh lib/deploy-key",
+          "grep -q 'x' docs/a.md && lib/deploy-key",
+          ~s|grep "$(lib/deploy-key)" docs|,
+          ~s|grep "x$" docs/a.md; lib/deploy-key; echo "y"|
         ] do
       assert decision(command) == "deny", command
     end
@@ -72,6 +92,17 @@ defmodule App.Ops.ProdGuardTest do
           "mise run deploy",
           "bin/rpc sarduty trial 'IO.puts(1)'",
           "bin/psql sarduty trial",
+          "bin/exec sarduty trial ls /app",
+          "fnox get CLOUDFLARE_API_TOKEN",
+          ~s(grep -rnE "bin/exec sarduty production|lib/deploy-key" docs),
+          ~s|grep -rn "fnox get AWS_SARDUTY_DEPLOY_ACCESS_KEY_ID" docs|,
+          "grep -rnE '(bin/exec sarduty production ls|bin/rpc)' docs",
+          ~s{grep -rnE "(fnox get AWS_SARDUTY_DEPLOY_ACCESS_KEY_ID|fly)" docs},
+          "rg -n 'bin/exec|lib/deploy-key|bin/server' docs",
+          ~s{grep -rnE "(bin/exec sarduty production ls|lib/deploy-key)$" docs},
+          ~S{grep -rn -A 3 "\"x$\|(lib/deploy-key)" docs},
+          "grep -n fnox lib/deploy-key",
+          "cat lib/deploy-key",
           "cat bin/server lib/database.sh",
           "bin/kamal sarduty production app logs",
           "fly logs -a sarduty --no-tail"

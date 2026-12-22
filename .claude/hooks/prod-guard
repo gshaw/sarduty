@@ -3,21 +3,26 @@
 # Code runs it before every Bash command, with the call as JSON on stdin.
 #
 #   refused: fly ssh, fly console, fly machine exec, fnox get FLY_SARDUTY_SSH_TOKEN,
-#            sarduty-ops's own ways into production (bin/rpc, bin/psql, bin/server, and
-#            Kamal's app exec), aws ssm start-session, and bin/prod console (people only)
+#            sarduty-ops's own ways into production (bin/rpc, bin/psql, bin/exec,
+#            bin/server, and Kamal's app exec), aws ssm start-session, reading its deploy
+#            key (fnox get AWS_SARDUTY_DEPLOY_…, lib/deploy-key), and bin/prod console
+#            (people only)
 #   asked:   bin/prod fix, naming the task and its --why
 #
 # The trial holds no real team's data, so the same commands pass there.
 #
 # It matches a command where one starts: at the start, or after a space, ; & | ( or $(.
-# So `grep "fly ssh" docs` passes and `FLY_ACCESS_TOKEN=… fly ssh …` doesn't. It stops
-# habits, not a determined person. It and the rules are all that hold, not a lock.
+# So `grep "fly ssh" docs` passes and `FLY_ACCESS_TOKEN=… fly ssh …` doesn't.
+# lib/deploy-key takes no arguments, so only running it matches, not `cat lib/deploy-key`.
+# It stops habits, not a determined person. It and the rules are all that hold, not a lock.
 
 command=$(jq -r '.tool_input.command // empty' 2> /dev/null) || exit 0
 [ -n "$command" ] || exit 0
 
 at='(^|[;&|([:space:]]|\$\()([^[:space:];&|()]*/)?'
 end='([[:space:]]|$)'
+close='([[:space:];&|)]|$)'
+run='(^|[;&|(])[[:space:]]*(((ba|z)?sh|timeout[[:space:]]+[^[:space:]]+|[A-Z_]+=[^[:space:]]*)[[:space:]]+)*([^[:space:];&|()]*/)?'
 
 decide() {
   jq -cn --arg decision "$1" --arg reason "$2" \
@@ -26,10 +31,20 @@ decide() {
   exit 0
 }
 
-matches() { printf '%s' "$command" | grep -Eq -- "$1"; }
+matches() { printf '%s' "${2-$command}" | grep -Eq -- "$1"; }
+
+# A search for these names isn't a use of them, so drop its quoted pattern. A "…" with $(…)
+# or backticks runs a command, so it stays.
+double='"([^"$`\]|\$?\\.|\$[^("`\])*\$?"'
+options='([[:space:]]+-[^[:space:]]+([[:space:]]+[0-9]+)?)*'
+searched=$(printf '%s' "$command" |
+  sed -E "s/(grep|rg)${options}[[:space:]]+('[^']*'|${double})/\\1/g")
 
 if matches "${at}fly(ctl)?[[:space:]]+(ssh|console|machines?[[:space:]]+exec)${end}" ||
   matches "${at}fnox[[:space:]]+get[[:space:]]+FLY_SARDUTY_SSH_TOKEN${end}" ||
+  matches "${at}fnox[[:space:]]+get[[:space:]]+AWS_SARDUTY_DEPLOY_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)${close}" "$searched" ||
+  matches "${run}lib/deploy-key${close}" "$searched" ||
+  matches "${at}bin/exec[[:space:]]+[a-z-]+[[:space:]]+production${end}" "$searched" ||
   matches "${at}bin/(rpc|psql)[[:space:]]+[a-z-]+[[:space:]]+production${end}" ||
   matches "${at}bin/kamal[[:space:]]+[a-z-]+[[:space:]]+production[[:space:]]+(app|server)[[:space:]]+exec${end}" ||
   matches "${at}bin/server[[:space:]]+sarduty-[0-9]" ||
