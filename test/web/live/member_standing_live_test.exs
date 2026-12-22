@@ -50,7 +50,6 @@ defmodule Web.MemberStandingLiveTest do
         do: node |> LazyHTML.text() |> String.split() |> Enum.join(" ")
   end
 
-  # The tab's sections by id, top to bottom.
   defp sections(lv) do
     lv
     |> render()
@@ -533,7 +532,6 @@ defmodule Web.MemberStandingLiveTest do
       %{user: user, team: team, leavers: leavers}
     end
 
-    # #1267: first when changing it is what the team admin came to finish.
     test "Change standing is last for a member the team expects, and first for anyone else",
          %{conn: conn, user: user, team: team, leavers: leavers} do
       conn = log_in_user(conn, user)

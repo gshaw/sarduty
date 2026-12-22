@@ -26,10 +26,9 @@ defmodule Web.MemberStandingLive do
   # with them. Away periods, check-ins, and Not a person are SAR Duty's own, never sent.
   # Retiring is the team's Retiring group (#514), so marking a member retiring adds them
   # to it, through SetGroupMember like the Groups tab. Mark as retired and Mark as
-  # rejoined are D4H's retire and unretire. The tab shows only what fits the standing: a
-  # bot's is Change standing, plus any rows it already has. Adding an away period or a
-  # check-in is its own page (Web.MemberStandingFormLive), so the tab reads as the
-  # member's standing. Members don't see this page.
+  # rejoined are D4H's retire and unretire. Adding an away period or a check-in is its own
+  # page (Web.MemberStandingFormLive), so the tab reads as the member's standing. Members
+  # don't see this page.
   def mount(_params, _session, socket) do
     {:ok, socket}
   end
@@ -206,7 +205,6 @@ defmodule Web.MemberStandingLive do
         looks_like_bot?={@looks_like_bot?}
       />
 
-      <%!-- A bot's tab is Change standing, and any rows it already has (#1053). --%>
       <section :if={not bot?(@standing) or @periods != []} id="away-periods" class="not-first:mt-8">
         <h2 class="heading">Away periods</h2>
         <p :if={Standing.adds_time?(@standing)} class="hint">
@@ -354,8 +352,7 @@ defmodule Web.MemberStandingLive do
     """
   end
 
-  # First once a member is on the way out or not a person: changing it is what the team
-  # admin came to finish. Last for a member the team still expects.
+  # For these members, changing their standing is what the team admin came to finish.
   defp change_standing_first?(standing), do: Standing.kind(standing) not in [:active, :away]
 
   attr :member, :map, required: true
@@ -388,7 +385,6 @@ defmodule Web.MemberStandingLive do
       <p :if={@looks_like_bot?} id="not-a-person-suggestion" class="hint">
         This looks like a bot: no email, no mobile phone, and no attendance.
       </p>
-      <%!-- One sentence per button, only with its button. --%>
       <p :if={not @member.not_a_person} id="standing-hint" class="hint">
         <span :if={@retiring_group && @standing != :retired}>
           Retiring members cannot log in, and SAR Duty stops counting and contacting them.
