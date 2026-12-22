@@ -1,0 +1,77 @@
+-- The membership letter (#1260): proof that a member is in good standing on the day it's
+-- published. Its verify page adds whether they are still a member today.
+
+document 'Membership letter'
+about 'Says a member is in good standing on the day it is published.'
+for member
+
+report member
+  select name
+  from members
+  where id = :member
+
+-- No member's name: titles aren't hidden from error reports.
+title 'Membership letter {team.legal_name}' by team.legal_name
+lock print
+
+-- What the tax credit letter needs, so a team that can publish one can publish both.
+needs team.mailing_address, team.signer, team.signer_title
+
+-- The verify page adds Member today, read when it opens (App.Model.MembershipLetter).
+verify shows
+  'Name' member.name
+
+-- Letter paper, as the tax credit letter's. Lengths are from the page's edges.
+places
+  letterhead flow across, top 1in, right 1in, height 1in, gap 0.25in
+  letter     flow down, top 1in, left 1in, right 1in, size 12pt, leading 14.4pt
+
+fill
+  letterhead = organization.logo, team.logo
+
+  -- A blank line drops out. `space` is a blank line, and `space 2` two.
+  letter =
+    team.mailing_address
+    space 2
+    today as date_long
+    space
+    'To whom it may concern:'
+    space
+    '{member.name} is a member in good standing of {team.legal_name} as of {today as date_long}.'
+    space
+    'To check that this letter is real, and that {member.name} is still a member today, scan the QR code below or go to the link under it.'
+    space
+    if team.signer_phone is null and team.signer_email is null
+      then 'If you have questions, contact {team.legal_name}.'
+      else 'If you have questions, contact me using the details below.'
+    space 2
+    signature team.signer
+    team.signer
+    team.signer_title
+    team.signer_phone
+    team.signer_email
+
+expect with team.legal_name = 'Coast Range Search and Rescue Society':
+  title = 'Membership letter Coast Range Search and Rescue Society'
+
+expect with member.name = 'Cameron Ruiz', today = date '2026-12-20',
+    team.legal_name = 'Coast Range Search and Rescue Society':
+  letter contains 'December 20, 2026'
+  and letter contains 'To whom it may concern:'
+  and letter contains 'Cameron Ruiz is a member in good standing of Coast Range Search and Rescue Society as of December 20, 2026.'
+  and letter contains 'To check that this letter is real, and that Cameron Ruiz is still a member today, scan the QR code below or go to the link under it.'
+
+expect with team.signer_phone = '604-555-0112':
+  letter contains 'If you have questions, contact me using the details below.'
+  and letter ends with '604-555-0112'
+
+expect with team.signer_email = 'alex.chen@example.com':
+  letter contains 'If you have questions, contact me using the details below.'
+  and letter ends with 'alex.chen@example.com'
+
+-- With no phone or email for the signer, questions go to the team.
+expect with team.legal_name = 'Coast Range Search and Rescue Society',
+    team.signer = 'Alex Chen', team.signer_title = 'President':
+  letter contains 'If you have questions, contact Coast Range Search and Rescue Society.'
+  and letter contains '/s/ Alex Chen'
+  and letter ends with 'President'

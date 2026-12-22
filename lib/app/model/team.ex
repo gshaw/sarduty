@@ -72,6 +72,10 @@ defmodule App.Model.Team do
     field :member_logins, :boolean, default: false
     field :chores_enabled, :boolean, default: false
     field :certificates_enabled, :boolean, default: false
+    # Whether members get their own membership letter (#1260), which carries the signer's
+    # name unchecked. It needs member logins and ID cards on too
+    # (App.Model.MembershipLetter.refusal/3). Set by App.Operation.SetTeamFeature.
+    field :membership_letters_enabled, :boolean, default: false
     # Whether the team may issue ID cards. Set only by App.Operation.SetTeamIdCards, which
     # checks who acts: a card verifies on SAR Duty's verify site, and anyone can sign up a
     # team on SAR Duty Records.

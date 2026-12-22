@@ -140,7 +140,8 @@ defmodule App.Model.PublishedPDF do
 
   @doc """
   Saves a PDF just printed as published, in one transaction: `attrs` say what it is
-  (`team_id`, `name`, `subject`, `code`, and what it's about), `printed` is
+  (`team_id`, `name`, `subject`, `code`, what it's about, and `inserted_at` when the PDF
+  prints its own date), `printed` is
   `%{attachment, keep, shows}`. The subject's current PDF of the same name becomes
   Replaced by it. `current_id` is the current PDF's id the person saw, nil for none:
   when another took its place since, nothing is saved and it's `{:error, :stale}`.
@@ -164,19 +165,13 @@ defmodule App.Model.PublishedPDF do
     end)
   end
 
+  # What a PDF is about, as its publisher gives it. `inserted_at` is now without one.
+  @about ~w(team_id name subject code member_id year activity_id form_id form_version
+            user_id inserted_at)a
+
   defp insert!(attrs, %{attachment: attachment} = printed) do
     pdf =
-      Repo.insert!(%PublishedPDF{
-        team_id: attrs.team_id,
-        name: attrs.name,
-        subject: attrs.subject,
-        code: attrs.code,
-        member_id: attrs[:member_id],
-        year: attrs[:year],
-        activity_id: attrs[:activity_id],
-        form_id: attrs[:form_id],
-        form_version: attrs[:form_version],
-        user_id: attrs[:user_id],
+      %PublishedPDF{
         answers: attrs[:answers] || %{},
         keep: printed[:keep] || %{},
         shows: printed[:shows] || [],
@@ -186,7 +181,9 @@ defmodule App.Model.PublishedPDF do
         filename: attachment.filename,
         byte_size: byte_size(attachment.content),
         sha256: :sha256 |> :crypto.hash(attachment.content) |> Base.encode16(case: :lower)
-      })
+      }
+      |> struct!(Map.take(attrs, @about))
+      |> Repo.insert!()
 
     Repo.insert!(%PublishedPDFFile{published_pdf_id: pdf.id, bytes: attachment.content})
     pdf

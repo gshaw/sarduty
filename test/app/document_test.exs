@@ -126,6 +126,15 @@ defmodule App.DocumentTest do
     end
   end
 
+  test "a membership letter ends with the signature, the signer's name, and their title" do
+    {:ok, doc} = "membership_letter" |> Document.read() |> Document.parse()
+    values = %{"team.signer" => "Alex Chen", "team.signer_title" => "President"}
+    places = Map.new(Document.evaluate(doc, values, "Etc/UTC").places, &{&1.name, &1})
+
+    assert [{:signature, "/s/ Alex Chen"}, {:text, "Alex Chen"}, {:text, "President"}] =
+             Enum.take(places["letter"].value, -3)
+  end
+
   describe "the tax credit letter" do
     test "titles the PDF, locks it, and keeps the hours" do
       values = %{

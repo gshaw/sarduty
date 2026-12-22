@@ -57,7 +57,8 @@ defmodule App.DataFixtures do
     every_member_card: false,
     member_photos_enabled: false,
     files_enabled: false,
-    checklists_enabled: false
+    checklists_enabled: false,
+    membership_letters_enabled: false
   }
 
   def team_fixture(attrs \\ %{}) do
