@@ -60,7 +60,8 @@ defmodule App.Ops.ProdGuardTest do
           "key=$(~/Developer/sarduty-ops/lib/deploy-key)",
           "timeout 9 sh lib/deploy-key",
           "grep -q 'x' docs/a.md && lib/deploy-key",
-          ~s|grep "$(lib/deploy-key)" docs|
+          ~s|grep "$(lib/deploy-key)" docs|,
+          ~s|grep "x$" docs/a.md; lib/deploy-key; echo "y"|
         ] do
       assert decision(command) == "deny", command
     end
@@ -98,6 +99,8 @@ defmodule App.Ops.ProdGuardTest do
           "grep -rnE '(bin/exec sarduty production ls|bin/rpc)' docs",
           ~s{grep -rnE "(fnox get AWS_SARDUTY_DEPLOY_ACCESS_KEY_ID|fly)" docs},
           "rg -n 'bin/exec|lib/deploy-key|bin/server' docs",
+          ~s{grep -rnE "(bin/exec sarduty production ls|lib/deploy-key)$" docs},
+          ~S{grep -rn -A 3 "\"x$\|(lib/deploy-key)" docs},
           "grep -n fnox lib/deploy-key",
           "cat lib/deploy-key",
           "cat bin/server lib/database.sh",

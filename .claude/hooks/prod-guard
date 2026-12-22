@@ -33,9 +33,12 @@ decide() {
 
 matches() { printf '%s' "${2-$command}" | grep -Eq -- "$1"; }
 
-# A search for these names isn't a use of them. "$(…)" in a pattern still runs, so it stays.
+# A search for these names isn't a use of them, so drop its quoted pattern. A "…" with $(…)
+# or backticks runs a command, so it stays.
+double='"([^"$`\]|\$?\\.|\$[^("`\])*\$?"'
+options='([[:space:]]+-[^[:space:]]+([[:space:]]+[0-9]+)?)*'
 searched=$(printf '%s' "$command" |
-  sed -E "s/(grep|rg)([[:space:]]+-[^[:space:]]+)*[[:space:]]+('[^']*'|\"[^\"\$\`]*\")/\\1/g")
+  sed -E "s/(grep|rg)${options}[[:space:]]+('[^']*'|${double})/\\1/g")
 
 if matches "${at}fly(ctl)?[[:space:]]+(ssh|console|machines?[[:space:]]+exec)${end}" ||
   matches "${at}fnox[[:space:]]+get[[:space:]]+FLY_SARDUTY_SSH_TOKEN${end}" ||
