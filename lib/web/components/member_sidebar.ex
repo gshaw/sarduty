@@ -137,7 +137,7 @@ defmodule Web.Components.MemberSidebar do
 
   attr :standing, :any,
     default: :active,
-    doc: "adds Add away period, Record check-in, and Get membership letter"
+    doc: "decides which Actions show"
 
   attr :tab, :atom, required: true, doc: "the current tab, which a refused letter returns to"
 
@@ -221,7 +221,7 @@ defmodule Web.Components.MemberSidebar do
             href={~p"/teams/#{@member.team}/members/#{@member.id}/membership-letter?#{[tab: @tab]}"}
             method="post"
             download
-          >Get membership letter</.a>
+          >Download membership letter</.a>
         </li>
         <li :if={!D4H.records?(@member.team)}>
           <.a external={true} href={D4H.member_url(@member)}>Open in {D4H.service_name(@member.team)}</.a>

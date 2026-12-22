@@ -379,7 +379,7 @@ defmodule Web.MemberLiveTest do
     refute has_element?(lv, "#member-fields-change")
   end
 
-  describe "Get membership letter (#1260)" do
+  describe "Download membership letter (#1260)" do
     setup %{conn: conn} do
       %{user: user, team: team} = user_with_team_fixture()
       %{conn: log_in_user(conn, user), team: team}
@@ -402,7 +402,7 @@ defmodule Web.MemberLiveTest do
         {:ok, lv, _html} = live(conn, page)
 
         link = "#{@link}[download][data-method=post][href='#{path}/membership-letter?tab=#{tab}']"
-        assert has_element?(lv, link, "Get membership letter"), "not on #{tab}"
+        assert has_element?(lv, link, "Download membership letter"), "not on #{tab}"
       end
     end
 

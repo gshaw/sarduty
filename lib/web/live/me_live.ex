@@ -464,16 +464,14 @@ defmodule Web.MeLive do
         Says you are a member in good standing of {@team.name}. Anyone you give it to can
         verify it.
       </p>
-      <ul class="action-list">
-        <li>
-          <.a
-            id="get-membership-letter"
-            href={~p"/teams/#{@team}/me/membership-letter"}
-            method="post"
-            download
-          >Get membership letter</.a>
-        </li>
-      </ul>
+      <.button
+        id="download-membership-letter"
+        href={~p"/teams/#{@team}/me/membership-letter"}
+        method="post"
+        download
+      >
+        Download membership letter
+      </.button>
     </div>
     """
   end

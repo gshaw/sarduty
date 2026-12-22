@@ -697,9 +697,9 @@ defmodule Web.MeLiveTest do
                "Says you are a member in good standing of #{team.name}. Anyone you give it to can verify it."
 
       link =
-        "#get-membership-letter[download][data-method=post][href='/teams/#{team.subdomain}/me/membership-letter']"
+        "#download-membership-letter[download][data-method=post][href='/teams/#{team.subdomain}/me/membership-letter']"
 
-      assert has_element?(lv, link, "Get membership letter")
+      assert has_element?(lv, link, "Download membership letter")
     end
 
     test "hides with the switch off, ID cards off, or for someone who is not a person",
