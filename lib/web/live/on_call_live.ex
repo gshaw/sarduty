@@ -152,7 +152,11 @@ defmodule Web.OnCallLive do
             you={@current_member != nil and row.member.id == @current_member.id}
           />
         </:col>
-        <:col :let={row} label="Role" class={if @team_admin?, do: "w-1/4", else: "w-1/2"}>
+        <:col
+          :let={row}
+          label="Role"
+          class={if @team_admin? and @view == :off, do: "w-1/4", else: "w-1/2"}
+        >
           {row.member.position}
         </:col>
         <:col :let={row} :if={@team_admin?} label="Until" fit={@until_fit} class="stack-optional">
