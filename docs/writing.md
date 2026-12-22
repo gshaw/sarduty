@@ -246,6 +246,7 @@ and must not be used for it.
 | tax credit hours                    | SARVAC hours, SRVA hours, SRVTC hours          | Which hours an activity or chore counts for on a tax credit letter: primary, secondary, or none.         |
 | primary hours, secondary hours      | main hours, other hours, type 1, type 2        | The two kinds of hours a tax credit letter lists, set by D4H hours tags.                                 |
 | tax credit letter                   | TCL, tax letter, tax receipt, certificate      | The PDF letter a member gives the CRA. Say "letter" alone only after the full term on the same page.     |
+| membership letter                   | proof of membership, letter of good standing   | The PDF letter that says a member is in good standing on the day it is published.                        |
 | search and rescue volunteers amount | SARVAC credit, SRVTC, SRVA                     | CRA's name for what the letter supports, on line 31240. Write it lowercase, as CRA does.                 |
 | category                            | kind, type                                     | D4H's grouping of items, such as Radio. Not an item's type, and not a chore category.                    |
 | chore                               | task, job, duty, volunteer hours               | Time a member gives the team outside activities, such as fixing equipment.                               |
@@ -264,7 +265,7 @@ and must not be used for it.
 | saved place                         | favourite, location, pin                       | A place a team named, with its address and pin. A D4H team's are its D4H location bookmarks.             |
 | travel                              | mileage report, travel claim, trip log         | How each attended row got to an activity, and the km it counts. The activity's Travel page.              |
 | ID card                             | member card, pass, badge, ID                   | A member's card in Apple Wallet or Google Wallet. Say "Wallet" only when naming where it lives.          |
-| verify                              | check, validate, scan                          | Confirming an ID card or a tax credit letter is real.                                                    |
+| verify                              | check, validate, scan                          | Confirming an ID card, a letter, or a form is real.                                                      |
 | access key                          | token, API key                                 | The D4H access key or Records access key. Alone when the page does not need to say which.                |
 | D4H access key                      | token, API key, personal access token, PAT     | The key that lets SAR Duty read and change the team's D4H data.                                          |
 | Records access key                  | token, API key                                 | The same for a team on SAR Duty Records. Records' own page for them is "API keys".                       |

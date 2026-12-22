@@ -104,10 +104,10 @@ is left out, and so is its divider.
   Access key was a tab until then. Admins lists the team's, its organization's,
   and SAR Duty's admins. General held the letters and the attendance check until then, one long form
   with four topics.
-- **Features is where a team turns things on** (2026-10-28): member logins, with chores
-  and certificates under them, member photos, safety reports, travel, and the whiteboard,
-  one switch each that saves when flipped. ID cards show as on or off; SAR Duty turns
-  them on when a team asks. Every
+- **Features is where a team turns things on** (2026-10-28): member logins, with chores,
+  certificates, and membership letters under them, member photos, safety reports, travel,
+  and the whiteboard, one switch each that saves when flipped. ID cards show as on or
+  off; SAR Duty turns them on when a team asks. Every
   member gets a card sits under ID cards, a team admin's switch (#893). Agents
   isn't offered: it shows only once a SAR Duty admin turns it on. A feature's own
   settings are a tab that shows only while it is on: Chore categories, Safety reports,
