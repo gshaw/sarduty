@@ -38,6 +38,40 @@ defmodule Service.FormatTest do
     assert Format.month_day_time_seconds(@now, @zone) == "Sep 14, 09:00:00"
   end
 
+  test "a day with its weekday, alone and as a first and last day (#1267)" do
+    assert Format.date_medium(~D[2027-01-11]) == "Mon Jan 11, 2027"
+
+    assert Format.date_medium_span(~D[2027-01-04], ~D[2027-01-11]) ==
+             "Mon Jan 4, 2027 to Mon Jan 11, 2027"
+
+    assert Format.date_medium_span(~D[2027-01-04], ~D[2027-01-04]) == "Mon Jan 4, 2027"
+  end
+
+  test "a time coming up has its weekday, and its year from a year away (#1267)" do
+    now = ~U[2026-12-22 17:30:00Z]
+    at = fn date, time -> Service.Convert.local_to_utc(date, time, @zone) end
+    soon = at.(~D[2026-12-30], ~T[08:00:00])
+
+    assert Format.datetime_coming_up(soon, now, @zone) == "Wed Dec 30, 08:00"
+
+    next_year = at.(~D[2027-12-21], ~T[23:59:00])
+    assert Format.datetime_coming_up(next_year, now, @zone) == "Tue Dec 21, 23:59"
+
+    year_away = at.(~D[2027-12-22], ~T[00:00:00])
+    assert Format.datetime_coming_up(year_away, now, @zone) == "Wed Dec 22, 2027, 00:00"
+
+    range = &Format.datetime_range_coming_up(&1, &2, now, @zone)
+    day = ~D[2027-01-02]
+    morning = at.(day, ~T[08:00:00])
+    assert range.(morning, at.(day, ~T[18:00:00])) == "Sat Jan 2, 08:00–18:00"
+
+    eve = at.(~D[2026-12-24], ~T[17:00:00])
+    boxing_day = at.(~D[2026-12-26], ~T[18:00:00])
+    assert range.(eve, boxing_day) == "Thu Dec 24, 17:00 to Sat Dec 26, 18:00"
+
+    assert range.(next_year, year_away) == "Tue Dec 21, 23:59 to Wed Dec 22, 2027, 00:00"
+  end
+
   test "quantities: days, counts, km, tenths, places, and how long a job took" do
     assert Format.days(1) == "1 day"
     assert Format.days(0) == "0 days"

@@ -278,6 +278,36 @@ take out every member, and settings offer only groups without them. If D4H delet
 group, nobody is Retiring and Needs attention says so until a team admin picks another.
 Retiring is read from `group_members`, never stored, and no job.
 
+## On call
+
+Who the team can call for an incident now (#1267): `/teams/:subdomain/on-call`
+([OnCallLive](../lib/web/live/on_call_live.ex)), one page for team admins and members, on
+a team with On call on in Features and on call on in D4H. It is read only: off call time
+is added and changed in D4H, and shows here within 10 minutes. How it gets here is in
+[d4h-sync.md](d4h-sync.md#off-call-times).
+
+- **One home.** [OnCall](../lib/app/model/on_call.ex) says whether a member is on call,
+  until when, and what is coming, from their off call times, their away periods, and
+  `now`. Every page asks it.
+- **On call unless something says otherwise**: an off call time or an away period that
+  covers now. A member D4H starts off call is the other way around, off call unless an on
+  call time covers now. Away is always off call, for whole days on the team's clock.
+- **Off call is not a standing.** Someone off call for the weekend is Active, can reply to
+  activities, and keeps their attendance clock and their years. Away is for being gone from
+  everything, exercises too.
+- **Until** is when the answer next changes. Times that touch or overlap are one. When an
+  away period is the last thing keeping them off call, it is the last day away, with no
+  time.
+- **Who is listed** is `Member.counted_query/1`: nobody retired, retiring, or not a person.
+- **On call and Off call** list members by name, with a Group filter that narrows both and
+  their counts. Team admins also see Until, the note, and the Away badge. Members get
+  Member and Role only, never when someone's time ends, why, or that they are away
+  (#440).
+- **Yours** is the reader's own: Now, with their own note, and what is coming. It counts
+  times, not days, with a D4H repeat as one, shown for its next day. An away period to come
+  reads "You will be away.", never its reason. Members open on Yours, and team admins on On
+  call. Someone the lists leave out has no Yours.
+
 ## The attendance check
 
 Needs attention lists members who have not attended in a while, so someone can check in
@@ -696,7 +726,8 @@ on these pages already, on the member's page and its tabs.
 
 ### Members for members
 
-Members open the Members list, Milestones, and four tabs of a member's page
+Who is on call is its own page; see [On call](#on-call). Members open the Members list,
+Milestones, and four tabs of a member's page
 (#440 and #1102). They see what they could work out from activities they open, plus
 role, ID, groups, and qualifications. They don't see what comes from team admins' own
 tools: contact details, away periods, check-ins, history, and ID cards.

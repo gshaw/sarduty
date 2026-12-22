@@ -64,6 +64,9 @@ enforces the top-level list and the held URLs.
   the team a page acts on; there is no hidden "current team" for a page to change.
 - **One URL per thing, for everyone on the team** (#406). A team admin and a member open
   the same `/teams/:subdomain/…` page; their role decides what it shows.
+- **On call is `/teams/:subdomain/on-call`** for everyone, with `?view=on`, `off`, or
+  `yours`, and `&group=` on the two lists (#1267). The view a reader opens on is left out
+  of the URL: On call for a team admin, Yours for a member.
 - **A member's own page is `/teams/:subdomain/me`**, Your membership, with the year page
   (`/me/activities?year=`), its Change pages (`/me/mobile`, `/me/address`, `/me/emergency-contacts`, `/me/fields`),
   and their downloads under it (#156, #406). `POST /me/membership-letter` publishes

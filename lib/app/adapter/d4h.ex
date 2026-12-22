@@ -691,6 +691,37 @@ defmodule App.Adapter.D4H do
   def fetch_repair_documents(context),
     do: fetch_module(context, "/documents", &D4H.Document.build/1, target_resource_type: "Repair")
 
+  @doc """
+  The team's off call times (#1267), and its on call times, that end after `now`:
+  `{:ok, duties}`, `:off` when D4H says the team has the module off, or `{:refused, error}`
+  for any other 403, a key without the right. Any other failure raises D4H.Error, as for
+  the other lists. D4H can leave behind a time with no length, which is left out.
+  """
+  def fetch_duties(context, now) do
+    duties_answer(fn ->
+      context
+      |> fetch_all("/duties", &D4H.Duty.build/1, after: iso(now))
+      |> Enum.filter(&DateTime.after?(&1.ends_at, &1.starts_at))
+    end)
+  end
+
+  @doc "The head of the team's duties, `{:ok, head}`, or answered as fetch_duties/2."
+  def fetch_duties_head(context),
+    do: duties_answer(fn -> fetch_list_head(context, "/duties") end)
+
+  # The first 403 has D4H's own words for a module the team has off (#1267, tested
+  # 2026-12). Its other 403s are about the key.
+  defp duties_answer(fetch) do
+    {:ok, fetch.()}
+  rescue
+    error in D4H.Error ->
+      cond do
+        error.status != 403 -> reraise(error, __STACKTRACE__)
+        error.message =~ "The required modules are not enabled" -> :off
+        true -> {:refused, error}
+      end
+  end
+
   defp fetch_module(context, url, build, params \\ []) do
     {:ok, fetch_all(context, url, build, params)}
   rescue

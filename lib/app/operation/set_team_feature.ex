@@ -15,6 +15,10 @@ defmodule App.Operation.SetTeamFeature do
   - `:safety_reports` (#841), the same way with read_safety_reports/1. Never on a SAR
     Duty Records team, which has no reports. Turning it on presets the report fields
     already copied, before settings can save over them.
+  - `:on_call` (#1267), which needs no member logins. The page turns it on with
+    start_on_call/2, which reads the off call times from D4H first. Only a team with on
+    call on in D4H sees the switch (App.Model.Team.on_call?/1). Off hides the page and
+    deletes nothing.
   - `:member_photos` (#1028), which needs no member logins. Once it's on, the page calls
     check_photos/2, so Members knows who has one without waiting for the night's check.
   - `:files` (#1184), which needs no member logins: with them off, only team admins add
@@ -29,6 +33,7 @@ defmodule App.Operation.SetTeamFeature do
   alias App.Model.SafetyReportField
   alias App.Model.Team
   alias App.Operation.CheckMemberPhoto
+  alias App.Operation.RefreshD4HData.UpsertOffCallTimes
   alias App.Operation.RefreshD4HData.UpsertSafetyReports
   alias App.Operation.RefreshD4HData.UpsertWhiteboardNotes
   alias App.Repo
@@ -44,6 +49,7 @@ defmodule App.Operation.SetTeamFeature do
     safety_reports: :safety_reports_enabled,
     travel: :travel_enabled,
     member_photos: :member_photos_enabled,
+    on_call: :on_call_enabled,
     files: :files_enabled,
     checklists: :checklists_enabled
   }
@@ -111,4 +117,18 @@ defmodule App.Operation.SetTeamFeature do
   end
 
   def read_safety_reports(team), do: team
+
+  @doc """
+  Reads the off call times from D4H, then turns On call on (#1267): a page without them
+  says everyone is on call. `{:error, text}` when the read fails, and it stays off.
+  """
+  def start_on_call(%Team{} = team, %User{} = user) do
+    case team |> D4H.build_context_from_team() |> UpsertOffCallTimes.call(team) do
+      {:ok, team} -> call(team, :on_call, true, user)
+      :off -> {:error, "On call is off in #{D4H.service_name(team)}. Turn it on there first."}
+      {:refused, error} -> {:error, D4H.error_text(team, error)}
+    end
+  rescue
+    error in [D4H.Error, Req.TransportError] -> {:error, D4H.error_text(team, error)}
+  end
 end

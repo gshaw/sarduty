@@ -288,7 +288,10 @@ and must not be used for it.
 | retired                             | departed, left the team, former, inactive      | A member no longer on the team: D4H retired them or no longer lists them. D4H's own word.                |
 | retiring                            | departing, outgoing, on the way out            | In the team's Retiring group until D4H retires them, such as while items come back. Can't log in.        |
 | not retired                         | current (as a filter)                          | The Standing filter's default: Active, Away, Retiring, and Not a person. All adds the retired.           |
-| away period                         | LOA, absence                                   | Dated time a member is away, with a short reason such as "Parental leave".                               |
+| away period                         | LOA, absence                                   | Dated time a member is away from everything, with a short reason such as "Parental leave".               |
+| on call                             | on duty, available, active                     | A member the team can call for an incident now. Members are, unless something says they're not.          |
+| off call                            | off duty, unavailable, busy, away              | Not to be called for incidents for now. They can still come to exercises. Away is off call too.          |
+| off call time                       | duty, unavailability, time off, leave          | When a member is off call, such as a night or a weekend. Whole weeks off everything: an away period.     |
 | no-show                             | absentee, missing member, did not attend       | A member who signed up for an activity and did not arrive.                                               |
 | signed up for                       | registered, going, coming, attending, RSVP     | A member's yes to an activity that hasn't started: Attending in D4H. Hours count once it starts.         |
 | Enough at                           | minimum, target                                | How many signed up is enough for an activity. Short of it, it shows "4 more needed".                     |

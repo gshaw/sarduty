@@ -20,11 +20,11 @@ refresh once a night as the safety net (#163).
   first 401 or 403 stops the syncs until a new key is saved in team settings or a nightly
   refresh gets past the key.
 - Opening the team dashboard queues one too, when the last sync is over 2 minutes old.
-- [SyncD4HChanges](../lib/app/operation/sync_d4h_changes.ex) asks each of the 17 lists for
+- [SyncD4HChanges](../lib/app/operation/sync_d4h_changes.ex) asks each of the 18 lists for
   one row sorted by `updatedAt`, 4 at a time. That gives each list's total and newest
   change. If none moved since the last look (`teams.d4h_sync_state`), only the open
-  years' read below follows: 16 small requests and 3 pages, or 17 on a team with
-  safety reports on.
+  years' read below follows: 16 small requests and 3 pages, and one
+  more each on a team with safety reports on and one with On call on.
 - Every sync reads the open years' activities whole (#358): this year's, and last
   year's too from January to April ([Service.Period](../lib/service/period.ex)). D4H
   doesn't change an activity's `updatedAt` when its tags change, so the heads never see a
@@ -34,7 +34,7 @@ refresh once a night as the safety net (#163).
   it takes the same read so both services stay on one path.
 - A small list that moved (members, qualifications, awards, award certificates, groups,
   memberships, equipment items and usages, whiteboard notes, location bookmarks, safety
-  reports) is fetched whole through the full refresh's own stage, along
+  reports, off call times) is fetched whole through the full refresh's own stage, along
   with the lists that point at it, so rows skipped for an unknown parent come in. Their
   stale-row deletes and the member departure rule keep working. Equipment usages and
   safety reports come after activities, so a new activity's are linked to it.
@@ -86,8 +86,8 @@ refresh once a night as the safety net (#163).
 - It records the list heads it saw before its first stage, so the next sync picks up
   whatever changed while it ran. At the end it counts what the syncs missed, by table,
   in its `d4h_team_refresh` event: the rows it wrote, or for tags, custom fields, safety
-  reports, whiteboard notes, and location bookmarks, whose stages write every row, the
-  rows it added; and each table's deletes, as `<table>_deleted`. If that stays at zero
+  reports, whiteboard notes, location bookmarks, and off call times, whose stages write
+  every row, the rows it added; and each table's deletes, as `<table>_deleted`. If that stays at zero
   for a month, run it weekly.
 - [CheckRefreshMisses](../lib/app/operation/check_refresh_misses.ex) sends a Honeybadger
   notice when a night's count is over the table's normal: its highest over the team's
@@ -192,7 +192,8 @@ process, **without a transaction** — a failure halfway leaves the earlier stag
    D4H's equipment module gets a 403 and has none.
 9. Whiteboard notes; see [Whiteboard](#whiteboard).
 10. Safety reports, while the team has them on; see [Safety reports](#safety-reports).
-11. Location bookmarks; see [Location bookmarks](#location-bookmarks).
+11. Off call times, while the team has them on; see [Off call times](#off-call-times).
+12. Location bookmarks; see [Location bookmarks](#location-bookmarks).
 
 After the last stage, a team with Files on queues the copy of its D4H files; see
 [Files from D4H](#files-from-d4h).
@@ -266,6 +267,41 @@ See [safety-reports.md](safety-reports.md).
   copied, and sets `teams.d4h_safety_reports` false, which hides the pages. The sync
   stops asking, and the nightly refresh asks every night while the switch is on, so
   the pages come back the morning after the team turns the module on in D4H.
+
+## Off call times
+
+D4H's duties, the times a member said they are off call, and the on call times of members
+D4H starts off call (#1267), are copied to `off_call_times` by
+[UpsertOffCallTimes](../lib/app/operation/refresh_d4h_data/upsert_off_call_times.ex). The
+[On call](members.md#on-call) page shows them. SAR Duty changes nothing in D4H here.
+
+- **Two answers decide who has it.** `teams.d4h_on_call` is D4H's: yes, no, or empty until
+  it has said. `teams.on_call_enabled` is the team's switch on the Features tab, off on a
+  new team. The page needs both (`Team.on_call?/1`), and the switch shows only once D4H
+  says yes. It reads the times before it turns on, and a read that fails leaves it off:
+  without them the page says everyone is on call. The full refresh asks D4H every night,
+  with the switch on or off, so a team that turns the module on in D4H sees the switch the
+  next day. No answer for a team that doesn't show the page keeps the last one, and the
+  refresh goes on. A SAR Duty Records team is never asked.
+- **Only D4H's own words mean off**: a 403 with "The required modules are not enabled for
+  this context". Any other 403 is a key without the right, and keeps the last answer.
+  Neither stops the team's syncs. The whiteboard and safety reports take any 403 as off.
+- **One read a team at a time** (`App.Lock`), since a sync, the full refresh, and turning
+  the page on can overlap, and the slower one would put back an older list.
+- **The read asks for what ends after now** (`after`), every page, and replaces what is
+  still open in one transaction, keyed by D4H id. Times D4H no longer has go. Ones that
+  have ended stay, since D4H isn't asked for them. A time that starts and ends at the same
+  minute, which D4H can leave behind, is skipped.
+- **They are the sync's 18th list head**, asked only while On call is on. The head has no
+  date filter, since a time that ends would move a filtered total. One added or deleted
+  moves this total, and a change moves `updatedAt`.
+- **The nightly refresh reads them even when the head has not moved**, since two changes in
+  one second can leave it where it was. A new member's times come with the members list,
+  which sets off this one.
+- **A repeat made on D4H's website** is a row for each of its days, which share
+  `d4h_repeat_id`. D4H names the first day as their parent, and another day once the first
+  is deleted, so the id is read each time and never compared with an old one.
+- **Where a member starts**, on or off call, is on D4H's member, `members.starts_off_call`.
 
 ## Files from D4H
 

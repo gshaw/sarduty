@@ -22,7 +22,9 @@ defmodule Web.MemberPagesTest do
         member_photos_enabled: true,
         safety_reports_enabled: true,
         files_enabled: true,
-        checklists_enabled: true
+        checklists_enabled: true,
+        on_call_enabled: true,
+        d4h_on_call: true
       )
       |> Repo.update!()
 
@@ -176,6 +178,9 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/activities/#{coming.id}",
       "/teams/#{s}/activities/#{coming.id}/members",
       "/teams/#{s}/take-attendance",
+      "/teams/#{s}/on-call",
+      "/teams/#{s}/on-call?view=on",
+      "/teams/#{s}/on-call?view=off",
       "/teams/#{s}/activities/#{on_now.id}/take-attendance",
       "/teams/#{s}/members",
       "/teams/#{s}/members/#{avery.id}",
@@ -328,6 +333,8 @@ defmodule Web.MemberPagesTest do
   end
 
   defp route(path) do
+    path = URI.parse(path).path
+
     case Phoenix.Router.route_info(Web.Router, "GET", path, "www.example.com") do
       %{phoenix_live_view: {view, _action, _opts, _extra}} = info -> Map.put(info, :view, view)
       :error -> nil

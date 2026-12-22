@@ -43,7 +43,8 @@ defmodule App.Operation.SyncD4HChangesTest do
              "members",
              "member-qualification-awards",
              "award-documents",
-             "member-group-memberships"
+             "member-group-memberships",
+             "duties"
            ]
 
     assert plan.activities == %{}

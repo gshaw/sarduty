@@ -94,6 +94,9 @@ defmodule App.Model.Team do
     # module, false while it answers 403. Set only by the reports' read.
     field :safety_reports_enabled, :boolean, default: false
     field :d4h_safety_reports, :boolean, default: true
+    # On call (#1267). `d4h_on_call` is nil until D4H answers.
+    field :on_call_enabled, :boolean, default: false
+    field :d4h_on_call, :boolean
     # Travel (#230): the Travel tab, Your travel, and the Dashboard's travel to-do, on
     # incidents only (App.Model.Activity.travel?/2). Set by App.Operation.SetTeamFeature.
     field :travel_enabled, :boolean, default: false
@@ -442,6 +445,9 @@ defmodule App.Model.Team do
   @doc "Whether the team shows its safety reports (#841): turned on, and D4H answers for them."
   def safety_reports?(%Team{safety_reports_enabled: enabled, d4h_safety_reports: d4h}),
     do: enabled and d4h
+
+  @doc "Whether the team shows its On call page (#1267): turned on, and D4H has on call on for the team."
+  def on_call?(%Team{on_call_enabled: enabled, d4h_on_call: d4h}), do: enabled and d4h == true
 
   @doc "The short name of the team's organization, else its name. Nil without one."
   def organization_name(%Team{} = team) do

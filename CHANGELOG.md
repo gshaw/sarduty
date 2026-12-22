@@ -7,6 +7,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 - Membership letters: turn them on under Features and members download a letter that says
   they're a member in good standing. Whoever they give it to scans the code to check it's
   real and that they're still a member today.
+- On call: if you use on call in D4H, turn it on under Features and everyone sees who is on
+  call and who is off, with their own times under Yours. Only team admins see the notes and
+  when someone is back.
 
 ## Dec 14–20
 

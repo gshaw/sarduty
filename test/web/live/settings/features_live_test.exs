@@ -6,9 +6,11 @@ defmodule Web.Settings.FeaturesLiveTest do
   import Swoosh.TestAssertions
 
   alias App.Accounts
+  alias App.DutyStub
   alias App.Model.Event
   alias App.Model.Member
   alias App.Model.MemberCard
+  alias App.Model.OffCallTime
   alias App.Model.PhotoAsk
   alias App.Model.SafetyReport
   alias App.Model.Team
@@ -188,6 +190,93 @@ defmodule Web.Settings.FeaturesLiveTest do
       refute Team.whiteboard?(team)
       assert has_element?(lv, "#whiteboard-off-in-d4h")
       refute has_element?(lv, "#side-nav-whiteboard")
+    end
+  end
+
+  describe "On call (#1267)" do
+    test "the switch shows only for a team with on call in D4H, before Safety reports",
+         %{conn: conn, team: team} do
+      refute %Team{}.on_call_enabled
+
+      for answer <- [nil, false] do
+        team |> Ecto.Changeset.change(d4h_on_call: answer) |> Repo.update!()
+        {:ok, lv, _html} = open(conn, team)
+        refute has_element?(lv, "#feature-on-call")
+      end
+
+      team |> Repo.reload!() |> Ecto.Changeset.change(d4h_on_call: true) |> Repo.update!()
+      {:ok, lv, html} = open(conn, team)
+      refute has_element?(lv, "#feature-on-call[checked]")
+
+      hint = lv |> element("#feature-on-call-hint") |> render() |> Floki.parse_fragment!()
+
+      assert hint |> Floki.text() |> String.trim() ==
+               "Everyone sees who is on call, from D4H."
+
+      ids =
+        html
+        |> Floki.parse_document!()
+        |> Floki.find("#features input[id^=feature-]")
+        |> Floki.attribute("id")
+
+      at = Enum.find_index(ids, &(&1 == "feature-on-call"))
+
+      assert Enum.slice(ids, at - 1, 3) ==
+               ~w(feature-member-photos feature-on-call feature-safety-reports)
+    end
+
+    test "turning it on reads the times first, so nobody sees the page without them",
+         %{conn: conn, team: team} do
+      team = team |> Ecto.Changeset.change(d4h_on_call: true) |> Repo.update!()
+      member = member_fixture(team)
+      now = DateTime.utc_now(:second)
+      duty = DutyStub.duty(7, member, now, DateTime.add(now, 1, :day), %{"notes" => "Skiing"})
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        send(test, {:d4h, conn.method, Repo.reload!(team).on_call_enabled})
+        conn |> Plug.Conn.fetch_query_params() |> DutyStub.answer([duty])
+      end)
+
+      {:ok, lv, _html} = open(conn, team)
+      refute has_element?(lv, "#side-nav-on-call")
+      flip(lv, "on-call")
+      assert render_async(lv) =~ "On call turned on."
+
+      assert team |> Repo.reload!() |> Team.on_call?()
+      assert [%{note: "Skiing"} = time] = Repo.all(OffCallTime)
+      assert has_element?(lv, "#side-nav-on-call")
+      refute has_element?(lv, "#on-call-reading")
+      assert has_element?(lv, "#feature-on-call[checked]")
+      assert_received {:d4h, "GET", false}
+
+      assert flip(lv, "on-call") =~ "On call turned off."
+      refute team |> Repo.reload!() |> Team.on_call?()
+      refute has_element?(lv, "#side-nav-on-call")
+      assert Repo.reload!(time)
+      refute_received {:d4h, _method, _on?}
+    end
+
+    test "a read that fails leaves it off and says why", %{conn: conn, team: team} do
+      for {answer, says, switch?} <- [
+            {&DutyStub.no_right/1, "D4H refused it: Forbidden.", true},
+            {&Req.Test.transport_error(&1, :timeout), "D4H did not answer.", true},
+            {&DutyStub.module_off/1, "On call is off in D4H.", false}
+          ] do
+        team =
+          team |> Repo.reload!() |> Ecto.Changeset.change(d4h_on_call: true) |> Repo.update!()
+
+        Req.Test.stub(App.Adapter.D4H, answer)
+
+        {:ok, lv, _html} = open(conn, team)
+        flip(lv, "on-call")
+        assert render_async(lv) =~ says
+
+        refute Repo.reload!(team).on_call_enabled
+        refute has_element?(lv, "#side-nav-on-call")
+        refute has_element?(lv, "#feature-on-call[checked]")
+        assert has_element?(lv, "#feature-on-call") == switch?
+      end
     end
   end
 

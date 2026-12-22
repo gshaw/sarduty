@@ -25,8 +25,9 @@ verify site. An app that scans the card gets the same answer, with the member's 
 or SAR Duty Records, which opens nothing without the team's own key.
 
 On a team with member logins on, members see each other's names, photos, attendance,
-groups, and qualifications. Phone numbers, addresses, emails, and emergency contacts stay
-with team admins.
+groups, and qualifications, and on a team with On call on, who is on call now. Phone
+numbers, addresses, emails, emergency contacts, and why someone is off call stay with team
+admins.
 
 ## Where it lives
 

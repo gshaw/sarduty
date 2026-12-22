@@ -186,6 +186,30 @@ defmodule Web.NavigationTest do
              |> current() == ["members"]
     end
 
+    test "On call follows Take attendance, for team admins and members, while D4H has it on (#1267)" do
+      team = %{@team | on_call_enabled: true, d4h_on_call: true}
+      path = "/teams/squamish/on-call"
+
+      sections = team_sections(path, [team_admin?: true], team)
+      assert ["activities", "take-attendance", "on-call", "templates"] in keys(sections)
+      assert current(sections) == ["on-call"]
+
+      assert ["activities", "take-attendance", "on-call"] in keys(
+               team_sections(path, [member?: true], team)
+             )
+
+      # Off, off in D4H, and not answered yet, as on every SAR Duty Records team.
+      for team <- [
+            %{team | on_call_enabled: false},
+            %{team | d4h_on_call: false},
+            %{team | d4h_on_call: nil}
+          ],
+          who <- [[team_admin?: true], [member?: true]] do
+        keys = "/teams/squamish" |> team_sections(who, team) |> keys()
+        refute "on-call" in List.flatten(keys)
+      end
+    end
+
     test "Safety reports follow Chores, for team admins and members, while D4H has them on (#841)" do
       team = %{@team | safety_reports_enabled: true}
       sections = team_sections("/teams/squamish", [team_admin?: true], team)

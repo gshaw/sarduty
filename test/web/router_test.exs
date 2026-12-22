@@ -123,6 +123,8 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/safety-reports/:id/documents/:document_id",
     "/teams/:subdomain/safety-reports/:id/files/:file_id",
     "/teams/:subdomain/safety-reports/new",
+    # On call (#1267): who is on call, and a member's own times.
+    "/teams/:subdomain/on-call",
     "/teams/:subdomain/take-attendance",
     "/teams/:subdomain/whiteboard",
     "/teams/:subdomain/help",

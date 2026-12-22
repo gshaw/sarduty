@@ -564,6 +564,22 @@ defmodule App.DataFixtures do
     |> Repo.insert!()
   end
 
+  @doc "An off call time copied from D4H (#1267), from yesterday to tomorrow unless told otherwise."
+  def off_call_time_fixture(%Member{} = member, attrs \\ %{}) do
+    now = DateTime.utc_now(:second)
+
+    %App.Model.OffCallTime{
+      team_id: member.team_id,
+      member_id: member.id,
+      type: :off,
+      starts_at: DateTime.add(now, -1, :day),
+      ends_at: DateTime.add(now, 1, :day),
+      d4h_duty_id: System.unique_integer([:positive])
+    }
+    |> struct!(attrs)
+    |> Repo.insert!()
+  end
+
   def endorsement_fixture(%Team{} = team, attrs \\ %{}) do
     {on_card, attrs} = Map.pop(attrs, :on_card, false)
     attrs = Map.put_new(attrs, :name, "Endorsement #{System.unique_integer([:positive])}")

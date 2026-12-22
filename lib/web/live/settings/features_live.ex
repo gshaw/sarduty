@@ -29,6 +29,7 @@ defmodule Web.Settings.FeaturesLive do
       page_title: "Team settings · Features",
       reading_whiteboard?: false,
       reading_safety_reports?: false,
+      reading_on_call?: false,
       checking_photos?: false
     )
     |> assign_cards()
@@ -113,6 +114,21 @@ defmodule Web.Settings.FeaturesLive do
 
   def handle_event("ask-photos", _params, socket), do: {:noreply, socket}
 
+  # On call turns on once D4H's times are here (#1267), so this waits for them. The other
+  # switches answer first and read after.
+  def handle_event(
+        "set",
+        %{"feature" => "on_call"},
+        %{assigns: %{current_team: %{on_call_enabled: false}}} = socket
+      ) do
+    %{current_team: team, current_user: user} = socket.assigns
+
+    socket
+    |> assign(reading_on_call?: true)
+    |> start_async(:on_call, fn -> SetTeamFeature.start_on_call(team, user) end)
+    |> then(&{:noreply, &1})
+  end
+
   def handle_event("set", %{"feature" => name}, socket) do
     %{current_team: team, current_user: user} = socket.assigns
     feature = Enum.find(SetTeamFeature.features(), &(Atom.to_string(&1) == name))
@@ -184,6 +200,22 @@ defmodule Web.Settings.FeaturesLive do
     end
   end
 
+  def handle_async(:on_call, result, socket) do
+    team = Repo.reload!(socket.assigns.current_team)
+    socket = assign(socket, reading_on_call?: false, current_team: team)
+
+    case result do
+      {:ok, {:ok, _team}} ->
+        {:noreply, put_flash(socket, :info, message(team, :on_call))}
+
+      {:ok, {:error, text}} ->
+        {:noreply, put_flash(socket, :error, text)}
+
+      {:exit, _reason} ->
+        {:noreply, put_flash(socket, :error, "On call is still off. Try again.")}
+    end
+  end
+
   def handle_async(:whiteboard, result, socket) do
     socket = assign(socket, reading_whiteboard?: false)
 
@@ -203,6 +235,7 @@ defmodule Web.Settings.FeaturesLive do
   defp on?(team, :whiteboard), do: team.whiteboard_enabled
   defp on?(team, :travel), do: team.travel_enabled
   defp on?(team, :member_photos), do: team.member_photos_enabled
+  defp on?(team, :on_call), do: team.on_call_enabled
   defp on?(team, :files), do: team.files_enabled
   defp on?(team, :checklists), do: team.checklists_enabled
   defp on?(team, :safety_reports), do: team.safety_reports_enabled
@@ -226,6 +259,8 @@ defmodule Web.Settings.FeaturesLive do
   defp message(_team, :travel), do: "Travel turned off."
   defp message(%{member_photos_enabled: true}, :member_photos), do: "Member photos turned on."
   defp message(_team, :member_photos), do: "Member photos turned off."
+  defp message(%{on_call_enabled: true}, :on_call), do: "On call turned on."
+  defp message(_team, :on_call), do: "On call turned off."
   defp message(%{files_enabled: true}, :files), do: "Files turned on."
   defp message(_team, :files), do: "Files turned off."
   defp message(%{checklists_enabled: true}, :checklists), do: "Checklists turned on."
@@ -388,6 +423,21 @@ defmodule Web.Settings.FeaturesLive do
             team={@current_team}
             now={@now}
           />
+        </.switch>
+
+        <.switch
+          :if={@current_team.d4h_on_call}
+          id="feature-on-call"
+          label="On call"
+          checked={@current_team.on_call_enabled or @reading_on_call?}
+          disabled={@reading_on_call?}
+          phx-click="set"
+          phx-value-feature="on_call"
+        >
+          Everyone sees who is on call, from {@service}.
+          <.spinner :if={@reading_on_call?} id="on-call-reading" class="block">
+            Reading off call times from {@service}…
+          </.spinner>
         </.switch>
 
         <.switch
