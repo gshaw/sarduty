@@ -43,7 +43,12 @@ defmodule App.Operation.GetMembershipLetterTest do
     assert {letter.member_id, letter.year, letter.user_id} == {member.id, nil, user.id}
     # The verify page's Published on is the day the letter prints.
     assert letter.inserted_at == @now
-    assert letter.shows == [%{"label" => "Name", "text" => "Cameron Ruiz"}]
+
+    assert letter.shows == [
+             %{"label" => "Name", "text" => "Cameron Ruiz"},
+             %{"label" => "Member as of", "text" => "December 20, 2026"}
+           ]
+
     assert "%PDF" <> _ = PublishedPDF.attachment(letter).content
   end
 

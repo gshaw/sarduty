@@ -190,11 +190,15 @@ defmodule Web.VerifyDocumentTest do
       assert has_element?(lv, ".band-success", "Published by North Shore Rescue")
       assert text(lv, "#result-title") == "Membership letter"
       assert has_element?(lv, "#result-shows", "Mercer, Nadia")
-      assert text(lv, "#result-member-today") =~ ~r/^Member today ?Yes$/
+      assert has_element?(lv, ".band-success #result-still-member", "Still a member today")
+      published = Service.Format.date_long(letter.inserted_at, team.timezone)
+      assert text(lv, "#result-shows") =~ ~r/Member as of ?#{published}$/
 
       assert text(lv, "#result-check") ==
-               "Compare these with the paper. If they are not the same, contact the team. " <>
-                 "Member today is from the team's D4H records, last refreshed Oct 20, 2026, 12:50."
+               "Compare these with the paper. If they are not the same, contact the team."
+
+      assert text(lv, "#result-records") ==
+               "Membership today is from the team's D4H records, last refreshed Oct 20, 2026, 12:50."
 
       refute render(lv) =~ "Newname"
 
@@ -204,10 +208,9 @@ defmodule Web.VerifyDocumentTest do
 
       lv = open(conn, letter)
       assert text(lv, ".band-warning") == "No longer a member"
-      assert text(lv, "#result-member-today") =~ ~r/No$/
       refute has_element?(lv, ".band-success")
       refute has_element?(lv, "#result-check")
-      published = Service.Format.date_long(letter.inserted_at, team.timezone)
+      refute has_element?(lv, "#result-records")
 
       assert text(lv, "#result-former") ==
                "Mercer, Nadia is no longer a member. North Shore Rescue published this letter " <>
@@ -224,21 +227,20 @@ defmodule Web.VerifyDocumentTest do
 
       set(member, left_at: nil)
       lv = open(conn, letter)
-      assert text(lv, "#result-member-today") =~ ~r/Yes$/
-      assert has_element?(lv, ".band-success")
+      assert has_element?(lv, "#result-still-member")
       refute render(lv) =~ "Newname"
     end
 
     test "stands after ID cards, member logins, and the switch go off",
          %{conn: conn, team: team, member: member, letter: letter} do
       set(team, id_cards_enabled: false, member_logins: false, membership_letters_enabled: false)
-      assert conn |> open(letter) |> text("#result-member-today") =~ ~r/Yes$/
+      assert conn |> open(letter) |> has_element?("#result-still-member")
 
       set(member, left_at: ~U[2026-08-10 20:00:00Z])
-      assert conn |> open(letter) |> text("#result-member-today") =~ ~r/No$/
+      assert conn |> open(letter) |> has_element?(".band-warning", "No longer a member")
     end
 
-    test "Member today is on no other document, even a form of the same name",
+    test "Still a member today is on no other document, even a form of the same name",
          %{conn: conn, team: team, member: member} do
       form = form_fixture(team, %{name: "Membership letter"})
 
@@ -261,7 +263,8 @@ defmodule Web.VerifyDocumentTest do
       for pdf <- [form_pdf, letter(member)] do
         lv = open(conn, pdf)
         assert has_element?(lv, ".band-success")
-        refute has_element?(lv, "#result-member-today")
+        refute has_element?(lv, "#result-still-member")
+        refute has_element?(lv, "#result-records")
 
         assert text(lv, "#result-check") ==
                  "Compare these with the paper. If they are not the same, contact the team."
@@ -271,8 +274,8 @@ defmodule Web.VerifyDocumentTest do
     test "a team on SAR Duty Records names its records", %{conn: conn, team: team, letter: letter} do
       set(team, d4h_api_host: D4H.records_host())
 
-      assert conn |> open(letter) |> text("#result-check") =~
-               "Member today is from SAR Duty Records, last refreshed Oct 20, 2026, 12:50."
+      assert conn |> open(letter) |> text("#result-records") =~
+               "Membership today is from SAR Duty Records, last refreshed Oct 20, 2026, 12:50."
     end
 
     test "a demo team's has the Sample band", %{conn: conn, team: team, letter: letter} do
@@ -280,7 +283,7 @@ defmodule Web.VerifyDocumentTest do
       lv = open(conn, letter)
 
       assert has_element?(lv, "#result-sample", "Sample")
-      assert text(lv, "#result-member-today") =~ ~r/Yes$/
+      assert has_element?(lv, "#result-still-member")
     end
 
     test "scanning a former member's letter sounds like a problem",

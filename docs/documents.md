@@ -794,6 +794,6 @@ who signed it and whom for.
 
 The verify site's root takes a card code or a document ID, and the length says which:
 10 characters is a card, 15 a document. A current one shows its title, team, date, and
-what `verify shows` printed. A membership letter adds Member today, the one line read when
+what `verify shows` printed. A membership letter's band adds Still a member today, the one line read when
 the page opens (`MembershipLetter.member_today/2`). A replaced or withdrawn one says so
 and shows nothing from the PDF. An old letter's reference number, or its old link, is not found.

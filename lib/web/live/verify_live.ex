@@ -471,6 +471,9 @@ defmodule Web.VerifyLive do
         kind={:success}
         title={"Published by #{team_name(@team)}"}
       >
+        <strong :if={@member_today} id="result-still-member" class="block">
+          Still a member today
+        </strong>
         Verified just now
       </.band>
 
@@ -497,10 +500,6 @@ defmodule Web.VerifyLive do
             <span>{shown["label"]}</span>
             <strong>{shown["text"]}</strong>
           </div>
-          <div :if={@member_today} id="result-member-today">
-            <span>Member today</span>
-            <strong>{if @member_today == :member, do: "Yes", else: "No"}</strong>
-          </div>
         </div>
       </.panel>
 
@@ -520,11 +519,10 @@ defmodule Web.VerifyLive do
         id="result-check"
         class="callout mt-4 text-sm"
       >
-        <b>Compare these with the paper.</b>
-        If they are not the same, contact the team.
-        <span :if={@member_today}>
-          Member today is from {records_name(@team)}, last refreshed {last_checked(@team)}.
-        </span>
+        <b>Compare these with the paper.</b> If they are not the same, contact the team.
+      </p>
+      <p :if={@member_today == :member} id="result-records" class="hint mt-4">
+        Membership today is from {records_name(@team)}, last refreshed {last_checked(@team)}.
       </p>
 
       <.contact team={@team} />

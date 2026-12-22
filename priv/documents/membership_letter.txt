@@ -14,9 +14,11 @@ lock print
 -- What the tax credit letter needs, so a team that can publish one can publish both.
 needs team.mailing_address, team.signer, team.signer_title
 
--- The verify page adds Member today, read when it opens (App.Model.MembershipLetter).
+-- The verify page adds whether they are still a member, read when it opens
+-- (App.Model.MembershipLetter).
 verify shows
   'Name' member.name
+  'Member as of' today as date_long
 
 -- Letter paper, as the tax credit letter's. Lengths are from the page's edges.
 -- The sender wraps before two square logos, and has 7 lines before the letter starts.

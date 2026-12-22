@@ -446,7 +446,7 @@ verify code, and its verify page says whether they are still a member today.
   publishes a new one, and the old one stays current: it was true on its day, so it's never
   Replaced.
 - **The verify page** names the member as printed, never as they are now, so a changed name
-  isn't given to whoever holds an old letter. Member today is read each time it opens, by
+  isn't given to whoever holds an old letter. Still a member today is read each time it opens, by
   the rule an ID card verifies by (`Member.good_standing?/3`). Once they leave, the band
   says "No longer a member". Turning off ID cards, member logins, or the switch changes
   nothing on letters already out.
