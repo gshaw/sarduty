@@ -106,7 +106,7 @@ defmodule App.SilverBasin do
       subdomain: "silverbasin",
       d4h_team_id: @d4h_team_id,
       d4h_api_host: "api.team-manager.ca.d4h.com",
-      mailing_address: "200 Example Road",
+      mailing_address: "Silver Basin Search and Rescue Society\n200 Example Road",
       city: "Silver Basin BC",
       postal_code: "V0E 2A0",
       authorized_by_name: "Jamie Sato",

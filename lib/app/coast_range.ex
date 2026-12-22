@@ -658,7 +658,7 @@ defmodule App.CoastRange do
       subdomain: "coastrange",
       d4h_team_id: @d4h_team_id,
       d4h_api_host: "api.team-manager.ca.d4h.com",
-      mailing_address: "123 Main St",
+      mailing_address: "Coast Range Search and Rescue Society\n123 Main St",
       city: "Cedar Creek BC",
       postal_code: "V5K 0A1",
       authorized_by_name: "Alex Chen",
