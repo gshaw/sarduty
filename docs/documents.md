@@ -91,8 +91,9 @@ it's typed (`signature team.signer`, below, or a form's `signer.signature`).
 
 ```sql
 places
-  letterhead flow across, top 1in, right 1in, height 1in, gap 0.25in
-  letter     flow down, top 1in, left 1in, right 1in, size 12pt, leading 14.4pt
+  letterhead flow across, top 0.5in, right 1in, height 0.75in, gap 0.2in
+  sender     flow down, top 0.5in, left 1in, width 4.5in, size 12pt, leading 14.4pt
+  letter     flow down, top 2in, left 1in, right 1in, size 12pt, leading 14.4pt
 ```
 
 A place is `text`, `image`, `flow`, `tick`, or `signature`, and lengths are in `in`, `pt`, or `mm`

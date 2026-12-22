@@ -19,17 +19,24 @@ verify shows
   'Name' member.name
 
 -- Letter paper, as the tax credit letter's. Lengths are from the page's edges.
+-- The sender wraps before two square logos, and has 7 lines before the letter starts.
 places
-  letterhead flow across, top 1in, right 1in, height 1in, gap 0.25in
-  letter     flow down, top 1in, left 1in, right 1in, size 12pt, leading 14.4pt
+  letterhead flow across, top 0.5in, right 1in, height 0.75in, gap 0.2in
+  sender     flow down, top 0.5in, left 1in, width 4.5in, size 12pt, leading 14.4pt
+  letter     flow down, top 2in, left 1in, right 1in, size 12pt, leading 14.4pt
 
 fill
   letterhead = organization.logo, team.logo
 
   -- A blank line drops out. `space` is a blank line, and `space 2` two.
-  letter =
+  sender =
+    team.legal_name
     team.mailing_address
-    space 2
+    if team.city is not null and team.postal_code is not null
+      then '{team.city} {team.postal_code}'
+      else coalesce(team.city, team.postal_code)
+
+  letter =
     today as date_long
     space
     'To whom it may concern:'
@@ -50,6 +57,14 @@ fill
 
 expect with team.legal_name = 'Coast Range Search and Rescue Society':
   title = 'Membership letter Coast Range Search and Rescue Society'
+
+expect with team.legal_name = 'Coast Range Search and Rescue Society',
+    team.mailing_address = '123 Main St', team.city = 'Cedar Creek BC', team.postal_code = 'V5K 0A1':
+  sender starts with 'Coast Range Search and Rescue Society'
+  and sender contains '123 Main St' and sender ends with 'Cedar Creek BC V5K 0A1'
+
+expect with team.city = 'Cedar Creek BC', team.postal_code = null:
+  sender contains 'Cedar Creek BC'
 
 expect with member.name = 'Cameron Ruiz', today = date '2026-12-20',
     team.legal_name = 'Coast Range Search and Rescue Society':
