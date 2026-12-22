@@ -704,9 +704,9 @@ defmodule App.Adapter.D4H do
 
   @doc """
   The team's off call times (#1267), and its on call times, that end after `now`:
-  `{:ok, duties}`, `:off` when D4H says the team has the module off, or `:refused` for any
-  other 403, a key without the right. Any other failure raises D4H.Error, as for the
-  other lists. D4H can leave behind a time with no length, which is left out.
+  `{:ok, duties}`, `:off` when D4H says the team has the module off, or `{:refused, error}`
+  for any other 403, a key without the right. Any other failure raises D4H.Error, as for
+  the other lists. D4H can leave behind a time with no length, which is left out.
   """
   def fetch_duties(context, now) do
     duties = fetch_all(context, "/duties", &D4H.Duty.build/1, after: iso(now))
@@ -715,7 +715,7 @@ defmodule App.Adapter.D4H do
     error in D4H.Error ->
       cond do
         module_off?(error) -> :off
-        error.status == 403 -> :refused
+        error.status == 403 -> {:refused, error}
         true -> reraise(error, __STACKTRACE__)
       end
   end

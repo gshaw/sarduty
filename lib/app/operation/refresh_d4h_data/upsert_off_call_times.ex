@@ -33,20 +33,24 @@ defmodule App.Operation.RefreshD4HData.UpsertOffCallTimes do
     end
   end
 
-  @doc "Returns the team, with `d4h_on_call` as the read found it."
+  @doc """
+  `{:ok, team}` once the times are copied, `:off`, or `{:refused, error}`, as
+  D4H.fetch_duties/2 answers.
+  """
   def call(d4h, %Team{} = team, now \\ DateTime.utc_now()) do
     case D4H.fetch_duties(d4h, now) do
       {:ok, duties} ->
         {:ok, count} = Repo.transaction(fn -> replace(team, duties, now) end)
         Logger.info("Copied #{count} off call times for team #{team.id}")
-        set_d4h_on_call(team, true)
+        {:ok, set_d4h_on_call(team, true)}
 
       :off ->
         set_d4h_on_call(team, false)
+        :off
 
-      :refused ->
+      {:refused, error} ->
         Logger.warning("D4H refused team #{team.id}'s key its off call times")
-        team
+        {:refused, error}
     end
   end
 

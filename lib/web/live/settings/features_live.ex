@@ -114,6 +114,21 @@ defmodule Web.Settings.FeaturesLive do
 
   def handle_event("ask-photos", _params, socket), do: {:noreply, socket}
 
+  # On call turns on once D4H's times are here (#1267), so this waits for them. The other
+  # switches answer first and read after.
+  def handle_event(
+        "set",
+        %{"feature" => "on_call"},
+        %{assigns: %{current_team: %{on_call_enabled: false}}} = socket
+      ) do
+    %{current_team: team, current_user: user} = socket.assigns
+
+    socket
+    |> assign(reading_on_call?: true)
+    |> start_async(:on_call, fn -> SetTeamFeature.call(team, :on_call, true, user) end)
+    |> then(&{:noreply, &1})
+  end
+
   def handle_event("set", %{"feature" => name}, socket) do
     %{current_team: team, current_user: user} = socket.assigns
     feature = Enum.find(SetTeamFeature.features(), &(Atom.to_string(&1) == name))
@@ -126,7 +141,6 @@ defmodule Web.Settings.FeaturesLive do
     |> put_flash(:info, message(team, feature))
     |> read_whiteboard(feature)
     |> read_safety_reports(feature)
-    |> read_on_call(feature)
     |> check_photos(feature)
     |> then(&{:noreply, &1})
   end
@@ -173,18 +187,6 @@ defmodule Web.Settings.FeaturesLive do
 
   defp read_safety_reports(socket, _feature), do: socket
 
-  # Off call times come from D4H too, and as with safety reports, the read sets only what
-  # D4H answers.
-  defp read_on_call(%{assigns: %{current_team: %{on_call_enabled: true}}} = socket, :on_call) do
-    team = socket.assigns.current_team
-
-    socket
-    |> assign(reading_on_call?: true)
-    |> start_async(:on_call, fn -> SetTeamFeature.read_on_call(team) end)
-  end
-
-  defp read_on_call(socket, _feature), do: socket
-
   def handle_async(:safety_reports, result, socket) do
     socket = assign(socket, reading_safety_reports?: false)
 
@@ -199,15 +201,18 @@ defmodule Web.Settings.FeaturesLive do
   end
 
   def handle_async(:on_call, result, socket) do
-    socket = assign(socket, reading_on_call?: false)
+    team = Repo.reload!(socket.assigns.current_team)
+    socket = assign(socket, reading_on_call?: false, current_team: team)
 
     case result do
-      {:ok, %Team{d4h_on_call: d4h}} ->
-        team = %{socket.assigns.current_team | d4h_on_call: d4h}
-        {:noreply, assign(socket, current_team: team)}
+      {:ok, {:ok, _team}} ->
+        {:noreply, put_flash(socket, :info, message(team, :on_call))}
+
+      {:ok, {:error, text}} ->
+        {:noreply, put_flash(socket, :error, text)}
 
       {:exit, _reason} ->
-        {:noreply, socket}
+        {:noreply, put_flash(socket, :error, "On call is still off. Try again.")}
     end
   end
 
@@ -424,7 +429,8 @@ defmodule Web.Settings.FeaturesLive do
           :if={@current_team.d4h_on_call}
           id="feature-on-call"
           label="On call"
-          checked={@current_team.on_call_enabled}
+          checked={@current_team.on_call_enabled or @reading_on_call?}
+          disabled={@reading_on_call?}
           phx-click="set"
           phx-value-feature="on_call"
         >

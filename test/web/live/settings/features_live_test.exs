@@ -225,7 +225,7 @@ defmodule Web.Settings.FeaturesLiveTest do
                ~w(feature-member-photos feature-on-call feature-safety-reports)
     end
 
-    test "turning it on reads the times right away, and off deletes nothing",
+    test "turning it on reads the times first, so nobody sees the page without them",
          %{conn: conn, team: team} do
       team = team |> Ecto.Changeset.change(d4h_on_call: true) |> Repo.update!()
       member = member_fixture(team)
@@ -234,26 +234,49 @@ defmodule Web.Settings.FeaturesLiveTest do
       test = self()
 
       Req.Test.stub(App.Adapter.D4H, fn conn ->
-        send(test, {:d4h, conn.method})
+        send(test, {:d4h, conn.method, Repo.reload!(team).on_call_enabled})
         conn |> Plug.Conn.fetch_query_params() |> DutyStub.answer([duty])
       end)
 
       {:ok, lv, _html} = open(conn, team)
       refute has_element?(lv, "#side-nav-on-call")
-      assert flip(lv, "on-call") =~ "On call turned on."
-      render_async(lv)
+      flip(lv, "on-call")
+      assert render_async(lv) =~ "On call turned on."
 
       assert team |> Repo.reload!() |> Team.on_call?()
       assert [%{note: "Skiing"} = time] = Repo.all(OffCallTime)
       assert has_element?(lv, "#side-nav-on-call")
       refute has_element?(lv, "#on-call-reading")
-      assert_received {:d4h, "GET"}
+      assert has_element?(lv, "#feature-on-call[checked]")
+      assert_received {:d4h, "GET", false}
 
       assert flip(lv, "on-call") =~ "On call turned off."
       refute team |> Repo.reload!() |> Team.on_call?()
       refute has_element?(lv, "#side-nav-on-call")
       assert Repo.reload!(time)
-      refute_received {:d4h, _method}
+      refute_received {:d4h, _method, _on?}
+    end
+
+    test "a read that fails leaves it off and says why", %{conn: conn, team: team} do
+      for {answer, says, switch?} <- [
+            {&DutyStub.no_right/1, "D4H refused it: Forbidden.", true},
+            {&Req.Test.transport_error(&1, :timeout), "D4H did not answer.", true},
+            {&DutyStub.module_off/1, "On call is off in D4H.", false}
+          ] do
+        team =
+          team |> Repo.reload!() |> Ecto.Changeset.change(d4h_on_call: true) |> Repo.update!()
+
+        Req.Test.stub(App.Adapter.D4H, answer)
+
+        {:ok, lv, _html} = open(conn, team)
+        flip(lv, "on-call")
+        assert render_async(lv) =~ says
+
+        refute Repo.reload!(team).on_call_enabled
+        refute has_element?(lv, "#side-nav-on-call")
+        refute has_element?(lv, "#feature-on-call[checked]")
+        assert has_element?(lv, "#feature-on-call") == switch?
+      end
     end
   end
 
