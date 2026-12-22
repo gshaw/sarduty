@@ -91,7 +91,6 @@ fill
 expect with :year = 2025, team.legal_name = 'Coast Range Search and Rescue Society':
   title = '2025 SRVTC Coast Range Search and Rescue Society'
 
--- The address prints as the team typed it: it starts with their name, so none is added.
 expect with team.legal_name = 'Coast Range Search and Rescue Society',
     team.mailing_address = 'Coast Range Search and Rescue Society, 123 Main St',
     team.city = 'Cedar Creek BC', team.postal_code = 'V5K 0A1':
