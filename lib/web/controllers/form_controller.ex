@@ -40,10 +40,6 @@ defmodule Web.FormController do
   end
 
   defp send_pdf(conn, bytes, filename) do
-    send_download(conn, {:binary, bytes},
-      filename: Service.StringHelpers.to_filename(filename),
-      content_type: "application/pdf",
-      disposition: :inline
-    )
+    Web.PDFResponse.send_pdf(conn, bytes, Service.StringHelpers.to_filename(filename))
   end
 end

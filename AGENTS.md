@@ -346,6 +346,9 @@ fi
 - Buttons are `<.button variant={:success} size={:sm}>`; give it `navigate` or `href` for a
   link styled as a button. Badges are `<.badge kind={:incident}>`. Both check their values
   at compile time, so never write `class="btn btn-success"` or `class="badge"` by hand.
+- **A PDF SAR Duty makes opens in the browser, in the same tab** (/styles/downloads):
+  send it with `Web.PDFResponse.send_pdf/3`, and link it with no `target` or `download`.
+  Everything else saves. `Web.PDFLinkTest` fails on one that differs.
 - **A confirm for many records follows /styles/confirm-dialog#many**: name up to 3, then
   a count and a total, and a check box from 10. The helpers are `names_or_count/2` and
   `confirm_check/2` in `Web.Components.Messages`.

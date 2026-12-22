@@ -665,6 +665,20 @@ defmodule Web.MeLiveTest do
       end
     end
 
+    test "another member's membership letter, or a withdrawn one, is a 404 (#1260)",
+         %{conn: conn, team: team, member: member} do
+      team = signer_fixture(team)
+      theirs = membership_letter_fixture(team, member_fixture(team))
+      withdrawn = membership_letter_fixture(team, member)
+      withdrawn |> Ecto.Changeset.change(withdrawn_at: DateTime.utc_now()) |> Repo.update!()
+
+      for letter <- [theirs, withdrawn] do
+        assert_error_sent 404, fn ->
+          get(conn, ~p"/teams/#{team}/me/membership-letters/#{letter.id}/pdf")
+        end
+      end
+    end
+
     test "the member's own Apple Wallet pass", %{conn: conn, team: team, member: member} do
       App.ApplePassCredentials.configure()
       Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, 200, png_fixture(640, 480)))
@@ -697,7 +711,7 @@ defmodule Web.MeLiveTest do
                "Says you are a member in good standing of #{team.name}. Anyone you give it to can verify it."
 
       link =
-        "#download-membership-letter[download][data-method=post][href='/teams/#{team.subdomain}/me/membership-letter']"
+        "#download-membership-letter[data-method=post][href='/teams/#{team.subdomain}/me/membership-letter']"
 
       assert has_element?(lv, link, "Download membership letter")
     end

@@ -228,14 +228,12 @@ defmodule Web.FormLive do
                 <.a
                   id="form-try-download"
                   href={FormOwner.try_path(@owner, @form) <> "?activity=#{@activity.id}"}
-                  target="_blank"
                 >Download sample PDF</.a>
               </li>
               <li :if={@page_count}>
                 <.a
                   id="form-page"
                   href={FormOwner.page_path(@owner, @form)}
-                  target="_blank"
                 >Download agency's blank PDF</.a>
               </li>
               <li :if={@delete?}>

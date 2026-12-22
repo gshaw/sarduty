@@ -527,7 +527,8 @@ defmodule Web.Router do
       get "/card/google-wallet", MeController, :google_pass
       get "/tax-credit-letters/:id/pdf", MeController, :tax_credit_letter
       get "/qualifications/:id/certificate", MeController, :certificate
-      post "/membership-letter", MeController, :membership_letter
+      get "/membership-letters/:id/pdf", MeController, :membership_letter
+      post "/membership-letter", MeController, :get_membership_letter
     end
 
     # Team routes members reach too, like a LiveView with access: :team. A member's photo,

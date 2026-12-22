@@ -13,15 +13,17 @@ defmodule Web.MembershipLetterControllerTest do
     %{conn: log_in_user(conn, user), user: user, team: signer_fixture(team)}
   end
 
-  test "a team admin downloads a member's letter with the switch and member logins off",
+  test "a team admin gets a member's letter, which opens in the browser, with the switch and member logins off",
        %{conn: conn, user: user, team: team} do
     refute team.member_logins or team.membership_letters_enabled
     member = member_fixture(team)
-    conn = post(conn, ~p"/teams/#{team}/members/#{member}/membership-letter?tab=groups")
+    posted = post(conn, ~p"/teams/#{team}/members/#{member}/membership-letter?tab=groups")
 
-    assert "%PDF" <> _ = response(conn, 200)
-    assert ["attachment; " <> _] = get_resp_header(conn, "content-disposition")
     assert [letter] = Repo.all(PublishedPDF)
+    assert redirected_to(posted) == ~p"/teams/#{team}/pdfs/#{letter.id}"
+    opened = get(conn, ~p"/teams/#{team}/pdfs/#{letter.id}")
+    assert "%PDF" <> _ = response(opened, 200)
+    assert ["inline; " <> _] = get_resp_header(opened, "content-disposition")
     assert {letter.member_id, letter.user_id} == {member.id, user.id}
   end
 

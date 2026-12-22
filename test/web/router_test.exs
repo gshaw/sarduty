@@ -134,6 +134,7 @@ defmodule Web.RouterTest do
     "/teams/:subdomain/me/emergency-contacts",
     "/teams/:subdomain/me/fields",
     "/teams/:subdomain/me/membership-letter",
+    "/teams/:subdomain/me/membership-letters/:id/pdf",
     "/teams/:subdomain/me/mobile",
     "/teams/:subdomain/me/qualifications/:id/certificate",
     "/teams/:subdomain/me/tax-credit-letters/:id/pdf",

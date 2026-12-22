@@ -220,7 +220,6 @@ defmodule Web.Components.MemberSidebar do
             id="member-actions-membership-letter"
             href={~p"/teams/#{@member.team}/members/#{@member.id}/membership-letter?#{[tab: @tab]}"}
             method="post"
-            download
           >Download membership letter</.a>
         </li>
         <li :if={!D4H.records?(@member.team)}>

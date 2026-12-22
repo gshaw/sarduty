@@ -137,7 +137,8 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/tax-credit-letters/:year/members/:id/draft.png",
     "/teams/:subdomain/pdfs/:id",
     "/teams/:subdomain/pdfs/:id/preview.png",
-    # A member's own letter (#156). Web.MeLiveTest covers another member on the same team.
+    # A member's own letters (#156). Web.MeLiveTest covers another member on the same team.
+    "/teams/:subdomain/me/membership-letters/:id/pdf",
     "/teams/:subdomain/me/tax-credit-letters/:id/pdf",
     "/teams/:subdomain/me/qualifications/:id/certificate",
     # Add to calendar (#406). Web.ActivityLiveTest covers an incident a member can't see.
@@ -212,6 +213,7 @@ defmodule Web.TeamScopingTest do
       safety_report: safety_report_fixture(other_team),
       place: location_bookmark_fixture(other_team),
       letter: tax_credit_letter_fixture(member),
+      membership_letter: other_team |> signer_fixture() |> membership_letter_fixture(member),
       award: certificate_award_fixture(other_team, member),
       outbox: OutboxMessage.add_text!("+16045551234", "Theirs"),
       certificate: certificate_fixture(member, qualification_fixture(other_team)),
@@ -562,6 +564,9 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/activities/:id/calendar", s, o),
     do: ~p"/teams/#{s}/activities/#{o.activity.id}/calendar"
+
+  defp path_for("/teams/:subdomain/me/membership-letters/:id/pdf", s, o),
+    do: ~p"/teams/#{s}/me/membership-letters/#{o.membership_letter.id}/pdf"
 
   defp path_for("/teams/:subdomain/me/tax-credit-letters/:id/pdf", s, o),
     do: ~p"/teams/#{s}/me/tax-credit-letters/#{o.letter.id}/pdf"

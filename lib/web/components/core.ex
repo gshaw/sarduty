@@ -135,7 +135,7 @@ defmodule Web.Components.Core do
   attr :icon, :string, default: nil, values: [nil | @icon_names]
 
   attr :rest, :global,
-    include: ~w(disabled form formaction formnovalidate formtarget name value method download)
+    include: ~w(disabled form formaction formnovalidate formtarget name value method)
 
   slot :inner_block, required: true
 

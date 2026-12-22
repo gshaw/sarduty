@@ -468,7 +468,6 @@ defmodule Web.MeLive do
         id="download-membership-letter"
         href={~p"/teams/#{@team}/me/membership-letter"}
         method="post"
-        download
       >
         Download membership letter
       </.button>

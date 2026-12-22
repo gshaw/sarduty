@@ -15,17 +15,18 @@ defmodule Web.MeControllerTest do
 
     defp get_letter(conn, team), do: post(conn, ~p"/teams/#{team}/me/membership-letter")
 
-    test "downloads the letter, and publishes it once",
+    test "publishes the letter once, and goes to its PDF, which opens in the browser",
          %{conn: conn, team: team, member: member, user: user} do
-      downloaded = get_letter(conn, team)
+      path = conn |> get_letter(team) |> redirected_to()
+      opened = get(conn, path)
 
-      assert "%PDF" <> _ = body = response(downloaded, 200)
-      assert ["application/pdf" <> _] = get_resp_header(downloaded, "content-type")
+      assert "%PDF" <> _ = response(opened, 200)
+      assert ["application/pdf" <> _] = get_resp_header(opened, "content-type")
 
-      assert [~s(attachment; filename="Membership_letter) <> _] =
-               get_resp_header(downloaded, "content-disposition")
+      assert [~s(inline; filename="Membership_letter) <> _] =
+               get_resp_header(opened, "content-disposition")
 
-      assert conn |> get_letter(team) |> response(200) == body
+      assert conn |> get_letter(team) |> redirected_to() == path
       assert [%PublishedPDF{} = letter] = Repo.all(PublishedPDF)
       assert {letter.member_id, letter.user_id} == {member.id, user.id}
     end

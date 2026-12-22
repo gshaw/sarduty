@@ -3,6 +3,7 @@ defmodule Web.MeController do
 
   alias App.Model.MemberCard
   alias App.Model.MemberQualificationAward
+  alias App.Model.MembershipLetter
   alias App.Model.PublishedPDF
   alias App.Model.TaxCreditLetter
   alias App.Operation.BuildApplePass
@@ -12,11 +13,11 @@ defmodule Web.MeController do
 
   # A member's own downloads (#156). Web.UserAuth.require_team_member sets `member` from
   # the login, so nothing here takes a member id from the URL. A team admin viewing as the
-  # member (#425) gets the tax credit letter, but no Wallet pass, which would be
-  # the member's on the team admin's phone, and no membership letter, since asking for one
-  # publishes it.
+  # member (#425) gets their letters, but no Wallet pass, which would be
+  # the member's on the team admin's phone, and no new membership letter, since asking for
+  # one publishes it.
 
-  plug :refuse_viewing_as when action in [:apple_pass, :google_pass, :membership_letter]
+  plug :refuse_viewing_as when action in [:apple_pass, :google_pass, :get_membership_letter]
 
   def apple_pass(conn, _params) do
     with %MemberCard{} = card <- current_card(conn),
@@ -47,29 +48,28 @@ defmodule Web.MeController do
   end
 
   def tax_credit_letter(conn, %{"id" => id}) do
-    letter = TaxCreditLetter.find_for_member!(conn.assigns.member, id)
-    attachment = PublishedPDF.attachment(letter)
-
-    conn
-    |> put_resp_content_type(attachment.content_type)
-    |> send_resp(200, attachment.content)
+    send_letter(conn, TaxCreditLetter.find_for_member!(conn.assigns.member, id))
   end
 
-  def membership_letter(conn, _params) do
+  def membership_letter(conn, %{"id" => id}) do
+    send_letter(conn, MembershipLetter.find_for_member!(conn.assigns.member, id))
+  end
+
+  def get_membership_letter(conn, _params) do
     %{member: member, current_user: user} = conn.assigns
 
     case GetMembershipLetter.call(member.team, member, :member, user, DateTime.utc_now()) do
       {:ok, letter} ->
-        attachment = PublishedPDF.attachment(letter)
-
-        send_download(conn, {:binary, attachment.content},
-          filename: attachment.filename,
-          content_type: attachment.content_type
-        )
+        redirect(conn, to: ~p"/teams/#{member.team}/me/membership-letters/#{letter.id}/pdf")
 
       {:error, message} ->
         conn |> put_flash(:error, message) |> redirect(to: ~p"/teams/#{member.team}/me")
     end
+  end
+
+  defp send_letter(conn, letter) do
+    attachment = PublishedPDF.attachment(letter)
+    Web.PDFResponse.send_pdf(conn, attachment.content, attachment.filename)
   end
 
   defp refuse_viewing_as(%{assigns: %{viewing_as: nil}} = conn, _opts), do: conn

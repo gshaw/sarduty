@@ -1044,7 +1044,6 @@ defmodule Web.ActivityLive do
           :if={row.pdf}
           id={"activity-form-#{row.form.id}-pdf"}
           href={~p"/teams/#{@activity.team}/pdfs/#{row.pdf.id}"}
-          target="_blank"
         >Download PDF</.a>
       </:col>
     </.table>

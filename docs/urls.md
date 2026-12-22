@@ -66,9 +66,9 @@ enforces the top-level list and the held URLs.
   the same `/teams/:subdomain/…` page; their role decides what it shows.
 - **A member's own page is `/teams/:subdomain/me`**, Your membership, with the year page
   (`/me/activities?year=`), its Change pages (`/me/mobile`, `/me/address`, `/me/emergency-contacts`, `/me/fields`),
-  and their downloads under it (#156, #406). `POST /me/membership-letter` publishes and
-  downloads today's membership letter (#1260), and `POST /members/:id/membership-letter`
-  does for a team admin. Add to calendar is the activity's own,
+  and their downloads under it (#156, #406). `POST /me/membership-letter` publishes
+  today's membership letter and goes to its PDF, `/me/membership-letters/:id/pdf` (#1260).
+  `POST /members/:id/membership-letter` does for a team admin, and goes to `/pdfs/:id`. Add to calendar is the activity's own,
   `/teams/:subdomain/activities/:id/calendar`, for anyone on the team. It names the team; the member is always the
   person logged in, or the member a team admin views as (#425). The old `/me/card`, `/me/qualifications`, `/me/hours`,
   `/me/milestones`, and `/me/tax-credit-letters` pages are gone with no redirects. See

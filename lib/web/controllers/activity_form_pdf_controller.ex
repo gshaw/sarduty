@@ -15,11 +15,7 @@ defmodule Web.ActivityFormPDFController do
 
     case CreateFormPDF.call(team, form, activity, user, typed(params), DateTime.utc_now()) do
       {:ok, attachment} ->
-        send_download(conn, {:binary, attachment.content},
-          filename: attachment.filename,
-          content_type: attachment.content_type,
-          disposition: :inline
-        )
+        Web.PDFResponse.send_pdf(conn, attachment.content, attachment.filename)
 
       {:error, message} ->
         conn

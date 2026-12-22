@@ -7,6 +7,8 @@ defmodule App.Model.MembershipLetter do
   App.Operation.GetMembershipLetter publishes it.
   """
 
+  import Ecto.Query
+
   alias App.Model.Member
   alias App.Model.PublishedPDF
   alias App.Model.Standing
@@ -41,6 +43,14 @@ defmodule App.Model.MembershipLetter do
     do: team.member_logins and team.id_cards_enabled and team.membership_letters_enabled
 
   def allowed?(team, standing, who), do: refusal(team, standing, who) == nil
+
+  def find_for_member!(%Member{} = member, id) do
+    PublishedPDF
+    |> where([p], p.id == ^id and p.name == @name)
+    |> where([p], p.team_id == ^member.team_id and p.member_id == ^member.id)
+    |> where([p], is_nil(p.withdrawn_at))
+    |> Repo.one!()
+  end
 
   @doc """
   For a letter's verify page, its member and whether they are still one on `now`, by the

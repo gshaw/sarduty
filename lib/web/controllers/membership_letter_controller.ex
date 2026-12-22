@@ -2,7 +2,6 @@ defmodule Web.MembershipLetterController do
   use Web, :controller
 
   alias App.Model.Member
-  alias App.Model.PublishedPDF
   alias App.Operation.GetMembershipLetter
 
   def create(conn, %{"id" => id} = params) do
@@ -11,12 +10,7 @@ defmodule Web.MembershipLetterController do
 
     case GetMembershipLetter.call(team, member, :team_admin, user, DateTime.utc_now()) do
       {:ok, letter} ->
-        attachment = PublishedPDF.attachment(letter)
-
-        send_download(conn, {:binary, attachment.content},
-          filename: attachment.filename,
-          content_type: attachment.content_type
-        )
+        redirect(conn, to: ~p"/teams/#{team}/pdfs/#{letter.id}")
 
       {:error, message} ->
         conn |> put_flash(:error, message) |> redirect(to: tab_path(team, member, params["tab"]))

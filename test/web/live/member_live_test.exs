@@ -401,7 +401,7 @@ defmodule Web.MemberLiveTest do
         page = if tab == "attendance", do: path, else: "#{path}/#{tab}"
         {:ok, lv, _html} = live(conn, page)
 
-        link = "#{@link}[download][data-method=post][href='#{path}/membership-letter?tab=#{tab}']"
+        link = "#{@link}[data-method=post][href='#{path}/membership-letter?tab=#{tab}']"
         assert has_element?(lv, link, "Download membership letter"), "not on #{tab}"
       end
     end

@@ -146,6 +146,7 @@ defmodule Web.StyleGuideHTML do
       {:patterns, "Patterns", "Whole screens from the app, built from the components.",
        [
          {:build_a_group_rule, "Build a group rule", "An editor inside a page."},
+         {:downloads, "Downloads", "What opens in the browser, and what saves."},
          {:filter_a_list, "Filter a list", "Filters, a summary line, a table, and pages."},
          {:fix_form_errors, "Fix form errors", "A settings form after a failed save."},
          {:page_slots, "Page slots", "Where everything on a page goes, and its actions."}

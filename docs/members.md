@@ -450,9 +450,8 @@ verify code, and its verify page says whether they are still a member today.
   the rule an ID card verifies by (`Member.good_standing?/3`). Once they leave, the band
   says "No longer a member". Turning off ID cards, member logins, or the switch changes
   nothing on letters already out.
-- **The link keeps the page alive.** LiveView closes a page's connection when a form
-  posts, and a download brings no new page, so
-  [post_download.js](../assets/js/post_download.js) keeps LiveView from hearing of it.
+- **It opens in the browser**, as every PDF does (`/styles/downloads`). The link posts, to
+  publish, then goes to the letter's own address, so Back and Refresh publish nothing.
 
 ### The year page
 
