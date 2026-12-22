@@ -27,8 +27,8 @@ defmodule Web.MemberStandingLive do
   # Retiring is the team's Retiring group (#514), so marking a member retiring adds them
   # to it, through SetGroupMember like the Groups tab. Mark as retired and Mark as
   # rejoined are D4H's retire and unretire. The tab shows only what fits the standing: a
-  # bot's is the Standing section, plus any rows it already has. Adding an away period or
-  # a check-in is its own page (Web.MemberStandingFormLive), so the tab reads as the
+  # bot's is Change standing, plus any rows it already has. Adding an away period or a
+  # check-in is its own page (Web.MemberStandingFormLive), so the tab reads as the
   # member's standing. Members don't see this page.
   def mount(_params, _session, socket) do
     {:ok, socket}
@@ -87,31 +87,26 @@ defmodule Web.MemberStandingLive do
     {:noreply, socket |> put_flash(:info, message) |> load_standing()}
   end
 
-  # No flash: the badge and the line change on the page.
   def handle_event("mark-retiring", _params, socket) do
     %{current_team: team, current_user: user, member: member} = socket.assigns
 
-    case SetGroupMember.add(team, member, socket.assigns.retiring_group, user, DateTime.utc_now()) do
-      :ok -> {:noreply, socket |> clear_flash() |> load_standing()}
-      {:error, text} -> {:noreply, socket |> load_standing() |> put_flash(:error, text)}
-    end
+    team
+    |> SetGroupMember.add(member, socket.assigns.retiring_group, user, DateTime.utc_now())
+    |> marked_retiring(socket, "retiring")
   end
 
   def handle_event("unmark-retiring", _params, socket) do
     %{current_team: team, current_user: user, member: member, retiring_group: group} =
       socket.assigns
 
-    case GroupMember.get_by(group_id: group.id, member_id: member.id) do
-      # Gone already, say from another tab.
-      nil ->
-        {:noreply, load_standing(socket)}
+    result =
+      case GroupMember.get_by(group_id: group.id, member_id: member.id) do
+        # Gone already, say from another tab.
+        nil -> :ok
+        group_member -> SetGroupMember.remove(team, group_member, user, DateTime.utc_now())
+      end
 
-      group_member ->
-        case SetGroupMember.remove(team, group_member, user, DateTime.utc_now()) do
-          :ok -> {:noreply, socket |> clear_flash() |> load_standing()}
-          {:error, text} -> {:noreply, socket |> load_standing() |> put_flash(:error, text)}
-        end
-    end
+    marked_retiring(result, socket, "not retiring")
   end
 
   # D4H's retire and unretire, on every team (#1053). SetMemberRetired refuses a member
@@ -148,6 +143,14 @@ defmodule Web.MemberStandingLive do
      |> put_flash(:info, "Marked #{member.name} as #{text}.")
      |> load_standing()}
   end
+
+  defp marked_retiring(:ok, socket, text) do
+    message = "Marked #{socket.assigns.member.name} as #{text}."
+    {:noreply, socket |> clear_flash() |> put_flash(:info, message) |> load_standing()}
+  end
+
+  defp marked_retiring({:error, text}, socket, _text),
+    do: {:noreply, socket |> load_standing() |> put_flash(:error, text)}
 
   defp load_standing(socket) do
     member = socket.assigns.member
@@ -193,85 +196,18 @@ defmodule Web.MemberStandingLive do
       photo_waiting?={@photo_waiting?}
       log_chore?={@log_chore?}
     >
-      <section id="standing">
-        <h2 class="heading">Standing</h2>
-        <%!-- The answer, not an intro: body colour, not .lead's muted grey. --%>
-        <p id="standing-now" class="text-lg font-semibold mb-4">{Standing.text(@standing)}</p>
-        <p :if={@standing == :retired and @member.left_at} id="retired-on">
-          {@member.name} retired on {Service.Format.date_long(@member.left_at, @member.team.timezone)}.
-        </p>
-        <p :if={@standing == :retiring} id="retiring-items">
-          {held_text(@member, @equipment, @service)}
-        </p>
-        <p :if={@standing == :not_a_person} class="hint">
-          A bot or a shared account. {not_a_person_rule()}
-        </p>
-        <%!-- One line per button, only with its button. --%>
-        <p :if={@standing not in [:retired, :not_a_person]} id="retire-hint" class="hint">
-          <span :if={@retiring_group}>
-            Retiring members are in your {@retiring_group.title} group in {@service}. They
-            can't log in to SAR Duty, and SAR Duty stops counting and contacting them.
-          </span>
-          Mark as retired retires them in {@service} too. They keep their attendance and
-          letters, and leave the member counts.
-        </p>
-        <.form_actions>
-          <.button
-            :if={@retiring_group && @standing not in [:retired, :not_a_person, :retiring]}
-            id="mark-retiring"
-            type="button"
-            phx-click="mark-retiring"
-            phx-disable-with="Marking as retiring…"
-            data-confirm={"Mark #{@member.name} as retiring? They can't log in to SAR Duty from now on. Take away their #{@service} access too."}
-          >
-            Mark as retiring
-          </.button>
-          <.button
-            :if={@retiring_group && @standing == :retiring}
-            id="unmark-retiring"
-            type="button"
-            phx-click="unmark-retiring"
-            phx-disable-with="Marking as not retiring…"
-            data-confirm={"Mark #{@member.name} as not retiring? They can log in to SAR Duty again, and SAR Duty counts them again."}
-          >
-            Mark as not retiring
-          </.button>
-          <.button
-            :if={@standing == :not_a_person}
-            id="mark-person"
-            type="button"
-            phx-click="mark-person"
-            phx-disable-with="Marking as a person…"
-            data-confirm={"Mark #{@member.name} as a person? SAR Duty counts it again and offers it when you pick people."}
-          >
-            Mark as a person
-          </.button>
-          <.button
-            :if={@standing != :retired}
-            id="mark-retired"
-            type="button"
-            variant={:danger}
-            phx-click="mark-retired"
-            phx-disable-with="Marking as retired…"
-            data-confirm={"Mark #{@member.name} as retired today?"}
-          >
-            Mark as retired
-          </.button>
-          <.button
-            :if={@standing == :retired}
-            id="mark-rejoined"
-            type="button"
-            phx-click="mark-rejoined"
-            phx-disable-with="Marking as rejoined…"
-            data-confirm={"Mark #{@member.name} as rejoined? #{@service} makes them a current member again."}
-          >
-            Mark as rejoined
-          </.button>
-        </.form_actions>
-      </section>
+      <.change_standing
+        :if={change_standing_first?(@standing)}
+        member={@member}
+        standing={@standing}
+        equipment={@equipment}
+        service={@service}
+        retiring_group={@retiring_group}
+        looks_like_bot?={@looks_like_bot?}
+      />
 
-      <%!-- A bot's tab is the Standing section, and any rows it already has (#1053). --%>
-      <section :if={not bot?(@standing) or @periods != []} id="away-periods" class="mt-8">
+      <%!-- A bot's tab is Change standing, and any rows it already has (#1053). --%>
+      <section :if={not bot?(@standing) or @periods != []} id="away-periods" class="not-first:mt-8">
         <h2 class="heading">Away periods</h2>
         <p :if={Standing.adds_time?(@standing)} class="hint">
           Time away the team knows about, such as parental leave. The member is Away until
@@ -331,7 +267,7 @@ defmodule Web.MemberStandingLive do
         </p>
       </section>
 
-      <section :if={not bot?(@standing) or @check_ins != []} id="check-ins" class="mt-8">
+      <section :if={not bot?(@standing) or @check_ins != []} id="check-ins" class="not-first:mt-8">
         <h2 class="heading">Check-ins</h2>
         <p :if={Standing.adds_time?(@standing)} class="hint">
           Record when you reach a member who has not been coming. It restarts their attendance
@@ -378,7 +314,7 @@ defmodule Web.MemberStandingLive do
       </section>
 
       <%!-- Team admins only: Your membership never shows a tally (#650). --%>
-      <section :if={not bot?(@standing) or @no_shows != []} id="no-shows" class="mt-8">
+      <section :if={not bot?(@standing) or @no_shows != []} id="no-shows" class="not-first:mt-8">
         <h2 class="heading">No-shows</h2>
         <p class="hint">
           Activities {@member.name} signed up for and did not arrive at. Following one up
@@ -411,41 +347,128 @@ defmodule Web.MemberStandingLive do
         </.table>
       </section>
 
-      <%!-- A bot's own Mark as a person is in Standing. A retired bot's is here. --%>
-      <section :if={not bot?(@standing)} id="not-a-person" class="mt-8">
-        <h2 class="heading">Not a person</h2>
-        <%!-- A retired bot: Retired wins the badge, so say what it still is. --%>
-        <p :if={@member.not_a_person} id="still-not-a-person">
-          {@member.name} is marked as not a person.
-        </p>
-        <p class="hint">For a bot or a shared account. {not_a_person_rule()}</p>
-        <p :if={@looks_like_bot?} id="not-a-person-suggestion" class="hint mt-2">
-          This looks like a bot: no email, no mobile phone, and no attendance.
-        </p>
-        <.form_actions>
-          <.button
-            :if={not @member.not_a_person}
-            id="mark-not-a-person"
-            type="button"
-            phx-click="mark-not-a-person"
-            phx-disable-with="Marking as not a person…"
-            data-confirm={"Mark #{@member.name} as not a person? SAR Duty stops counting them and offering them when you pick people."}
-          >
-            Mark as not a person
-          </.button>
-          <.button
-            :if={@member.not_a_person}
-            id="mark-person"
-            type="button"
-            phx-click="mark-person"
-            phx-disable-with="Marking as a person…"
-            data-confirm={"Mark #{@member.name} as a person? SAR Duty counts it again and offers it when you pick people."}
-          >
-            Mark as a person
-          </.button>
-        </.form_actions>
-      </section>
+      <.change_standing
+        :if={not change_standing_first?(@standing)}
+        member={@member}
+        standing={@standing}
+        equipment={@equipment}
+        service={@service}
+        retiring_group={@retiring_group}
+        looks_like_bot?={@looks_like_bot?}
+      />
     </.member_page>
+    """
+  end
+
+  # First once a member is on the way out or not a person: changing it is what the team
+  # admin came to finish. Last for a member the team still expects.
+  defp change_standing_first?(standing), do: Standing.kind(standing) not in [:active, :away]
+
+  attr :member, :map, required: true
+  attr :standing, :any, required: true
+  attr :equipment, :list, required: true
+  attr :service, :string, required: true
+  attr :retiring_group, :any, required: true, doc: "the team's Retiring group, or nil"
+  attr :looks_like_bot?, :boolean, required: true
+
+  defp change_standing(assigns) do
+    ~H"""
+    <section id="standing" class="not-first:mt-8">
+      <h2 class="heading">Change standing</h2>
+      <%!-- The answer, not an intro: body colour, not .lead's muted grey. --%>
+      <p id="standing-now" class="text-lg font-semibold mb-4">{Standing.text(@standing)}</p>
+      <p :if={@standing == :retired and @member.left_at} id="retired-on">
+        {@member.name} retired on {Service.Format.date_long(@member.left_at, @member.team.timezone)}.
+      </p>
+      <p :if={@standing == :retiring} id="retiring-items">
+        {held_text(@member, @equipment, @service)}
+      </p>
+      <p :if={@standing == :not_a_person} class="hint">
+        A bot or a shared account. It logs in and gets email like any member, as a team admin
+        if it has that access. SAR Duty never counts it or offers it when you pick people.
+      </p>
+      <%!-- A retired bot: Retired wins the badge, so say what it still is. --%>
+      <p :if={@standing == :retired and @member.not_a_person} id="still-not-a-person">
+        {@member.name} is marked as not a person.
+      </p>
+      <p :if={@looks_like_bot?} id="not-a-person-suggestion" class="hint">
+        This looks like a bot: no email, no mobile phone, and no attendance.
+      </p>
+      <%!-- One sentence per button, only with its button. --%>
+      <p :if={not @member.not_a_person} id="standing-hint" class="hint">
+        <span :if={@retiring_group && @standing != :retired}>
+          Retiring members cannot log in, and SAR Duty stops counting and contacting them.
+        </span>
+        <span :if={@standing != :retired}>
+          Mark as retired retires them in {@service} too, and they keep their attendance and
+          letters.
+        </span>
+        Not a person is for a bot or a shared account.
+      </p>
+      <.form_actions>
+        <.button
+          :if={@retiring_group && @standing not in [:retired, :not_a_person, :retiring]}
+          id="mark-retiring"
+          type="button"
+          phx-click="mark-retiring"
+          phx-disable-with="Marking as retiring…"
+          data-confirm={"Mark #{@member.name} as retiring? They can't log in to SAR Duty from now on. Take away their #{@service} access too."}
+        >
+          Mark as retiring
+        </.button>
+        <.button
+          :if={@retiring_group && @standing == :retiring}
+          id="unmark-retiring"
+          type="button"
+          phx-click="unmark-retiring"
+          phx-disable-with="Marking as not retiring…"
+          data-confirm={"Mark #{@member.name} as not retiring? They can log in to SAR Duty again, and SAR Duty counts them again."}
+        >
+          Mark as not retiring
+        </.button>
+        <.button
+          :if={@standing == :retired}
+          id="mark-rejoined"
+          type="button"
+          phx-click="mark-rejoined"
+          phx-disable-with="Marking as rejoined…"
+          data-confirm={"Mark #{@member.name} as rejoined? #{@service} makes them a current member again."}
+        >
+          Mark as rejoined
+        </.button>
+        <.button
+          :if={not @member.not_a_person}
+          id="mark-not-a-person"
+          type="button"
+          phx-click="mark-not-a-person"
+          phx-disable-with="Marking as not a person…"
+          data-confirm={"Mark #{@member.name} as not a person? SAR Duty stops counting them and offering them when you pick people."}
+        >
+          Mark as not a person
+        </.button>
+        <.button
+          :if={@member.not_a_person}
+          id="mark-person"
+          type="button"
+          phx-click="mark-person"
+          phx-disable-with="Marking as a person…"
+          data-confirm={"Mark #{@member.name} as a person? SAR Duty counts it again and offers it when you pick people."}
+        >
+          Mark as a person
+        </.button>
+        <.button
+          :if={@standing != :retired}
+          id="mark-retired"
+          type="button"
+          variant={:danger}
+          phx-click="mark-retired"
+          phx-disable-with="Marking as retired…"
+          data-confirm={"Mark #{@member.name} as retired today?"}
+        >
+          Mark as retired
+        </.button>
+      </.form_actions>
+    </section>
     """
   end
 
@@ -465,11 +488,6 @@ defmodule Web.MemberStandingLive do
 
   defp added_text(period),
     do: " Added #{Service.Format.date_span(period.starts_on, period.ends_on)} as an away period."
-
-  # What Not a person means, under both its buttons.
-  defp not_a_person_rule,
-    do:
-      "It logs in and gets email like any member, as a team admin if it has that access. SAR Duty never counts it or offers it when you pick people."
 
   defp bot?(standing), do: standing == :not_a_person
 
