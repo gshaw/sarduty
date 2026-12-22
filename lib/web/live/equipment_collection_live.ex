@@ -186,6 +186,9 @@ defmodule Web.EquipmentCollectionLive do
       <:action id="equipment-add" navigate={~p"/teams/#{@current_team}/equipment/new"}>
         Add item
       </:action>
+      <:action id="equipment-labels" navigate={~p"/teams/#{@current_team}/equipment/labels"}>
+        Print labels
+      </:action>
       <:action id="equipment-settings" navigate={~p"/teams/#{@current_team}/equipment/settings"}>
         Equipment settings
       </:action>

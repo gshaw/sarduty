@@ -25,6 +25,9 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 - Calendar: a month of activities at a glance, from Activities or the Dashboard, with
   counts that show only incidents, exercises, or events. A phone gets a month of dots
   over a list of days, and tapping a day goes to it.
+- Print labels: Equipment prints a sheet of 30 barcode labels for your gear, each a QR
+  code and its code, on Avery 5160. The codes are yours until an item has them, and an
+  item can't take a barcode another item has.
 
 ## Dec 7–13
 

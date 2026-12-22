@@ -181,10 +181,10 @@ defmodule Web.EquipmentItemFormLive do
   defp breadcrumb(:edit), do: "Change"
 
   def handle_event("validate", %{"form" => params}, socket) do
+    %{current_team: team, item: item, form_data: form} = socket.assigns
+
     changeset =
-      socket.assigns.form_data
-      |> EquipmentItemFormViewModel.changeset(params, socket.assigns.service)
-      |> Map.put(:action, :validate)
+      team |> SaveEquipmentItem.changeset(item, form, params) |> Map.put(:action, :validate)
 
     {:noreply, assign_form(socket, changeset)}
   end

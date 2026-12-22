@@ -1,0 +1,20 @@
+/* A label is black on white, whatever the theme: a fixed colour, as paper is. */
+@layer components {
+  .labels-preview { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+
+  .item-label {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    aspect-ratio: 2.625;
+    padding: var(--sp-2) var(--sp-3);
+    background: var(--paper);
+    color: #0b0c0c;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+  }
+  .item-label svg { flex: none; height: 100%; width: auto; }
+  .item-label-code { font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 700; overflow-wrap: anywhere; }
+  .item-label-team { font-size: var(--fs-xs); line-height: var(--lh-xs); color: #505a5f; }
+}
