@@ -58,7 +58,9 @@ defmodule App.Ops.ProdGuardTest do
           "lib/deploy-key",
           "cd ~/Developer/sarduty-ops && lib/deploy-key | jq .",
           "key=$(~/Developer/sarduty-ops/lib/deploy-key)",
-          "timeout 9 sh lib/deploy-key"
+          "timeout 9 sh lib/deploy-key",
+          "grep -q 'x' docs/a.md && lib/deploy-key",
+          ~s|grep "$(lib/deploy-key)" docs|
         ] do
       assert decision(command) == "deny", command
     end
@@ -93,6 +95,9 @@ defmodule App.Ops.ProdGuardTest do
           "fnox get CLOUDFLARE_API_TOKEN",
           ~s(grep -rnE "bin/exec sarduty production|lib/deploy-key" docs),
           ~s|grep -rn "fnox get AWS_SARDUTY_DEPLOY_ACCESS_KEY_ID" docs|,
+          "grep -rnE '(bin/exec sarduty production ls|bin/rpc)' docs",
+          ~s{grep -rnE "(fnox get AWS_SARDUTY_DEPLOY_ACCESS_KEY_ID|fly)" docs},
+          "rg -n 'bin/exec|lib/deploy-key|bin/server' docs",
           "grep -n fnox lib/deploy-key",
           "cat lib/deploy-key",
           "cat bin/server lib/database.sh",

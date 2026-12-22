@@ -31,13 +31,18 @@ decide() {
   exit 0
 }
 
-matches() { printf '%s' "$command" | grep -Eq -- "$1"; }
+matches() { printf '%s' "${2-$command}" | grep -Eq -- "$1"; }
+
+# A search for these names isn't a use of them. "$(…)" in a pattern still runs, so it stays.
+searched=$(printf '%s' "$command" |
+  sed -E "s/(grep|rg)([[:space:]]+-[^[:space:]]+)*[[:space:]]+('[^']*'|\"[^\"\$\`]*\")/\\1/g")
 
 if matches "${at}fly(ctl)?[[:space:]]+(ssh|console|machines?[[:space:]]+exec)${end}" ||
   matches "${at}fnox[[:space:]]+get[[:space:]]+FLY_SARDUTY_SSH_TOKEN${end}" ||
-  matches "${at}fnox[[:space:]]+get[[:space:]]+AWS_SARDUTY_DEPLOY_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)${close}" ||
-  matches "${run}lib/deploy-key${close}" ||
-  matches "${at}bin/(rpc|psql|exec)[[:space:]]+[a-z-]+[[:space:]]+production${end}" ||
+  matches "${at}fnox[[:space:]]+get[[:space:]]+AWS_SARDUTY_DEPLOY_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)${close}" "$searched" ||
+  matches "${run}lib/deploy-key${close}" "$searched" ||
+  matches "${at}bin/exec[[:space:]]+[a-z-]+[[:space:]]+production${end}" "$searched" ||
+  matches "${at}bin/(rpc|psql)[[:space:]]+[a-z-]+[[:space:]]+production${end}" ||
   matches "${at}bin/kamal[[:space:]]+[a-z-]+[[:space:]]+production[[:space:]]+(app|server)[[:space:]]+exec${end}" ||
   matches "${at}bin/server[[:space:]]+sarduty-[0-9]" ||
   matches "${at}aws[[:space:]].*ssm[[:space:]]+start-session${end}"; then
