@@ -28,9 +28,10 @@ defmodule App.Operation.SyncD4HChanges do
   answer was no isn't asked again until the night's refresh.
 
   Off call times (#1267) are the 18th, `duties`, asked only while the team shows its On
-  call page, and a 403 is a head of its own as for safety reports. The head has no date
-  filter, though the copy reads only what hasn't ended: a time that ends would move a
-  filtered total, and one added or deleted moves this one.
+  call page. A 403 is a head of its own as for safety reports, one for the module off and
+  another for a key without the right. The head has no date filter, though the copy reads
+  only what hasn't ended: a time that ends would move a filtered total, and one added or
+  deleted moves this one.
   """
 
   import Ecto.Query
@@ -225,9 +226,11 @@ defmodule App.Operation.SyncD4HChanges do
 
   @empty_head %{total_size: 0, newest_updated_at: nil}
 
-  # D4H's 403 for safety reports or off call times, which no list's total can be. The
-  # copy it sets off finds out what the 403 means.
+  # D4H's 403 for safety reports or off call times, which no list's total can be.
   @module_off_head %{total_size: -1, newest_updated_at: nil}
+
+  # A key that can't read off call times, so the module going off after it is a move.
+  @refused_head %{total_size: -2, newest_updated_at: nil}
 
   @doc """
   Every list's head, 4 requests at a time. A D4H team without equipment gets empty
@@ -265,8 +268,16 @@ defmodule App.Operation.SyncD4HChanges do
       if error.status == 403, do: @empty_head, else: reraise(error, __STACKTRACE__)
   end
 
-  defp fetch_head(d4h, list) when list in ["health-safety-reports", "duties"] do
-    D4H.fetch_list_head(d4h, "/" <> list)
+  defp fetch_head(d4h, "duties") do
+    case D4H.fetch_duties_head(d4h) do
+      {:ok, head} -> head
+      :off -> @module_off_head
+      {:refused, _error} -> @refused_head
+    end
+  end
+
+  defp fetch_head(d4h, "health-safety-reports") do
+    D4H.fetch_list_head(d4h, "/health-safety-reports")
   rescue
     error in D4H.Error ->
       if error.status == 403, do: @module_off_head, else: reraise(error, __STACKTRACE__)

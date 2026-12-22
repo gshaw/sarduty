@@ -692,11 +692,16 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
       refute SyncD4HChanges.key_rejected?(team)
       assert Repo.reload!(kept)
 
-      # One read says what the 403 means. After that, only the head is asked.
+      # One read for the head that moved. After that, only the head is asked.
       assert_received {:duties, %{"size" => "1"}}
       assert_received {:duties, %{"size" => "1000"}}
       assert_received {:duties, %{"size" => "1"}}
       refute_received {:duties, _}
+
+      # On call turned off in D4H next is still seen.
+      stub_duties(&DutyStub.module_off/1)
+      assert perform(team) == :ok
+      assert Repo.reload!(team).d4h_on_call == false
     end
 
     test "a team without the page is never asked, one on SAR Duty Records included" do

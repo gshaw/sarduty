@@ -27,10 +27,13 @@ defmodule App.Operation.RefreshD4HData.UpsertOffCallTimes do
   the last answer stays.
   """
   def ask(d4h, %Team{} = team) do
-    case D4H.on_call?(d4h) do
-      nil -> team
-      answer -> set_d4h_on_call(team, answer)
+    case D4H.fetch_duties_head(d4h) do
+      {:ok, _head} -> set_d4h_on_call(team, true)
+      :off -> set_d4h_on_call(team, false)
+      {:refused, _error} -> team
     end
+  rescue
+    _error in D4H.Error -> team
   end
 
   @doc """
