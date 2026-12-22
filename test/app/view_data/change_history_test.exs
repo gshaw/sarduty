@@ -166,13 +166,19 @@ defmodule App.ViewData.ChangeHistoryTest do
   end
 
   test "D4H access changes use D4H's names" do
-    assert describe_change(%{
-             record_kind: :member,
-             action: :changed,
-             fields: ["d4h_permission"],
-             old_value: %{"d4h_permission" => 1},
-             new_value: %{"d4h_permission" => 2}
-           }) == "Access changed from Editor to Member"
+    access = fn from, to ->
+      describe_change(%{
+        record_kind: :member,
+        action: :changed,
+        fields: ["d4h_permission"],
+        old_value: %{"d4h_permission" => from},
+        new_value: %{"d4h_permission" => to}
+      })
+    end
+
+    assert access.(1, 2) == "Access changed from Editor to Member"
+    assert access.(2, 3) == "Access changed from Member to Member+"
+    assert access.(3, 4) == "Access changed from Member+ to No access"
   end
 
   test "a deleted group keeps its name" do

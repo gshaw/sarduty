@@ -574,11 +574,32 @@ defmodule Web.MemberStandingLiveTest do
       for tab <- ["standing", "groups"] do
         {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{editor.id}/#{tab}")
         assert has_element?(lv, "#retiring-access", "Eve Editor can still log in to D4H")
-        assert has_element?(lv, "#retiring-access", "access is still Editor")
+
+        assert has_element?(
+                 lv,
+                 "#retiring-access p",
+                 ~r/^\s*They cannot log in to SAR Duty any more\. Set their access to No access in D4H\.\s*$/
+               )
       end
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{none.id}/standing")
       refute has_element?(lv, "#retiring-access")
+    end
+
+    test "on a Records team, the banner sends a team admin to Change member",
+         %{conn: conn, user: user, team: team, leavers: leavers} do
+      team = team |> Ecto.Changeset.change(d4h_api_host: D4H.records_host()) |> Repo.update!()
+      member = member_fixture(team, %{name: "Sam Rivera", d4h_permission: 3})
+      group_member_fixture(leavers, member)
+
+      {:ok, lv, _html} =
+        conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{member.id}/standing")
+
+      assert has_element?(
+               lv,
+               "#retiring-access p",
+               ~r/^\s*They cannot log in to SAR Duty any more\. Set their access to No access on their Change member page\.\s*$/
+             )
     end
 
     test "says how many items a retiring member holds", %{

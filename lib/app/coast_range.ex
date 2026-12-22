@@ -1114,7 +1114,7 @@ defmodule App.CoastRange do
     end
   end
 
-  # D4H's access levels: 0 Owner, 3 Member plus, 4 No access.
+  # D4H's access levels: 0 Owner, 3 Member+, 4 No access.
   defp permission(marks) do
     cond do
       :owner in marks -> 0
