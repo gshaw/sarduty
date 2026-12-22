@@ -15,6 +15,7 @@ defmodule App.Ops do
   @tasks [
     App.Ops.Query,
     App.Ops.Jobs,
+    App.Ops.Repairs,
     App.Ops.MakeAdmin,
     App.Ops.RestoreTeam,
     App.Ops.Console
