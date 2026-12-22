@@ -57,7 +57,6 @@ fill
 
   -- A blank line drops out. `space` is a blank line, and `space 2` two.
   sender =
-    team.legal_name
     team.mailing_address
     if team.city is not null and team.postal_code is not null
       then '{team.city} {team.postal_code}'
@@ -92,10 +91,12 @@ fill
 expect with :year = 2025, team.legal_name = 'Coast Range Search and Rescue Society':
   title = '2025 SRVTC Coast Range Search and Rescue Society'
 
+-- The address prints as the team typed it: it starts with their name, so none is added.
 expect with team.legal_name = 'Coast Range Search and Rescue Society',
-    team.mailing_address = '123 Main St', team.city = 'Cedar Creek BC', team.postal_code = 'V5K 0A1':
-  sender starts with 'Coast Range Search and Rescue Society'
-  and sender contains '123 Main St' and sender ends with 'Cedar Creek BC V5K 0A1'
+    team.mailing_address = 'Coast Range Search and Rescue Society, 123 Main St',
+    team.city = 'Cedar Creek BC', team.postal_code = 'V5K 0A1':
+  sender starts with 'Coast Range Search and Rescue Society, 123 Main St'
+  and sender ends with 'Cedar Creek BC V5K 0A1'
 
 expect with team.city = 'Cedar Creek BC', team.postal_code = null:
   sender contains 'Cedar Creek BC'

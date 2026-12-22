@@ -127,6 +127,9 @@ letter`, for its member's year, `member:45:2026` ([App.Model.TaxCreditLetter](..
   fallback, the PDF's title, author, and filename, the email, and the verify page. A team
   sets it in team settings › General. It starts as the team's name, and nothing checks
   it, so a team that shortened its name fixes it by hand before letter season.
+- **The sender is the mailing address as the team typed it**, top left, then the city and
+  postal code. A mailing address starts with the team's name, so the letter adds no legal
+  name above it, which would print twice; the hint in team settings asks for it.
 - **The letterhead is the organization's logo, then the team's** (#290), top right. Either
   is left out when it's missing, and a team without a logo never gets SAR Duty's. Logos
   are the ones the team has when the PDF is drawn, and the saved PDF keeps them.

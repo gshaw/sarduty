@@ -55,7 +55,7 @@ defmodule Web.Settings.TeamFormLive do
         )} or fewer.
       </.input>
       <.input field={@form[:mailing_address]} label="Mailing address" type="textarea" rows="3">
-        Where the CRA or an agency writes to your team. Tax credit letters and forms print it.
+        Start with your team's name. It prints at the top of letters, and forms use it too.
       </.input>
       <div class="grid md:grid-cols-2 gap-x-6">
         <.input field={@form[:city]} label="City (optional)" />
