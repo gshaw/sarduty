@@ -130,7 +130,7 @@ defmodule App.SilverBasin do
     end
   end
 
-  # D4H's access levels: 0 Owner, 3 Member plus.
+  # D4H's access levels: 0 Owner, 3 Member+.
   defp member({name, ref_id, phone, days, position}, now) do
     member = %Member{
       d4h_member_id: 9_160_000 + String.to_integer(ref_id),

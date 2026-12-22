@@ -504,7 +504,7 @@ defmodule App.Model.Member do
   def permission_label(0), do: "Owner"
   def permission_label(1), do: "Editor"
   def permission_label(2), do: "Member"
-  def permission_label(3), do: "Member plus"
+  def permission_label(3), do: "Member+"
   def permission_label(4), do: "No access"
   def permission_label(_), do: "Unknown"
 

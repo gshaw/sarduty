@@ -114,9 +114,7 @@ defmodule Web.Components.MemberPage do
       title={"#{@member.name} can still log in to #{@service}"}
     >
       <p>
-        They're retiring and can't log in to SAR Duty, but their {@service} access is still {Member.permission_label(
-          @member.d4h_permission
-        )}. {TeamAttention.no_access(D4H.service(@member.team))}
+        They cannot log in to SAR Duty any more. {TeamAttention.no_access(D4H.service(@member.team))}
       </p>
       <p :if={!D4H.records?(@member.team)}>
         <.a external={true} href={D4H.member_url(@member)}>Open in {@service}</.a>
