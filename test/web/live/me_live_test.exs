@@ -59,7 +59,6 @@ defmodule Web.MeLiveTest do
       lv = open(conn, ~p"/teams/#{team}/me")
 
       refute has_element?(lv, "#no-shows")
-      refute has_element?(lv, "#no-show-count")
       refute render(lv) =~ ~r/no-show/i
     end
 

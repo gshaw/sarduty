@@ -210,8 +210,8 @@ defmodule Web.MemberStandingLive do
       <section :if={not bot?(@standing) or @periods != []} id="away-periods" class="not-first:mt-8">
         <h2 class="heading">Away periods</h2>
         <p :if={Standing.adds_time?(@standing)} class="hint">
-          Time away the team knows about, such as parental leave. The member is Away until
-          the last day, and sees the day they are back on Your membership, never the reason.
+          Days not to expect {@member.name} at anything, such as during parental leave. Their
+          attendance clock starts again when they are back, and they never see the reason.
         </p>
         <.page_actions id="away-periods-actions" primary>
           <:action
@@ -271,7 +271,7 @@ defmodule Web.MemberStandingLive do
         <h2 class="heading">Check-ins</h2>
         <p :if={Standing.adds_time?(@standing)} class="hint">
           Record when you reach a member who has not been coming. It restarts their attendance
-          clock. The next team admin sees who called and what they heard.
+          clock.
         </p>
         <.page_actions id="check-ins-actions">
           <:action
@@ -314,17 +314,11 @@ defmodule Web.MemberStandingLive do
       </section>
 
       <%!-- Team admins only: Your membership never shows a tally (#650). --%>
-      <section :if={not bot?(@standing) or @no_shows != []} id="no-shows" class="not-first:mt-8">
-        <h2 class="heading">No-shows</h2>
-        <p class="hint">
-          Activities {@member.name} signed up for and did not arrive at. Following one up
-          does not restart their attendance clock.
-        </p>
-        <p id="no-show-count">
-          {Service.Format.count(length(@no_shows), one: "%d no-show", many: "%d no-shows")} in {@year}.
-        </p>
+      <section :if={@no_shows != []} id="no-shows" class="not-first:mt-8">
+        <h2 class="heading">No-shows in {@year}</h2>
+        <p class="hint">Activities {@member.name} signed up for and did not arrive at.</p>
+        <.row_count count={length(@no_shows)} noun="no-shows" id="no-shows-count" />
         <.table
-          :if={@no_shows != []}
           id="no-show-list"
           rows={@no_shows}
           row_id={&"no-show-#{&1.id}"}

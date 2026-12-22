@@ -329,10 +329,10 @@ defmodule Web.MemberStandingLiveTest do
     assert_raise Ecto.NoResultsError, fn -> AddAwayPeriod.call(team, other.id, user, %{}) end
   end
 
-  test "this year's no-shows are counted and listed, with who followed up (#650)",
+  test "this year's no-shows are listed, with who followed up (#650)",
        %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
-    member = member_fixture(team)
+    member = member_fixture(team, %{name: "Quinn Laval"})
     activity = activity_fixture(team, %{title: "MIT training"})
     no_show = NoShow.record!(activity, member)
 
@@ -350,10 +350,46 @@ defmodule Web.MemberStandingLiveTest do
     {:ok, lv, _html} =
       conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{member.id}/standing")
 
-    assert has_element?(lv, "#no-show-count", "1 no-show in #{year}.")
+    assert texts(lv, "#no-shows h2") == ["No-shows in #{year}"]
+
+    assert texts(lv, "#no-shows p") == [
+             "Activities Quinn Laval signed up for and did not arrive at."
+           ]
+
+    refute has_element?(lv, "#no-shows-count")
     assert has_element?(lv, "#no-show-#{no_show.id}", "MIT training")
     assert has_element?(lv, "#no-show-#{no_show.id}", "sick, told the trainer")
     assert has_element?(lv, "#no-show-#{no_show.id}", "Followed up by #{user.email}")
+  end
+
+  test "No-shows shows only when there is one this year, and counts them from 6",
+       %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    member = member_fixture(team)
+    conn = log_in_user(conn, user)
+
+    last_year = DateTime.add(DateTime.utc_now(), -366, :day)
+    team |> activity_fixture(%{started_at: last_year}) |> NoShow.record!(member)
+    team |> activity_fixture() |> NoShow.record!(member_fixture(team))
+    refute conn |> open_tab(team, member) |> has_element?("#no-shows")
+
+    for _ <- 1..6, do: team |> activity_fixture() |> NoShow.record!(member)
+    lv = open_tab(conn, team, member)
+    assert texts(lv, "#no-shows-count") == ["6 no-shows"]
+  end
+
+  test "the hints say what an away period and a check-in do", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    member = member_fixture(team, %{name: "Quinn Laval"})
+    lv = conn |> log_in_user(user) |> open_tab(team, member)
+
+    assert texts(lv, "#away-periods > .hint") == [
+             "Days not to expect Quinn Laval at anything, such as during parental leave. Their attendance clock starts again when they are back, and they never see the reason."
+           ]
+
+    assert texts(lv, "#check-ins > .hint") == [
+             "Record when you reach a member who has not been coming. It restarts their attendance clock."
+           ]
   end
 
   test "a check-in lists the day, who recorded it, and what they heard", %{conn: conn} do
@@ -527,6 +563,10 @@ defmodule Web.MemberStandingLiveTest do
         lv = open_tab(conn, team, member)
         assert sections(lv) == ~w(standing away-periods check-ins no-shows)
       end
+
+      lv = open_tab(conn, team, retiring)
+      assert has_element?(lv, "#add-away.btn-primary")
+      assert has_element?(lv, "#record-check-in.btn-secondary")
     end
 
     test "each standing has its own buttons, in one row, and its lines",
@@ -927,7 +967,10 @@ defmodule Web.MemberStandingLiveTest do
       {:ok, lv, _html} =
         conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{member.id}/standing")
 
-      assert has_element?(lv, "#standing-hint", "retires them in SAR Duty Records too, and they")
+      assert texts(lv, "#standing-hint") == [
+               "Mark as retired retires them in SAR Duty Records too, and they keep their attendance and letters. Not a person is for a bot or a shared account."
+             ]
+
       lv |> element("#mark-retired") |> render_click()
 
       path = "/members/#{member.d4h_member_id}/retire"

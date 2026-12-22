@@ -63,8 +63,6 @@ defmodule Web.RowCountTest do
       "Enough at and Full at, one row; and the fields to fill, which get no line",
     {"lib/web/live/admin/team_live.ex", ~s("team-delete-table")} =>
       "what deleting a team takes, one row a kind of record",
-    {"lib/web/live/member_standing_live.ex", ~s("no-show-list")} =>
-      "the sentence over it counts the year's no-shows",
     {"lib/web/live/me_activities_live.ex", ~s("attendance")} =>
       "the Activities tile over it is the count",
     {"lib/web/live/report_history_live.ex", ~s("report-versions")} =>
