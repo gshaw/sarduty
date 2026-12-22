@@ -43,6 +43,9 @@ defmodule App.Model.Member do
     # D4H's access level: 0 OWNER, 1 EDITOR, 2 MEMBER, 3 MEMBER_PLUS, 4 NO_ACCESS.
     field :d4h_permission, :integer
     field :d4h_status, :string
+    # Whether D4H has them off call unless an on call time says otherwise (#1267). Read it
+    # through App.Model.OnCall.starts_off?/2.
+    field :starts_off_call, :boolean, default: false
     # Values of the member fields the team copies (#681), by D4H field id: see
     # App.Model.CustomField. Nil until copied.
     field :custom_values, :map, redact: true
@@ -87,6 +90,7 @@ defmodule App.Model.Member do
       :left_at,
       :d4h_permission,
       :d4h_status,
+      :starts_off_call,
       :custom_values
     ])
     |> unique_constraint([:team_id, :d4h_member_id])
