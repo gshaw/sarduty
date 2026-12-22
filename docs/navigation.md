@@ -50,7 +50,7 @@ is left out, and so is its divider.
 | Section | Links                                                    | Who         |
 | ------- | -------------------------------------------------------- | ----------- |
 | 1       | Dashboard, Whiteboard                                    | everyone    |
-| 2       | Activities, Take attendance                              | everyone    |
+| 2       | Activities, Take attendance, On call                     | everyone    |
 | 2       | Templates                                                | team admins |
 | 3       | Members, Milestones                                      | everyone    |
 | 3       | Groups, Qualifications, Endorsements, Tax credit letters | team admins |
@@ -64,9 +64,9 @@ is left out, and so is its divider.
 
 - A team admin who is a member sees all seven. A SAR Duty site admin who opened a team
   from Adminland and is not a member there sees 1 to 6, then Get help. A member sees
-  Dashboard and Whiteboard, Activities and Take attendance, Members and Milestones,
-  Equipment and Chores, and Your membership and Get help, each in its own section (#440,
-  #645, #1250).
+  Dashboard and Whiteboard, Activities, Take attendance, and On call, Members and
+  Milestones, Equipment and Chores, and Your membership and Get help, each in its own
+  section (#440, #645, #1250, #1267).
 - Get help (#780) is in the side navigation, not the team picker: on two teams, a row
   in the picker couldn't say which team it asks. Its link carries the page it was
   opened on, `?from=`, for its email.
@@ -80,7 +80,10 @@ is left out, and so is its divider.
   (#475). Not only while an activity is on: links that come and go with the clock make
   the menu harder to learn. It opens `/teams/:subdomain/take-attendance` in the app
   layout, like every page here; the scanner a row opens is a narrow page.
-- **Templates is a link of its own**, after Activities, so a team admin finds it without
+- **On call follows Take attendance** (#1267), for members and team admins, while the team
+  has it on and D4H has on call on for them. It needs no member logins. What the page
+  shows is in [members.md](members.md#on-call).
+- **Templates is a link of its own**, after On call, so a team admin finds it without
   opening Activities first. Proposed changes sat beside it until the MCP became read-only
   (#627).
 - **No counts** (2026-10-31). Chores and Certificates each counted what waited for a team
@@ -105,8 +108,9 @@ is left out, and so is its divider.
   and SAR Duty's admins. General held the letters and the attendance check until then, one long form
   with four topics.
 - **Features is where a team turns things on** (2026-10-28): member logins, with chores,
-  certificates, and membership letters under them, member photos, safety reports, travel,
-  and the whiteboard, one switch each that saves when flipped. ID cards show as on or
+  certificates, and membership letters under them, member photos, on call, safety reports,
+  travel, and the whiteboard, one switch each that saves when flipped. On call shows only
+  to a team with on call in D4H (#1267). ID cards show as on or
   off; SAR Duty turns them on when a team asks. Every
   member gets a card sits under ID cards, a team admin's switch (#893). Agents
   isn't offered: it shows only once a SAR Duty admin turns it on. A feature's own
@@ -139,19 +143,20 @@ another pair. So a feature gets one home, picked by these rules in order.
 
 1. **About one activity, item, or member? A part of that page.** It adds no link to the
    side navigation. Travel and home safe (#261) go on the activity: Travel (#230)
-   is a tab, in the Mileage report's place. Off call (#646) goes in the header of Your membership and in a filter
-   on Members. A check (#407) runs from the item's page, which its sticker opens.
+   is a tab, in the Mileage report's place. A check (#407) runs from the item's page,
+   which its sticker opens.
 2. **A list people open on their own? One link and one URL, for everyone.** Members open
    it on Yours, their own rows, with their button. Team admins also get the team's views.
-   Chores is the first, `/teams/:subdomain/chores`; Checks (#407) is next. No copy of it
-   under `/me`.
+   Chores is the first, `/teams/:subdomain/chores`; Checks (#407) is next. On call
+   (#1267), `/teams/:subdomain/on-call`, is one too, since the team opens it to see who
+   can come. It was to be a line on Your membership and a filter on Members (#646). No
+   copy of any of them under `/me`.
 3. **About you? Your membership.** Who you are, your year, what you hold, your letters,
    and how to reach you. A feature's list never gets a section there, at most a line that
    links to the feature's Yours view, as Chores has.
 4. **Needs you now? For you to do, on the Dashboard.** A check due, a declined chore, a
    letter to download. Only an urgent state gets a strip on every page, such as a trip
-   home in progress (#261). Off call lasts days, so it stays on the Dashboard and in your
-   header.
+   home in progress (#261). Off call lasts days, so it gets no strip.
 5. **No wrong door.** Where someone looks for an action, it is there. A team admin's queue
    has the member's Add too: Log chore on Chores, Add certificate on Certificates.
    A team admin on their own member page gets the team admin's view, with a banner that
