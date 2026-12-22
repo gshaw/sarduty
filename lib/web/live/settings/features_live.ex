@@ -125,7 +125,7 @@ defmodule Web.Settings.FeaturesLive do
 
     socket
     |> assign(reading_on_call?: true)
-    |> start_async(:on_call, fn -> SetTeamFeature.call(team, :on_call, true, user) end)
+    |> start_async(:on_call, fn -> SetTeamFeature.start_on_call(team, user) end)
     |> then(&{:noreply, &1})
   end
 

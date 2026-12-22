@@ -15,10 +15,10 @@ defmodule App.Operation.SetTeamFeature do
   - `:safety_reports` (#841), the same way with read_safety_reports/1. Never on a SAR
     Duty Records team, which has no reports. Turning it on presets the report fields
     already copied, before settings can save over them.
-  - `:on_call` (#1267), which needs no member logins. Turning it on reads the off call
-    times from D4H first, since a page without them says everyone is on call, so a read
-    that fails leaves it off. Only a team with on call on in D4H sees the switch
-    (App.Model.Team.on_call?/1). Off hides the page and deletes nothing.
+  - `:on_call` (#1267), which needs no member logins. The page turns it on with
+    start_on_call/2, which reads the off call times from D4H first. Only a team with on
+    call on in D4H sees the switch (App.Model.Team.on_call?/1). Off hides the page and
+    deletes nothing.
   - `:member_photos` (#1028), which needs no member logins. Once it's on, the page calls
     check_photos/2, so Members knows who has one without waiting for the night's check.
   - `:files` (#1184), which needs no member logins: with them off, only team admins add
@@ -56,16 +56,9 @@ defmodule App.Operation.SetTeamFeature do
 
   def features, do: Map.keys(@fields)
 
-  @doc "`{:ok, team}`, or for On call turned on, `{:error, text}` when its read failed."
-  def call(%Team{} = team, :on_call, true, %User{} = user) do
-    with {:ok, team} <- read_on_call(team), do: set(team, :on_call, true, user)
-  end
-
+  @doc "`{:ok, team}`."
   def call(%Team{} = team, feature, enabled, %User{} = user)
-      when is_map_key(@fields, feature) and is_boolean(enabled),
-      do: set(team, feature, enabled, user)
-
-  defp set(team, feature, enabled, user) do
+      when is_map_key(@fields, feature) and is_boolean(enabled) do
     {:ok, team} =
       Repo.transaction(fn ->
         team = team |> Ecto.Changeset.change([{@fields[feature], enabled}]) |> Repo.update!()
@@ -125,9 +118,13 @@ defmodule App.Operation.SetTeamFeature do
 
   def read_safety_reports(team), do: team
 
-  defp read_on_call(team) do
+  @doc """
+  Reads the off call times from D4H, then turns On call on (#1267): a page without them
+  says everyone is on call. `{:error, text}` when the read fails, and it stays off.
+  """
+  def start_on_call(%Team{} = team, %User{} = user) do
     case team |> D4H.build_context_from_team() |> UpsertOffCallTimes.call(team) do
-      {:ok, team} -> {:ok, team}
+      {:ok, team} -> call(team, :on_call, true, user)
       :off -> {:error, "On call is off in #{D4H.service_name(team)}. Turn it on there first."}
       {:refused, error} -> {:error, D4H.error_text(team, error)}
     end
