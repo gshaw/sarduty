@@ -42,6 +42,7 @@ defmodule App.DataFixtures do
   alias App.Model.TemplateGroup
   alias App.Model.TemplateItem
   alias App.Model.TemplateTag
+  alias App.Operation.GetMembershipLetter
   alias App.Operation.SaveChecklist
   alias App.Operation.SaveTeamNotification
   alias App.Repo
@@ -277,6 +278,16 @@ defmodule App.DataFixtures do
     |> signer_fixture()
     |> Ecto.Changeset.change(member_logins: true, membership_letters_enabled: true)
     |> Repo.update!()
+  end
+
+  @doc "The member's membership letter for today (#1260), published by a team admin."
+  def membership_letter_fixture(%Team{} = team, %Member{} = member) do
+    admin = AccountsFixtures.user_fixture()
+
+    {:ok, letter} =
+      GetMembershipLetter.call(team, member, :team_admin, admin, DateTime.utc_now())
+
+    letter
   end
 
   @doc "PNG bytes of a plain image, as D4H sends a photo or logo."

@@ -4,9 +4,11 @@ defmodule Web.VerifyLive do
   import Web.Components.Scanner
   import Web.Components.Verify
 
+  alias App.Adapter.D4H
   alias App.Model.DemoTeam
   alias App.Model.Member
   alias App.Model.MemberCard
+  alias App.Model.MembershipLetter
   alias App.Model.Organization
   alias App.Model.PublishedPDF
   alias App.Operation.CheckMemberCard
@@ -22,7 +24,8 @@ defmodule Web.VerifyLive do
   # A document shows what its definition's `verify shows` printed while it's current. One
   # replaced or withdrawn says so and shows nothing from the PDF. A tax credit letter's
   # reference number from before #970 is not found, as any unknown code: its letter was
-  # printed again with an ID.
+  # printed again with an ID. A membership letter's (#1260) adds whether the member is
+  # still one, read each time it's opened. It names them as printed, never as they are now.
   #
   # Misses count toward a per-IP limit (Web.VerifyLimit). It's checked here rather than in
   # a plug, which would miss checks sent over the open connection. A bad link opened
@@ -91,7 +94,10 @@ defmodule Web.VerifyLive do
   # A scan or a typed code sounds its result. A card's link opened directly stays quiet,
   # since a browser plays nothing before a tap.
   defp scan_sound(%{assigns: %{sound_next: true}} = socket, result) when result != nil do
-    sound = if result.status in [:active, :current], do: :ok, else: :error
+    good? =
+      result.status in [:active, :current] and not match?({:former, _}, result[:member_today])
+
+    sound = if good?, do: :ok, else: :error
     socket |> assign(sound_next: false) |> push_event("scan-sound", %{sound: sound})
   end
 
@@ -178,7 +184,12 @@ defmodule Web.VerifyLive do
   defp document(%PublishedPDF{} = pdf, ip, _parsed) do
     VerifyLimit.hit(ip, pdf)
     # A Try a demo team's: a visitor made it (#857).
-    %{status: PublishedPDF.status(pdf), pdf: pdf, sample: DemoTeam.demo?(pdf.team_id)}
+    %{
+      status: PublishedPDF.status(pdf),
+      pdf: pdf,
+      sample: DemoTeam.demo?(pdf.team_id),
+      member_today: MembershipLetter.member_today(pdf, DateTime.utc_now())
+    }
   end
 
   defp result_organization(%{card: %MemberCard{member: %{team: team}}}), do: team.organization
@@ -439,12 +450,27 @@ defmodule Web.VerifyLive do
 
   defp document_heading(%PublishedPDF{name: name}), do: name
 
-  defp document_result(%{result: %{status: :current, pdf: pdf}} = assigns) do
-    assigns = assign(assigns, pdf: pdf, team: pdf.team)
+  defp document_result(%{result: %{status: :current, pdf: pdf} = result} = assigns) do
+    {member_today, member} = result.member_today || {nil, nil}
+
+    assigns =
+      assign(assigns,
+        pdf: pdf,
+        team: pdf.team,
+        member_today: member_today,
+        left: member_today == :former && left_text(member, DateTime.utc_now())
+      )
 
     ~H"""
     <div id="result-current">
-      <.band kind={:success} title={"Published by #{team_name(@team)}"}>
+      <.band :if={@member_today == :former} kind={:warning} title="No longer a member">
+        {@left}
+      </.band>
+      <.band
+        :if={@member_today != :former}
+        kind={:success}
+        title={"Published by #{team_name(@team)}"}
+      >
         Verified just now
       </.band>
 
@@ -471,11 +497,34 @@ defmodule Web.VerifyLive do
             <span>{shown["label"]}</span>
             <strong>{shown["text"]}</strong>
           </div>
+          <div :if={@member_today} id="result-member-today">
+            <span>Member today</span>
+            <strong>{if @member_today == :member, do: "Yes", else: "No"}</strong>
+          </div>
         </div>
       </.panel>
 
-      <p id="result-check" class="callout mt-4 text-sm">
-        <b>Compare these with the paper.</b> If they are not the same, contact the team.
+      <p
+        :if={@member_today == :former}
+        id="result-former"
+        class="callout mt-4 text-sm"
+      >
+        <b>{printed_name(@pdf)} is no longer a member.</b>
+        {team_name(@team)} published this letter on {Format.date_long(
+          @pdf.inserted_at,
+          @team.timezone
+        )}, and it was true that day. This letter does not qualify for member benefits.
+      </p>
+      <p
+        :if={@member_today != :former}
+        id="result-check"
+        class="callout mt-4 text-sm"
+      >
+        <b>Compare these with the paper.</b>
+        If they are not the same, contact the team.
+        <span :if={@member_today}>
+          Member today is from {records_name(@team)}, last refreshed {last_checked(@team)}.
+        </span>
       </p>
 
       <.contact team={@team} />
@@ -517,6 +566,11 @@ defmodule Web.VerifyLive do
   end
 
   defp team_name(team), do: team.legal_name || team.name
+
+  defp printed_name(pdf), do: Enum.find_value(pdf.shows, &(&1["label"] == "Name" and &1["text"]))
+
+  defp records_name(team),
+    do: if(D4H.records?(team), do: D4H.service_name(team), else: "the team's D4H records")
 
   attr :team, :map, required: true
 
