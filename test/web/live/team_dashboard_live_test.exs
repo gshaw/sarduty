@@ -424,6 +424,29 @@ defmodule Web.TeamDashboardLiveTest do
            )
   end
 
+  test "members who share an email are counted, and link to the report that lists them",
+       %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    for _ <- 1..2, do: member_fixture(team, %{email: "pair@example.com"})
+    alone = member_fixture(team, %{name: "Alone Person"})
+
+    {:ok, lv, _html} = open(conn, user, team)
+
+    assert has_element?(
+             lv,
+             "#attention-shared_emails",
+             "2 members share an email with another member"
+           )
+
+    path = "/teams/#{team.subdomain}/reports/members-who-share-an-email"
+    assert has_element?(lv, ~s{#attention-shared_emails a[href="#{path}"]})
+
+    {:ok, lv, _html} = live(conn |> log_in_user(user), path)
+    html = render_async(lv)
+    assert html =~ "pair@example.com"
+    refute html =~ alone.name
+  end
+
   test "members who have not attended link to the members page in the team's time frame",
        %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()

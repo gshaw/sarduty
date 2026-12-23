@@ -30,6 +30,7 @@ defmodule Web.Components.MemberPage do
     doc: "from load_sidebar/1: whether a team admin gets the Fields tab"
 
   attr :team_admin?, :boolean, default: false
+  attr :current_user, :map, required: true
 
   attr :log_chore?, :boolean,
     default: false,
@@ -56,6 +57,7 @@ defmodule Web.Components.MemberPage do
     <.retiring_access_banner
       :if={@team_admin? and @standing == :retiring and Member.d4h_access?(@member)}
       member={@member}
+      user={@current_user}
     />
     <%!-- A team admin on their own page gets the team admin's view. What they do as a
     member is on Your membership (#645). Members are sent there by own_page. --%>
@@ -102,6 +104,7 @@ defmodule Web.Components.MemberPage do
   # SAR Duty shuts a retiring member out of itself, but only a team admin can take away
   # their access in the team's records (#514).
   attr :member, :map, required: true
+  attr :user, :map, required: true
 
   defp retiring_access_banner(assigns) do
     assigns = assign(assigns, :service, D4H.service_name(assigns.member.team))
@@ -113,15 +116,22 @@ defmodule Web.Components.MemberPage do
       id="retiring-access"
       title={"#{@member.name} can still log in to #{@service}"}
     >
-      <p>
-        They cannot log in to SAR Duty any more. {TeamAttention.no_access(D4H.service(@member.team))}
-      </p>
-      <p :if={!D4H.records?(@member.team)}>
-        <.a external={true} href={D4H.member_url(@member)}>Open in {@service}</.a>
-      </p>
-      <p :if={D4H.records?(@member.team)}>
-        <.a navigate={~p"/teams/#{@member.team}/members/#{@member.id}/edit"}>Change member</.a>
-      </p>
+      <%= if D4H.records?(@member.team) do %>
+        <p>They cannot log in to SAR Duty any more. Remove their access to {@service} too.</p>
+        <.live_component
+          module={Web.Components.RemoveAccess}
+          id="retiring-remove-access"
+          member={@member}
+          user={@user}
+        />
+      <% else %>
+        <p>
+          They cannot log in to SAR Duty any more. {TeamAttention.no_access(D4H.service(@member.team))}
+        </p>
+        <p>
+          <.a external={true} href={D4H.member_url(@member)}>Open in {@service}</.a>
+        </p>
+      <% end %>
     </.banner>
     """
   end

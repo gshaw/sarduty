@@ -648,6 +648,9 @@ defmodule Web.TeamDashboardLive do
   defp attention_path(team, %{key: :missing_details}),
     do: ~p"/teams/#{team}/reports/members-missing-details"
 
+  defp attention_path(team, %{key: :shared_emails}),
+    do: ~p"/teams/#{team}/reports/members-who-share-an-email"
+
   # The item's own filters, from the team's attendance check (#366).
   defp attention_path(team, %{key: :not_seen, params: params}),
     do: ~p"/teams/#{team}/members?#{params}"

@@ -16,21 +16,24 @@ defmodule Web.UserLoginCodeLive do
         {:ok, push_navigate(socket, to: ~p"/login")}
 
       {nil, email} ->
-        {:ok, assign_form(socket, "email", email)}
+        {:ok, assign_form(socket, "email", email, session)}
 
       {phone, _email} ->
-        {:ok, assign_form(socket, "phone", phone)}
+        {:ok, assign_form(socket, "phone", phone, session)}
     end
   end
 
-  defp assign_form(socket, field, value) do
-    form = to_form(%{field => value, "code" => nil, "remember_me" => "false"}, as: "user")
+  # Remember me is off until ticked, and stays ticked after a wrong or a new code.
+  defp assign_form(socket, field, value, session) do
+    remember_me = to_string(session["login_remember_me"] == true)
+    form = to_form(%{field => value, "code" => nil, "remember_me" => remember_me}, as: "user")
 
     assign(socket,
       page_title: "Enter your code",
       field: field,
       value: value,
       form: form,
+      remember_me: remember_me,
       trigger_submit: false
     )
   end
@@ -71,6 +74,7 @@ defmodule Web.UserLoginCodeLive do
         <.input
           field={@form[:remember_me]}
           type="checkbox"
+          phx-change="remember"
           label="Remember me on this computer for 60 days"
         >
           <span :if={@take_attendance?} id="remember-shared-device">
@@ -96,6 +100,7 @@ defmodule Web.UserLoginCodeLive do
           No email after a few minutes? Check your spam folder, or ask a team admin to check
           your access. Codes go only to people whose team lets them log in.
         </p>
+        <.new_code_form value={@value} remember_me={@remember_me} />
         <p class="action">
           <.a id="login-again" navigate={~p"/login"}>Use a different email</.a>
         </p>
@@ -105,6 +110,7 @@ defmodule Web.UserLoginCodeLive do
           people whose team lets them log in. Two people with the same number get a code by
           email instead.
         </p>
+        <.new_code_form value={@value} remember_me={@remember_me} />
         <p :if={not Twilio.delivers?()} id="login-dev-text">
           In development the text is kept in the <.a href="/dev/outbox" external={true}>outbox</.a>, not sent.
         </p>
@@ -116,7 +122,25 @@ defmodule Web.UserLoginCodeLive do
     """
   end
 
+  attr :value, :string, required: true
+  attr :remember_me, :string, required: true
+
+  defp new_code_form(assigns) do
+    ~H"""
+    <.form for={%{}} as={:user} id="new_code_form" action={~p"/login/code"} class="mb-4">
+      <input type="hidden" name="user[login]" value={@value} />
+      <input type="hidden" name="user[remember_me]" value={@remember_me} />
+      <input type="hidden" name="user[new_code]" value="true" />
+      <.button id="new_code_submit">Send a new code</.button>
+    </.form>
+    """
+  end
+
   def handle_event("submit", %{"user" => params}, socket) do
     {:noreply, assign(socket, form: to_form(params, as: "user"), trigger_submit: true)}
   end
+
+  # Only the box, never the code, so typing or autofill of a code isn't touched.
+  def handle_event("remember", %{"user" => %{"remember_me" => remember_me}}, socket),
+    do: {:noreply, assign(socket, remember_me: remember_me)}
 end

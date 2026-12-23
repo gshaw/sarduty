@@ -32,6 +32,7 @@ other kind of item stays on the list until it's done:
 | Drafts, drafts missing required fields                     | Yes    | Waits on activity leads            |
 | Awards expiring                                            | Yes    | Waits on members renewing          |
 | Members missing details                                    | Yes    | Waits on members replying          |
+| Members who share an email                                 | Yes    | Waits on a member's new email      |
 | Members not attended                                       | Yes    | Check-ins take weeks               |
 | Retiring members holding items                             | Yes    | Waits on gear coming back          |
 | Retiring members holding nothing                           | Yes    | Can wait on the board or paperwork |

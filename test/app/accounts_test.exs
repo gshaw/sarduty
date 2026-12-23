@@ -185,6 +185,20 @@ defmodule App.AccountsTest do
       refute Accounts.may_log_in?("pair@example.com", @now)
     end
 
+    test "shares_email_query finds exactly the members a shared email keeps out" do
+      team = member_logins_team_fixture()
+      one = member_fixture(team, %{email: "family@example.com"})
+      two = member_fixture(team, %{email: " Family@Example.com"})
+      member_fixture(team, %{email: "left@example.com", d4h_status: "RETIRED"})
+      member_fixture(team, %{email: "left@example.com"})
+      for _ <- 1..2, do: member_fixture(team, %{email: nil})
+      for _ <- 1..2, do: member_fixture(team, %{email: ""})
+      member_fixture(member_logins_team_fixture(), %{email: "family@example.com"})
+
+      ids = Member |> Member.shares_email_query(@now) |> Repo.all() |> Enum.map(& &1.id)
+      assert Enum.sort(ids) == [one.id, two.id]
+    end
+
     test "one person on two teams logs in as each, by team name" do
       north = member_logins_team_fixture(%{name: "North"})
       south = member_logins_team_fixture(%{name: "South"})
@@ -331,6 +345,15 @@ defmodule App.AccountsTest do
       assert_received {:email, _}
       refute_received {:email, _}
       assert Repo.aggregate(UserToken, :count) == 1
+    end
+
+    test "a second request within a minute sends a new code once 5 wrong tries killed the first" do
+      %{user: user} = user_with_team_fixture()
+      first = deliver(user.email)
+      wrong = if first == "00000000", do: "11111111", else: "00000000"
+      for _ <- 1..5, do: Accounts.log_in_with_code(user.email, wrong)
+
+      assert {:ok, _user} = Accounts.log_in_with_code(user.email, deliver(user.email))
     end
 
     test "a later request replaces the code" do

@@ -725,20 +725,107 @@ defmodule Web.MemberStandingLiveTest do
       refute has_element?(lv, "#retiring-access")
     end
 
-    test "on a Records team, the banner sends a team admin to Change member",
+    test "on a Records team, Remove access in the banner saves No access and clears it",
          %{conn: conn, user: user, team: team, leavers: leavers} do
       team = team |> Ecto.Changeset.change(d4h_api_host: D4H.records_host()) |> Repo.update!()
       member = member_fixture(team, %{name: "Sam Rivera", d4h_permission: 3})
       group_member_fixture(leavers, member)
+      RecordsStub.stub(fn _method, _path, _body -> {200, RecordsStub.member_json(77)} end)
+      conn = log_in_user(conn, user)
 
-      {:ok, lv, _html} =
-        conn |> log_in_user(user) |> live(~p"/teams/#{team}/members/#{member.id}/standing")
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/groups")
+
+      assert texts(lv, "#retiring-access p") == [
+               "They cannot log in to SAR Duty any more. Remove their access to SAR Duty Records too."
+             ]
+
+      {:ok, lv, html} =
+        lv |> element("#remove-access") |> render_click() |> follow_redirect(conn)
+
+      assert html =~ "Removed Sam Rivera&#39;s access to SAR Duty Records."
+      refute has_element?(lv, "#retiring-access")
+
+      path = "/members/#{member.d4h_member_id}"
+      assert_received {:records, "PATCH", ^path, %{"permission" => 4}}
+      assert [%{action: :update_member, status: :applied}] = Repo.all(ChangeSetRow)
+      assert Repo.reload!(member).d4h_permission == 4
+    end
+
+    test "Records' refusal of Remove access shows, and the banner stays",
+         %{conn: conn, user: user, team: team, leavers: leavers} do
+      team = team |> Ecto.Changeset.change(d4h_api_host: D4H.records_host()) |> Repo.update!()
+      member = member_fixture(team, %{d4h_permission: 3})
+      group_member_fixture(leavers, member)
+      RecordsStub.stub(fn _method, _path, _body -> {400, %{"title" => "Try again later."}} end)
+      conn = log_in_user(conn, user)
+
+      lv = open_tab(conn, team, member)
+
+      {:ok, lv, html} =
+        lv |> element("#remove-access") |> render_click() |> follow_redirect(conn)
+
+      assert html =~ "Try again later."
+      assert has_element?(lv, "#retiring-access")
+    end
+
+    test "Mark as rejoined takes the member out of the Retiring group, so they can log in",
+         %{conn: conn, user: user, team: team, leavers: leavers} do
+      team = team |> Ecto.Changeset.change(member_logins: true) |> Repo.update!()
+      member = retired_fixture(team, -5, %{name: "Robin Tse", d4h_permission: 2})
+      %{d4h_group_membership_id: membership_id} = group_member_fixture(leavers, member)
+      RecordsStub.stub(fn _method, _path, _body -> {200, RecordsStub.member_json(77)} end)
+      lv = conn |> log_in_user(user) |> open_tab(team, member)
+
+      assert lv |> element("#mark-rejoined") |> render_click() =~ "Marked Robin Tse as rejoined."
+
+      path = "/member-group-memberships/#{membership_id}"
+      assert_received {:records, "DELETE", ^path, _body}
+      assert has_element?(lv, "#standing-now", "Active")
+      assert Member.get_login(member.email, member.id, DateTime.utc_now())
+    end
+
+    test "Mark as rejoined on a Records team gives back access Remove access took",
+         %{conn: conn, user: user, team: team, leavers: leavers} do
+      team =
+        team
+        |> Ecto.Changeset.change(d4h_api_host: D4H.records_host(), member_logins: true)
+        |> Repo.update!()
+
+      member = retired_fixture(team, -5, %{d4h_permission: 4})
+      group_member_fixture(leavers, member)
+      RecordsStub.stub(fn _method, _path, _body -> {200, RecordsStub.member_json(77)} end)
+      lv = conn |> log_in_user(user) |> open_tab(team, member)
+      refute has_element?(lv, "#mark-rejoined[data-confirm*='No access']")
+
+      lv |> element("#mark-rejoined") |> render_click()
+
+      assert_received {:records, "PATCH", _path, %{"permission" => 2}}
+      assert Member.get_login(member.email, member.id, DateTime.utc_now())
+    end
+
+    test "a rejoin D4H takes without the group says they are still retiring",
+         %{conn: conn, user: user, team: team, leavers: leavers} do
+      member = retired_fixture(team, -5, %{name: "Robin Tse", d4h_permission: 4})
+      group_member_fixture(leavers, member)
+
+      RecordsStub.stub(fn method, _path, _body ->
+        if method == "DELETE",
+          do: {400, %{"title" => "Not now."}},
+          else: {200, RecordsStub.member_json(77)}
+      end)
+
+      lv = conn |> log_in_user(user) |> open_tab(team, member)
 
       assert has_element?(
                lv,
-               "#retiring-access p",
-               ~r/^\s*They cannot log in to SAR Duty any more\. Set their access to No access on their Change member page\.\s*$/
+               "#mark-rejoined[data-confirm*='They cannot log in until you change their No access in D4H.']"
              )
+
+      html = lv |> element("#mark-rejoined") |> render_click()
+      assert html =~ "Marked Robin Tse as rejoined."
+      assert html =~ "Robin Tse is still retiring:"
+      assert html =~ "Select Mark as not retiring."
+      assert has_element?(lv, "#unmark-retiring")
     end
 
     test "says how many items a retiring member holds", %{

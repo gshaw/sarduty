@@ -32,6 +32,21 @@ defmodule App.ViewModel.MemberDetailsViewModel do
     :contact2_secondary_phone
   ]
 
+  @contact1 [
+    :contact1_name,
+    :contact1_relation,
+    :contact1_primary_phone,
+    :contact1_secondary_phone
+  ]
+  @contact2 [
+    :contact2_name,
+    :contact2_relation,
+    :contact2_primary_phone,
+    :contact2_secondary_phone
+  ]
+
+  @phone_error "Enter a phone number with its area code, like 604-555-1234."
+
   @doc "The form for the member's copy."
   def from_member(%Member{} = member) do
     struct(
@@ -77,6 +92,56 @@ defmodule App.ViewModel.MemberDetailsViewModel do
     |> Validate.in_field_order(@fields)
   end
 
+  @doc """
+  changeset/2 for the emergency contacts' page: one with anything filled in needs a name
+  and a phone number. Change mailing address leaves this out, since it can't fix them.
+  """
+  def contacts_changeset(%__MODULE__{} = form, params \\ %{}) do
+    form
+    |> changeset(params)
+    |> validate_contact(@contact1)
+    |> validate_contact(@contact2)
+    |> Validate.in_field_order(@fields)
+  end
+
+  defp validate_contact(changeset, [name, _relation, phone, other_phone] = fields) do
+    if Enum.any?(fields, &(get_field(changeset, &1) not in [nil, ""])) do
+      changeset
+      |> validate_required([name], message: "Enter the contact's name.")
+      |> validate_required([phone], message: @phone_error)
+      |> validate_phone(phone)
+      |> validate_phone(other_phone)
+    else
+      changeset
+    end
+  end
+
+  # Not validate_change, which skips a number from D4H the member left as it was.
+  defp validate_phone(changeset, field) do
+    phone = get_field(changeset, field)
+
+    if phone not in [nil, ""] and Service.Phone.normalize(phone) == nil,
+      do: add_error(changeset, field, @phone_error),
+      else: changeset
+  end
+
+  @doc """
+  The names of the contacts `old` had and `new` leaves empty. One moved to the other
+  place isn't removed, and one saved with no name has none to say.
+  """
+  def removed_contacts(%__MODULE__{} = old, %__MODULE__{} = new) do
+    kept = [nil, "", new.contact1_name, new.contact2_name]
+
+    for name <- [:contact1_name, :contact2_name],
+        Map.fetch!(new, name) in [nil, ""],
+        removed = Map.fetch!(old, name),
+        removed not in kept,
+        do: removed
+  end
+
   # :insert, not :validate, so a failed save shows the error summary.
   def validate(form, params), do: form |> changeset(params) |> apply_action(:insert)
+
+  def validate_contacts(form, params),
+    do: form |> contacts_changeset(params) |> apply_action(:insert)
 end

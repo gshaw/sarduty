@@ -41,6 +41,64 @@ defmodule Web.MeEmergencyContactsLiveTest do
     assert member.address == "1 Main St"
   end
 
+  test "a contact with anything filled in needs a name and a phone number that could be one",
+       %{conn: conn, team: team, member: member} do
+    phone_error = "Enter a phone number with its area code, like 604-555-1234."
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/emergency-contacts")
+
+    for {details, error} <- [
+          {%{contact1_primary_phone: ""}, phone_error},
+          {%{contact1_primary_phone: "555"}, phone_error},
+          {%{contact1_primary_phone: "604-555-0100", contact1_secondary_phone: "abc"},
+           phone_error},
+          {%{contact1_name: "", contact1_secondary_phone: ""}, "Enter the contact's name."},
+          {%{contact1_name: "Sam Rivera", contact2_relation: "Parent"},
+           "Enter the contact's name."}
+        ] do
+      lv |> form("#contacts-form", details: details) |> render_submit()
+      assert has_element?(lv, "#contacts-form .error-summary", error)
+    end
+
+    assert Repo.reload!(member).primary_emergency_contact["name"] == "Sam Rivera"
+  end
+
+  test "emptying a contact removes it, and the message says so",
+       %{conn: conn, team: team, member: member} do
+    stub_d4h(team, member)
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/emergency-contacts")
+
+    lv
+    |> form("#contacts-form",
+      details: %{contact1_name: "", contact1_relation: "", contact1_primary_phone: ""}
+    )
+    |> render_submit()
+
+    assert %{"info" => "Saved. Sam Rivera was removed as your emergency contact."} =
+             assert_redirect(lv, ~p"/teams/#{team}/me")
+
+    assert Repo.reload!(member).primary_emergency_contact["name"] == nil
+  end
+
+  test "a contact moved to the other place is not removed", %{conn: conn, team: team} = context do
+    stub_d4h(team, context.member)
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/me/emergency-contacts")
+
+    lv
+    |> form("#contacts-form",
+      details: %{
+        contact1_name: "",
+        contact1_relation: "",
+        contact1_primary_phone: "",
+        contact2_name: "Sam Rivera",
+        contact2_primary_phone: "604-555-0100"
+      }
+    )
+    |> render_submit()
+
+    assert %{"info" => "Your emergency contacts are saved."} =
+             assert_redirect(lv, ~p"/teams/#{team}/me")
+  end
+
   test "a team on SAR Duty Records changes emergency contacts too", %{conn: conn, member: member} do
     team =
       member.team

@@ -132,6 +132,22 @@ defmodule Web.UserSessionControllerTest do
       assert get_session(conn, :login_email) == user.email
     end
 
+    test "a wrong code keeps Remember me as it was, and a new login starts with it off",
+         %{conn: conn} do
+      %{user: user} = user_with_team_fixture()
+      code = login_code_fixture(user.email)
+
+      conn = log_in(conn, user.email, wrong(code), %{"remember_me" => "true"})
+      assert get_session(conn, :login_remember_me)
+
+      conn = conn |> recycle() |> log_in(user.email, wrong(code), %{"remember_me" => "false"})
+      refute get_session(conn, :login_remember_me)
+
+      conn = conn |> recycle() |> log_in(user.email, wrong(code), %{"remember_me" => "true"})
+      conn = conn |> recycle() |> post(~p"/login/code", %{"user" => %{"login" => user.email}})
+      refute get_session(conn, :login_remember_me)
+    end
+
     test "after 20 wrong codes in a day, even the right one fails", %{conn: conn} do
       %{user: user} = user_with_team_fixture()
 

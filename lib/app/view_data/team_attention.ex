@@ -82,6 +82,7 @@ defmodule App.ViewData.TeamAttention do
     missing_fields: "another draft is missing required fields",
     expiring: "another award is about to expire",
     missing_details: "another member is missing details",
+    shared_emails: "another member shares an email",
     not_seen: "another member stops attending",
     retiring: "another retiring member holds items",
     retiring_clear: "another retiring member holds no items",
@@ -99,6 +100,7 @@ defmodule App.ViewData.TeamAttention do
       drafts_item(rows.draft_ids, rows.service),
       missing_fields_item(rows.missing_fields_ids, rows.service),
       expiring_item(rows.expiring_ids, rows.expiring_days, rows.service),
+      shared_emails_item(rows.shared_email_ids),
       missing_details_item(rows.missing_details_ids, rows.service),
       not_seen_item(rows.not_seen),
       group_changes_item(rows.group_change_count),
@@ -249,6 +251,20 @@ defmodule App.ViewData.TeamAttention do
     }
   end
 
+  defp shared_emails_item([]), do: nil
+
+  defp shared_emails_item(ids) do
+    %{
+      key: :shared_emails,
+      level: :warning,
+      ids: ids,
+      title: "#{Format.number(length(ids))} members share an email with another member",
+      detail:
+        "They cannot log in as members until each has their own. Select Change member on their page.",
+      action: "Show members"
+    }
+  end
+
   defp not_seen_item(nil), do: nil
 
   # The watched group was deleted. Say so rather than watch everyone (#366).
@@ -333,7 +349,7 @@ defmodule App.ViewData.TeamAttention do
   defp retiring_access_item(_none_or_missing, _service), do: nil
 
   @doc ~s{Where a team admin takes a retiring member's access away: "Set their access to No access in D4H."}
-  def no_access(:records), do: "Set their access to No access on their Change member page."
+  def no_access(:records), do: "Select Remove access on each one's page."
   def no_access(service), do: "Set their access to No access in #{D4H.service_name(service)}."
 
   defp retiring_holding_item(%{holding: count, items: items, holding_ids: ids}) when count > 0 do

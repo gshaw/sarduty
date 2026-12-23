@@ -39,6 +39,7 @@ defmodule Web.MemberChoresLive do
   def render(assigns) do
     ~H"""
     <.member_page
+      current_user={@current_user}
       current_member={@current_member}
       member={@member}
       tab={:chores}

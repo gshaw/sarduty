@@ -114,6 +114,7 @@ defmodule App.ViewData.TeamDashboardViewData do
       missing_fields_ids: missing_fields_ids(team, now),
       expiring_days: BuildGroupRulePreview.expiring_days(),
       expiring_ids: expiring_ids(team, now),
+      shared_email_ids: shared_email_ids(team, now),
       missing_details_ids: missing_details_ids(team, now),
       not_seen: not_seen_row(team, now),
       retiring: retiring_row(team, now),
@@ -323,6 +324,9 @@ defmodule App.ViewData.TeamDashboardViewData do
     |> Enum.map(& &1.award_id)
     |> Enum.sort()
   end
+
+  defp shared_email_ids(team, now),
+    do: Member |> where([m], m.team_id == ^team.id) |> Member.shares_email_query(now) |> ids()
 
   defp missing_details_ids(team, now) do
     Member

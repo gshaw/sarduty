@@ -21,6 +21,7 @@ defmodule App.ViewData.TeamAttentionTest do
         expiring_days: 60,
         expiring_ids: [],
         missing_details_ids: [],
+        shared_email_ids: [],
         not_seen: nil,
         retiring: nil,
         group_change_count: 0,
@@ -99,6 +100,7 @@ defmodule App.ViewData.TeamAttentionTest do
           missing_fields_ids: ids(1),
           expiring_ids: ids(3),
           missing_details_ids: ids(4),
+          shared_email_ids: ids(2),
           not_seen: %{days: 90, ids: ids(5), group: nil, params: %{}},
           retiring: %{@holding | clear_ids: [5], d4h_access: 1},
           group_change_count: 1,
@@ -125,8 +127,10 @@ defmodule App.ViewData.TeamAttentionTest do
       {can_snooze, cannot_snooze} = Enum.split_with(items, &TeamAttention.can_snooze?/1)
 
       assert can_snooze |> keys() |> Enum.sort() ==
-               Enum.sort(~w(drafts missing_fields expiring missing_details not_seen retiring
-                            retiring_clear untagged two_hours_tags)a)
+               Enum.sort(
+                 ~w(drafts missing_fields expiring missing_details shared_emails not_seen retiring
+                            retiring_clear untagged two_hours_tags)a
+               )
 
       assert cannot_snooze |> keys() |> Enum.sort() ==
                Enum.sort(
