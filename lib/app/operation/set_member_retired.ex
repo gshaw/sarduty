@@ -12,20 +12,32 @@ defmodule App.Operation.SetMemberRetired do
   A member back after more than 30 days retired gets that time as an away period in the
   same step (#1189). The copy has no leave date after it, so the next sync sees no change
   and adds none.
+
+  A rejoin also takes them out of the team's Retiring group, and on a Records team gives
+  back access Remove access took away, so they can log in again. Each is a change set of
+  its own, after the rejoin.
   """
 
   alias App.Accounts.User
   alias App.Adapter.D4H
   alias App.Model.ChangeSetRow
   alias App.Model.EquipmentItem
+  alias App.Model.Group
+  alias App.Model.GroupMember
   alias App.Model.Member
   alias App.Model.Team
   alias App.Operation.AddAwayPeriod
   alias App.Operation.ApplyEdit
   alias App.Operation.SaveMember
+  alias App.Operation.SetGroupMember
+  alias App.Operation.SetMemberAccess
   alias App.Repo
 
-  @doc "`{:ok, member, away_period}`, with the away period a rejoin added or nil, or `{:error, text}`."
+  @doc """
+  `{:ok, member, away_period, problem}` or `{:error, text}`. `away_period` is the one a
+  rejoin added, or nil. `problem` is nil, or says why a member who rejoined still can't
+  log in, and what to do.
+  """
   def call(%Team{} = team, %Member{team_id: team_id} = member, retired?, %User{} = user, now)
       when team_id == team.id do
     left_at =
@@ -43,7 +55,7 @@ defmodule App.Operation.SetMemberRetired do
     saved =
       member |> Ecto.Changeset.change(d4h_status: "RETIRED", left_at: left_at) |> Repo.update!()
 
-    {:ok, saved, nil}
+    {:ok, saved, nil, nil}
   end
 
   # The leave date as saved now, not the page's: another tab or the sync may have rejoined
@@ -61,7 +73,38 @@ defmodule App.Operation.SetMemberRetired do
         {:ok, {saved, time_away(team, saved, current.left_at, user, now)}}
       end)
 
-    {:ok, saved, period}
+    case let_in(team, saved, user, now) do
+      {:ok, saved} -> {:ok, saved, period, nil}
+      {:error, problem} -> {:ok, saved, period, problem}
+    end
+  end
+
+  defp let_in(team, saved, user, now) do
+    with :ok <- leave_retiring_group(team, saved, user, now),
+         do: give_access(team, saved, user, now)
+  end
+
+  defp leave_retiring_group(%Team{retiring_d4h_group_id: nil}, _saved, _user, _now), do: :ok
+
+  defp leave_retiring_group(team, saved, user, now) do
+    with %Group{id: group_id} <-
+           Group.get_by(team_id: team.id, d4h_group_id: team.retiring_d4h_group_id),
+         %GroupMember{} = group_member <-
+           GroupMember.get_by(group_id: group_id, member_id: saved.id),
+         {:error, text} <- SetGroupMember.remove(team, group_member, user, now) do
+      {:error, "#{saved.name} is still retiring: #{text} Select Mark as not retiring."}
+    else
+      _not_retiring -> :ok
+    end
+  end
+
+  defp give_access(team, saved, user, now) do
+    if D4H.records?(team) and Member.no_access?(saved) do
+      with {:error, text} <- SetMemberAccess.call(team, saved, :member, user, now),
+           do: {:error, "#{saved.name} still has No access: #{text}"}
+    else
+      {:ok, saved}
+    end
   end
 
   defp time_away(team, saved, left_at, user, now) do

@@ -409,7 +409,9 @@ than waiting for the next refresh. See [group-rules.md](group-rules.md).
 Login is by a code, emailed, or texted when Twilio is set up (#142, #150, #241; the
 link from #57 is gone). One field takes an email or a mobile number. A code is eight
 digits, works once for 15 minutes, and dies after 5 wrong tries. A code sent in the last
-minute stands, so a double tap sends one. `Web.LoginLimit` caps sends and misses per
+minute stands, so a double tap sends one, unless wrong tries killed it. **Send a new
+code** on the code page asks again for the same email or number, with the same reply for
+everyone. `Web.LoginLimit` caps sends and misses per
 email, number, and IP, and texts to one number at 30 a day. 20 wrong codes in 24 hours
 block an email or number, and 50 an IP. Misses and texts are counted from the events
 table (#975) and the 15-minute send caps in `rate_counts`
@@ -417,7 +419,8 @@ table (#975) and the 15-minute send caps in `rate_counts`
 blocked email's or number's owner gets an email saying so, but a browser that has logged in to it before (a signed
 `_sarduty_known_browser` cookie) is never blocked by them, so nobody can lock a person out
 of their own browsers (#176). A login lasts until the browser closes; only ticking "Remember
-me on this computer for 60 days" (off by default) sets the 60-day cookie. A user reaches
+me on this computer for 60 days" (off by default, and kept as ticked after a wrong or a
+new code) sets the 60-day cookie. A user reaches
 a team when their email matches one of its managers in the local copy: a D4H Owner or
 Editor who isn't retired and hasn't left
 (`App.Model.Member.manager?/2`, and `App.Model.Team.get_managed_by/2` as a query). Losing

@@ -316,6 +316,19 @@ defmodule App.Report.BuiltIn do
       """
     },
     %{
+      slug: "members-who-share-an-email",
+      name: "Members who share an email",
+      about: "Members with the same email as another member. They cannot log in as members.",
+      query: """
+      select name, email, position
+      from members
+      where shares_email = true
+      order by email, name
+      search name, email
+      sort name 'Member' name
+      """
+    },
+    %{
       slug: "members-holding-items",
       name: "Members holding items",
       about: "Who holds the team's items, and, for retiring members, who holds none.",

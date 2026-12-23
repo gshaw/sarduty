@@ -50,6 +50,43 @@ defmodule Web.MemberFormLiveTest do
              Repo.preload(change_set, :rows).rows
   end
 
+  test "an email another member has is refused, naming them", %{conn: conn, team: team} do
+    stub_ok()
+    avery = member_fixture(team, %{name: "Avery Chen", email: "Avery@Example.com"})
+    member = member_fixture(team, %{name: "Sam Rivera"})
+    error = "Avery Chen has this email. Enter one no other member uses."
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/new")
+
+    lv
+    |> form("#member-form",
+      form: %{name: "Casey New", email: " avery@example.com", joined_on: "2026-01-15"}
+    )
+    |> render_submit()
+
+    assert has_element?(lv, "#member-form .error-summary", error)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/edit")
+    lv |> form("#member-form", form: %{email: "avery@example.com"}) |> render_submit()
+    assert has_element?(lv, "#member-form .error-summary", error)
+    refute_received {:records, _method, _path, _body}
+
+    avery |> Ecto.Changeset.change(d4h_status: "RETIRED") |> Repo.update!()
+    lv |> form("#member-form", form: %{email: "avery@example.com"}) |> render_submit()
+    assert_received {:records, "PATCH", _path, %{"email" => "avery@example.com"}}
+  end
+
+  test "a member who shares an email already can have another detail changed",
+       %{conn: conn, team: team} do
+    stub_ok()
+    [member, _other] = for _ <- 1..2, do: member_fixture(team, %{email: "pair@example.com"})
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/edit")
+    lv |> form("#member-form", form: %{position: "Rope lead"}) |> render_submit()
+
+    assert_received {:records, "PATCH", _path, %{"position" => "Rope lead"}}
+  end
+
   test "the only team admin cannot stop being one", %{conn: conn, team: team, admin: admin} do
     stub_ok()
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{admin.id}/edit")

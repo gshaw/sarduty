@@ -24,8 +24,28 @@ defmodule App.Operation.SaveMember do
   def call(%Team{} = team, member, params, %User{} = user, now) do
     form = MemberFormViewModel.from_member(member, team.timezone, nil)
 
-    with {:ok, values} <- MemberFormViewModel.validate(form, params) do
+    with {:ok, values} <- MemberFormViewModel.validate(form, params),
+         :ok <- check_email(team, member, form, values, params, now) do
       member |> plan(values, team.timezone, D4H.service(team)) |> save(team, member, user, now)
+    end
+  end
+
+  # Only a new or changed email, so a member who shares one already can have their other
+  # details changed.
+  defp check_email(team, member, form, values, params, now) do
+    email = Service.Email.normalize(values.email)
+
+    with true <- email != "" and email != Service.Email.normalize(form.email),
+         %Member{} = other <- Member.other_with_email(team, email, member, now) do
+      form
+      |> MemberFormViewModel.changeset(params)
+      |> Ecto.Changeset.add_error(
+        :email,
+        "#{other.name} has this email. Enter one no other member uses."
+      )
+      |> Ecto.Changeset.apply_action(:insert)
+    else
+      _own_email -> :ok
     end
   end
 

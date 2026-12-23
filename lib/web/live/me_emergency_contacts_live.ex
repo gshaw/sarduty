@@ -17,7 +17,7 @@ defmodule Web.MeEmergencyContactsLive do
       socket
       |> assign(:page_title, "Change emergency contacts")
       |> assign(:form_data, form)
-      |> assign(:form, to_form(MemberDetailsViewModel.changeset(form), as: "details"))
+      |> assign(:form, to_form(MemberDetailsViewModel.contacts_changeset(form), as: "details"))
 
     {:ok, socket}
   end
@@ -25,7 +25,7 @@ defmodule Web.MeEmergencyContactsLive do
   def handle_event("validate", %{"details" => params}, socket) do
     changeset =
       socket.assigns.form_data
-      |> MemberDetailsViewModel.changeset(params)
+      |> MemberDetailsViewModel.contacts_changeset(params)
       |> Map.put(:action, :validate)
 
     {:noreply, assign(socket, form: to_form(changeset, as: "details"))}
@@ -37,14 +37,14 @@ defmodule Web.MeEmergencyContactsLive do
   defp save(socket, member, params) do
     %{current_user: user, form_data: form} = socket.assigns
 
-    with {:ok, values} <- MemberDetailsViewModel.validate(form, params),
+    with {:ok, saved} <- MemberDetailsViewModel.validate_contacts(form, params),
          values =
-           values
+           saved
            |> MemberDetailsViewModel.to_values()
            |> Map.take(["primary_emergency_contact", "secondary_emergency_contact"]),
          {:ok, _result} <- SaveOwnDetails.call(member, user, values, DateTime.utc_now()) do
       socket
-      |> put_flash(:info, "Your emergency contacts are saved.")
+      |> put_flash(:info, saved_text(MemberDetailsViewModel.removed_contacts(form, saved)))
       |> push_navigate(to: ~p"/teams/#{member.team}/me")
     else
       {:error, %Ecto.Changeset{} = changeset} ->
@@ -54,6 +54,13 @@ defmodule Web.MeEmergencyContactsLive do
         put_flash(socket, :error, text)
     end
   end
+
+  defp saved_text([]), do: "Your emergency contacts are saved."
+
+  defp saved_text([name]), do: "Saved. #{name} was removed as your emergency contact."
+
+  defp saved_text(names),
+    do: "Saved. #{Service.Format.and_list(names)} were removed as your emergency contacts."
 
   def render(assigns) do
     ~H"""

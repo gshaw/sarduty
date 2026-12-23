@@ -12,8 +12,12 @@ defmodule Web.UserSessionController do
   # One field takes an email or, with text login on, a mobile number: an "@" means email.
   # The reply is the same whether or not either may log in, so the form can't be used to
   # find out who has access.
-  def request_code(conn, %{"user" => %{"login" => login}}) do
+  #
+  # Send a new code on the code page posts here too, with `new_code` and how Remember me
+  # stood; the login form has neither, so a new login starts with it off.
+  def request_code(conn, %{"user" => %{"login" => login} = params}) do
     login = login |> String.trim() |> String.slice(0, 160)
+    conn = conn |> keep_remember_me(params) |> say_new_code(params)
     text_login? = Accounts.text_login?()
 
     cond do
@@ -54,6 +58,20 @@ defmodule Web.UserSessionController do
     |> redirect(to: ~p"/login/code")
   end
 
+  defp keep_remember_me(conn, params),
+    do: put_session(conn, :login_remember_me, params["remember_me"] == "true")
+
+  # True for everyone, with access or without, and when the last code still stands.
+  defp say_new_code(conn, %{"new_code" => "true"}),
+    do:
+      put_flash(
+        conn,
+        :info,
+        "If you can use SAR Duty, a new code is on its way. A code from the last minute still works."
+      )
+
+  defp say_new_code(conn, _params), do: conn
+
   defp ask_again(conn, message) do
     conn
     |> put_flash(:error, message)
@@ -87,7 +105,8 @@ defmodule Web.UserSessionController do
 
         conn
         |> put_session(:login_phone, phone)
-        |> put_flash(:error, "That code is wrong or expired. Check it, or ask for a new one.")
+        |> keep_remember_me(params)
+        |> put_flash(:error, "That code is wrong or expired. Check it, or send a new code.")
         |> redirect(to: ~p"/login/code")
     end
   end
@@ -108,7 +127,8 @@ defmodule Web.UserSessionController do
 
         conn
         |> put_session(:login_email, email)
-        |> put_flash(:error, "That code is wrong or expired. Check it, or ask for a new one.")
+        |> keep_remember_me(params)
+        |> put_flash(:error, "That code is wrong or expired. Check it, or send a new code.")
         |> redirect(to: ~p"/login/code")
     end
   end

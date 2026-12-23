@@ -3,6 +3,7 @@ defmodule Web.MemberStandingLive do
 
   import Web.Components.MemberPage
 
+  alias App.Adapter.D4H
   alias App.Model.EquipmentItem
   alias App.Model.Group
   alias App.Model.GroupMember
@@ -115,13 +116,15 @@ defmodule Web.MemberStandingLive do
     retired? = event == "mark-retired"
 
     case SetMemberRetired.call(team, member, retired?, user, DateTime.utc_now()) do
-      {:ok, saved, away_period} ->
+      {:ok, saved, away_period, problem} ->
         text = if retired?, do: "retired", else: "rejoined"
 
         {:noreply,
          socket
          |> assign(:member, %{saved | team: member.team})
+         |> clear_flash()
          |> put_flash(:info, "Marked #{member.name} as #{text}.#{added_text(away_period)}")
+         |> put_problem(problem)
          |> load_standing()}
 
       {:error, text} ->
@@ -142,6 +145,9 @@ defmodule Web.MemberStandingLive do
      |> put_flash(:info, "Marked #{member.name} as #{text}.")
      |> load_standing()}
   end
+
+  defp put_problem(socket, nil), do: socket
+  defp put_problem(socket, problem), do: put_flash(socket, :error, problem)
 
   defp marked_retiring(:ok, socket, text) do
     message = "Marked #{socket.assigns.member.name} as #{text}."
@@ -182,6 +188,7 @@ defmodule Web.MemberStandingLive do
   def render(assigns) do
     ~H"""
     <.member_page
+      current_user={@current_user}
       current_member={@current_member}
       member={@member}
       tab={:standing}
@@ -422,7 +429,7 @@ defmodule Web.MemberStandingLive do
           type="button"
           phx-click="mark-rejoined"
           phx-disable-with="Marking as rejoined…"
-          data-confirm={"Mark #{@member.name} as rejoined? #{@service} makes them a current member again."}
+          data-confirm={"Mark #{@member.name} as rejoined? #{@service} makes them a current member again.#{no_access_text(@member, @service)}"}
         >
           Mark as rejoined
         </.button>
@@ -473,6 +480,13 @@ defmodule Web.MemberStandingLive do
   defp held_text(member, equipment, service),
     do:
       "#{member.name} holds #{length(equipment)} items. Get them back and move them in #{service} before you retire them."
+
+  # SAR Duty gives a Records member their access back; only D4H's web app can for D4H.
+  defp no_access_text(member, service) do
+    if Member.no_access?(member) and not D4H.records?(member.team),
+      do: " They cannot log in until you change their No access in #{service}.",
+      else: ""
+  end
 
   defp added_text(nil), do: ""
 

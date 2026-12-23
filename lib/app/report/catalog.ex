@@ -708,14 +708,30 @@ defmodule App.Report.Catalog do
             "an email does not work.",
         sql: fn table, [], _context -> {Member.missing_details_sql(table), []} end
       },
-      rule("holds_items", "Holds items", "Holds any of the team's items.", &holds_items/2),
+      rule("holds_items", "Holds items", "Holds any of the team's items.", &holds_items/2)
+    ] ++ login_fields()
+  end
+
+  defp login_fields do
+    [
       rule(
         "can_log_in",
         "Can log in",
         "Can log in to the team's records.",
         &access(&1, &2, true)
       ),
-      rule("no_access", "No access", "Has No access: cannot log in.", &access(&1, &2, false))
+      rule("no_access", "No access", "Has No access: cannot log in.", &access(&1, &2, false)),
+      # Only for Members who share an email. Coast Range SAR, which every listed field
+      # needs a value on, has no such pair: sharing would end both logins.
+      %{
+        rule(
+          "shares_email",
+          "Shares an email",
+          "Has the same email as another member, so neither can log in as a member.",
+          &shares_email/2
+        )
+        | hidden: true
+      }
     ]
   end
 
@@ -1389,6 +1405,9 @@ defmodule App.Report.Catalog do
 
   defp details_missing(%Context{team: team, now: now}, []),
     do: team |> team_members() |> Member.details_missing_query(now)
+
+  defp shares_email(%Context{team: team, now: now}, []),
+    do: team |> team_members() |> Member.shares_email_query(now)
 
   defp photo_waiting(%Context{team: team}, []),
     do:

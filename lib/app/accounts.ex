@@ -72,7 +72,7 @@ defmodule App.Accounts do
   @doc """
   Emails a login code when the email may log in, making its user on first use. Does
   nothing otherwise. A code sent in the last minute stands, so a double tap sends one
-  email; a later request replaces it. `:ok`, or `{:error, reason}` when Cloudflare
+  email, unless wrong tries killed it; a later request replaces it. `:ok`, or `{:error, reason}` when Cloudflare
   refused it, so `SendLoginCodeWorker` tries again. The page never sees the answer,
   so it never says which emails are known.
   """
@@ -144,8 +144,8 @@ defmodule App.Accounts do
 
   defp recent_login_code?(user, sent_to) do
     user
-    |> UserToken.by_user_and_contexts_query(["login"])
-    |> where([t], t.sent_to == ^sent_to and t.inserted_at > ago(60, "second"))
+    |> UserToken.live_login_code_query(sent_to)
+    |> where([t], t.inserted_at > ago(60, "second"))
     |> Repo.exists?()
   end
 

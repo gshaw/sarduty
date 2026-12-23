@@ -69,7 +69,11 @@ too ([photos.md](photos.md)).
   most held first (`Member.roles/1`), the way a filter's combobox lists its options, and
   still takes a new one. D4H's structured `roleId` is not copied.
 - **Email** decides who can log in: SAR Duty matches a login to a member by email, so
-  its hint says so. Changing it moves the login to the new address.
+  its hint says so. Changing it moves the login to the new address. A new or changed email
+  that another member in good standing has is refused, naming them, since neither could log
+  in as a member. Members who share one already keep it until someone changes it, and
+  their other details still save. D4H's own web app allows a shared email, so Needs
+  attention lists members who share one, on every team with member logins on.
 
 ## Changing a member's photo
 
@@ -238,10 +242,12 @@ admin through them.
    after. Your membership's list of the items they hold
    doesn't justify the access.
 2. **Set their access to No access in D4H.** SAR Duty can't: D4H sets access only in
-   its web app (a Records team can, on Change member). Until it's done, two red notices
+   its web app. On a Records team, **Remove access** in the red banner saves No access
+   ([SetMemberAccess](../lib/app/operation/set_member_access.ex)). Until it's done, two red notices
    say so. Needs attention's one danger item, red and first in the list: "2 retiring
    members can still log in to D4H", opening Members who can log in with `standing=retiring&access=some`. And a red
-   banner on every tab of that member's page, with an Open in D4H link. Access is
+   banner on every tab of that member's page, with an Open in D4H link, or Remove access
+   on a Records team. Access is
    the synced `d4h_permission`, anything but No access (`Member.d4h_access?/1`); a
    member whose permission D4H didn't send isn't counted.
 3. **Get the items back.** Needs attention's "1 retiring member holds 3 items" opens
@@ -252,7 +258,12 @@ admin through them.
    no items" opens Members holding items with `standing=retiring&items=none`, and its
    hint, "Retire them on their Standing tab.", is what stops a member staying Retiring
    for good. They become Retired, and the tab says the day. **Mark as rejoined** is
-   D4H's unretire.
+   D4H's unretire, then takes them out of the Retiring group so they can log in again. On
+   a Records team it also gives a member with No access Member access. D4H's No access
+   stays until a team admin changes it there, and the button's question says so. A step
+   that is refused after the rejoin shows as an error, and the member stays rejoined.
+   **Mark as not retiring** never changes access: a Records Owner gives it back on
+   Records' People page.
 
 **A rejoin adds the time away** (#1189). A member back after more than 30 days retired
 gets an away period, "Retired", from the day they retired to yesterday, so Milestones
@@ -365,7 +376,7 @@ members ([navigation.md](navigation.md)). Their own pages are under
 | The year page             | `/me/activities?year=`   | A year's hours, letter, map, and numbers, and every activity   |
 | Change mobile number      | `/me/mobile`             | A new number, saved once they enter the code texted to it      |
 | Change mailing address    | `/me/address`            | Their mailing address                                          |
-| Change emergency contacts | `/me/emergency-contacts` | Two emergency contacts, the second optional                    |
+| Change emergency contacts | `/me/emergency-contacts` | Two emergency contacts, each with a name and a phone number    |
 | Change fields             | `/me/fields`             | The member fields D4H lets them see, and change where it lets  |
 
 Each Change page saves one part straight to D4H and goes back to Your membership. The
@@ -797,7 +808,8 @@ goes in its list.
   didn't send. No access ends only the login: the member is still in good standing, with
   an ID card that verifies as active.
   Two such members on one team with the same email match neither, since SAR Duty can't
-  tell whose card to show, even when one has No access. `Accounts.may_log_in?/2` uses it,
+  tell whose card to show, even when one has No access. `Member.shares_email_query/2`
+  finds them for Needs attention and its report, Members who share an email. `Accounts.may_log_in?/2` uses it,
   so emailed and texted codes both work.
 - **Every request checks again.** Turning member logins off, or the refresh seeing a
   member leave or get No access, ends access on the next page. Getting a card checks the
@@ -826,7 +838,8 @@ goes in its list.
   their own; team admins see every member's on the member's page, with Call and Text. The
   change set row keeps the old and new contact, as every row keeps what it changed, but
   history says only "Emergency contact changed". SAR Duty Records serves them as D4H
-  does. A change made in D4H in the 10 minutes before a member saves is overwritten.
+  does. A contact with anything filled in needs a name and a number `Service.Phone` can
+  read. Emptying one removes it with no question, and the toast says who was removed. A change made in D4H in the 10 minutes before a member saves is overwritten.
 - **A new mobile number needs a code first.** Text login uses it, so
   [ChangeOwnPhone](../lib/app/operation/change_own_phone.ex) texts a code to the new
   number, a `"confirm"` user token that lives and dies like a login code, with the login

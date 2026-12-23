@@ -432,6 +432,44 @@ defmodule App.Model.Member do
     |> Enum.sort_by(& &1.team.name)
   end
 
+  @doc """
+  Narrows `query` to members who share an email with another member of their team, both in
+  good standing: the ones get_logins/2 leaves out.
+  """
+  def shares_email_query(query, now) do
+    query
+    |> good_standing_query(now)
+    |> join(:inner, [m], s in subquery(shared_emails_query(now)),
+      on: s.team_id == m.team_id and s.email == normalized_email(m.email)
+    )
+  end
+
+  defp shared_emails_query(now) do
+    Member
+    |> good_standing_query(now)
+    |> where([m], normalized_email(m.email) != "")
+    |> group_by([m], [m.team_id, normalized_email(m.email)])
+    |> having([m], count(m.id) > 1)
+    |> select([m], %{team_id: m.team_id, email: normalized_email(m.email)})
+  end
+
+  @doc """
+  The member of `team` in good standing who has `email`, other than `member` (nil for a
+  new one), or nil. Were `member` to take it, neither could log in (get_logins/2).
+  """
+  def other_with_email(%Team{} = team, email, member, now) do
+    query =
+      from m in Member,
+        where:
+          m.team_id == ^team.id and
+            normalized_email(m.email) == ^Service.Email.normalize(email),
+        order_by: [m.name, m.id],
+        limit: 1
+
+    query = if member, do: where(query, [m], m.id != ^member.id), else: query
+    query |> good_standing_query(now) |> Repo.one()
+  end
+
   @doc "The member `email` logs in as with this id, or nil: get_logins/2 for one member."
   def get_login(email, member_id, now),
     do: email |> get_logins(now) |> Enum.find(&(&1.id == member_id))
