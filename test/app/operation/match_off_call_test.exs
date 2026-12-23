@@ -744,6 +744,17 @@ defmodule App.Operation.MatchOffCallTest do
       assert times(ctx) == []
     end
 
+    test "a sync that started before a note was saved then, and reads D4H after, settles it" do
+      ctx = team_in_d4h()
+      time = add(ctx, 10, 20, "Skiing")
+      note_while_down(ctx, time, h(2))
+      assert sync(ctx, true, h(1)) == []
+
+      change_in_d4h(ctx, [], 3)
+      assert sync(ctx, true, h(4)) == []
+      assert times(ctx) == []
+    end
+
     test "an away period to come is saved, and says so" do
       ctx = team_in_d4h()
       DutyStub.fail(ctx.d4h, :down)

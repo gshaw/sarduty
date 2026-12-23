@@ -161,7 +161,7 @@ defmodule App.Operation.MatchOffCall do
       state = %{state | sent: Enum.reject(state.sent, fn {_type, _span, id} -> id > row_id end)}
       plan = build(state, now)
       save_plan(plan, team, member)
-      save_list(state.last, team, member, duties, row_id, now)
+      save_list(state, team, member, duties, row_id, now)
       if settled?(team, plan), do: forget_removed(member)
     end)
 
@@ -185,18 +185,22 @@ defmodule App.Operation.MatchOffCall do
     end
   end
 
-  defp save_list(last, team, member, duties, row_id, now) do
-    now = DateTime.truncate(now, :second)
-
-    (last || %D4HOffCallList{team_id: team.id, member_id: member.id, times: []})
+  defp save_list(state, team, member, duties, row_id, now) do
+    (state.last || %D4HOffCallList{team_id: team.id, member_id: member.id, times: []})
     |> Ecto.Changeset.change(
-      # A sync can have started before the save that read the list last.
-      read_at: if(last, do: Enum.max([last.read_at, now], DateTime), else: now),
+      read_at: read_at(state, DateTime.truncate(now, :second)),
       last_row_id: row_id,
       interrupted: false
     )
     |> Ecto.Changeset.put_embed(:times, Enum.map(duties, &D4HOffCallTime.build/1))
     |> Repo.insert_or_update!()
+  end
+
+  # Under the member's lock, a read comes after every change here so far. A sync's `now` can
+  # be from before some of them, and they would look newer than what it read.
+  defp read_at(state, now) do
+    changed = for time <- state.times, time.changed_at, do: time.changed_at
+    Enum.max([now | changed], DateTime)
   end
 
   # Once D4H matches, no contest needs the date of a time removed here.
