@@ -173,15 +173,20 @@ defmodule App.ViewModel.OffCallTimeFormViewModelTest do
              }
     end
 
-    test "opens on Another time when its end is no offer, and a note alone saves once it is over" do
+    test "opens on Another time when its end is no offer, and a note alone saves until it is over" do
       time = once_time(ends_at: ~U[2026-12-26 20:30:00Z])
 
       assert %{until: "another", ends_at: ~N[2026-12-26 13:30:00]} =
                form = OffCallTimeFormViewModel.change(time, @zone)
 
-      later = opts(time: time, now: ~U[2026-12-26 21:00:00Z])
-      assert {:ok, form} = OffCallTimeFormViewModel.validate(form, %{"note" => "Hockey"}, later)
-      assert OffCallTimeFormViewModel.fields(form, later) == %{note: "Hockey"}
+      note = %{"note" => "Hockey"}
+      sooner = opts(time: time, now: ~U[2026-12-26 20:29:00Z])
+      assert {:ok, noted} = OffCallTimeFormViewModel.validate(form, note, sooner)
+      assert OffCallTimeFormViewModel.fields(noted, sooner) == %{note: "Hockey"}
+
+      over = opts(time: time, now: time.ends_at)
+      assert {:error, changeset} = OffCallTimeFormViewModel.validate(form, note, over)
+      assert [ends_at: {"Enter a time that is still to come.", []}] = changeset.errors
     end
   end
 

@@ -477,6 +477,23 @@ defmodule Web.OnCallFormLiveTest do
       assert %{note: "Skiing"} = Repo.reload!(time)
     end
 
+    test "a time over by now needs a new end, also to save only its note", ctx do
+      once = off_call_time_fixture(ctx.quinn, %{starts_at: in_hours(-5), ends_at: in_hours(-1)})
+      weekly = weekly_off_call_time_fixture(ctx.quinn, %{last_on: Date.add(today(), -1)})
+
+      for {time, says} <- [
+            {once, "Enter a time that is still to come."},
+            {weekly, "Enter today or a later day."}
+          ] do
+        lv = edit(ctx.member, ctx.team, time)
+        save(lv, %{note: "Hockey"})
+        assert errors(lv) == [says]
+        assert_linked(lv, says)
+      end
+
+      assert Enum.map(times(), & &1.note) == [nil, nil]
+    end
+
     test "a time deleted while the form was open says so", ctx do
       time = off_call_time_fixture(ctx.quinn)
 

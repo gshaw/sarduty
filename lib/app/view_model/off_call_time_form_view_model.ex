@@ -180,17 +180,10 @@ defmodule App.ViewModel.OffCallTimeFormViewModel do
   defp hours_error({starts_at, ends_at}, opts) do
     cond do
       not DateTime.after?(ends_at, starts_at) -> "Enter a time after the start."
-      # A new note for a time that ended since the form opened still saves.
-      same_hours?(opts[:time], starts_at, ends_at) -> nil
       not DateTime.after?(ends_at, opts[:now]) -> "Enter a time that is still to come."
       true -> nil
     end
   end
-
-  defp same_hours?(nil, _starts_at, _ends_at), do: false
-
-  defp same_hours?(time, starts_at, ends_at),
-    do: {time.starts_at, time.ends_at} == {starts_at, ends_at}
 
   defp validate_weekly(changeset, opts) do
     changeset =
@@ -217,9 +210,6 @@ defmodule App.ViewModel.OffCallTimeFormViewModel do
     today = Convert.local_date(opts[:now], opts[:timezone])
 
     cond do
-      opts[:time] && weekly == Map.take(opts[:time], Map.keys(weekly)) ->
-        changeset
-
       Date.before?(weekly.last_on, today) ->
         add_error(changeset, :last_on, @enter_last_day)
 
