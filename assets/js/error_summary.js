@@ -5,7 +5,8 @@ export const ErrorSummary = {
     // LiveView puts the focus back on the button once the reply arrives, so wait a frame.
     requestAnimationFrame(() => this.el.focus())
     // Saved again with nothing changed, the summary stays, and LiveView gives the focus back
-    // to what had it at the submit.
-    this.el.closest("form")?.addEventListener("submit", () => this.el.isConnected && this.el.focus())
+    // to what had it at the submit. Log chore's sits beside its form, so the submit bubbles past.
+    const around = this.el.closest("form") || this.el.parentElement
+    around.addEventListener("submit", () => this.el.isConnected && this.el.focus())
   },
 }
