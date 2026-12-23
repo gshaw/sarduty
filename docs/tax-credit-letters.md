@@ -140,9 +140,12 @@ letter`, for its member's year, `member:45:2026` ([App.Model.TaxCreditLetter](..
   Downloads and emails serve the saved file, so a member gets the same file every time.
   A team admin downloads any published PDF, a letter's or a form's, from `/pdfs/:id`.
 - **The email's words are the letter's** (`email to member` in its document, #970):
-  what it's for, the CRA line, and who answers questions. Email on the list gives each
-  letter its own email job, and its row says when it went or didn't; on the letter
-  page it sends at once, and a refusal there says Did not send at once.
+  the 200 hours the credit needs, the CRA line, and who answers questions. A member's
+  hours from other teams and fire departments count toward the 200, and SAR Duty sees
+  only one team's, so neither the email nor the letters list says who qualifies. Email
+  on the list gives each letter its own email job, and its row says when it went or
+  didn't; on the letter page it sends at once, and a refusal there says Did not send at
+  once.
 - **What a letter needs blocks publishing it, never a draft** (`needs`, #943, #995):
   `team.mailing_address, team.signer, team.signer_title`. While one is blank, no letter
   is published, so none is emailed; letters already published stay as they are. The

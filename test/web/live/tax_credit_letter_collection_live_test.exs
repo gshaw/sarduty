@@ -17,12 +17,18 @@ defmodule Web.TaxCreditLetterCollectionLiveTest do
     %{user: user, team: team} = user_with_team_fixture()
     _member = member_fixture(team)
 
-    {:ok, _lv, html} =
+    {:ok, lv, html} =
       conn
       |> log_in_user(user)
       |> live(~p"/teams/#{team}/tax-credit-letters")
 
     assert html =~ "tax credit letters"
+
+    assert has_element?(
+             lv,
+             "#letters-minimum",
+             "Members need 200 hours to claim, and hours from other teams and fire departments count."
+           )
   end
 
   test "shows no member ID, and an old ID sort link sorts by total", %{conn: conn} do

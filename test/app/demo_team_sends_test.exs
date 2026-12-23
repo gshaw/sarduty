@@ -127,8 +127,10 @@ defmodule App.DemoTeamSendsTest do
       refute_email_sent()
 
       assert [message | _rest] = OutboxMessage.list(ctx.team)
-      assert message.subject =~ ~r/^2025 SRVTC/
+      assert message.subject =~ ~r/^Your 2025 tax credit letter from /
       message = OutboxMessage.get(ctx.team, message.id)
+      # Under 200 hours, and they still get a letter.
+      assert message.body =~ "You need 200 or more eligible hours in the year to claim"
       assert [%{filename: filename, content_type: "application/pdf"} = pdf] = message.attachments
       assert filename =~ ".pdf"
       assert "%PDF" <> _rest = OutboxMessage.get_attachment(message, pdf.id).data
