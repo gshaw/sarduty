@@ -82,7 +82,7 @@
   <ul>
     <li>The day and time come first, in large type: "Today", "Tomorrow", then "Thu Oct 29".</li>
     <li>
-      The counts read "6 signed up · 2 can't make it · 5 no reply", then "6 attended · 2 absent · 5 no reply" once it starts. A zero is left out, except the first.
+      The counts read "6 signed up · 2 can't make it · 5 no reply", then "6 attended · 2 absent · 5 no reply" once it starts. A zero is left out, except the first. Scans from Take attendance come first until they are sent: "3 here now, not sent yet".
     </li>
     <li>
       An activity with Enough at gets "4 more needed" in amber after the counts while fewer have signed up. One with Full at gets Full in grey from that many on: worth knowing, nothing to act on. Neither shows once it starts.
@@ -103,7 +103,7 @@
 
   <h2>In the app</h2>
   <p>
-    <code>&lt;.activity_panel id="…" activity=&#123;…&#125; team=&#123;…&#125; now=&#123;…&#125; counts=&#123;…&#125; take_attendance?=&#123;…&#125;&gt;</code>
+    <code>&lt;.activity_panel id="…" activity=&#123;…&#125; team=&#123;…&#125; now=&#123;…&#125; counts=&#123;…&#125; not_sent=&#123;…&#125; take_attendance?=&#123;…&#125;&gt;</code>
     with the reply control in its <code>&lt;:reply&gt;</code>
     slot, and <code>take_attendance?</code>
     from <code>Activity.take_attendance?/3</code>. Next up adds <code>label="Next up"</code>

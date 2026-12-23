@@ -344,7 +344,8 @@ defmodule Web.SafetyReportFormLive do
       else: {:noreply, socket}
   end
 
-  defp with_answers(params, event), do: Map.put(params, "fields", event["fields"] || %{})
+  defp with_answers(params, event),
+    do: params |> PlaceBox.keep_pin("address") |> Map.put("fields", event["fields"] || %{})
 
   defp from_activity(params, %{choices: choices, current_team: team}) do
     case activity(choices, params["activity_id"]) do

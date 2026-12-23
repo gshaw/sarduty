@@ -31,15 +31,17 @@ defmodule Web.ActivitySendAttendanceTest do
     }
   end
 
-  defp scan!(ctx, member) do
-    AttendanceScan.insert!(%AttendanceScan{
+  defp scan!(ctx, member, attrs \\ %{}) do
+    %AttendanceScan{
       team_id: ctx.team.id,
       activity_id: ctx.activity.id,
       member_id: member.id,
       kind: "arrived",
       method: "name",
       scanned_at: DateTime.utc_now()
-    })
+    }
+    |> Map.merge(attrs)
+    |> AttendanceScan.insert!()
   end
 
   defp row(ctx, id, member, status) do
@@ -271,6 +273,30 @@ defmodule Web.ActivitySendAttendanceTest do
     assert DateTime.before?(Repo.reload!(ctx.activity).attendance_sent_at, scan.inserted_at)
   end
 
+  test "a time on another day that came in since the review is reviewed before a send", ctx do
+    stub_d4h(ctx)
+    lv = open(ctx)
+    lv |> element("#review") |> render_click()
+
+    days_later = DateTime.add(ctx.activity.finished_at, 3, :day)
+    scan!(ctx, ctx.mei, %{kind: "left", override_at: %{days_later | microsecond: {0, 6}}})
+
+    keys = all_keys(ctx) -- ["member-#{ctx.lena.id}"]
+    lv |> form("#send-form") |> render_submit(%{"keys" => keys})
+
+    refute_received {:d4h_write, _, _, _}
+    refute Repo.reload!(ctx.activity).attendance_sent_at
+    assert render(lv) =~ "Times changed since you opened this review."
+    assert has_element?(lv, "#change-member-#{ctx.mei.id}", "Not on a day of the activity.")
+    assert has_element?(lv, "#select-member-#{ctx.mei.id}:not([checked])")
+    assert has_element?(lv, "#select-member-#{ctx.lena.id}:not([checked])")
+    assert has_element?(lv, "#select-member-#{ctx.sam.id}[checked]")
+
+    lv |> form("#send-form") |> render_submit(%{"keys" => keys})
+    assert_received {:d4h_write, "PATCH", "/attendance/501", %{"status" => "ATTENDING"}}
+    assert render(lv) =~ "2 attendance changes sent."
+  end
+
   test "a send without a review sends nothing", ctx do
     stub_d4h(ctx)
     lv = open(ctx)
@@ -279,14 +305,27 @@ defmodule Web.ActivitySendAttendanceTest do
     refute_received {:d4h_write, _, _, _}
   end
 
-  test "a published activity can't be changed, and its review clears Needs attention", ctx do
+  test "a published activity can't be changed, and its scans still count as not sent", ctx do
     stub_d4h(ctx, published: true)
     lv = open(ctx)
     lv |> element("#review") |> render_click()
 
     assert has_element?(lv, "#published", "Unpublish it with Change activity first.")
     refute has_element?(lv, "#send-form")
-    assert Repo.reload!(ctx.activity).attendance_sent_at
+    refute Repo.reload!(ctx.activity).attendance_sent_at
+  end
+
+  test "a published activity's scans count as not sent when D4H has the same times", ctx do
+    stub_d4h(ctx,
+      published: true,
+      rows: [row(ctx, 501, ctx.mei, "ATTENDING"), row(ctx, 502, ctx.lena, "ATTENDING")]
+    )
+
+    lv = open(ctx)
+    lv |> element("#review") |> render_click()
+
+    assert has_element?(lv, "#published")
+    refute Repo.reload!(ctx.activity).attendance_sent_at
   end
 
   test "without a D4H access key, review says to save one", ctx do

@@ -22,6 +22,10 @@ defmodule Web.Components.ActivityPanel do
   attr :state?, :boolean, default: false, doc: "adds the state line: `state_text/3`"
   attr :counts, :map, default: nil, doc: "`Attendance.reply_counts/2`'s, for the counts line"
 
+  attr :not_sent, :map,
+    default: nil,
+    doc: "`AttendanceScan.not_sent_counts/2`'s, for the counts line from the start"
+
   attr :take_attendance?, :boolean,
     default: false,
     doc: "adds Take attendance: `Activity.take_attendance?/3`"
@@ -48,7 +52,7 @@ defmodule Web.Components.ActivityPanel do
         </p>
         <p :if={@counts} id={"#{@id}-counts"} class="activity-panel-counts">
           <span class="with-badge">
-            {Reply.counts_text(@counts, Activity.started?(@activity, @now))}
+            {Reply.counts_text(@counts, Activity.started?(@activity, @now), @not_sent)}
             <.need_badge id={"#{@id}-need"} activity={@activity} counts={@counts} now={@now} />
           </span>
         </p>

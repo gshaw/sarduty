@@ -8,7 +8,9 @@ defmodule Web.DeleteConfirm do
   import Ecto.Query
 
   alias App.Adapter.D4H
+  alias App.Model.Activity
   alias App.Model.Attendance
+  alias App.Model.AttendanceScan
   alias App.Model.GroupRule
   alias App.Model.MemberQualificationAward
   alias App.Model.SavedReport
@@ -17,23 +19,56 @@ defmodule Web.DeleteConfirm do
   alias Service.Format
   alias Web.Components.Messages
 
-  @doc "An activity with attendance asks for the box ticked."
+  @doc """
+  An activity with attendance, or scans not sent, asks for the box ticked. Sign-ups are
+  counted too, since deleting emails nobody.
+  """
   def activity(team, activity, now) do
-    gone = "It leaves every list and letter. Take attendance stops taking scans for it."
+    signed_up = Attendance.signed_up_count(activity, now)
+    attended = Attendance.attended_count(activity, now)
+    not_sent = activity |> AttendanceScan.not_sent_kinds() |> length()
 
-    case Attendance.attended_count(activity, now) do
-      0 ->
-        simple("Delete #{activity.title}? #{gone}", "Delete activity")
+    items =
+      Enum.reject(
+        [
+          signed_up > 0 && "#{members(signed_up)} signed up. SAR Duty does not tell them.",
+          attended > 0 && attended_text(activity, attended),
+          not_sent > 0 && "Attendance recorded for #{members(not_sent)} is not sent yet.",
+          "It leaves every list and letter. Take attendance stops taking scans for it."
+        ],
+        &(!&1)
+      )
 
-      count ->
-        members = Format.count(count, one: "%d member", many: "%d members")
+    case activity_lost(attended, not_sent) do
+      nil ->
+        simple("Delete #{activity.title}? #{Enum.join(items, " ")}", "Delete activity")
 
+      lost ->
         ticked(team, "Delete the activity #{activity.title}?", "Delete activity",
-          items: ["Its attendance for #{members} stops counting.", gone],
-          lost: "the attendance for #{members} is lost"
+          items: items,
+          lost: lost
         )
     end
   end
+
+  # Until a first send or publishing, the rows are sign-ups and anyone marked by hand, and
+  # nothing tells them apart.
+  defp attended_text(activity, attended) do
+    if activity.attendance_sent_at == nil and not Activity.locked?(activity),
+      do: "#{members(attended)} signed up or attended. SAR Duty does not tell them.",
+      else: "Its attendance for #{members(attended)} stops counting."
+  end
+
+  defp activity_lost(0, 0), do: nil
+  defp activity_lost(attended, 0), do: "the attendance for #{members(attended)} is lost"
+
+  defp activity_lost(0, not_sent),
+    do: "the attendance not sent for #{members(not_sent)} is lost"
+
+  defp activity_lost(attended, not_sent),
+    do: "#{activity_lost(attended, 0)}, and so is what is not sent for #{members(not_sent)}"
+
+  defp members(count), do: Format.count(count, one: "%d member", many: "%d members")
 
   @doc "An item's own files go with it (#1184 R46), not its model's, and its checks (#1241)."
   def item(item, files \\ 0, checks \\ 0) do

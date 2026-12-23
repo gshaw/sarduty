@@ -47,6 +47,16 @@ defmodule App.Operation.SendAttendanceToD4HTest do
     assert change.selected
   end
 
+  test "a time outside the activity's days starts unchecked, and can still be sent" do
+    [mei, lena] = [member(1, "Mei"), member(2, "Lena")]
+    times = [time(mei, [:outside_days]), time(lena, [:outside_days])]
+    changes = plan(times, [row(mei, "absent")], [mei, lena])
+
+    assert %{"Mei" => %{action: :update, selected: false}} = changes
+    assert %{"Lena" => %{action: :create, selected: false}} = changes
+    assert changes |> Map.values() |> Enum.all?(&SendAttendanceToD4H.sendable?/1)
+  end
+
   test "a member changed by hand is left out, so the review never undoes it (#766)" do
     [mei, riley] = [member(1, "Mei"), member(2, "Riley")]
     rows = [row(mei, "attending"), row(riley, "attending")]

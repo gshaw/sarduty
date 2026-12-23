@@ -82,6 +82,11 @@ defmodule Web.ActivityTakeAttendanceLive do
 
   # Why the door can't take attendance now, or nil when it can.
   defp assign_closed(socket, now) do
+    socket =
+      assign(socket,
+        needs_time?: RecordAttendanceScan.needs_time?(socket.assigns.activity, now)
+      )
+
     case socket |> door() |> RecordAttendanceScan.check_open(now) do
       :ok -> assign(socket, closed: nil)
       {:error, reason} -> assign(socket, closed: reason)
@@ -140,6 +145,7 @@ defmodule Web.ActivityTakeAttendanceLive do
       socket
       |> assign(override: params["override"] || "", search: params["search"] || "")
       |> assign_matches()
+      |> clear_time_needed()
 
     {:noreply, socket}
   end
@@ -236,6 +242,12 @@ defmodule Web.ActivityTakeAttendanceLive do
 
   def handle_event("scan_failed", _params, socket),
     do: {:noreply, assign(socket, :scan_failed, true)}
+
+  defp clear_time_needed(%{assigns: %{message: %{reason: :time_needed}, override: time}} = socket)
+       when time != "",
+       do: assign(socket, message: nil, picture: nil)
+
+  defp clear_time_needed(socket), do: socket
 
   # `row` is what the list under the name box showed for a tapped name, or nil.
   defp record(socket, record, row \\ nil) do
@@ -361,7 +373,7 @@ defmodule Web.ActivityTakeAttendanceLive do
   defp message({:error, reason}, _team) do
     {title, detail} = error_text(reason)
     text = [title, detail] |> Enum.reject(&is_nil/1) |> Enum.join(" ")
-    %{kind: :error, text: text, title: title, detail: detail}
+    %{kind: :error, reason: reason, text: text, title: title, detail: detail}
   end
 
   defp error_text(:not_found),
@@ -376,6 +388,7 @@ defmodule Web.ActivityTakeAttendanceLive do
     do: {"This ID card is cancelled.", "Find the member by name instead."}
 
   defp error_text(:inactive), do: {"This member is not active.", nil}
+  defp error_text(:time_needed), do: {"Set the time first.", "This activity has finished."}
   defp error_text(:bad_time), do: {"Enter the time as hours and minutes, like 09:30.", nil}
 
   # Signed up is read again with the scans, so the 10-minute sync's changes show too.
@@ -499,8 +512,10 @@ defmodule Web.ActivityTakeAttendanceLive do
 
       <.message :if={@message} message={@message} />
 
-      <div id="door" class="door">
+      <div id="door" class={["door", @needs_time? && "asks-time"]}>
         <form id="door-form" phx-change="change" phx-submit="pick" class="contents">
+          <.time_box :if={@needs_time?} needed?={true} open?={true} override={@override} />
+
           <div class="door-scan">
             <.qr_scanner
               label="Scan ID cards"
@@ -591,27 +606,12 @@ defmodule Web.ActivityTakeAttendanceLive do
             </div>
           </div>
 
-          <div class="door-time">
-            <p :if={!@show_time and @override == ""} id="set-time-line" class="mb-0">
-              Catching up from a paper list?
-              <.a id="set-time" href="#" phx-click="show_time">Set the time</.a>
-            </p>
-            <div :if={@show_time or @override != ""}>
-              <.input
-                type="time"
-                id="override"
-                name="override"
-                value={@override}
-                label="Time (optional)"
-              >
-                Leave this empty to use the time of each scan. Set it to catch up from a paper list.
-              </.input>
-              <p :if={@override != ""} id="override-note" class="-mt-4 font-semibold">
-                Recording as {@override} ·
-                <.a id="clear-override" href="#" phx-click="clear_override">Clear time</.a>
-              </p>
-            </div>
-          </div>
+          <.time_box
+            :if={!@needs_time?}
+            needed?={false}
+            open?={@show_time or @override != ""}
+            override={@override}
+          />
         </form>
 
         <section class="door-recorded">
@@ -656,6 +656,40 @@ defmodule Web.ActivityTakeAttendanceLive do
         navigate={~p"/teams/#{@team}/activities/#{@activity.id}/attendance"}
       >Send attendance</.a>
     </p>
+    """
+  end
+
+  attr :needed?, :boolean, required: true, doc: "the activity has finished, so it comes first"
+  attr :open?, :boolean, required: true
+  attr :override, :string, required: true
+
+  defp time_box(assigns) do
+    ~H"""
+    <div class="door-time">
+      <p :if={!@open?} id="set-time-line" class="mb-0">
+        Catching up from a paper list?
+        <.a id="set-time" href="#" phx-click="show_time">Set the time</.a>
+      </p>
+      <div :if={@open?}>
+        <.input
+          type="time"
+          id="override"
+          name="override"
+          value={@override}
+          label={if @needed?, do: "Time", else: "Time (optional)"}
+        >
+          <%= if @needed? do %>
+            This activity has finished. Set the time members arrived or left, then record them.
+          <% else %>
+            Leave this empty to use the time of each scan. Set it to catch up from a paper list.
+          <% end %>
+        </.input>
+        <p :if={@override != ""} id="override-note" class="-mt-4 font-semibold">
+          Recording as {@override} ·
+          <.a id="clear-override" href="#" phx-click="clear_override">Clear time</.a>
+        </p>
+      </div>
+    </div>
     """
   end
 

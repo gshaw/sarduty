@@ -39,19 +39,31 @@ defmodule Web.Components.Reply do
   @doc """
   The activity's counts, as people read them: "6 signed up · 2 can't make it · 5 no
   reply", and from the start "6 attended · 2 absent · 5 no reply". A zero is left out,
-  except the first.
+  except the first. From the start, scans not sent take the first's place, as in
+  yes_text/3.
   """
-  def counts_text(%{attending: yes, absent: no, requested: none}, started?) do
-    {yes_words, no_words} =
-      if started?, do: {"attended", "absent"}, else: {"signed up", "can't make it"}
+  def counts_text(%{absent: no, requested: none} = counts, started?, not_sent \\ nil) do
+    no_words = if started?, do: "absent", else: "can't make it"
 
-    [{yes, yes_words}, {no, no_words}, {none, "no reply"}]
-    |> Enum.with_index()
-    |> Enum.reject(fn {{n, _words}, index} -> n == 0 and index > 0 end)
-    |> Enum.map_join(" · ", fn {{n, words}, _index} ->
-      Service.Format.count(n, one: "%d #{words}", many: "%d #{words}")
-    end)
+    others = for {n, words} <- [{no, no_words}, {none, "no reply"}], n > 0, do: counted(n, words)
+
+    Enum.join([yes_text(counts, started?, not_sent) | others], " · ")
   end
+
+  defp counted(n, words), do: Service.Format.count(n, one: "%d #{words}", many: "%d #{words}")
+
+  @doc """
+  Take attendance's scans not sent, `AttendanceScan.not_sent_counts/2`'s: "3 here now, not
+  sent yet", "2 here now, 1 left, not sent yet", and once the activity has finished, when
+  nobody scanned leaving may still be there, "3 recorded, not sent yet".
+  """
+  def not_sent_text(%{finished?: true, here: here, left: left}),
+    do: counted(here + left, "recorded, not sent yet")
+
+  def not_sent_text(%{here: here, left: 0}), do: counted(here, "here now, not sent yet")
+
+  def not_sent_text(%{here: here, left: left}),
+    do: "#{counted(here, "here now")}, #{counted(left, "left, not sent yet")}"
 
   @doc """
   A D4H status in the reply words, or in D4H's once the activity starts: "Signed up",
@@ -70,12 +82,18 @@ defmodule Web.Components.Reply do
 
   @doc """
   The signed up or attended count alone, for a line that has no room for the rest:
-  "6 signed up", "6 attended".
+  "6 signed up", "6 attended". From the start, scans `not_sent` come first, and
+  the attended count follows only once attendance was sent before: until then it counts
+  sign-ups.
   """
-  def yes_text(%{attending: yes}, started?) do
-    words = if started?, do: "attended", else: "signed up"
-    Service.Format.count(yes, one: "%d #{words}", many: "%d #{words}")
-  end
+  def yes_text(counts, started?, not_sent \\ nil)
+  def yes_text(%{attending: yes}, false, _not_sent), do: counted(yes, "signed up")
+  def yes_text(%{attending: yes}, true, nil), do: counted(yes, "attended")
+
+  def yes_text(%{attending: yes}, true, %{sent_before?: true} = not_sent),
+    do: "#{not_sent_text(not_sent)} · #{counted(yes, "attended")}"
+
+  def yes_text(_counts, true, not_sent), do: not_sent_text(not_sent)
 
   attr :id, :string, required: true
   attr :state, :atom, required: true, values: [:ask, :yes, :no]

@@ -100,4 +100,18 @@ defmodule Web.ActivityAttendanceLiveTest do
              "2 members arrived, including 1 who did not sign up."
            )
   end
+
+  test "a time on another day shows its day and a note", ctx do
+    %{conn: conn, team: team, activity: activity} = ctx
+    at = DateTime.add(activity.finished_at, 2, :day)
+
+    scan!(team, activity, member_fixture(team), %{
+      kind: "left",
+      override_at: %{at | microsecond: {0, 6}}
+    })
+
+    {:ok, lv, _html} = live(conn, attendance_path(team, activity))
+    assert has_element?(lv, "#times", Service.Format.month_day_time(at, team.timezone))
+    assert has_element?(lv, "#times", "Not on a day of the activity.")
+  end
 end

@@ -189,7 +189,9 @@ has started, such as a no-show Take attendance marks. Never call a reply "absent
 member who signed up "attending".
 
 - **Counts** use the same words: "23 signed up" before it starts and "23 attended" once it
-  starts. With nobody: "Nobody has signed up yet." and "Nobody attended."
+  starts. With nobody: "Nobody has signed up yet." and "Nobody attended." While Take
+  attendance has scans not sent, they come first: "3 here now, not sent yet", and "3
+  recorded, not sent yet" once the activity finishes.
 - **Replies.** An invitation asks "Will you be there?". The member answers with two buttons
   in their own voice: "I'll be there" and "Can't make it". Once they
   answer, the buttons give way to their reply, "Signed up" or "Can't make it", and

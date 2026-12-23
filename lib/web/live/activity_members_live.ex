@@ -338,6 +338,7 @@ defmodule Web.ActivityMembersLive do
   attr :members, :list, required: true
   attr :standings, :map, required: true, doc: "each member's standing, by id"
   attr :started?, :boolean, required: true
+  attr :not_sent, :map, default: nil, doc: "`AttendanceScan.not_sent_counts/2`'s"
   attr :now, :any, required: true
   attr :team_admin?, :boolean, default: false
   attr :reminded, :map, default: %{}, doc: "each member's latest reminder, by member id"
@@ -419,7 +420,7 @@ defmodule Web.ActivityMembersLive do
         Published, so attendance cannot be changed. {D4H.unpublish_text(@team)}
       </p>
       <p :if={@members == [] and @adding != :published} id="members-empty" class="hint">
-        {if @started?, do: "Nobody attended.", else: "Nobody has signed up yet."}
+        {empty_text(@started?, @not_sent)}
       </p>
       <.page_actions id="members-actions">
         <:action
@@ -536,6 +537,10 @@ defmodule Web.ActivityMembersLive do
     """
   end
 
+  defp empty_text(false = _started?, _not_sent), do: "Nobody has signed up yet."
+  defp empty_text(true, nil), do: "Nobody attended."
+  defp empty_text(true, not_sent), do: Reply.not_sent_text(not_sent) <> "."
+
   # Each choice with its hint from the ticks, or greyed with why it reaches nobody.
   defp choices(actions, ctx, checked) do
     for action <- actions do
@@ -548,7 +553,7 @@ defmodule Web.ActivityMembersLive do
 
   # All, then a tile per status, each counting the rows in the group and the search
   # (#935): a search shows on the tiles where its matches are.
-  defp tiles(%{members: members, group_ids: ids, filter: filter, started?: started?}) do
+  defp tiles(%{members: members, group_ids: ids, filter: filter, started?: started?} = assigns) do
     rows = ActivityMembers.shown(members, ids, nil, filter.q)
     counts = ActivityMembers.counts(rows)
 
@@ -558,10 +563,14 @@ defmodule Web.ActivityMembersLive do
           slug: ActivityMembersFilterViewModel.slug(status, started?),
           count: counts[String.to_existing_atom(status)],
           marker: Reply.marker(status),
-          text: Reply.status_text(status, started?)
+          text: tile_text(status, started?, assigns.not_sent)
         }
       end
   end
+
+  # Until a first send the scans say who is here, and these are only the rows marked so far.
+  defp tile_text("attending", true, %{sent_before?: false}), do: "Marked attended"
+  defp tile_text(status, started?, _not_sent), do: Reply.status_text(status, started?)
 
   # A chip's path: the filter with that one option taken off.
   defp with_filter(filter, options, groups, started?) do

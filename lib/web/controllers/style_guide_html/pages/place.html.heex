@@ -45,6 +45,9 @@
     <li>
       A pasted latitude and longitude is the pin, in decimals, degrees and minutes, or a Google or Apple Maps link.
     </li>
+    <li>
+      Typing over the address takes its pin away, even to add a gate number: no pin is better than one at the old place. Pick a place again to set it.
+    </li>
   </ul>
 
   <h2>How it works</h2>
@@ -54,6 +57,6 @@
     is the markup. In a LiveView form, <code>Web.Components.PlaceBox</code>
     runs it: the form passes each change to the address with <code>PlaceBox.typed/2</code>
     and takes a pick as <code>{"{PlaceBox, values}"}</code>
-    in <code>handle_info/2</code>.
+    in <code>handle_info/2</code>. It reads its params through <code>PlaceBox.keep_pin/2</code>, on a change and on save.
   </p>
 </.shell>

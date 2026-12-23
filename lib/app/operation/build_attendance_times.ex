@@ -1,4 +1,6 @@
 defmodule App.Operation.BuildAttendanceTimes do
+  import Service.Convert, only: [local_date: 2]
+
   alias App.Accounts.User
   alias App.Model.Activity
   alias App.Model.AttendanceScan
@@ -21,17 +23,18 @@ defmodule App.Operation.BuildAttendanceTimes do
   @doc """
   One map per member with a scan, ordered by name:
   `%{member: member, arrived_at: dt, left_at: dt, notes: [note], recorded_by: [name]}`.
-  A note is `:no_arrival`, `:no_departure`, or `:left_before_arriving`. `recorded_by`
+  A note is `:no_arrival`, `:no_departure`, `:left_before_arriving`, or `:outside_days`
+  (outside_days?/3, in the team's `timezone`). `recorded_by`
   names whoever recorded the scans the times come from, arrival first, without repeats.
   """
-  def call(%Activity{} = activity, scans) do
+  def call(%Activity{} = activity, scans, timezone) do
     scans
     |> Enum.group_by(& &1.member_id)
-    |> Enum.map(fn {_member_id, member_scans} -> build(activity, member_scans) end)
+    |> Enum.map(fn {_member_id, member_scans} -> build(activity, member_scans, timezone) end)
     |> Enum.sort_by(&String.downcase(&1.member.name))
   end
 
-  defp build(activity, scans) do
+  defp build(activity, scans, timezone) do
     arrival = latest(scans, "arrived")
     departure = latest(scans, "left")
 
@@ -45,20 +48,28 @@ defmodule App.Operation.BuildAttendanceTimes do
         do: {snap_departure(activity, AttendanceScan.time(departure)), []},
         else: {activity.finished_at, [:no_departure]}
 
-    order_notes =
-      if DateTime.compare(left_at, arrived_at) == :gt, do: [], else: [:left_before_arriving]
-
     %{
       member: hd(scans).member,
       arrived_at: truncate(arrived_at),
       left_at: truncate(left_at),
-      notes: arrival_notes ++ departure_notes ++ order_notes,
+      notes:
+        arrival_notes ++
+          departure_notes ++ time_notes(activity, arrived_at, left_at, timezone),
       recorded_by:
         [arrival, departure]
         |> Enum.map(&recorder_name/1)
         |> Enum.uniq()
         |> Enum.reject(&is_nil/1)
     }
+  end
+
+  defp time_notes(activity, arrived_at, left_at, timezone) do
+    checks = [
+      left_before_arriving: DateTime.compare(left_at, arrived_at) != :gt,
+      outside_days: Enum.any?([arrived_at, left_at], &outside_days?(activity, &1, timezone))
+    ]
+
+    for {note, true} <- checks, do: note
   end
 
   # The recorder's member name, or their email when they aren't a member, such as a SAR
@@ -85,6 +96,17 @@ defmodule App.Operation.BuildAttendanceTimes do
   # D4H keeps whole minutes, so seconds would show as a change that isn't one.
   defp truncate(datetime),
     do: datetime |> DateTime.truncate(:second) |> Map.put(:second, 0)
+
+  @doc """
+  Whether `at` is on none of the activity's days, its start's to its finish's in `timezone`:
+  most often a scan taken days later without setting the time.
+  """
+  def outside_days?(%Activity{started_at: started_at, finished_at: finished_at}, at, timezone) do
+    day = local_date(at, timezone)
+
+    Date.before?(day, local_date(started_at, timezone)) or
+      Date.after?(day, local_date(finished_at, timezone))
+  end
 
   @doc "Whether the times can go to D4H."
   def sendable?(%{notes: notes}), do: :left_before_arriving not in notes

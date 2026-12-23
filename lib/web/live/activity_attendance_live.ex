@@ -61,26 +61,7 @@ defmodule Web.ActivityAttendanceLive do
   end
 
   # Reads D4H live, so the plan matches D4H now.
-  def handle_event("review", _params, socket) do
-    %{current_team: team, activity: activity} = socket.assigns
-    now = DateTime.utc_now()
-
-    case SendAttendanceToD4H.review(team, activity, now) do
-      {:ok, review} ->
-        selected =
-          for change <- review.changes, change.selected, into: MapSet.new(), do: change.key
-
-        socket =
-          socket
-          |> assign(review: review, reviewed_at: now, selected: selected, failures: [])
-          |> assign_standings()
-
-        {:noreply, socket}
-
-      {:error, error} ->
-        {:noreply, put_flash(socket, :error, error_text(error, team))}
-    end
-  end
+  def handle_event("review", _params, socket), do: {:noreply, open_review(socket, [])}
 
   # Followed up, with what they heard if anything (#650).
   def handle_event("follow-up", %{"id" => id} = params, socket) do
@@ -114,16 +95,54 @@ defmodule Web.ActivityAttendanceLive do
     %{current_team: team, activity: activity, reviewed_at: reviewed_at} = socket.assigns
     keys = params["keys"] || []
 
+    reviewed = %{at: reviewed_at, changes: socket.assigns.review.changes}
+
     case SendAttendanceToD4H.call(
            team,
            activity,
            socket.assigns.current_user,
            keys,
-           reviewed_at,
+           reviewed,
            DateTime.utc_now()
          ) do
-      {:ok, results} -> {:noreply, show_results(socket, results)}
-      {:error, error} -> {:noreply, put_flash(socket, :error, error_text(error, team))}
+      {:ok, results} ->
+        {:noreply, show_results(socket, results)}
+
+      {:error, :not_reviewed} ->
+        {:noreply, review_again(socket, keys)}
+
+      {:error, error} ->
+        {:noreply, put_flash(socket, :error, error_text(error, team))}
+    end
+  end
+
+  # The changes the team admin unchecked stay unchecked.
+  defp review_again(socket, keys) do
+    unchecked = for %{key: key} <- socket.assigns.review.changes, key not in keys, do: key
+
+    socket
+    |> put_flash(:error, error_text(:not_reviewed, socket.assigns.current_team))
+    |> open_review(unchecked)
+  end
+
+  defp open_review(socket, unchecked) do
+    %{current_team: team, activity: activity} = socket.assigns
+    now = DateTime.utc_now()
+
+    case SendAttendanceToD4H.review(team, activity, now) do
+      {:ok, review} ->
+        selected =
+          for %{selected: true, key: key} <- review.changes,
+              key not in unchecked,
+              into: MapSet.new(),
+              do: key
+
+        socket
+        |> assign(review: review, reviewed_at: now, selected: selected, failures: [])
+        |> assign_standings()
+
+      {:error, error} ->
+        put_flash(socket, :error, error_text(error, team))
     end
   end
 
@@ -154,6 +173,10 @@ defmodule Web.ActivityAttendanceLive do
     do: Service.Format.count(n, one: "%d attendance change", many: "%d attendance changes")
 
   defp error_text(:published, team), do: published_text(team)
+
+  defp error_text(:not_reviewed, _team),
+    do: "Times changed since you opened this review. Check them, then send."
+
   defp error_text(:deleted, _team), do: "This activity is deleted. Nothing can be sent to it."
   defp error_text(:no_team_key, _team), do: "Save your team's access key in team settings first."
 
@@ -163,7 +186,6 @@ defmodule Web.ActivityAttendanceLive do
 
   defp error_text(error, team), do: D4H.error_text(team, error)
 
-  # Published attendance is final, so the review clears it from Needs attention.
   defp published_text(team),
     do:
       "Nothing to send: the activity is published, so its attendance is final. " <>
@@ -194,7 +216,7 @@ defmodule Web.ActivityAttendanceLive do
     scans = AttendanceScan.get_all(activity)
 
     assign(socket,
-      times: BuildAttendanceTimes.call(activity, scans),
+      times: BuildAttendanceTimes.call(activity, scans, activity.team.timezone),
       yet_to_arrive: activity |> Attendance.signed_up_members() |> BuildYetToArrive.call(scans)
     )
   end
@@ -427,10 +449,7 @@ defmodule Web.ActivityAttendanceLive do
         </:col>
         <:col :let={change} label="Times" class="whitespace-nowrap stack-optional">
           <span :if={change.arrived_at}>
-            {Service.Format.time_short(change.arrived_at, @activity.team.timezone)}–{Service.Format.time_short(
-              change.left_at,
-              @activity.team.timezone
-            )}
+            {time_text(change.arrived_at, @activity)}–{time_text(change.left_at, @activity)}
           </span>
         </:col>
         <:col :let={change} label="Status now">{status_text(change.status)}</:col>
@@ -494,10 +513,10 @@ defmodule Web.ActivityAttendanceLive do
         <.member_cell member={row.member} team={@activity.team} standing={@standings[row.member.id]} />
       </:col>
       <:col :let={row} label="Arrived" align="right">
-        {Service.Format.time_short(row.arrived_at, @activity.team.timezone)}
+        {time_text(row.arrived_at, @activity)}
       </:col>
       <:col :let={row} label="Left" align="right">
-        {Service.Format.time_short(row.left_at, @activity.team.timezone)}
+        {time_text(row.left_at, @activity)}
       </:col>
       <:col :let={row} label="Notes" class="stack-full stack-optional">
         <span :for={note <- row.notes} class={["block", note_class(note)]}>{note_text(note)}</span>
@@ -509,10 +528,17 @@ defmodule Web.ActivityAttendanceLive do
     """
   end
 
+  defp time_text(at, %{team: %{timezone: timezone}} = activity) do
+    if BuildAttendanceTimes.outside_days?(activity, at, timezone),
+      do: Service.Format.month_day_time(at, timezone),
+      else: Service.Format.time_short(at, timezone)
+  end
+
   defp note_class(:left_before_arriving), do: "text-danger-text"
 
-  defp note_class(note) when note in [:signed_up_without_scan, :no_reply_without_scan],
-    do: "font-semibold"
+  defp note_class(note)
+       when note in [:signed_up_without_scan, :no_reply_without_scan, :outside_days],
+       do: "font-semibold"
 
   defp note_class(_note), do: "text-text-muted"
 
@@ -521,6 +547,9 @@ defmodule Web.ActivityAttendanceLive do
 
   defp note_text(:left_before_arriving),
     do: "Left before arriving. Fix the times in Take attendance."
+
+  defp note_text(:outside_days),
+    do: "Not on a day of the activity. Make sure the time is right."
 
   defp note_text(:signed_up_without_scan), do: "Signed up, but no scan. Uncheck if they came."
   defp note_text(:no_reply_without_scan), do: "No reply, no scan. Uncheck if they came."

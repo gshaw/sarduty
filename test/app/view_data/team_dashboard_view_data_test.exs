@@ -51,6 +51,23 @@ defmodule App.ViewData.TeamDashboardViewDataTest do
     assert coming_up == []
   end
 
+  test "a long activity with scans not sent is NextUp until it finishes" do
+    team = team_fixture()
+
+    [_no_scans, scanned] =
+      for _ <- 1..2 do
+        activity_fixture(team, %{
+          started_at: DateTime.add(@now, -26, :hour),
+          finished_at: DateTime.add(@now, 5, :hour)
+        })
+      end
+
+    scan!(scanned, member_fixture(team), DateTime.add(@now, -25, :hour))
+
+    assert TeamDashboardViewData.build(team, @now).next_up.id == scanned.id
+    refute TeamDashboardViewData.build(team, DateTime.add(@now, 6, :hour)).next_up
+  end
+
   describe "attendance_to_send/2 (#475)" do
     defp scan!(activity, member, at) do
       inserted_at = %{at | microsecond: {0, 6}}
@@ -97,7 +114,7 @@ defmodule App.ViewData.TeamDashboardViewDataTest do
 
       assert [
                %{id: older_id},
-               %{id: newer_id, title: title}
+               %{id: newer_id, title: title, count: 1}
              ] = TeamDashboardViewData.attendance_to_send(team, @now)
 
       assert {older_id, newer_id, title} == {older.id, newer.id, newer.title}

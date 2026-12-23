@@ -446,6 +446,8 @@ defmodule Web.ActivityFormLive do
   defp breadcrumb(:edit), do: "Change"
 
   def handle_event("validate", %{"form" => params} = event, socket) do
+    params = PlaceBox.keep_pin(params)
+
     socket =
       case {event["_target"], socket.assigns.template} do
         {["form", "template_id"], _template} ->
@@ -473,7 +475,10 @@ defmodule Web.ActivityFormLive do
     {:noreply, socket |> assign(switch_to: nil) |> typed(params)}
   end
 
-  def handle_event("save", %{"form" => params}, %{assigns: %{template: %Template{}}} = socket) do
+  def handle_event("save", %{"form" => params}, socket),
+    do: save(socket, PlaceBox.keep_pin(params))
+
+  defp save(%{assigns: %{template: %Template{}}} = socket, params) do
     %{current_team: team, current_user: user} = socket.assigns
     now = DateTime.utc_now()
 
@@ -495,7 +500,7 @@ defmodule Web.ActivityFormLive do
     end
   end
 
-  def handle_event("save", %{"form" => params}, socket) do
+  defp save(socket, params) do
     %{current_team: team, current_user: user, activity: activity} = socket.assigns
 
     case SaveActivity.call(team, activity, params, user, DateTime.utc_now()) do

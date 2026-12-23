@@ -19,7 +19,7 @@ defmodule App.Operation.BuildAttendanceTimesTest do
     )
   end
 
-  defp times(scans), do: BuildAttendanceTimes.call(@activity, scans)
+  defp times(scans), do: BuildAttendanceTimes.call(@activity, scans, "Etc/UTC")
 
   test "an arrival within 30 minutes of the start, early or late, counts as the start" do
     [mei, raj] =
@@ -148,5 +148,32 @@ defmodule App.Operation.BuildAttendanceTimesTest do
       [row] = times([scan(@mei, "arrived", ~U[2026-10-10 09:00:00Z])])
       assert row.recorded_by == []
     end
+  end
+
+  test "a time on none of the activity's days gets a note, in the team's time zone" do
+    [mei, raj] =
+      times([
+        scan(@mei, "arrived", ~U[2026-10-11 14:47:00Z]),
+        scan(@mei, "left", ~U[2026-10-11 14:48:00Z]),
+        scan(@raj, "left", ~U[2026-10-10 23:59:00Z])
+      ])
+
+    assert mei.notes == [:outside_days]
+    assert raj.notes == [:no_arrival]
+    assert BuildAttendanceTimes.sendable?(mei)
+
+    # 23:59 UTC is the next morning in Auckland, where the activity ran into October 11.
+    refute BuildAttendanceTimes.outside_days?(
+             @activity,
+             ~U[2026-10-10 23:59:00Z],
+             "Pacific/Auckland"
+           )
+
+    # 06:59 UTC is still October 9 in Vancouver.
+    assert BuildAttendanceTimes.outside_days?(
+             @activity,
+             ~U[2026-10-10 06:59:00Z],
+             "America/Vancouver"
+           )
   end
 end

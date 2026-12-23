@@ -61,7 +61,7 @@ since toasts stay until tapped and it would cover that line.
   lists activities not deleted and not published, finished in the last 30 days, with a
   scan since their `attendance_sent_at`. A published activity's attendance is final:
   whoever published it checked it in D4H, and D4H refuses a send. A review sets
-  `attendance_sent_at` when it has nothing to send or D4H says published, and a send when
+  `attendance_sent_at` when it has nothing to send, and a send when
   every change went through and none waits on fixed times
   ([Activity.mark_attendance_sent/2](../lib/app/model/activity.ex)); a change left
   unchecked is the team admin's choice, and with all of them unchecked, Send reads "Send
@@ -82,6 +82,13 @@ since toasts stay until tapped and it would cover that line.
 - **Scans stay in SAR Duty.** Nothing goes to D4H until a team admin sends it. Each scan
   keeps the moment it happened and, when the person taking attendance typed one, the time
   it stands for.
+- **A finished activity needs a time** (`RecordAttendanceScan.needs_time?/2`). The moment of
+  a scan taken after the finish says nothing about when the member came or went, and
+  sending it turned 5h 30m into 0 hours (2026-12-22). From the finish on, the Time box
+  comes first on the page, and a scan, a tap, or a pick without a time records nothing and
+  says "Set the time first." The operation refuses it, so a page left open can't get past
+  it. This is so for the minutes after the finish too: one time there does for everyone
+  leaving, since leaving within 30 minutes of the end counts as the end.
 - **A typed time goes on the activity's date**, not the day it's typed
   ([RecordAttendanceScan.override_at/4](../lib/app/operation/record_attendance_scan.ex)).
   It takes the date that puts it nearest the activity's start-to-end window in the team's
@@ -96,7 +103,23 @@ since toasts stay until tapped and it would cover that line.
   of each kind wins. Arriving within 30 minutes of the start, early or late, counts as the
   start. Leaving within 30 minutes of the end, early or late, counts as the end. Andrew
   confirmed both sides on #139. A missing scan uses the activity's time and says so.
-  Leaving before arriving can't be sent.
+  Leaving before arriving can't be sent. A time on none of the activity's days
+  (`outside_days?/3`, in the team's zone) shows its day and a note, and the review leaves
+  that member unchecked. It can still be sent: someone who left after midnight is one. A
+  send refuses such a time when it came in after the review, and shows the review again.
+
+## Until it's sent
+
+From the start, while an activity has scans not sent (`AttendanceScan.not_sent/1`, the
+same scans Needs attention counts), the Dashboard's Next up and the activity's panel say
+"3 here now, not sent yet" in place of "0 attended", and so does an empty Members tab
+(`AttendanceScan.not_sent_counts/2`, worded by `Web.Components.Reply`). Once the activity
+finishes it reads "3 recorded, not sent yet", since a member nobody scanned leaving has
+most likely gone. Next up drops an activity 12 hours after its start, but keeps one with
+scans not sent until it finishes. From then on, Needs attention gives a team
+admin that count, on Attendance to send. D4H's attending rows are only sign-ups until a
+first send, so the attended count shows beside the scans only after one, and the Members
+tab's Attended tile reads "Marked attended" until then.
 
 ## Yet to arrive and Here now
 
@@ -195,7 +218,8 @@ checkboxes. Sending reads D4H again, plans again, and sends the kept changes as 
 - **Send attendance shows once someone has scanned** (#766). It only sends the scans,
   so with none it has nothing to send; the Members tab changes attendance by hand.
 - **A published activity is refused.** D4H's published flag is read live, not from the
-  copy, and the page says to unpublish it with Change activity first.
+  copy, and the page says to unpublish it with Change activity first. Its scans still
+  count as not sent, so Delete activity names them.
 - **A 400 or 404 says the activity may be gone.** D4H answers that way when the activity
   or a row was deleted or changed, so the page says so before D4H's own text. An
   activity the sync has marked deleted (#160) is refused before D4H is read.

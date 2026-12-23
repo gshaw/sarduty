@@ -528,7 +528,7 @@ defmodule App.ViewData.TeamAttention do
       level: :info,
       activity_id: activity.id,
       title: "Attendance to send: #{activity.title}",
-      detail: "Review the changes, then send them.",
+      detail: "#{recorded(activity)}. Review the changes, then send them.",
       action: "Send attendance"
     }
   end
@@ -538,9 +538,12 @@ defmodule App.ViewData.TeamAttention do
       attendance_to_send_item([oldest])
       | title:
           "Attendance to send for #{Format.count(length(activities), one: "%d activity", many: "%d activities")}",
-        detail: "The oldest is #{oldest.title}."
+        detail: "The oldest is #{oldest.title}: #{recorded(oldest)}."
     }
   end
+
+  defp recorded(%{count: count}),
+    do: Format.count(count, one: "%d recorded, not sent yet", many: "%d recorded, not sent yet")
 
   @doc """
   No-shows nobody has followed up, from activities that started in the last week (#650),

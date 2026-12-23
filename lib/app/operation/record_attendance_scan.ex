@@ -11,7 +11,8 @@ defmodule App.Operation.RecordAttendanceScan do
   # takes it: `%{activity:, user:, member:, team_admin?:}`, with the activity's team
   # loaded and `member` the user's own member on the team, or nil. `kind` is "arrived"
   # or "left", and `override` is the "HH:MM" typed in the time box, or "" for the moment
-  # of the scan. Each returns `{:ok, scan}` with the member, or `{:error, reason}`.
+  # of the scan, which only stands until the activity finishes (needs_time?/2). Each
+  # returns `{:ok, scan}` with the member, or `{:error, reason}`.
 
   @doc """
   From what the camera read on an ID card, or a code typed from one. `hosts` are the
@@ -60,6 +61,12 @@ defmodule App.Operation.RecordAttendanceScan do
     end
   end
 
+  @doc """
+  Whether a scan needs a time typed: once the activity has finished, the moment of the scan
+  says nothing about when the member came or went, and would overwrite good hours.
+  """
+  def needs_time?(%Activity{} = activity, now), do: Activity.state(activity, now) == :finished
+
   defp find_card(input, hosts) do
     case MemberCard.code_from_scan(input, hosts) do
       code when is_binary(code) ->
@@ -92,6 +99,9 @@ defmodule App.Operation.RecordAttendanceScan do
     %{activity: activity, user: user} = door
 
     case override_at(override, activity, now, activity.team.timezone) do
+      {:error, reason} ->
+        {:error, reason}
+
       {:ok, override_at} ->
         scan =
           AttendanceScan.insert!(%AttendanceScan{
@@ -107,9 +117,6 @@ defmodule App.Operation.RecordAttendanceScan do
           })
 
         {:ok, %{scan | member: member}}
-
-      :error ->
-        {:error, :bad_time}
     end
   end
 
@@ -118,17 +125,18 @@ defmodule App.Operation.RecordAttendanceScan do
   date that puts it nearest the activity, so a catch-up the next morning lands on the
   activity's day, and a time after midnight lands on the right side of it. Between
   dates equally near, as on a multi-day activity, the one nearest `now` wins. `{:ok, nil}`
-  when nothing was typed, and `:error` when it isn't a time.
+  when nothing was typed, `{:error, :time_needed}` for that when needs_time?/2, and
+  `{:error, :bad_time}` when it isn't a time.
   """
   def override_at(text, %Activity{} = activity, now, timezone) do
     case String.trim(text || "") do
       "" ->
-        {:ok, nil}
+        if needs_time?(activity, now), do: {:error, :time_needed}, else: {:ok, nil}
 
       text ->
         case parse_time(text) do
           {:ok, time} -> {:ok, nearest(time, activity, now, timezone)}
-          _ -> :error
+          _ -> {:error, :bad_time}
         end
     end
   end

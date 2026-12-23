@@ -239,6 +239,7 @@ defmodule Web.ActivityLive do
       standings:
         Standing.visible_by_member(team, Enum.map(members, & &1.member), now, team_admin?),
       counts: ActivityMembers.counts(members),
+      not_sent: AttendanceScan.not_sent_counts(activity, now),
       invitation: replier && Attendance.invitation(activity, replier),
       your_travel?:
         socket.assigns.travel? and
@@ -489,6 +490,7 @@ defmodule Web.ActivityLive do
       team={@activity.team}
       now={@now}
       counts={@counts}
+      not_sent={@not_sent}
       state?={!@activity.deleted_at}
       take_attendance?={Activity.take_attendance?(@activity, @team_admin?, @now)}
     >
@@ -632,6 +634,7 @@ defmodule Web.ActivityLive do
           members={@members}
           standings={@standings}
           started?={!@coming?}
+          not_sent={@not_sent}
           now={@now}
           team_admin?={@team_admin?}
           reminded={@reminded}
