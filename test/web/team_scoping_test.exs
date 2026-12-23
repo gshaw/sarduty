@@ -87,6 +87,7 @@ defmodule Web.TeamScopingTest do
     "/teams/:subdomain/settings/fields/:id/edit",
     "/teams/:subdomain/chores/:id",
     "/teams/:subdomain/chores/:id/edit",
+    "/teams/:subdomain/on-call/:id/edit",
     "/teams/:subdomain/whiteboard/:id/edit",
     # Safety reports (#841): this team has them on, so the 404 is the scoping's.
     "/teams/:subdomain/safety-reports/:id",
@@ -164,6 +165,7 @@ defmodule Web.TeamScopingTest do
         certificates_enabled: true,
         forms_enabled: true,
         chores_enabled: true,
+        on_call_enabled: true,
         member_photos_enabled: true,
         safety_reports_enabled: true,
         files_enabled: true,
@@ -208,6 +210,7 @@ defmodule Web.TeamScopingTest do
       chore_category: chore_category_fixture(other_team),
       field: custom_field_fixture(other_team),
       chore: chore_fixture(member, chore_category_fixture(other_team)),
+      off_call_time: off_call_time_fixture(member),
       endorsement: endorsement,
       whiteboard_note: whiteboard_note_fixture(other_team),
       safety_report: safety_report_fixture(other_team),
@@ -497,6 +500,9 @@ defmodule Web.TeamScopingTest do
 
   defp path_for("/teams/:subdomain/chores/:id/edit", s, o),
     do: ~p"/teams/#{s}/chores/#{o.chore.id}/edit"
+
+  defp path_for("/teams/:subdomain/on-call/:id/edit", s, o),
+    do: ~p"/teams/#{s}/on-call/#{o.off_call_time.id}/edit"
 
   defp path_for("/teams/:subdomain/certificates/:id", s, o),
     do: ~p"/teams/#{s}/certificates/#{o.certificate.id}"

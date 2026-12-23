@@ -16,6 +16,7 @@ defmodule Web.TeamDashboardLive do
   alias App.Model.Member
   alias App.Model.MemberCard
   alias App.Model.MemberPhoto
+  alias App.Model.OnCall
   alias App.Model.SafetyReport
   alias App.Model.SignRequest
   alias App.Model.Team
@@ -30,6 +31,7 @@ defmodule Web.TeamDashboardLive do
   alias App.ViewData.EquipmentList
   alias App.ViewData.MemberRecords
   alias App.ViewData.MemberToDo
+  alias App.ViewData.OffCallTimes
   alias App.ViewData.TeamAttention
   alias App.ViewData.TeamDashboardViewData
   alias App.Worker.RefreshTeamDataWorker
@@ -39,6 +41,7 @@ defmodule Web.TeamDashboardLive do
   alias Web.Components.ReplyControl
   alias Web.Components.ReportChart
   alias Web.Components.TeamSettingsTabs
+  alias Web.OnCallText
   alias Web.WhiteboardText
 
   # The top half is what needs doing: what's next, and what needs a team admin. The lower
@@ -159,11 +162,18 @@ defmodule Web.TeamDashboardLive do
           card,
           in_wallet?,
           qualifications,
-          waiting_on_member(member) ++
-            [sign: sign(member, member.team, now), checks: checks_due(member.team, member, now)] ++
-            photos(member, now) ++ travel(member, now)
+          now_due(member, now) ++
+            waiting_on_member(member) ++ photos(member, now) ++ travel(member, now)
         )
     )
+  end
+
+  defp now_due(member, now) do
+    [
+      on_call: OffCallTimes.on_call(member.team, member, now),
+      sign: sign(member, member.team, now),
+      checks: checks_due(member.team, member, now)
+    ]
   end
 
   defp waiting_on_member(member) do
@@ -747,6 +757,21 @@ defmodule Web.TeamDashboardLive do
 
   attr :team, :map, required: true
   attr :item, :map, required: true
+
+  # Only while Yours has End off call does the hint offer it: not while they are away too.
+  defp to_do_item(%{item: %{key: :off_call}} = assigns) do
+    until = OnCallText.until(assigns.item.on_call.until, DateTime.utc_now(), assigns.team)
+    assigns = assign(assigns, :until, until)
+
+    ~H"""
+    <li id="to-do-off-call" class="py-3">
+      <.a navigate={~p"/teams/#{@team}/on-call?#{[view: :yours]}"} class="font-semibold">You are off call until {@until}</.a>
+      <span :if={OnCall.can_end?(@item.on_call)} class="hint block">
+        Back early? End off call so the team can call you.
+      </span>
+    </li>
+    """
+  end
 
   # A form a team admin asked them to sign (#993), opening its sign page.
   defp to_do_item(%{item: %{key: :sign}} = assigns) do

@@ -27,11 +27,13 @@ defmodule App.Operation.SyncD4HChanges do
   reports. A head that moved runs the copy, which notes D4H's no. A team whose last
   answer was no isn't asked again until the night's refresh.
 
-  Off call times (#1267) are the 18th, `duties`, asked only while the team shows its On
-  call page. A 403 is a head of its own as for safety reports, one for the module off and
-  another for a key without the right. The head has no date filter, though the copy reads
+  Off call times (#1267) are the 18th, `duties`, asked only while D4H gets a copy of the
+  team's. A 403 is a head of its own as for safety reports, one for the module off and
+  another for a key without the right. The head has no date filter, though the read takes
   only what hasn't ended: a time that ends would move a filtered total, and one added or
-  deleted moves this one.
+  deleted moves this one. They go both ways, so after the lists every sync compares each
+  member's with D4H's, read again only when the head moved. That sends what a save could
+  not, and keeps weekly times 2 weeks ahead (App.Operation.MatchOffCall).
   """
 
   import Ecto.Query
@@ -42,6 +44,7 @@ defmodule App.Operation.SyncD4HChanges do
   alias App.Model.Member
   alias App.Model.Tag
   alias App.Model.Team
+  alias App.Operation.MatchOffCall
   alias App.Operation.RecordD4HChanges
   alias App.Operation.RefreshD4HData.Progress
   alias App.Operation.RefreshD4HData.UpsertActivities
@@ -83,7 +86,7 @@ defmodule App.Operation.SyncD4HChanges do
   # activity's usages and reports find it.
   @small_lists ~w(custom-fields members member-qualifications member-qualification-awards award-documents
                   member-groups member-group-memberships equipment equipment-usages
-                  whiteboard location-bookmarks health-safety-reports duties)
+                  whiteboard location-bookmarks health-safety-reports)
 
   @after_activities ~w(equipment-usages health-safety-reports)
 
@@ -112,7 +115,8 @@ defmodule App.Operation.SyncD4HChanges do
   head is `%{total_size: n, newest_updated_at: datetime}`.
 
   `:seed` when there is no previous look, `:unchanged` when no head moved. Otherwise a
-  map: `lists` to fetch whole, in order; `activities`, by kind, with the `updated_after`
+  map: `lists` to fetch whole, in order; `duties?`, whether to read the off call times;
+  `activities`, by kind, with the `updated_after`
   cursor, whether to compare every id to find deletes (when the kind's own head moved),
   and whether its rows count as touched; and `attendance_since`, nil when attendance didn't
   move. A tag change refetches every activity, since activities store tag titles; those
@@ -146,6 +150,7 @@ defmodule App.Operation.SyncD4HChanges do
     %{
       changed: changed,
       lists: Enum.filter(@small_lists, &(&1 in refetch)),
+      duties?: "duties" in refetch,
       activities: activities,
       attendance_since: if("attendance" in changed, do: since(previous["attendance"]))
     }
@@ -207,13 +212,20 @@ defmodule App.Operation.SyncD4HChanges do
       fetch_heads(d4h,
         whiteboard?: Team.whiteboard?(team),
         safety_reports?: asks_for_safety_reports?(team),
-        on_call?: Team.on_call?(team)
+        on_call?: Team.on_call_in_d4h?(team)
       )
 
     changed =
       case plan(previous_heads(team), heads) do
-        :seed -> []
-        plan -> RecordD4HChanges.recording(team, now, fn -> sync(d4h, team, plan, heads, now) end)
+        :seed ->
+          []
+
+        plan ->
+          changed =
+            RecordD4HChanges.recording(team, now, fn -> sync(d4h, team, plan, heads, now) end)
+
+          match_off_call(d4h, team, plan, heads, now)
+          changed
       end
 
     {:ok, save_heads(team, heads, now), changed}
@@ -385,6 +397,17 @@ defmodule App.Operation.SyncD4HChanges do
     plan.changed
   end
 
+  # Last, and with no head moved too. When one of its writes to D4H fails the next sync
+  # sends it, but when D4H can't be read this raises, so the head is still a moved one.
+  defp match_off_call(d4h, team, plan, heads, now) do
+    cond do
+      not Team.on_call_in_d4h?(team) -> :ok
+      is_map(plan) and plan.duties? -> UpsertOffCallTimes.call(d4h, team, now)
+      heads["duties"] in [@module_off_head, @refused_head] -> :ok
+      true -> MatchOffCall.all(team, nil, now)
+    end
+  end
+
   # The names of the lists that changed.
   defp sync(d4h, team, plan, heads, now) do
     planned = if is_map(plan), do: apply_plan(d4h, team, plan, heads, now), else: []
@@ -456,11 +479,6 @@ defmodule App.Operation.SyncD4HChanges do
   # said no last time, reads nothing.
   defp fetch_list("health-safety-reports", d4h, team, _progress),
     do: if(asks_for_safety_reports?(team), do: UpsertSafetyReports.call(d4h, team))
-
-  # A head that moved only because the page is off now reads nothing, and neither does a
-  # new member on a team without it.
-  defp fetch_list("duties", d4h, team, _progress),
-    do: if(Team.on_call?(team), do: UpsertOffCallTimes.call(d4h, team))
 
   defp fetch_list("location-bookmarks", d4h, team, _progress),
     do: UpsertLocationBookmarks.call(d4h, team)

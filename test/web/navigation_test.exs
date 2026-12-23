@@ -186,7 +186,7 @@ defmodule Web.NavigationTest do
              |> current() == ["members"]
     end
 
-    test "On call follows Take attendance, for team admins and members, while D4H has it on (#1267)" do
+    test "On call follows Take attendance, for team admins and members, on every team with it on (#1267)" do
       team = %{@team | on_call_enabled: true, d4h_on_call: true}
       path = "/teams/squamish/on-call"
 
@@ -198,15 +198,16 @@ defmodule Web.NavigationTest do
                team_sections(path, [member?: true], team)
              )
 
-      # Off, off in D4H, and not answered yet, as on every SAR Duty Records team.
-      for team <- [
-            %{team | on_call_enabled: false},
-            %{team | d4h_on_call: false},
-            %{team | d4h_on_call: nil}
-          ],
-          who <- [[team_admin?: true], [member?: true]] do
-        keys = "/teams/squamish" |> team_sections(who, team) |> keys()
-        refute "on-call" in List.flatten(keys)
+      # D4H's answer changes nothing: none yet, as on every SAR Duty Records team, or off.
+      for who <- [[team_admin?: true], [member?: true]] do
+        on_call? = fn team ->
+          "on-call" in ("/teams/squamish" |> team_sections(who, team) |> keys() |> List.flatten())
+        end
+
+        for d4h <- [true, false, nil] do
+          assert on_call?.(%{team | d4h_on_call: d4h})
+          refute on_call?.(%{team | on_call_enabled: false, d4h_on_call: d4h})
+        end
       end
     end
 

@@ -117,6 +117,7 @@ defmodule Web.MemberPagesTest do
     chore = chore_fixture(sam, chore_category_fixture(team))
     tax_credit_letter_fixture(sam)
     certificate = certificate_fixture(sam, qualification_fixture(team))
+    off_call_time = off_call_time_fixture(sam)
     # A photo of their own that waits (#1029), so Your membership shows it.
     member_photo_fixture(sam)
 
@@ -181,6 +182,8 @@ defmodule Web.MemberPagesTest do
       "/teams/#{s}/on-call",
       "/teams/#{s}/on-call?view=on",
       "/teams/#{s}/on-call?view=off",
+      "/teams/#{s}/on-call/new",
+      "/teams/#{s}/on-call/#{off_call_time.id}/edit",
       "/teams/#{s}/activities/#{on_now.id}/take-attendance",
       "/teams/#{s}/members",
       "/teams/#{s}/members/#{avery.id}",

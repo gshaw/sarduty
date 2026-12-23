@@ -72,6 +72,19 @@ defmodule Service.FormatTest do
     assert range.(next_year, year_away) == "Tue Dec 21, 23:59 to Wed Dec 22, 2027, 00:00"
   end
 
+  test "an off call time every week, by its days (#1267)" do
+    {start, finish, last_on} = {~T[07:00:00], ~T[16:00:00], ~D[2027-03-26]}
+    weekly = &Format.weekly(&1, start, finish, last_on)
+
+    assert weekly.([1, 2, 3, 4, 5]) == "Weekdays, 07:00–16:00, until Mar 26, 2027"
+    assert weekly.([1, 2, 3, 4, 5, 6, 7]) == "Every day, 07:00–16:00, until Mar 26, 2027"
+    assert weekly.([5]) == "Every Friday, 07:00–16:00, until Mar 26, 2027"
+    assert weekly.([6, 7]) == "Every Sat and Sun, 07:00–16:00, until Mar 26, 2027"
+    assert weekly.([1, 3, 5]) == "Every Mon, Wed, and Fri, 07:00–16:00, until Mar 26, 2027"
+
+    assert Enum.map(1..7, &Format.weekday_short/1) == ~w(Mon Tue Wed Thu Fri Sat Sun)
+  end
+
   test "quantities: days, counts, km, tenths, places, and how long a job took" do
     assert Format.days(1) == "1 day"
     assert Format.days(0) == "0 days"

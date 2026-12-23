@@ -37,6 +37,8 @@ defmodule App.Model.ChangeSet do
     # approves it, or changes an accepted one: unapprove, change, approve again (#841).
     # :checks sets an item's status from a check that found a problem, or from a team
     # admin marking a problem fixed and returning the item to service (#407).
+    # :on_call puts a member off call in D4H, or back on call, to match their off call
+    # times and away periods (#1267). One the sync sends has no user.
     field :source, Ecto.Enum,
       values: [
         :door,
@@ -55,7 +57,8 @@ defmodule App.Model.ChangeSet do
         :remove,
         :change_attendance,
         :safety_reports,
-        :checks
+        :checks,
+        :on_call
       ]
 
     field :summary, :string
@@ -74,7 +77,7 @@ defmodule App.Model.ChangeSet do
     Repo.insert!(%{change_set | rows: rows})
   end
 
-  @doc "Marks the set applied by `user`, or by nobody logged in: a reply from an email."
+  @doc "Marks the set applied by `user`, or by nobody logged in: a reply from an email, or the sync."
   def mark_applied!(%ChangeSet{} = change_set, user, now)
       when is_nil(user) or is_struct(user, User) do
     change_set |> change(applied_by_user_id: user && user.id, applied_at: now) |> Repo.update!()

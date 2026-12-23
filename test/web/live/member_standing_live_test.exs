@@ -5,6 +5,7 @@ defmodule Web.MemberStandingLiveTest do
   import Phoenix.LiveViewTest
 
   alias App.Adapter.D4H
+  alias App.DutyStub
   alias App.Model.ChangeSetRow
   alias App.Model.GroupMember
   alias App.Model.Member
@@ -13,9 +14,11 @@ defmodule Web.MemberStandingLiveTest do
   alias App.Model.MemberStandingChange
   alias App.Model.NoShow
   alias App.Operation.AddAwayPeriod
+  alias App.Operation.AddOffCallTime
   alias App.Operation.DeleteAwayPeriod
   alias App.Operation.DeleteCheckIn
   alias App.Operation.EndAwayPeriod
+  alias App.Operation.MatchOffCall
   alias App.Operation.RecordCheckIn
   alias App.Operation.RefreshD4HData.Progress
   alias App.Operation.RefreshD4HData.UpsertMembers
@@ -973,6 +976,321 @@ defmodule Web.MemberStandingLiveTest do
 
       path = "/members/#{member.d4h_member_id}/retire"
       assert_received {:records, "PATCH", ^path, %{"direction" => "RETIRE"}}
+    end
+  end
+
+  describe "Off call (#1267)" do
+    setup %{conn: conn} do
+      %{user: user, team: team} =
+        user_with_team_fixture(%{team: %{d4h_access_key: "key", timezone: "America/Vancouver"}})
+
+      team = set(team, on_call_enabled: true)
+
+      %{
+        conn: log_in_user(conn, user),
+        team: team,
+        user: user,
+        member: member_fixture(team, %{name: "Quinn Laval"})
+      }
+    end
+
+    defp set(record, changes),
+      do: record |> Repo.reload!() |> Ecto.Changeset.change(changes) |> Repo.update!()
+
+    defp in_hours(hours), do: :second |> DateTime.utc_now() |> DateTime.add(hours, :hour)
+
+    defp off(member, from, to, attrs \\ %{}) do
+      hours = %{starts_at: in_hours(from), ends_at: in_hours(to)}
+      off_call_time_fixture(member, Map.merge(hours, attrs))
+    end
+
+    defp coming_up(at, team),
+      do: Service.Format.datetime_coming_up(at, DateTime.utc_now(), team.timezone)
+
+    defp in_d4h(ctx) do
+      d4h = DutyStub.start()
+      DutyStub.stub(d4h)
+      d4h_off_call_list_fixture(ctx.member, [])
+      Map.merge(ctx, %{team: set(ctx.team, d4h_on_call: true), d4h: d4h})
+    end
+
+    defp sync(ctx) do
+      DutyStub.fail(ctx.d4h, :none)
+      DutyStub.requests(ctx.d4h)
+      ctx.team |> Repo.reload!() |> MatchOffCall.all(nil, DateTime.utc_now())
+      DutyStub.writes(ctx.d4h)
+    end
+
+    test "is above Away periods with the page's blue button, and says what off call is",
+         %{conn: conn, team: team, member: member} do
+      lv = open_tab(conn, team, member)
+      assert ["off-call", "away-periods" | _] = sections(lv)
+
+      assert texts(lv, "#off-call .hint") == [
+               "Times not to call Quinn Laval for incidents. They can still come to exercises and events."
+             ]
+
+      assert texts(lv, "#no-off-call") == ["No off call times."]
+      add = "/teams/#{team.subdomain}/on-call/new?member=#{member.id}&tab=standing"
+      assert has_element?(lv, "#add-off-call.btn-primary[href='#{add}']", "Add off call")
+      assert has_element?(lv, "#add-away:not(.btn-primary)")
+
+      assert texts(lv, "#away-periods .hint") == [
+               "Days not to expect Quinn Laval at anything, such as during parental leave. They are off call too. Their attendance clock starts again when they are back, and they never see the reason."
+             ]
+    end
+
+    test "lists each time now or coming with its note and Change", ctx do
+      %{conn: conn, team: team, member: member} = ctx
+      now = off(member, -1, 5, %{note: "Skiing"})
+      later = off(member, 50, 60)
+      off(member, 80, 90, %{d4h_repeat_id: 3})
+      off(member, 104, 114, %{d4h_repeat_id: 3})
+      off(member, -20, -10, %{note: "Over"})
+
+      weekly =
+        weekly_off_call_time_fixture(member, %{
+          days: [5],
+          start_time: ~T[18:00:00],
+          finish_time: ~T[23:00:00],
+          last_on: day(team, 60)
+        })
+
+      lv = open_tab(conn, team, member)
+      assert texts(lv, "#off-call-now") == ["Off call until #{coming_up(now.ends_at, team)}"]
+
+      assert [
+               first,
+               _later,
+               "" <> _ = repeat,
+               "Every Friday, 18:00–23:00, until " <> _
+             ] = texts(lv, "#off-call-list tr")
+
+      assert first =~ "Skiing End off call Change"
+      assert repeat =~ "Change it in D4H."
+      refute render(lv) =~ "Over"
+
+      for time <- [now, later, weekly] do
+        edit = "/teams/#{team.subdomain}/on-call/#{time.id}/edit?tab=standing"
+        assert has_element?(lv, "#change-off-call-#{time.id}[href='#{edit}']")
+      end
+
+      assert has_element?(lv, "#end-off-call-#{now.id}")
+      refute has_element?(lv, "#end-off-call-#{later.id}")
+
+      lv |> element("#end-off-call-#{now.id}") |> render_click()
+      assert render(lv) =~ "Off call ended."
+      refute has_element?(lv, "#off-call-now")
+      assert length(texts(lv, "#off-call-list tr")) == 3
+    end
+
+    test "while away, says so in place of the hint, and lists no away period", ctx do
+      %{conn: conn, team: team, member: member} = ctx
+      last_day = day(team, 20)
+      away_period_fixture(member, day(team, -2), last_day, %{reason: "Surgery"})
+      time = off(member, -1, 5)
+
+      lv = open_tab(conn, team, member)
+
+      assert texts(lv, "#off-call-now") == [
+               "Off call while away, until #{Service.Format.date_medium(last_day)}"
+             ]
+
+      refute has_element?(lv, "#off-call .hint")
+      assert length(texts(lv, "#off-call-list tr")) == 1
+      refute has_element?(lv, "#off-call", "Surgery")
+      # The away period keeps them off call, so nothing here ends it.
+      refute has_element?(lv, "#end-off-call-#{time.id}")
+    end
+
+    test "a member D4H starts off call has one line, and nothing to add, change, or end", ctx do
+      %{conn: conn, team: team, member: member} = ctx
+      set(team, d4h_on_call: true)
+      set(member, starts_off_call: true)
+      off(member, -1, 5)
+      off(member, 10, 15, %{type: :on})
+
+      lv = open_tab(conn, team, member)
+
+      assert texts(lv, "#off-call") == [
+               "Off call Quinn Laval is off call unless they add on call time in D4H."
+             ]
+
+      refute has_element?(lv, "#member-actions-add-off-call")
+      assert has_element?(lv, "#add-away.btn-primary")
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member}/standing/away/new")
+
+      assert texts(lv, "#away-lead") == [
+               "Days not to expect Quinn Laval at anything, exercises included. They are off call too."
+             ]
+    end
+
+    test "nobody who is retired, retiring in D4H, or a bot gets it", ctx do
+      %{conn: conn, team: team} = ctx
+      retired = retired_fixture(team, -5)
+      bot = member_fixture(team, %{not_a_person: true})
+
+      for member <- [retired, bot] do
+        lv = open_tab(conn, team, member)
+        refute has_element?(lv, "#off-call")
+        refute has_element?(lv, "#member-actions-add-off-call")
+      end
+    end
+
+    test "Add off call is in the sidebar before Add away period, on every tab", ctx do
+      %{conn: conn, team: team, member: member} = ctx
+
+      for {path, tab} <- [
+            {~p"/teams/#{team}/members/#{member}", "attendance"},
+            {~p"/teams/#{team}/members/#{member}/standing", "standing"},
+            {~p"/teams/#{team}/members/#{member}/qualifications", "qualifications"}
+          ] do
+        {:ok, lv, _html} = live(conn, path)
+        add = "/teams/#{team.subdomain}/on-call/new?member=#{member.id}&tab=#{tab}"
+        assert has_element?(lv, "#member-actions-add-off-call[href='#{add}']")
+
+        html = render(lv)
+        {off_call, _} = :binary.match(html, "member-actions-add-off-call")
+        {away, _} = :binary.match(html, "member-actions-add-away")
+        assert off_call < away
+      end
+    end
+
+    test "Add away period says they are off call too, and links to off call time", ctx do
+      %{conn: conn, team: team, member: member} = ctx
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member}/standing/away/new")
+
+      assert texts(lv, "#away-lead") == [
+               "Days not to expect Quinn Laval at anything, exercises included. They are off call too. If they can still come to exercises, add off call time instead."
+             ]
+
+      add = "/teams/#{team.subdomain}/on-call/new?member=#{member.id}&tab=standing"
+      assert has_element?(lv, "#away-add-off-call[href='#{add}']")
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member}/standing/check-ins/new")
+      refute has_element?(lv, "#away-lead")
+    end
+
+    test "with the switch off, both pages read as before and no time is deleted", ctx do
+      %{conn: conn, team: team, member: member} = ctx
+      time = off(member, -1, 5)
+      set(team, on_call_enabled: false)
+
+      lv = open_tab(conn, team, member)
+      refute has_element?(lv, "#off-call")
+      refute has_element?(lv, "#member-actions-add-off-call")
+      assert has_element?(lv, "#add-away.btn-primary")
+      refute render(lv) =~ "off call"
+
+      {:ok, form, _html} = live(conn, ~p"/teams/#{team}/members/#{member}/standing/away/new")
+      refute has_element?(form, "#away-lead")
+      assert Repo.reload!(time)
+
+      set(team, on_call_enabled: true)
+      assert conn |> open_tab(team, member) |> has_element?("#off-call-#{time.id}")
+    end
+
+    test "a tab left open while the switch went off ends nothing, and says so", ctx do
+      %{conn: conn, team: team, member: member} = ctx
+      time = off(member, -1, 5)
+      lv = open_tab(conn, team, member)
+      set(team, on_call_enabled: false)
+      lv |> element("#end-off-call-#{time.id}") |> render_click()
+      assert render(lv) =~ "On call is turned off."
+      refute has_element?(lv, "#off-call")
+      assert Repo.reload!(time).ends_at == time.ends_at
+    end
+
+    test "with D4H down, a new time and an away period to come say D4H does not have them", ctx do
+      ctx = in_d4h(ctx)
+      %{conn: conn, team: team, member: member, user: user} = ctx
+      DutyStub.fail(ctx.d4h, :down)
+
+      fields = %{starts_at: in_hours(30), ends_at: in_hours(40), note: "Skiing"}
+      {:ok, time} = AddOffCallTime.call(team, member.id, fields, :team_admin, user)
+
+      {:ok, form, _html} = live(conn, ~p"/teams/#{team}/members/#{member}/standing/away/new")
+
+      form
+      |> form("#away-form",
+        away: %{starts_on: day(team, 20), ends_on: day(team, 25), reason: "Surgery"}
+      )
+      |> render_submit()
+
+      lv = open_tab(conn, team, member)
+      missing = "D4H does not have it yet."
+      assert has_element?(lv, "#off-call-#{time.id} .off-call-waiting", missing)
+      assert has_element?(lv, "#away-periods .off-call-waiting", missing)
+
+      assert [%{"type" => "OFF"}, %{"type" => "OFF"}] = sent = sync(ctx)
+      refute inspect(sent) =~ "Surgery"
+      refute conn |> open_tab(team, member) |> has_element?(".off-call-waiting")
+      assert sync(ctx) == []
+    end
+
+    test "an away period that covers now says it under the line, not in its row", ctx do
+      ctx = in_d4h(ctx)
+      %{conn: conn, team: team, member: member} = ctx
+      away_period_fixture(member, day(team, -1), day(team, 9), %{reason: "Surgery"})
+
+      lv = open_tab(conn, team, member)
+      assert texts(lv, "#off-call-away-waiting") == ["D4H does not have it yet."]
+      refute has_element?(lv, "#away-periods .off-call-waiting")
+
+      sync(ctx)
+      refute conn |> open_tab(team, member) |> has_element?("#off-call-away-waiting")
+    end
+
+    test "with D4H down, ending or deleting leaves a row that says D4H still has it", ctx do
+      ctx = in_d4h(ctx)
+      %{conn: conn, team: team, member: member, user: user} = ctx
+      still = "D4H still has this time."
+
+      end_it = fn
+        :time ->
+          fields = %{starts_at: in_hours(-1), ends_at: in_hours(9), note: "Skiing"}
+          {:ok, time} = AddOffCallTime.call(team, member.id, fields, :team_admin, user)
+          {time, "#end-off-call-#{time.id}"}
+
+        :away ->
+          today = today(team)
+
+          {:ok, period} =
+            AddAwayPeriod.call(team, member.id, user, %{
+              "starts_on" => today,
+              "ends_on" => Date.add(today, 9),
+              "reason" => "Surgery"
+            })
+
+          {period, nil}
+      end
+
+      for kind <- [:time, :away] do
+        {_made, button} = end_it.(kind)
+        lv = open_tab(conn, team, member)
+        refute has_element?(lv, ".off-call-waiting")
+        DutyStub.fail(ctx.d4h, :down)
+
+        if button,
+          do: lv |> element(button) |> render_click(),
+          else: lv |> element("#away-periods button", "Delete") |> render_click()
+
+        # On call here, whatever D4H still has.
+        refute has_element?(lv, "#off-call-now")
+        assert [row] = texts(lv, "#off-call-list tr")
+        assert row =~ still
+        refute row =~ "Skiing"
+        refute row =~ "Surgery"
+        refute has_element?(lv, "#off-call-list a, #off-call-list button")
+        refute has_element?(lv, "#standing-now", "Away")
+
+        assert [%{"type" => "ON"}] = sync(ctx)
+        lv = open_tab(conn, team, member)
+        assert has_element?(lv, "#no-off-call")
+        refute render(lv) =~ still
+        assert sync(ctx) == []
+      end
     end
   end
 end

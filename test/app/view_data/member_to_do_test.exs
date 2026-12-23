@@ -1,6 +1,11 @@
 defmodule App.ViewData.MemberToDoTest do
   use ExUnit.Case, async: true
 
+  alias App.Model.Member
+  alias App.Model.MemberAwayPeriod
+  alias App.Model.OffCallTime
+  alias App.Model.OnCall
+  alias App.Model.Team
   alias App.ViewData.MemberToDo
 
   @card %{id: 1}
@@ -30,6 +35,61 @@ defmodule App.ViewData.MemberToDoTest do
              MemberToDo.items(nil, false, [], checks: due)
 
     assert length(items) == 4
+  end
+
+  describe "off call (#1267)" do
+    # Tuesday, Dec 22, 2026, 10:00 on the team's clock.
+    @now ~U[2026-12-22 17:00:00Z]
+
+    defp off_call_items(times, periods \\ [], member \\ %{}) do
+      team = %Team{timezone: "America/Vancouver", d4h_on_call: true, on_call_enabled: true}
+      member = struct!(%Member{id: 1, starts_off_call: false}, member)
+      on_call = OnCall.of(team, member, times, periods, @now)
+      MemberToDo.items(@card, false, [], on_call: on_call, sign: [%{id: 5}])
+    end
+
+    defp once(attrs \\ %{}) do
+      hours = %{starts_at: ~U[2026-12-22 16:00:00Z], ends_at: ~U[2026-12-28 01:00:00Z]}
+      struct!(%OffCallTime{id: 1, type: :off}, Map.merge(hours, attrs))
+    end
+
+    defp away, do: %MemberAwayPeriod{starts_on: ~D[2026-12-20], ends_on: ~D[2027-01-11]}
+
+    test "a time entered once that covers now is first, until it ends" do
+      assert [%{key: :off_call, on_call: on_call}, %{key: :sign}, %{key: :card}] =
+               off_call_items([once()])
+
+      assert on_call.until == ~U[2026-12-28 01:00:00Z]
+      assert OnCall.can_end?(on_call)
+
+      coming = once(%{starts_at: ~U[2026-12-22 17:00:01Z]})
+      over = once(%{ends_at: @now})
+      assert keys(off_call_items([coming, over])) == [:sign, :card]
+    end
+
+    test "not for a weekly time, a D4H repeat, or an away period" do
+      weekly = %OffCallTime{
+        id: 2,
+        type: :off,
+        days: [2],
+        start_time: ~T[07:00:00],
+        finish_time: ~T[16:00:00],
+        last_on: ~D[2027-03-26]
+      }
+
+      for {times, periods} <- [{[weekly], []}, {[once(%{d4h_repeat_id: 7})], []}, {[], [away()]}],
+          do: assert(keys(off_call_items(times, periods)) == [:sign, :card])
+
+      # Nor for a member D4H starts off call, or on a team with On call off.
+      assert keys(off_call_items([once()], [], %{starts_off_call: true})) == [:sign, :card]
+      assert keys(MemberToDo.items(@card, false, [], on_call: nil)) == [:card]
+    end
+
+    test "while they are away too, there is nothing for them to end" do
+      assert [%{key: :off_call, on_call: on_call} | _] = off_call_items([once()], [away()])
+      refute OnCall.can_end?(on_call)
+      assert on_call.until == ~D[2027-01-11]
+    end
   end
 
   test "the card stays until it's in Wallet, and a member with no card has no item" do

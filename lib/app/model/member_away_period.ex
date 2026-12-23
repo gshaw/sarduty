@@ -8,8 +8,9 @@ defmodule App.Model.MemberAwayPeriod do
   alias App.Model.Team
   alias App.Repo
 
-  # A dated time a member is away, such as leave (#366). SAR Duty's own data: nothing
-  # here goes to D4H. Days are on the team's clock, and `ends_on` is the last day away.
+  # A dated time a member is away, such as leave (#366). SAR Duty's own data. While the
+  # team has On call on, D4H gets the days as off call time, never the reason (#1267). Days
+  # are on the team's clock, and `ends_on` is the last day away.
   schema "member_away_periods" do
     belongs_to :team, Team
     belongs_to :member, Member

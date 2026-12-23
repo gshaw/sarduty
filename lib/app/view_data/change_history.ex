@@ -31,6 +31,8 @@ defmodule App.ViewData.ChangeHistory do
     rows =
       ChangeSetRow
       |> where([r], r.team_id == ^team.id and r.member_id == ^member.id)
+      # Off call time (#1267): a weekly one sends a row a day.
+      |> where([r], r.action not in [:add_off_call, :add_on_call])
       |> applied_rows()
 
     standing =

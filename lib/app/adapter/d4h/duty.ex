@@ -7,7 +7,8 @@ defmodule App.Adapter.D4H.Duty do
             starts_at: nil,
             ends_at: nil,
             note: nil,
-            d4h_repeat_id: nil
+            d4h_repeat_id: nil,
+            updated_at: nil
 
   # A time on D4H's Duty page (#1267): off call, or on call for a member who starts off
   # call. Each day of a repeat is a duty of its own, whose parent is the first day's, on
@@ -20,7 +21,8 @@ defmodule App.Adapter.D4H.Duty do
       starts_at: Parse.datetime(record["startsAt"]),
       ends_at: Parse.datetime(record["endsAt"]),
       note: note(record["notes"]),
-      d4h_repeat_id: record["parent"]["id"]
+      d4h_repeat_id: record["parent"]["id"],
+      updated_at: record["updatedAt"] && Parse.datetime(record["updatedAt"])
     }
   end
 

@@ -66,7 +66,9 @@ enforces the top-level list and the held URLs.
   the same `/teams/:subdomain/…` page; their role decides what it shows.
 - **On call is `/teams/:subdomain/on-call`** for everyone, with `?view=on`, `off`, or
   `yours`, and `&group=` on the two lists (#1267). The view a reader opens on is left out
-  of the URL: On call for a team admin, Yours for a member.
+  of the URL: On call for a team admin, Yours for a member. Off call time is added at
+  `/on-call/new`, with `?member=` when a team admin opens it from a member's page and
+  `&tab=` for the tab to go back to, and changed at `/on-call/:id/edit`.
 - **A member's own page is `/teams/:subdomain/me`**, Your membership, with the year page
   (`/me/activities?year=`), its Change pages (`/me/mobile`, `/me/address`, `/me/emergency-contacts`, `/me/fields`),
   and their downloads under it (#156, #406). `POST /me/membership-letter` publishes

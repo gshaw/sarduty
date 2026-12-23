@@ -129,6 +129,13 @@ new kind of write is a new row action there, not a new call from a page or an op
   first. The rows hold the note's fields, so a deleted note's text stays in its set. The
   operation then writes the local copy, and the sync's next head check reads it back.
   An organization's note is never sent.
+- **Off call time is a set per member** (source `on_call`, #1267): `add_off_call` and
+  `add_on_call` rows, each with only a start and an end, sent by
+  [MatchOffCall](../lib/app/operation/match_off_call.ex) after a change here or by the 10
+  minute sync, whose sets have no user. The member's list is read again before each row
+  after the first, and a row it no longer needs is skipped. A row that fails stops the
+  rest, and nobody sends it again: the next sync works out what is still missing. The rows
+  are not on the member's History. See [d4h-sync.md](d4h-sync.md#off-call-times).
 - **D4H is read fresh before writing.** An attendance set reads the activity's rows and
   published flag. A row whose D4H status changed since it was proposed is skipped, not
   overwritten, and a create is skipped when D4H has a row for that member now, since D4H

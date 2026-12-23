@@ -25,6 +25,10 @@ defmodule Web.Settings.FeaturesLiveTest do
   end
 
   defp open(conn, team), do: live(conn, ~p"/teams/#{team}/settings/features")
+
+  defp set(team, changes),
+    do: team |> Repo.reload!() |> Ecto.Changeset.change(changes) |> Repo.update!()
+
   defp flip(lv, feature), do: lv |> element("#feature-#{feature}") |> render_click()
 
   test "member logins are off until a team admin turns them on, and then members may log in",
@@ -194,24 +198,81 @@ defmodule Web.Settings.FeaturesLiveTest do
   end
 
   describe "On call (#1267)" do
-    test "the switch shows only for a team with on call in D4H, before Safety reports",
+    defp received do
+      receive do
+        {:d4h, method, on?} -> [{method, on?} | received()]
+      after
+        0 -> []
+      end
+    end
+
+    defp hint(lv) do
+      lv
+      |> element("#feature-on-call-hint")
+      |> render()
+      |> Floki.parse_fragment!()
+      |> Floki.text()
+      |> String.split()
+      |> Enum.join(" ")
+    end
+
+    test "a team with it off in D4H, and one on SAR Duty Records, ask nothing",
+         %{conn: conn, team: team} do
+      Req.Test.stub(App.Adapter.D4H, fn _conn -> flunk("asked D4H") end)
+      %{user: records_user, team: records_team} = records_team_with_user_fixture()
+
+      for {conn, team} <- [
+            {conn, set(team, d4h_on_call: false)},
+            {log_in_user(build_conn(), records_user), records_team}
+          ] do
+        {:ok, lv, _html} = open(conn, team)
+        flip(lv, "on-call")
+        assert render_async(lv) =~ "On call turned on."
+        assert team |> Repo.reload!() |> Team.on_call?()
+        assert has_element?(lv, "#side-nav-on-call")
+        assert hint(lv) =~ "Other apps do not see it."
+      end
+    end
+
+    # Turned off in D4H since the night's ask, or a key without the right to on call on a
+    # team that has never had an answer: the page needs only the switch.
+    test "a team D4H turns out not to have it for gets it all the same",
+         %{conn: conn, team: team} do
+      for {known, answer, after_it} <- [
+            {true, &DutyStub.module_off/1, false},
+            {nil, &DutyStub.module_off/1, false},
+            {nil, &DutyStub.no_right/1, nil}
+          ] do
+        set(team, on_call_enabled: false, d4h_on_call: known)
+        Req.Test.stub(App.Adapter.D4H, answer)
+
+        {:ok, lv, _html} = open(conn, team)
+        flip(lv, "on-call")
+        assert render_async(lv) =~ "On call turned on."
+        assert %{on_call_enabled: true, d4h_on_call: ^after_it} = Repo.reload!(team)
+        assert hint(lv) =~ "Other apps do not see it."
+      end
+    end
+
+    test "every team has the switch, before Safety reports, and it says who sees the times",
          %{conn: conn, team: team} do
       refute %Team{}.on_call_enabled
 
-      for answer <- [nil, false] do
-        team |> Ecto.Changeset.change(d4h_on_call: answer) |> Repo.update!()
+      for {answer, who_sees} <- [
+            {nil, "Other apps do not see it."},
+            {false, "Other apps do not see it."},
+            {true, "SAR Duty sends both to D4H."}
+          ] do
+        set(team, d4h_on_call: answer)
         {:ok, lv, _html} = open(conn, team)
-        refute has_element?(lv, "#feature-on-call")
+
+        assert hint(lv) ==
+                 "Members say when they are off call, and everyone sees who is on call. " <>
+                   "An away period counts as off call. #{who_sees}"
       end
 
-      team |> Repo.reload!() |> Ecto.Changeset.change(d4h_on_call: true) |> Repo.update!()
       {:ok, lv, html} = open(conn, team)
       refute has_element?(lv, "#feature-on-call[checked]")
-
-      hint = lv |> element("#feature-on-call-hint") |> render() |> Floki.parse_fragment!()
-
-      assert hint |> Floki.text() |> String.trim() ==
-               "Everyone sees who is on call, from D4H."
 
       ids =
         html
@@ -227,7 +288,7 @@ defmodule Web.Settings.FeaturesLiveTest do
 
     test "turning it on reads the times first, so nobody sees the page without them",
          %{conn: conn, team: team} do
-      team = team |> Ecto.Changeset.change(d4h_on_call: true) |> Repo.update!()
+      team = set(team, d4h_on_call: true)
       member = member_fixture(team)
       now = DateTime.utc_now(:second)
       duty = DutyStub.duty(7, member, now, DateTime.add(now, 1, :day), %{"notes" => "Skiing"})
@@ -248,24 +309,23 @@ defmodule Web.Settings.FeaturesLiveTest do
       assert has_element?(lv, "#side-nav-on-call")
       refute has_element?(lv, "#on-call-reading")
       assert has_element?(lv, "#feature-on-call[checked]")
-      assert_received {:d4h, "GET", false}
+      requests = received()
+      assert requests != []
+      assert Enum.all?(requests, &(&1 == {"GET", false}))
 
       assert flip(lv, "on-call") =~ "On call turned off."
       refute team |> Repo.reload!() |> Team.on_call?()
       refute has_element?(lv, "#side-nav-on-call")
       assert Repo.reload!(time)
-      refute_received {:d4h, _method, _on?}
+      assert received() == []
     end
 
     test "a read that fails leaves it off and says why", %{conn: conn, team: team} do
-      for {answer, says, switch?} <- [
-            {&DutyStub.no_right/1, "D4H refused it: Forbidden.", true},
-            {&Req.Test.transport_error(&1, :timeout), "D4H did not answer.", true},
-            {&DutyStub.module_off/1, "On call is off in D4H.", false}
+      for {answer, says} <- [
+            {&DutyStub.no_right/1, "D4H refused it: Forbidden."},
+            {&Req.Test.transport_error(&1, :timeout), "D4H did not answer."}
           ] do
-        team =
-          team |> Repo.reload!() |> Ecto.Changeset.change(d4h_on_call: true) |> Repo.update!()
-
+        team = set(team, d4h_on_call: true)
         Req.Test.stub(App.Adapter.D4H, answer)
 
         {:ok, lv, _html} = open(conn, team)
@@ -275,7 +335,7 @@ defmodule Web.Settings.FeaturesLiveTest do
         refute Repo.reload!(team).on_call_enabled
         refute has_element?(lv, "#side-nav-on-call")
         refute has_element?(lv, "#feature-on-call[checked]")
-        assert has_element?(lv, "#feature-on-call") == switch?
+        assert has_element?(lv, "#feature-on-call")
       end
     end
   end
@@ -593,8 +653,6 @@ defmodule Web.Settings.FeaturesLiveTest do
 
   describe "Membership letters (#1260)" do
     @switch "#feature-membership-letters"
-
-    defp set(team, changes), do: team |> Ecto.Changeset.change(changes) |> Repo.update!()
 
     test "turns on and off, and starts off", %{conn: conn, team: team} do
       refute %Team{}.membership_letters_enabled

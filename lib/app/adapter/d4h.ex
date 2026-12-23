@@ -697,10 +697,25 @@ defmodule App.Adapter.D4H do
   for any other 403, a key without the right. Any other failure raises D4H.Error, as for
   the other lists. D4H can leave behind a time with no length, which is left out.
   """
-  def fetch_duties(context, now) do
+  def fetch_duties(context, now), do: fetch_duties_where(context, now, [])
+
+  @doc """
+  One member's, answered as fetch_duties/2. A person's save can be waiting for it, so it
+  asks once: with D4H down the save goes ahead, and the next sync sends it.
+  """
+  def fetch_member_duties(context, d4h_member_id, now) do
+    answer =
+      context |> Req.merge(retry: false) |> fetch_duties_where(now, member_id: d4h_member_id)
+
+    # Were D4H to ignore the filter, another member's times must not become this one's.
+    with {:ok, duties} <- answer,
+         do: {:ok, Enum.filter(duties, &(&1.d4h_member_id == d4h_member_id))}
+  end
+
+  defp fetch_duties_where(context, now, params) do
     duties_answer(fn ->
       context
-      |> fetch_all("/duties", &D4H.Duty.build/1, after: iso(now))
+      |> fetch_all("/duties", &D4H.Duty.build/1, [after: iso(now)] ++ params)
       |> Enum.filter(&DateTime.after?(&1.ends_at, &1.starts_at))
     end)
   end
@@ -1366,6 +1381,24 @@ defmodule App.Adapter.D4H do
       address: %{street: attrs["place"] || "", town: "", region: "", country: ""},
       location: location
     }
+  end
+
+  @doc """
+  Puts a member off call (`:off`), or back on call (`:on`), from `starts_at` to `ends_at`
+  (#1267). D4H joins off call times that touch and gives them new ids, and on call time
+  ends or splits the off call time under it, so what it answers, at most one duty and
+  often nothing, does not say what the member has now. Read their list again after.
+  """
+  def add_duty_period(context, type, d4h_member_id, starts_at, ends_at)
+      when type in [:off, :on] do
+    json = %{
+      "type" => if(type == :off, do: "OFF", else: "ON"),
+      "memberId" => d4h_member_id,
+      "startsAt" => iso(starts_at),
+      "endsAt" => iso(ends_at)
+    }
+
+    write(context, :post, "/duties/add-duty-period", json, fn _duty -> :ok end)
   end
 
   @doc """

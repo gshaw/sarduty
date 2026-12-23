@@ -282,16 +282,17 @@ Retiring is read from `group_members`, never stored, and no job.
 
 Who the team can call for an incident now (#1267): `/teams/:subdomain/on-call`
 ([OnCallLive](../lib/web/live/on_call_live.ex)), one page for team admins and members, on
-a team with On call on in Features and on call on in D4H. It is read only: off call time
-is added and changed in D4H, and shows here within 10 minutes. How it gets here is in
-[d4h-sync.md](d4h-sync.md#off-call-times).
+any team with On call on in Features. SAR Duty keeps the off call times. A team with on
+call in D4H gets a copy there, both ways: [d4h-sync.md](d4h-sync.md#off-call-times).
 
 - **One home.** [OnCall](../lib/app/model/on_call.ex) says whether a member is on call,
   until when, and what is coming, from their off call times, their away periods, and
-  `now`. Every page asks it.
+  `now`. It also says who can have off call time, and who can change whose
+  (`check/3`, `check_by/4`). Every page and every save asks it.
 - **On call unless something says otherwise**: an off call time or an away period that
   covers now. A member D4H starts off call is the other way around, off call unless an on
-  call time covers now. Away is always off call, for whole days on the team's clock.
+  call time covers now. SAR Duty adds nothing for them: their on call times come from D4H.
+  Away is always off call, for whole days on the team's clock.
 - **Off call is not a standing.** Someone off call for the weekend is Active, can reply to
   activities, and keeps their attendance clock and their years. Away is for being gone from
   everything, exercises too.
@@ -304,9 +305,29 @@ is added and changed in D4H, and shows here within 10 minutes. How it gets here 
   Member and Role only, never when someone's time ends, why, or that they are away
   (#440).
 - **Yours** is the reader's own: Now, with their own note, and what is coming. It counts
-  times, not days, with a D4H repeat as one, shown for its next day. An away period to come
+  times, not days, with a weekly time or a D4H repeat as one. An away period to come
   reads "You will be away.", never its reason. Members open on Yours, and team admins on On
   call. Someone the lists leave out has no Yours.
+
+### Off call time
+
+A member adds their own from the On call page, and a team admin anyone's, from there or
+from the member's Standing tab
+([OnCallFormLive](../lib/web/live/on_call_form_live.ex)).
+
+- **Once**, from Start to the next 06:00 or 18:00, or another time. **Every week**, on the
+  days picked, until its last day, on the team's clock, so 07:00 stays 07:00 when the
+  clocks change. A weekly time is one row, and its days are worked out as they are needed
+  ([OffCallTime](../lib/app/model/off_call_time.ex)), for 5 years at most.
+- **End off call** puts them on call now: every time that covers now ends. A weekly time
+  loses only that day, kept in `skipped_on`. An away period and a D4H repeat aren't theirs
+  to end here, so there is no button then.
+- **The note** is for team admins and the member. It never goes to D4H, and neither does an
+  away period's reason.
+- **A form left open** asks `OnCall` again when it is saved, so nothing is added once the
+  switch is off or the member has retired.
+- **The Dashboard** says "You are off call until …" while a time entered once covers now.
+  A weekly time is their routine, so it doesn't.
 
 ## The attendance check
 

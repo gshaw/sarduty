@@ -36,12 +36,12 @@ defmodule App.Operation.DeleteTeam do
   @team_tables ~w(activities activity_updates ai_asks ai_drafts attendance_scans
                   attention_snoozes certificates change_set_rows check_answers checklist_items
                   checklists checks change_sets chore_categories
-                  chore_events chores custom_fields custom_field_bundles d4h_changes d4h_file_copies demo_teams
+                  chore_events chores custom_fields custom_field_bundles d4h_changes d4h_file_copies d4h_off_call_lists demo_teams
                   endorsements equipment_brands equipment_items equipment_problems equipment_kinds
                   equipment_models equipment_places equipment_retired_reasons
                   equipment_usages events forms group_membership_changes group_rules groups
                   home_coordinates location_bookmarks member_away_periods member_cards
-                  member_check_ins member_photos member_standing_changes members no_shows off_call_times outbox_messages photo_asks qualifications
+                  member_check_ins member_off_call_times member_photos member_standing_changes members no_shows off_call_times outbox_messages photo_asks qualifications
                   record_files reminders reports route_distances published_pdfs form_answers safety_reports
                   safety_report_categories safety_report_severities sign_requests tags
                   team_notification_members team_notifications templates trips

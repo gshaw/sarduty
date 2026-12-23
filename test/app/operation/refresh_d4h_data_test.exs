@@ -3,13 +3,17 @@ defmodule App.Operation.RefreshD4HDataTest do
 
   import App.DataFixtures
 
+  alias App.AccountsFixtures
   alias App.Adapter.D4H
   alias App.Adapter.FileStore
   alias App.DutyStub
   alias App.FileStoreOff
+  alias App.Model.OffCallTime
   alias App.Model.SafetyReport
   alias App.Model.Team
+  alias App.Operation.ChangeOffCallTime
   alias App.Operation.RefreshD4HData
+  alias App.Operation.SetTeamFeature
   alias App.Operation.SyncD4HChanges
 
   test "a team without a key isn't refreshed" do
@@ -230,7 +234,7 @@ defmodule App.Operation.RefreshD4HDataTest do
       Req.Test.stub(App.Adapter.D4H, fn conn ->
         conn = Plug.Conn.fetch_query_params(conn)
 
-        if List.last(conn.path_info) == "duties" do
+        if "duties" in conn.path_info do
           send(test, {:duties, conn.method, conn.query_params})
           duties.(conn)
         else
@@ -305,7 +309,7 @@ defmodule App.Operation.RefreshD4HDataTest do
       duty = DutyStub.duty(1, member, now, DateTime.add(now, 1, :day))
       stub_on_call(&DutyStub.answer(&1, [duty]))
       assert refreshed(team).d4h_on_call == true
-      assert [%{d4h_duty_id: 1}] = Repo.all(App.Model.OffCallTime)
+      assert [%{type: :off, starts_at: ^now, note: nil}] = Repo.all(OffCallTime)
     end
 
     test "with the page on, the night reads the times, even when the list's head hasn't moved" do
@@ -315,14 +319,76 @@ defmodule App.Operation.RefreshD4HDataTest do
       first = DutyStub.duty(1, member, now, DateTime.add(now, 1, :day))
       stub_on_call(&DutyStub.answer(&1, [first]))
       team = refreshed(team)
-      assert [%{note: nil}] = Repo.all(App.Model.OffCallTime)
+      assert [%{note: nil}] = Repo.all(OffCallTime)
 
       # Changed in the same second as the last look, so the head is the same.
       heads = SyncD4HChanges.previous_heads(team)
       stub_on_call(&DutyStub.answer(&1, [%{first | "notes" => "Skiing"}]))
       team = refreshed(team)
       assert SyncD4HChanges.previous_heads(team)["duties"] == heads["duties"]
-      assert [%{note: "Skiing"}] = Repo.all(App.Model.OffCallTime)
+      assert [%{note: "Skiing"}] = Repo.all(OffCallTime)
+    end
+
+    # A team whose member has an off call time D4H has, changed here while D4H was down.
+    defp unsent_change do
+      team = key_team(on_call_enabled: true, d4h_on_call: true)
+      member = member_fixture(team)
+      now = DateTime.utc_now(:second)
+      at = &DateTime.add(now, &1, :hour)
+      d4h = DutyStub.start([DutyStub.duty(1, member, at.(10), at.(12), %{"notes" => "Skiing"})])
+      stub_on_call(&DutyStub.serve(d4h, &1))
+      team = refreshed(team)
+      [time] = Repo.all(OffCallTime)
+
+      DutyStub.fail(d4h, :down)
+      fields = %{starts_at: at.(9), ends_at: at.(12)}
+
+      {:ok, _time} =
+        ChangeOffCallTime.call(
+          team,
+          time.id,
+          fields,
+          :team_admin,
+          AccountsFixtures.user_fixture()
+        )
+
+      DutyStub.fail(d4h, :none)
+      DutyStub.requests(d4h)
+
+      %{team: team, member: member, d4h: d4h, at: at}
+    end
+
+    defp assert_kept_and_sent(ctx) do
+      assert [time] = OffCallTime.open_for_member(ctx.team, ctx.member, DateTime.utc_now())
+      assert {time.starts_at, time.ends_at} == {ctx.at.(9), ctx.at.(12)}
+      assert time.note == "Skiing"
+      # Only the hour that was missing goes, beside the time with its note.
+      assert DutyStub.hours(ctx.d4h, ctx.member) ==
+               [{ctx.at.(9), ctx.at.(10)}, {ctx.at.(10), ctx.at.(12)}]
+
+      assert [%{"type" => "OFF"}] = DutyStub.writes(ctx.d4h)
+    end
+
+    test "the night keeps a change here that D4H does not have yet, and sends it" do
+      ctx = unsent_change()
+      team = refreshed(ctx.team)
+      assert_kept_and_sent(ctx)
+      refreshed(team)
+      assert DutyStub.writes(ctx.d4h) == []
+    end
+
+    test "the switch off and on keeps it too, and the next sync sends it" do
+      ctx = unsent_change()
+      user = AccountsFixtures.user_fixture()
+      {:ok, team} = SetTeamFeature.call(ctx.team, :on_call, false, user)
+      # Off, nothing is sent and nothing here goes.
+      refreshed(team)
+      assert DutyStub.writes(ctx.d4h) == []
+
+      {:ok, team} = team |> Repo.reload!() |> SetTeamFeature.start_on_call(user)
+      assert DutyStub.writes(ctx.d4h) == []
+      assert {:ok, _team, _changed} = SyncD4HChanges.call(team)
+      assert_kept_and_sent(ctx)
     end
 
     test "SAR Duty Records is never asked" do

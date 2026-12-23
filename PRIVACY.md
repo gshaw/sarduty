@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed December 10, 2026.
+Last changed December 22, 2026.
 
 ## What SAR Duty keeps
 
@@ -27,7 +27,8 @@ or SAR Duty Records, which opens nothing without the team's own key.
 On a team with member logins on, members see each other's names, photos, attendance,
 groups, and qualifications, and on a team with On call on, who is on call now. Phone
 numbers, addresses, emails, emergency contacts, and why someone is off call stay with team
-admins.
+admins. If the team uses on call in D4H too, SAR Duty tells D4H when a member is off call,
+never why.
 
 ## Where it lives
 

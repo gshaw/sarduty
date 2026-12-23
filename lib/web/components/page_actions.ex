@@ -45,6 +45,7 @@ defmodule Web.Components.PageActions do
     attr :"phx-disable-with", :string
     attr :"data-confirm", :string
     attr :"data-confirm-button", :string
+    attr :disabled, :boolean, doc: "for a team admin viewing as a member"
 
     attr :kind, :atom,
       values: [:external, :destructive],

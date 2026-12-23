@@ -117,8 +117,8 @@ defmodule App.Model.D4HAccess do
     %{
       id: :on_call,
       name: "On call",
-      what: "Who is on call, and when.",
-      needs: [{"Duty", "READ"}]
+      what: "Off call times and away periods, both ways.",
+      needs: [{"Duty", "READ"}, {"Duty", "CREATE"}, {"Duty", "UPDATE"}, {"Duty", "DELETE"}]
     }
   ]
 

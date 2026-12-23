@@ -2,6 +2,7 @@ defmodule Web.MemberStandingLive do
   use Web, :live_view_app_layout
 
   import Web.Components.MemberPage
+  import Web.Components.OffCall
 
   alias App.Model.EquipmentItem
   alias App.Model.Group
@@ -11,15 +12,20 @@ defmodule Web.MemberStandingLive do
   alias App.Model.MemberCheckIn
   alias App.Model.Milestone
   alias App.Model.NoShow
+  alias App.Model.OffCallTime
+  alias App.Model.OnCall
   alias App.Model.Standing
   alias App.Operation.DeleteAwayPeriod
   alias App.Operation.DeleteCheckIn
   alias App.Operation.EndAwayPeriod
+  alias App.Operation.EndOffCall
   alias App.Operation.SetGroupMember
   alias App.Operation.SetMemberNotAPerson
   alias App.Operation.SetMemberRetired
   alias App.Repo
+  alias App.ViewData.OffCallTimes
   alias Web.Components.MemberSidebar
+  alias Web.OnCallText
 
   # A member's standing (#366), and the one place a team admin changes it (#1053): Active,
   # away for a dated period, retiring, retired, or not a person, and the team's check-ins
@@ -28,7 +34,8 @@ defmodule Web.MemberStandingLive do
   # to it, through SetGroupMember like the Groups tab. Mark as retired and Mark as
   # rejoined are D4H's retire and unretire. Adding an away period or a check-in is its own
   # page (Web.MemberStandingFormLive), so the tab reads as the member's standing. Members
-  # don't see this page.
+  # don't see this page. While On call is on, their off call times come first (#1267):
+  # times not to call them, over days not to expect them at all.
   def mount(_params, _session, socket) do
     {:ok, socket}
   end
@@ -56,6 +63,18 @@ defmodule Web.MemberStandingLive do
       end
 
     {:noreply, socket |> put_flash(:info, message) |> load_standing()}
+  end
+
+  def handle_event("end-off-call", _params, socket) do
+    %{current_team: team, current_user: user, member: member} = socket.assigns
+
+    socket =
+      case EndOffCall.call(team, member.id, :team_admin, user) do
+        {:ok, _on_call} -> put_flash(socket, :info, "Off call ended.")
+        {:error, reason} -> put_flash(socket, :error, OnCall.refusal(reason, member))
+      end
+
+    {:noreply, load_standing(socket)}
   end
 
   def handle_event("end-away", %{"id" => id}, socket) do
@@ -153,14 +172,21 @@ defmodule Web.MemberStandingLive do
 
   defp load_standing(socket) do
     member = socket.assigns.member
-    team = member.team
+    team = Repo.reload!(member.team)
     now = DateTime.utc_now()
     today = Service.Period.today(now, team.timezone)
     periods = MemberAwayPeriod.for_member(member)
     retiring? = team |> Standing.retiring_ids() |> MapSet.member?(member.id)
     year = Service.YearRange.year_in(now, team.timezone)
 
-    assign(socket,
+    socket
+    |> assign(
+      now: now,
+      on_call: OffCallTimes.on_call(team, member, now),
+      waiting: OffCallTimes.waiting(team, member, now),
+      can_have_off_call?: OnCall.can_have?(team, member, now)
+    )
+    |> assign(
       today: today,
       year: year,
       no_shows: NoShow.for_member(member, year, team.timezone),
@@ -205,13 +231,26 @@ defmodule Web.MemberStandingLive do
         looks_like_bot?={@looks_like_bot?}
       />
 
+      <.off_call
+        :if={@on_call != nil and Standing.adds_time?(@standing)}
+        member={@member}
+        on_call={@on_call}
+        waiting={@waiting}
+        can_have?={@can_have_off_call?}
+        periods={@periods}
+        now={@now}
+        team={@current_team}
+        service={@service}
+      />
+
       <section :if={not bot?(@standing) or @periods != []} id="away-periods" class="not-first:mt-8">
         <h2 class="heading">Away periods</h2>
         <p :if={Standing.adds_time?(@standing)} class="hint">
-          Days not to expect {@member.name} at anything, such as during parental leave. Their
-          attendance clock starts again when they are back, and they never see the reason.
+          Days not to expect {@member.name} at anything, such as during parental leave.
+          <span :if={@on_call}>They are off call too.</span>
+          Their attendance clock starts again when they are back, and they never see the reason.
         </p>
-        <.page_actions id="away-periods-actions" primary>
+        <.page_actions id="away-periods-actions" primary={@on_call == nil or @on_call.starts_off?}>
           <:action
             :if={Standing.adds_time?(@standing)}
             id="add-away"
@@ -230,6 +269,12 @@ defmodule Web.MemberStandingLive do
         >
           <:col :let={period} label="Reason">
             {period.reason}
+            <.waiting_hint
+              :if={Date.after?(period.starts_on, @today)}
+              time={period}
+              waiting={@waiting}
+              service={@service}
+            />
           </:col>
           <:col :let={period} label="First day" class="w-px whitespace-nowrap">
             <.date_cell value={period.starts_on} timezone={@member.team.timezone} />
@@ -244,6 +289,7 @@ defmodule Web.MemberStandingLive do
               size={:sm}
               phx-click="end-away"
               phx-value-id={period.id}
+              phx-disable-with="Ending…"
               data-confirm={"End the #{period_name(period)} today? #{@member.name} is active from today."}
             >
               End away period
@@ -254,6 +300,7 @@ defmodule Web.MemberStandingLive do
               variant={:danger}
               phx-click="delete-away"
               phx-value-id={period.id}
+              phx-disable-with="Deleting…"
               data-confirm={"Delete the #{period_name(period)}? It comes out of #{@member.name}'s standing."}
             >
               Delete
@@ -351,6 +398,140 @@ defmodule Web.MemberStandingLive do
     </.member_page>
     """
   end
+
+  attr :member, :map, required: true
+  attr :on_call, OnCall, required: true
+  attr :waiting, :map, required: true, doc: "an App.Operation.MatchOffCall.Waiting"
+  attr :can_have?, :boolean, required: true, doc: "from App.Model.OnCall.can_have?/3"
+  attr :periods, :list, required: true
+  attr :now, :any, required: true
+  attr :team, :map, required: true
+  attr :service, :string, required: true
+
+  defp off_call(%{on_call: %{starts_off?: true}} = assigns) do
+    ~H"""
+    <section id="off-call" class="not-first:mt-8">
+      <h2 class="heading">Off call</h2>
+      <p id="starts-off-call">
+        {@member.name} is off call unless they add on call time in {@service}.
+      </p>
+    </section>
+    """
+  end
+
+  defp off_call(assigns) do
+    assigns = assign(assigns, :times, OnCall.times(assigns.on_call))
+
+    ~H"""
+    <section id="off-call" class="not-first:mt-8">
+      <h2 class="heading">Off call</h2>
+      <p :if={@on_call.on?} class="hint">
+        Times not to call {@member.name} for incidents. They can still come to exercises and events.
+      </p>
+      <div :if={not @on_call.on?} class="mb-4">
+        <p id="off-call-now" class="text-lg font-semibold mb-0">
+          {now_text(@on_call, @now, @team)}
+        </p>
+        <p :if={away_waits?(@periods, @waiting, @now, @team)} id="off-call-away-waiting" class="hint">
+          {OnCallText.missing(@service)}
+        </p>
+      </div>
+      <.page_actions id="off-call-actions" primary={@can_have?}>
+        <:action
+          :if={@can_have?}
+          id="add-off-call"
+          navigate={~p"/teams/#{@team}/on-call/new?#{[member: @member.id, tab: :standing]}"}
+        >
+          Add off call
+        </:action>
+      </.page_actions>
+      <.row_count count={length(@times)} noun="times" id="off-call-count" />
+      <.table
+        :if={@times != [] or @waiting.still != []}
+        id="off-call-list"
+        rows={@times ++ @waiting.still}
+        row_id={&off_call_row_id/1}
+        class="table-striped table-stack"
+      >
+        <:col :let={time} label="When" class="stack-title">
+          {OnCallText.when_text(time, @now, @team)}
+          <.waiting_hint time={time} waiting={@waiting} service={@service} />
+        </:col>
+        <:col :let={time} label="Note" class="w-1/3 stack-optional">
+          <span :if={is_struct(time, OffCallTime)}>{time.note}</span>
+        </:col>
+        <:col :let={time} label="" class="stack-optional w-px whitespace-nowrap">
+          <.time_actions
+            :if={is_struct(time, OffCallTime)}
+            time={time}
+            on_call={@on_call}
+            member={@member}
+            team={@team}
+            service={@service}
+          />
+        </:col>
+      </.table>
+      <p
+        :if={@times == [] and @waiting.still == [] and @on_call.on?}
+        id="no-off-call"
+        class="text-text-muted"
+      >
+        No off call times.
+      </p>
+    </section>
+    """
+  end
+
+  attr :time, OffCallTime, required: true
+  attr :on_call, OnCall, required: true
+  attr :member, :map, required: true
+  attr :team, :map, required: true
+  attr :service, :string, required: true
+
+  defp time_actions(assigns) do
+    ~H"""
+    <.button
+      :if={OnCall.can_end?(@on_call) and @time in @on_call.covering}
+      id={"end-off-call-#{@time.id}"}
+      size={:sm}
+      phx-click="end-off-call"
+      phx-disable-with="Ending…"
+      data-confirm={OnCallText.end_question(@on_call, @member.name)}
+    >
+      End off call
+    </.button>
+    <.button
+      :if={not OffCallTime.repeat?(@time)}
+      id={"change-off-call-#{@time.id}"}
+      size={:sm}
+      navigate={~p"/teams/#{@team}/on-call/#{@time.id}/edit?#{[tab: :standing]}"}
+    >
+      Change
+    </.button>
+    <span :if={OffCallTime.repeat?(@time)} class="text-text-muted">
+      {OnCallText.change_there(@service)}
+    </span>
+    """
+  end
+
+  # The away period itself is in the table under this one.
+  defp now_text(%OnCall{away?: true, until: %Date{} = last_day}, now, team),
+    do: "Off call while away, until #{OnCallText.until(last_day, now, team)}"
+
+  defp now_text(on_call, now, team), do: OnCallText.state(on_call, now, team)
+
+  # A period to come says so in its own row.
+  defp away_waits?(periods, waiting, now, team) do
+    today = Service.Period.today(now, team.timezone)
+
+    Enum.any?(
+      periods,
+      &(MemberAwayPeriod.current?(&1, today) and MapSet.member?(waiting.periods, &1.id))
+    )
+  end
+
+  defp off_call_row_id(%OffCallTime{id: id}), do: "off-call-#{id}"
+  defp off_call_row_id(still), do: "off-call-in-d4h-#{DateTime.to_unix(still.starts_at)}"
 
   # For these members, changing their standing is what the team admin came to finish.
   defp change_standing_first?(standing), do: Standing.kind(standing) not in [:active, :away]

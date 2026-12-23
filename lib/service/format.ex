@@ -5,6 +5,8 @@ defmodule Service.Format do
 
   import Service.Convert, only: [local_date: 2]
 
+  @weekdays ~w(Monday Tuesday Wednesday Thursday Friday Saturday Sunday)
+
   @doc ~s(A count with its noun: "1 member", "1,204 members". `%d` marks the number.)
   def count(n, one: one, many: many) do
     template = if n == 1, do: one, else: many
@@ -148,8 +150,11 @@ defmodule Service.Format do
         else: month_year_long(month)
       )
 
-  @doc ~s(A day's short name, over a calendar's columns: "Sun".)
+  @doc ~s(A day's short name, over a calendar's columns: "Sun". Takes a `Date`, or 1 to 7 from Monday.)
   def weekday_short(%Date{} = date), do: Calendar.strftime(date, "%a")
+
+  def weekday_short(day) when day in 1..7,
+    do: @weekdays |> Enum.at(day - 1) |> String.slice(0, 3)
 
   @doc "A whole number with thousands separators: \"1,204\"."
   def number(n) when is_float(n), do: number(round(n))
@@ -320,6 +325,20 @@ defmodule Service.Format do
       else:
         "#{datetime_coming_up(starts_at, now, timezone)} to #{datetime_coming_up(ends_at, now, timezone)}"
   end
+
+  @doc """
+  An off call time every week: "Weekdays, 07:00–16:00, until Mar 26, 2027". `days` are 1 to
+  7 from Monday, in order. Also "Every day", "Every Friday", and "Every Mon, Wed, and Fri".
+  A finish at or before the start is the next day's, as the form says.
+  """
+  def weekly(days, %Time{} = start, %Time{} = finish, %Date{} = last_on),
+    do:
+      "#{weekly_days(days)}, #{time_short(start)}–#{time_short(finish)}, until #{date_short(last_on)}"
+
+  defp weekly_days([1, 2, 3, 4, 5]), do: "Weekdays"
+  defp weekly_days([1, 2, 3, 4, 5, 6, 7]), do: "Every day"
+  defp weekly_days([day]), do: "Every #{Enum.at(@weekdays, day - 1)}"
+  defp weekly_days(days), do: "Every #{days |> Enum.map(&weekday_short/1) |> and_list()}"
 
   defp weekday_coming_up(datetime, now, timezone) do
     date = local_date(datetime, timezone)

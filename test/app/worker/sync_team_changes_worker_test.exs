@@ -1,12 +1,14 @@
 defmodule App.Worker.SyncTeamChangesWorkerTest do
   use App.DataCase
 
+  import App.AccountsFixtures, only: [user_fixture: 0]
   import App.DataFixtures
 
   alias App.Adapter.D4H
   alias App.DutyStub
   alias App.Model.Attendance
   alias App.Model.CustomField
+  alias App.Model.D4HOffCallList
   alias App.Model.Event
   alias App.Model.LocationBookmark
   alias App.Model.MemberCard
@@ -14,7 +16,9 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
   alias App.Model.SafetyReport
   alias App.Model.Team
   alias App.Model.WhiteboardNote
+  alias App.Operation.ChangeOffCallTime
   alias App.Operation.IssueEveryMemberCard
+  alias App.Operation.MatchOffCall
   alias App.Operation.SyncD4HChanges
   alias App.Worker.SyncTeamChangesWorker
 
@@ -565,7 +569,7 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
           conn.query_params["starts_after"] ->
             Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
 
-          list_name(conn) == "duties" ->
+          "duties" in conn.path_info ->
             send(test, {:duties, conn.query_params})
             duties.(conn)
 
@@ -586,20 +590,21 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
 
     defp times(team) do
       OffCallTime
-      |> where([t], t.team_id == ^team.id)
-      |> order_by([t], asc: t.d4h_duty_id)
+      |> where([t], t.team_id == ^team.id and is_nil(t.removed_at))
+      |> order_by([t], asc: t.starts_at, asc: t.id)
       |> Repo.all()
     end
 
     test "a moved head adds, changes, and deletes times, and keeps the ones that ended" do
       team = on_call_team()
       member = member_fixture(team)
-      ended = off_call_time_fixture(member, %{d4h_duty_id: 1, ends_at: in_hours(-2)})
-      off_call_time_fixture(member, %{d4h_duty_id: 2, note: "Old note"})
-      off_call_time_fixture(member, %{d4h_duty_id: 3})
-      other_team = off_call_time_fixture(member_fixture(on_call_team()), %{d4h_duty_id: 3})
+      ended = off_call_time_fixture(member, %{ends_at: in_hours(-2)})
+      one = off_call_time_fixture(member, %{starts_at: in_hours(1), note: "Old note"})
+      two = off_call_time_fixture(member, %{starts_at: in_hours(48), ends_at: in_hours(50)})
+      d4h_off_call_list_fixture(member, [one, two])
+      other_team = off_call_time_fixture(member_fixture(on_call_team()))
 
-      starts_at = in_hours(-1)
+      starts_at = in_hours(2)
 
       changed =
         DutyStub.duty(2, member, starts_at, in_hours(5), %{"notes" => " Family dinner "})
@@ -610,7 +615,7 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
           "parent" => %{"id" => 4, "resourceType" => "Duty"}
         })
 
-      no_length = DutyStub.duty(5, member, in_hours(48), in_hours(48))
+      no_length = DutyStub.duty(5, member, in_hours(60), in_hours(60))
       stranger = DutyStub.duty(6, %{member | d4h_member_id: 999_999}, in_hours(1), in_hours(2))
       rows = [changed, added, no_length, stranger]
 
@@ -619,18 +624,23 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
 
       assert_received {:duties, %{"size" => "1", "sort" => "updatedAt"} = asked}
       refute asked["after"]
-      assert_received {:duties, %{"size" => "1000", "after" => _now}}
+      assert_received {:duties, %{"size" => "1000", "after" => _now} = asked}
+      refute asked["member_id"]
+      # Only the member who differs is read on their own.
+      member_id = to_string(member.d4h_member_id)
+      assert_received {:duties, %{"member_id" => ^member_id}}
 
-      assert [^ended, %{d4h_duty_id: 2} = two, %{d4h_duty_id: 4} = four] = times(team)
-      assert %{type: :off, starts_at: ^starts_at, note: "Family dinner", d4h_repeat_id: nil} = two
-      assert %{type: :on, note: nil, d4h_repeat_id: 4, member_id: member_id} = four
-      assert member_id == member.id
+      assert [^ended, one_now, four] = times(team)
+      assert %{type: :off, starts_at: ^starts_at, note: "Family dinner"} = one_now
+      assert one_now.id == one.id
+      assert %{type: :on, note: nil, d4h_repeat_id: 4} = four
+      assert four.member_id == member.id
       assert Repo.reload!(other_team)
 
       assert perform(Repo.reload!(team)) == :ok
       assert_received {:duties, %{"size" => "1"}}
       refute_received {:duties, _}
-      assert times(team) == [ended, two, four]
+      assert times(team) == [ended, one_now, four]
     end
 
     test "a member's first sync brings in the times D4H had for them" do
@@ -655,11 +665,11 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
       stub_duties(&DutyStub.answer(&1, [row]), [json])
 
       assert perform(team) == :ok
-      assert [%{d4h_duty_id: 7} = time] = times(team)
+      assert [%{type: :off} = time] = times(team)
       assert %{d4h_member_id: 70, starts_off_call: true} = Repo.preload(time, :member).member
     end
 
-    test "D4H turning on call off hides the page, never the key, and the sync stops asking" do
+    test "D4H turning on call off stops the copy, never the key, and the sync stops asking" do
       team = on_call_team()
       kept = off_call_time_fixture(member_fixture(team))
       stub_duties(&DutyStub.module_off/1)
@@ -674,6 +684,147 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
       assert_received {:duties, _head}
       assert_received {:duties, _read}
       refute_received {:duties, _}
+    end
+
+    # The hours D4H has for the member and the ones here, from the start of this hour.
+    defp hours(time, from),
+      do: {DateTime.diff(time.starts_at, from, :hour), DateTime.diff(time.ends_at, from, :hour)}
+
+    # A team whose member has 10:00 to 12:00 here and in D4H, `from` being midnight.
+    defp in_d4h do
+      team = on_call_team()
+      member = member_fixture(team)
+      from = in_hours(24)
+      at = &DateTime.add(from, &1, :hour)
+      d4h = DutyStub.start([DutyStub.duty(1, member, at.(10), at.(12))])
+      stub_duties(&DutyStub.serve(d4h, &1))
+      assert perform(team) == :ok
+      [time] = times(team)
+      DutyStub.requests(d4h)
+
+      %{
+        team: team,
+        member: member,
+        d4h: d4h,
+        from: from,
+        at: at,
+        time: time,
+        user: user_fixture()
+      }
+    end
+
+    defp change_here(ctx, fields) do
+      team = Repo.reload!(ctx.team)
+
+      assert {:ok, _time} =
+               ChangeOffCallTime.call(team, ctx.time.id, fields, :team_admin, ctx.user)
+    end
+
+    defp move(ctx), do: change_here(ctx, %{starts_at: ctx.at.(11), ends_at: ctx.at.(13)})
+
+    # What a sync sends, as D4H's type and hours.
+    defp sync(ctx) do
+      assert ctx.team |> Repo.reload!() |> perform() == :ok
+      sent(ctx)
+    end
+
+    defp sent(ctx) do
+      for json <- DutyStub.writes(ctx.d4h) do
+        {:ok, starts_at, 0} = DateTime.from_iso8601(json["startsAt"])
+        {:ok, ends_at, 0} = DateTime.from_iso8601(json["endsAt"])
+        {json["type"], hours(%{starts_at: starts_at, ends_at: ends_at}, ctx.from)}
+      end
+    end
+
+    defp here(ctx), do: ctx.team |> times() |> Enum.map(&hours(&1, ctx.from))
+
+    defp there(ctx) do
+      for {starts_at, ends_at} <- DutyStub.hours(ctx.d4h, ctx.member),
+          do: hours(%{starts_at: starts_at, ends_at: ends_at}, ctx.from)
+    end
+
+    defp waits?(ctx) do
+      team = Repo.reload!(ctx.team)
+      now = DateTime.utc_now()
+      times = OffCallTime.open_for_member(team, ctx.member, now)
+      last = D4HOffCallList.for_member(team, ctx.member)
+      waiting = MatchOffCall.waiting(team, ctx.member, times, [], last, now)
+      MapSet.size(waiting.times) > 0 or waiting.still != []
+    end
+
+    test "a time moved with D4H going down after the first of its two writes is finished later" do
+      ctx = in_d4h()
+      DutyStub.fail(ctx.d4h, {:writes, 1})
+      move(ctx)
+      # Off call first, then on call again. The second got no answer.
+      assert sent(ctx) == [{"OFF", {12, 13}}, {"ON", {10, 11}}]
+      assert here(ctx) == [{11, 13}]
+      assert there(ctx) == [{10, 13}]
+      assert waits?(ctx)
+
+      # This sync reads the first, and fails to send the second again.
+      DutyStub.fail(ctx.d4h, {:writes, 0})
+      assert sync(ctx) == [{"ON", {10, 11}}]
+      assert here(ctx) == [{11, 13}]
+
+      # D4H's list has not moved since.
+      DutyStub.fail(ctx.d4h, :none)
+      assert sync(ctx) == [{"ON", {10, 11}}]
+      assert here(ctx) == [{11, 13}]
+      assert there(ctx) == [{11, 13}]
+      refute waits?(ctx)
+      assert sync(ctx) == []
+      assert here(ctx) == [{11, 13}]
+    end
+
+    test "a time moved with D4H making the first write and never answering is finished later" do
+      ctx = in_d4h()
+      DutyStub.fail(ctx.d4h, {:no_answer, 0})
+      move(ctx)
+      assert sent(ctx) == [{"OFF", {12, 13}}]
+      assert there(ctx) == [{10, 13}]
+      assert waits?(ctx)
+
+      DutyStub.fail(ctx.d4h, {:writes, 0})
+      assert sync(ctx) == [{"ON", {10, 11}}]
+      assert here(ctx) == [{11, 13}]
+
+      DutyStub.fail(ctx.d4h, :none)
+      assert sync(ctx) == [{"ON", {10, 11}}]
+      assert here(ctx) == [{11, 13}]
+      assert there(ctx) == [{11, 13}]
+      assert sync(ctx) == []
+    end
+
+    test "a time moved with only the last answer lost has nothing left to send" do
+      ctx = in_d4h()
+      DutyStub.fail(ctx.d4h, {:no_answer, 1})
+      move(ctx)
+      assert there(ctx) == [{11, 13}]
+      assert waits?(ctx)
+      DutyStub.writes(ctx.d4h)
+
+      DutyStub.fail(ctx.d4h, :none)
+      assert sync(ctx) == []
+      assert here(ctx) == [{11, 13}]
+      refute waits?(ctx)
+    end
+
+    test "a note changed here, then in D4H with the same hours, is D4H's after the next sync" do
+      ctx = in_d4h()
+      change_here(ctx, %{note: "Skiing"})
+      assert sync(ctx) == []
+      assert [%{note: "Skiing"}] = times(ctx.team)
+
+      later = DateTime.utc_now() |> DateTime.add(1, :minute) |> DateTime.to_iso8601()
+
+      DutyStub.change(ctx.d4h, fn [row] ->
+        [%{row | "notes" => "At the cabin", "updatedAt" => later}]
+      end)
+
+      assert sync(ctx) == []
+      assert [%{note: "At the cabin"}] = times(ctx.team)
+      assert there(ctx) == [{10, 12}]
     end
 
     test "a key that can't read them changes nothing, and the sync goes on" do
@@ -700,7 +851,7 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
       assert Repo.reload!(team).d4h_on_call == false
     end
 
-    test "a team without the page is never asked, one on SAR Duty Records included" do
+    test "a team D4H gets no copy for is never asked, one on SAR Duty Records included" do
       records = %{d4h_api_host: D4H.records_host()}
 
       for {attrs, change} <- [

@@ -17,6 +17,7 @@ defmodule Web.Components.MemberSidebar do
   alias App.Model.MemberPhoto
   alias App.Model.MembershipLetter
   alias App.Model.Milestone
+  alias App.Model.OnCall
   alias App.Model.Standing
   alias App.Model.Team
   alias Service.Format
@@ -196,6 +197,15 @@ defmodule Web.Components.MemberSidebar do
             id="member-actions-log-chore"
             navigate={~p"/teams/#{@member.team}/chores/new?#{[member: @member.id]}"}
           >Log chore</.a>
+        </li>
+        <li :if={
+          Standing.adds_time?(@standing) and
+            OnCall.can_have?(@member.team, @member, DateTime.utc_now())
+        }>
+          <.a
+            id="member-actions-add-off-call"
+            navigate={~p"/teams/#{@member.team}/on-call/new?#{[member: @member.id, tab: @tab]}"}
+          >Add off call</.a>
         </li>
         <li :if={Standing.adds_time?(@standing)}>
           <.a

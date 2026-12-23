@@ -26,10 +26,25 @@ defmodule App.Model.OnCallTest do
   defp time(type, from, to, attrs) do
     struct!(
       %OffCallTime{
+        id: System.unique_integer([:positive]),
         type: type,
         starts_at: local(from),
-        ends_at: local(to),
-        d4h_duty_id: System.unique_integer([:positive])
+        ends_at: local(to)
+      },
+      attrs
+    )
+  end
+
+  # Tuesday is 2, today.
+  defp weekly(days, start, finish, attrs \\ []) do
+    struct!(
+      %OffCallTime{
+        id: System.unique_integer([:positive]),
+        type: :off,
+        days: days,
+        start_time: start,
+        finish_time: finish,
+        last_on: ~D[2027-03-26]
       },
       attrs
     )
@@ -137,12 +152,12 @@ defmodule App.Model.OnCallTest do
   end
 
   describe "a repeat" do
-    # Weekday mornings from today, each day its own duty.
+    # Mornings from today, each day a time of its own.
     defp days(range, repeat_id) do
       for {date, n} <- Enum.with_index(range) do
         off({date, ~T[07:00:00]}, {date, ~T[16:00:00]},
+          id: 100 + n,
           note: "At work",
-          d4h_duty_id: 100 + n,
           d4h_repeat_id: repeat_id
         )
       end
@@ -163,12 +178,109 @@ defmodule App.Model.OnCallTest do
       assert %OnCall{on?: true, count: 1} = of(days(range, 100), [], now: evening)
 
       [_deleted | rest] = days(range, 101)
-      assert %OnCall{on?: true, count: 1, upcoming: [%{d4h_duty_id: 101}]} = of(rest)
+      assert %OnCall{on?: true, count: 1, upcoming: [%{id: 101}]} = of(rest)
     end
 
     test "with no repeat id is a time of its own each day" do
       times = days(Date.range(~D[2026-12-23], ~D[2026-12-25]), nil)
       assert %OnCall{upcoming: ^times, count: 3} = of(times)
+    end
+  end
+
+  describe "a weekly time" do
+    test "is off call on its days, and on call between them" do
+      work = weekly([1, 2, 3, 4, 5], ~T[07:00:00], ~T[16:00:00], note: "At work")
+
+      assert %OnCall{on?: false, until: until, note: "At work", upcoming: upcoming, count: 1} =
+               of([work])
+
+      assert until == local({~D[2026-12-22], ~T[16:00:00]})
+      # Its next day is still to come, so it is listed too.
+      assert upcoming == [work]
+
+      evening = local({~D[2026-12-22], ~T[20:00:00]})
+
+      assert %OnCall{on?: true, until: until, note: nil, upcoming: [^work], count: 1} =
+               of([work], [], now: evening)
+
+      assert until == local({~D[2026-12-23], ~T[07:00:00]})
+    end
+
+    test "with a finish before its start covers the night, and the morning after" do
+      nights = weekly([1], ~T[22:00:00], ~T[11:00:00], last_on: ~D[2026-12-21])
+      # Tuesday 10:30, in Monday's night, which was the last.
+      assert %OnCall{on?: false, until: until, upcoming: [], count: 1} = of([nights])
+      assert until == local({~D[2026-12-22], ~T[11:00:00]})
+      assert %OnCall{on?: true, until: nil, count: 0} = of([nights], [], now: until)
+    end
+
+    test "leaves out the days ended or changed by themselves" do
+      work = weekly([2, 3], ~T[07:00:00], ~T[16:00:00], skipped_on: [~D[2026-12-22]])
+      assert %OnCall{on?: true, until: until, upcoming: [^work]} = of([work])
+      assert until == local({~D[2026-12-23], ~T[07:00:00]})
+    end
+
+    test "is listed after every time with a date" do
+      work = weekly([3], ~T[07:00:00], ~T[16:00:00])
+      trip = off({~D[2027-01-20], ~T[07:00:00]}, {~D[2027-01-22], ~T[16:00:00]})
+      period = away(~D[2027-02-01], ~D[2027-02-03])
+      assert %OnCall{upcoming: [^trip, ^period, ^work], count: 3} = of([work, trip], [period])
+    end
+  end
+
+  describe "ending off call" do
+    test "works for times here, and not while away or in a D4H repeat" do
+      once = off({~D[2026-12-22], ~T[08:00:00]}, {~D[2026-12-22], ~T[18:00:00]})
+      repeat = %{once | id: 7, d4h_repeat_id: 7}
+      work = weekly([2], ~T[07:00:00], ~T[16:00:00])
+      away = away(~D[2026-12-20], ~D[2026-12-28])
+
+      assert [once] |> of() |> OnCall.can_end?()
+      assert [work, once] |> of() |> OnCall.can_end?()
+      refute [] |> of() |> OnCall.can_end?()
+      refute [repeat] |> of() |> OnCall.can_end?()
+      refute [once, repeat] |> of() |> OnCall.can_end?()
+      refute [once] |> of([away]) |> OnCall.can_end?()
+      refute [] |> of([], member: @starts_off) |> OnCall.can_end?()
+    end
+
+    test "is on the Dashboard only for a time entered once" do
+      once = off({~D[2026-12-22], ~T[08:00:00]}, {~D[2026-12-22], ~T[18:00:00]})
+      work = weekly([2], ~T[07:00:00], ~T[16:00:00])
+
+      assert [once, work] |> of() |> OnCall.off_once?()
+      refute [work] |> of() |> OnCall.off_once?()
+      refute [%{once | d4h_repeat_id: 7}] |> of() |> OnCall.off_once?()
+      refute [] |> of([away(~D[2026-12-20], ~D[2026-12-28])]) |> OnCall.off_once?()
+      refute [once] |> of([], now: once.ends_at) |> OnCall.off_once?()
+    end
+  end
+
+  describe "who can have off call time" do
+    test "every current member, on a team with On call on, whether D4H has it or not" do
+      for d4h <- [true, false, nil] do
+        team = %{@team | on_call_enabled: true, d4h_on_call: d4h}
+        assert OnCall.check(team, @member, @now) == :ok
+        assert OnCall.check(%{team | on_call_enabled: false}, @member, @now) == {:error, :off}
+      end
+    end
+
+    test "not one who is retired, not a person, or off call unless D4H says otherwise" do
+      team = %{@team | on_call_enabled: true}
+      retired = %{@member | left_at: DateTime.add(@now, -1, :day)}
+
+      for member <- [retired, %{@member | not_a_person: true}, @starts_off],
+          do: assert(OnCall.check(team, member, @now) == {:error, :not_theirs})
+
+      assert OnCall.check(%{team | d4h_on_call: false}, @starts_off, @now) == :ok
+    end
+
+    test "a member changes only their own, and a team admin anyone's" do
+      team = %{@team | on_call_enabled: true}
+      member = %{@member | id: 1}
+      assert OnCall.check_by(team, member, member, @now) == :ok
+      assert OnCall.check_by(team, member, :team_admin, @now) == :ok
+      assert OnCall.check_by(team, member, %{member | id: 2}, @now) == {:error, :not_yours}
     end
   end
 
