@@ -426,7 +426,6 @@ defmodule Web.Settings.FeaturesLive do
         </.switch>
 
         <.switch
-          :if={@current_team.d4h_on_call}
           id="feature-on-call"
           label="On call"
           checked={@current_team.on_call_enabled or @reading_on_call?}
@@ -434,8 +433,14 @@ defmodule Web.Settings.FeaturesLive do
           phx-click="set"
           phx-value-feature="on_call"
         >
-          Everyone sees who is on call, from {@service}.
-          <.spinner :if={@reading_on_call?} id="on-call-reading" class="block">
+          Members say when they are off call, and everyone sees who is on call. An away period counts as off call. {if @current_team.d4h_on_call,
+            do: "SAR Duty sends both to #{@service}.",
+            else: "Other apps do not see it."}
+          <.spinner
+            :if={@reading_on_call? and SetTeamFeature.reads_on_call?(@current_team)}
+            id="on-call-reading"
+            class="block"
+          >
             Reading off call times from {@service}…
           </.spinner>
         </.switch>

@@ -27,7 +27,7 @@ defmodule Web.StyleGuideHTML.Values do
 
   defp dates do
     {"Dates and times", "In the team's time zone, month first, 24-hour clock.",
-     calendar_dates() ++ calendar_page() ++ due_dates() ++ on_call() ++ date_times()}
+     calendar_dates() ++ calendar_page() ++ due_dates() ++ on_call() ++ off_call() ++ date_times()}
   end
 
   defp calendar_dates do
@@ -77,8 +77,12 @@ defmodule Web.StyleGuideHTML.Values do
          {"month_in_year(~D[2027-01-01], ~D[2026-12-01])",
           Format.month_in_year(~D[2027-01-01], ~D[2026-12-01])}
        ]},
-      {:weekday_short, "The Calendar's columns, and its days on a phone",
-       [{"weekday_short(~D[2026-10-20])", Format.weekday_short(~D[2026-10-20])}]},
+      {:weekday_short,
+       "The Calendar's columns, its days on a phone, and the days of an off call time",
+       [
+         {"weekday_short(~D[2026-10-20])", Format.weekday_short(~D[2026-10-20])},
+         {"weekday_short(5)", Format.weekday_short(5)}
+       ]},
       {:datetime_range, "An activity's tip on the Calendar",
        [
          {"datetime_range(now, now + 3h, zone)",
@@ -137,6 +141,20 @@ defmodule Web.StyleGuideHTML.Values do
             @now,
             @zone
           )}
+       ]}
+    ]
+  end
+
+  defp off_call do
+    [
+      {:weekly, "An off call time every week",
+       [
+         {"weekly([1, 2, 3, 4, 5], ~T[07:00:00], ~T[16:00:00], ~D[2027-03-26])",
+          Format.weekly([1, 2, 3, 4, 5], ~T[07:00:00], ~T[16:00:00], ~D[2027-03-26])},
+         {"weekly([5], ~T[22:00:00], ~T[06:00:00], ~D[2027-03-26])",
+          Format.weekly([5], ~T[22:00:00], ~T[06:00:00], ~D[2027-03-26])},
+         {"weekly([1, 3, 5], ~T[18:00:00], ~T[23:00:00], ~D[2027-03-26])",
+          Format.weekly([1, 3, 5], ~T[18:00:00], ~T[23:00:00], ~D[2027-03-26])}
        ]},
       {:date_medium, "A day with its weekday, such as the last day away",
        [{"date_medium(~D[2027-01-11])", Format.date_medium(~D[2027-01-11])}]},

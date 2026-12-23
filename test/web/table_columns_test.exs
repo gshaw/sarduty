@@ -49,6 +49,8 @@ defmodule Web.TableColumnsTest do
       "Until: members see who is on call, never when that changes (#1267)",
     {"lib/web/live/on_call_live.ex", "@team_admin? and @view == :off"} =>
       "Note: team admins only, and only off call time has one worth a column (#1267)",
+    {"lib/web/live/on_call_live.ex", "not @on_call.starts_off?"} =>
+      "Change: a member who starts off call adds on call time in D4H, not here (#1267)",
     {"lib/web/live/activity_org_form_live.ex", "@table.kind == :member"} =>
       "a form's rows are a report's members or its items, never both: Member for people",
     {"lib/web/live/activity_org_form_live.ex", "@table.kind == :item"} =>

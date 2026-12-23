@@ -26,6 +26,20 @@ defmodule App.ViewData.OnCallPeople do
     end
   end
 
+  @doc """
+  The members a team admin can add off call time for, by name: the ones the page lists who
+  can have it, and `opened_for`, whose page the form was opened from, such as a retiring
+  member's.
+  """
+  def choices(%Team{} = team, now, opened_for) do
+    team
+    |> members(now)
+    |> Enum.filter(&OnCall.can_have?(team, &1, now))
+    |> Enum.concat(List.wrap(opened_for))
+    |> Enum.uniq_by(& &1.id)
+    |> Enum.sort_by(& &1.name)
+  end
+
   defp members(team, now) do
     Member
     |> where([m], m.team_id == ^team.id)

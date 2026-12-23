@@ -3,6 +3,7 @@ defmodule Web.MembershipLetterController do
 
   alias App.Model.Member
   alias App.Operation.GetMembershipLetter
+  alias Web.Components.MemberTabs
 
   def create(conn, %{"id" => id} = params) do
     %{current_team: team, current_user: user} = conn.assigns
@@ -13,19 +14,9 @@ defmodule Web.MembershipLetterController do
         redirect(conn, to: ~p"/teams/#{team}/pdfs/#{letter.id}")
 
       {:error, message} ->
-        conn |> put_flash(:error, message) |> redirect(to: tab_path(team, member, params["tab"]))
+        conn
+        |> put_flash(:error, message)
+        |> redirect(to: MemberTabs.path(team, member, params["tab"]))
     end
   end
-
-  defp tab_path(team, member, "qualifications"),
-    do: ~p"/teams/#{team}/members/#{member}/qualifications"
-
-  defp tab_path(team, member, "groups"), do: ~p"/teams/#{team}/members/#{member}/groups"
-  defp tab_path(team, member, "chores"), do: ~p"/teams/#{team}/members/#{member}/chores"
-  defp tab_path(team, member, "equipment"), do: ~p"/teams/#{team}/members/#{member}/equipment"
-  defp tab_path(team, member, "standing"), do: ~p"/teams/#{team}/members/#{member}/standing"
-  defp tab_path(team, member, "card"), do: ~p"/teams/#{team}/members/#{member}/card"
-  defp tab_path(team, member, "fields"), do: ~p"/teams/#{team}/members/#{member}/fields"
-  defp tab_path(team, member, "history"), do: ~p"/teams/#{team}/members/#{member}/history"
-  defp tab_path(team, member, _attendance), do: ~p"/teams/#{team}/members/#{member}"
 end

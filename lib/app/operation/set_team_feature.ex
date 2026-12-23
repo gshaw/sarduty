@@ -15,10 +15,10 @@ defmodule App.Operation.SetTeamFeature do
   - `:safety_reports` (#841), the same way with read_safety_reports/1. Never on a SAR
     Duty Records team, which has no reports. Turning it on presets the report fields
     already copied, before settings can save over them.
-  - `:on_call` (#1267), which needs no member logins. The page turns it on with
-    start_on_call/2, which reads the off call times from D4H first. Only a team with on
-    call on in D4H sees the switch (App.Model.Team.on_call?/1). Off hides the page and
-    deletes nothing.
+  - `:on_call` (#1267), for every team, which needs no member logins. The page turns it on
+    with start_on_call/2, which takes the off call times D4H has first. The next sync
+    sends D4H the rest. Off hides the page, stops the sending, and deletes nothing, here or
+    in D4H.
   - `:member_photos` (#1028), which needs no member logins. Once it's on, the page calls
     check_photos/2, so Members knows who has one without waiting for the night's check.
   - `:files` (#1184), which needs no member logins: with them off, only team admins add
@@ -119,16 +119,36 @@ defmodule App.Operation.SetTeamFeature do
   def read_safety_reports(team), do: team
 
   @doc """
-  Reads the off call times from D4H, then turns On call on (#1267): a page without them
-  says everyone is on call. `{:error, text}` when the read fails, and it stays off.
+  Turns On call on (#1267), once SAR Duty has the off call times the team already has in
+  D4H: a page without them says everyone is on call. A team D4H has said has on call off,
+  and one on SAR Duty Records, is asked nothing. `{:error, text}` when a team with it on
+  can't be read, and it stays off.
   """
   def start_on_call(%Team{} = team, %User{} = user) do
-    case team |> D4H.build_context_from_team() |> UpsertOffCallTimes.call(team) do
-      {:ok, team} -> call(team, :on_call, true, user)
-      :off -> {:error, "On call is off in #{D4H.service_name(team)}. Turn it on there first."}
-      {:refused, error} -> {:error, D4H.error_text(team, error)}
-    end
-  rescue
-    error in [D4H.Error, Req.TransportError] -> {:error, D4H.error_text(team, error)}
+    if reads_on_call?(team),
+      do: team |> read_off_call_times() |> started_on_call(team, user),
+      else: call(team, :on_call, true, user)
   end
+
+  @doc "Whether turning On call on reads D4H first, which takes a moment."
+  def reads_on_call?(%Team{} = team), do: not D4H.records?(team) and team.d4h_on_call != false
+
+  defp read_off_call_times(team) do
+    team |> D4H.build_context_from_team() |> UpsertOffCallTimes.call(team)
+  rescue
+    error in [D4H.Error, Req.TransportError] -> {:error, error}
+  end
+
+  # D4H turned it off since the last night's ask, so there is nothing to copy.
+  defp started_on_call(:off, team, user),
+    do: %{team | d4h_on_call: false} |> call(:on_call, true, user)
+
+  defp started_on_call({:ok, team}, _team, user), do: call(team, :on_call, true, user)
+
+  # A key without the right, on a team D4H has never answered for. The night asks again.
+  defp started_on_call({:refused, _error}, %Team{d4h_on_call: nil} = team, user),
+    do: call(team, :on_call, true, user)
+
+  defp started_on_call({no, error}, team, _user) when no in [:refused, :error],
+    do: {:error, D4H.error_text(team, error)}
 end

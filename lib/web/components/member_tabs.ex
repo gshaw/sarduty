@@ -1,6 +1,17 @@
 defmodule Web.Components.MemberTabs do
   use Web, :function_component
 
+  @tabs ~w(qualifications groups chores equipment standing card fields history)
+
+  @doc """
+  The member's page at `tab`, by its name in an address, for a page that goes back to the
+  tab it was opened from. Attendance for any other name.
+  """
+  def path(team, member, tab) when tab in @tabs,
+    do: ~p"/teams/#{team}/members/#{member}" <> "/" <> tab
+
+  def path(team, member, _attendance), do: ~p"/teams/#{team}/members/#{member}"
+
   attr :member, :map, required: true
 
   attr :equipment, :list,
