@@ -14,7 +14,9 @@ on a clock.
 Keep it inline when the person needs the answer to go on: a key check, a confirm text,
 a download. Also keep it inline when it writes to D4H. A retried POST can add a row
 twice, so change sets stay inline: each row records D4H's answer, and the person sends
-again ([change-sets.md](change-sets.md)). A slow result for this page only goes in
+again ([change-sets.md](change-sets.md)). One write does run in a job: the 10 minute sync
+sends D4H the off call time it lacks (#1267). It is safe to run twice, because each run
+reads D4H's list and sends only the hours that are missing. A slow result for this page only goes in
 `start_async` or `assign_async`, as the mileage report does, not in a job. One that
 must finish when the person leaves the page, because it writes files and rows, runs
 under `App.TaskSupervisor` with `Task.Supervisor.async_nolink/2`, as Add files does.

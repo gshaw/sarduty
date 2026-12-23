@@ -270,37 +270,61 @@ See [safety-reports.md](safety-reports.md).
 
 ## Off call times
 
-D4H's duties, the times a member said they are off call, and the on call times of members
-D4H starts off call (#1267), are copied to `off_call_times` by
-[UpsertOffCallTimes](../lib/app/operation/refresh_d4h_data/upsert_off_call_times.ex). The
-[On call](members.md#on-call) page shows them. SAR Duty changes nothing in D4H here.
+Off call times go both ways (#1267). SAR Duty keeps them in `off_call_times`, for every
+team with [On call](members.md#off-call-time) on. A team that has on call in D4H, where
+they are duties, gets a copy there, away periods included, and what someone changes in
+D4H comes here. [MatchOffCall](../lib/app/operation/match_off_call.ex) does all of it, and
+[Plan](../lib/app/operation/match_off_call/plan.ex), a pure function, decides.
 
-- **Two answers decide who has it.** `teams.d4h_on_call` is D4H's: yes, no, or empty until
-  it has said. `teams.on_call_enabled` is the team's switch on the Features tab, off on a
-  new team. The page needs both (`Team.on_call?/1`), and the switch shows only once D4H
-  says yes. It reads the times before it turns on, and a read that fails leaves it off:
-  without them the page says everyone is on call. The full refresh asks D4H every night,
-  with the switch on or off, so a team that turns the module on in D4H sees the switch the
-  next day. No answer for a team that doesn't show the page keeps the last one, and the
-  refresh goes on. A SAR Duty Records team is never asked.
+- **When**: right after a change here, and at the end of every 10 minute sync, also when
+  no list moved. That sends what a save could not, and the days of a weekly time as they
+  come within 2 weeks. The save never waits for D4H to agree: with D4H down it is saved
+  here, pages say "D4H does not have it yet." or "D4H still has this time.", and a later
+  sync sends it.
+- **It compares hours, never ids.** D4H joins times that touch and gives them new ids,
+  answers with one duty or none, and can leave one with no length. So SAR Duty keeps what
+  D4H had last time for each member, in `d4h_off_call_lists`, and compares three things
+  one stretch at a time: the hours here, in D4H now, and in D4H last time. Only D4H
+  changed: take it. Only here: send it. Both: the later change, whole.
+- **What SAR Duty sent is not a change in D4H.** Its own writes since the last read are in
+  `change_set_rows`, and `last_row_id` says which of them that read could hold. One that
+  failed counts too, since D4H can make a change and never answer.
+- **What goes**: the hours where D4H differs, from now on. Off call first, then on call
+  time only over off call time that nothing here covers any more. Never the note or an
+  away period's reason. Nothing for a member who is retired, not a person, or off call
+  unless D4H says otherwise, and nothing while the key lacks any Duty right.
+- **An away period always wins**: ended or shortened in D4H, it is put back.
+- **A repeat made on D4H's website** is a row for each of its days, which share
+  `d4h_repeat_id`, and only D4H changes them. D4H names the first day as their parent, and
+  another day once the first is deleted, so the id is read each time and never compared
+  with an old one. SAR Duty never sends on call time over one of its days.
+- **A time removed here keeps a row** with `removed_at` until D4H has let go of the hours,
+  so a change there can be told from an older one. No page reads it.
+- **One lock, for one member** (`App.Lock`, `off_call:<member id>`), held while a save or a
+  sync reads that member's list, saves, and sends. A sync takes them one at a time, only
+  for members who differ, and reads each again under the lock, since its own read is
+  older. Nothing takes a second lock while it holds one, so nobody waits in a circle, and
+  a save waits for one member, never for a team's sync.
+- **Two answers decide who gets a copy.** `teams.d4h_on_call` is D4H's: yes, no, or empty
+  until it has said. `teams.on_call_enabled` is the team's switch on the Features tab, off
+  on a new team, and it alone decides whether there is an On call page (`Team.on_call?/1`).
+  Both together are `Team.on_call_in_d4h?/1`. Turning the switch on reads D4H's times
+  first, sends nothing, and a read that fails leaves it off: without them the page says
+  everyone is on call. The next sync sends the rest.
+- **The full refresh asks D4H every night**, with the switch on or off, so a team that
+  turns the module on in D4H gets its copy the next day. No answer keeps the last one, and
+  the refresh goes on. After the module was off, a time missing from D4H is sent again,
+  not deleted here. A SAR Duty Records team is never asked.
 - **Only D4H's own words mean off**: a 403 with "The required modules are not enabled for
   this context". Any other 403 is a key without the right, and keeps the last answer.
   Neither stops the team's syncs. The whiteboard and safety reports take any 403 as off.
-- **One read a team at a time** (`App.Lock`), since a sync, the full refresh, and turning
-  the page on can overlap, and the slower one would put back an older list.
-- **The read asks for what ends after now** (`after`), every page, and replaces what is
-  still open in one transaction, keyed by D4H id. Times D4H no longer has go. Ones that
-  have ended stay, since D4H isn't asked for them. A time that starts and ends at the same
-  minute, which D4H can leave behind, is skipped.
-- **They are the sync's 18th list head**, asked only while On call is on. The head has no
-  date filter, since a time that ends would move a filtered total. One added or deleted
-  moves this total, and a change moves `updatedAt`.
-- **The nightly refresh reads them even when the head has not moved**, since two changes in
-  one second can leave it where it was. A new member's times come with the members list,
-  which sets off this one.
-- **A repeat made on D4H's website** is a row for each of its days, which share
-  `d4h_repeat_id`. D4H names the first day as their parent, and another day once the first
-  is deleted, so the id is read each time and never compared with an old one.
+- **The read asks for what ends after now** (`after`), every page. Times that have ended
+  stay here as they were.
+- **They are the sync's 18th list head**, asked only for a team with a copy in D4H. The
+  head has no date filter, since a time that ends would move a filtered total. One added or
+  deleted moves this total, and a change moves `updatedAt`. The nightly refresh reads the
+  list even when the head has not moved, since two changes in one second can leave it
+  where it was.
 - **Where a member starts**, on or off call, is on D4H's member, `members.starts_off_call`.
 
 ## Files from D4H

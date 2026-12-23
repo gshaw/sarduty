@@ -114,8 +114,8 @@ that title.
   Dashboard card and the Whiteboard page work as for a D4H team. Records always
   serves it, so it shows once the team turns it on in Features, and the Whiteboard page's
   Archived list is the only place a Records team sees old notes.
-- **On call** (#1267): Records has no on call, so SAR Duty never asks it, and a Records
-  team has no On call switch or page.
+- **On call** (#1267): works as on any team, kept in SAR Duty alone. Records has no on call,
+  so SAR Duty never asks it or sends it any, and the pages say other apps do not see it.
 - **Custom fields** (#1003): Records serves the team's fields and its organization's,
   and their values, in D4H's shape, so Fields tabs, Change fields, member fields,
   templates, reports, and the Missing count work as for a D4H team

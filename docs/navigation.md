@@ -81,7 +81,7 @@ is left out, and so is its divider.
   the menu harder to learn. It opens `/teams/:subdomain/take-attendance` in the app
   layout, like every page here; the scanner a row opens is a narrow page.
 - **On call follows Take attendance** (#1267), for members and team admins, while the team
-  has it on and D4H has on call on for them. It needs no member logins. What the page
+  has it on. It needs no member logins. What the page
   shows is in [members.md](members.md#on-call).
 - **Templates is a link of its own**, after On call, so a team admin finds it without
   opening Activities first. Proposed changes sat beside it until the MCP became read-only
@@ -109,8 +109,7 @@ is left out, and so is its divider.
   with four topics.
 - **Features is where a team turns things on** (2026-10-28): member logins, with chores,
   certificates, and membership letters under them, member photos, on call, safety reports,
-  travel, and the whiteboard, one switch each that saves when flipped. On call shows only
-  to a team with on call in D4H (#1267). ID cards show as on or
+  travel, and the whiteboard, one switch each that saves when flipped. ID cards show as on or
   off; SAR Duty turns them on when a team asks. Every
   member gets a card sits under ID cards, a team admin's switch (#893). Agents
   isn't offered: it shows only once a SAR Duty admin turns it on. A feature's own

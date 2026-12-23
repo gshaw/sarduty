@@ -99,7 +99,10 @@ production.
   commas. An email with anyone else on it, and every other text, goes to the Outbox
   (`/admin/outbox`, SAR Duty admins only). With nobody listed it sends nothing. Its
   scheduled jobs run, so without the list each team would get its morning emails twice.
-- **D4H is real**: a change made on staging to a team on D4H changes D4H.
+- **D4H is real**: a change made on staging to a team on D4H changes D4H. With On call on,
+  staging also sends off call time by itself at every sync, so a copy of production must
+  have On call switched off for every team before its jobs run
+  ([d4h-sync.md](d4h-sync.md#off-call-times)).
 - **Records is staging's own**, `RECORDS_HOST`. At boot every team on `records.sarduty.com`
   moves to it, before any job runs, and staging doesn't start without it. The adapter
   refuses to call production's from staging.
