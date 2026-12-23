@@ -140,8 +140,7 @@ defmodule App.Operation.RefreshD4HData do
     |> Repo.aggregate(:count)
   end
 
-  # Only rows from before started_at, as count_corrections keeps: a sync can add rows
-  # while the heads are fetched, and they'd count as deleted.
+  # A sync can add rows while the heads are fetched, and they'd count as deleted.
   defp count_rows(team_id, started_at) do
     team_id
     |> tables()
