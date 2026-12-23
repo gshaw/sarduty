@@ -1,6 +1,9 @@
 defmodule App.ViewData.ChangeHistoryTest do
-  use ExUnit.Case, async: true
+  use App.DataCase
 
+  import App.DataFixtures
+
+  alias App.Model.ChangeSet
   alias App.Model.ChangeSetRow
   alias App.Model.D4HChange
   alias App.ViewData.ChangeHistory
@@ -9,6 +12,21 @@ defmodule App.ViewData.ChangeHistoryTest do
 
   defp describe_change(attrs, page \\ :member) do
     D4HChange |> struct(attrs) |> ChangeHistory.describe(page, @tz)
+  end
+
+  test "off call time sent to D4H is not on the member's page (#1267)" do
+    team = team_fixture()
+    member = member_fixture(team)
+    now = DateTime.utc_now()
+
+    rows =
+      for action <- [:add_off_call, :add_on_call, :retire_member],
+          do: %ChangeSetRow{member_id: member.id, action: action, new_value: %{}}
+
+    set = ChangeSet.propose!(%ChangeSet{team_id: team.id, source: :on_call}, rows)
+    for row <- set.rows, do: ChangeSetRow.record!(row, {:applied, nil}, now)
+
+    assert [%{text: "Marked as retired in SAR Duty"}] = ChangeHistory.for_member(team, member)
   end
 
   test "attendance names the activity on a member's page and the member on an activity's" do

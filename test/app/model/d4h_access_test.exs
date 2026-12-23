@@ -34,6 +34,13 @@ defmodule App.Model.D4HAccessTest do
     assert ids(D4HAccess.refused(rights)) == [:whiteboard]
   end
 
+  test "sending off call time needs every Duty right (#1267)" do
+    for right <- ~w(READ CREATE UPDATE DELETE) do
+      rights = put_in(all_rights(), ["Duty", right], false)
+      assert ids(D4HAccess.refused(rights)) == [:on_call]
+    end
+  end
+
   # #727 decision 3: adding someone to a group is MemberGroup.UPDATE.
   test "changing groups needs MemberGroup.UPDATE" do
     rights = put_in(all_rights(), ["MemberGroup", "UPDATE"], false)

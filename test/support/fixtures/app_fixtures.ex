@@ -564,7 +564,7 @@ defmodule App.DataFixtures do
     |> Repo.insert!()
   end
 
-  @doc "An off call time copied from D4H (#1267), from yesterday to tomorrow unless told otherwise."
+  @doc "An off call time (#1267), from yesterday to tomorrow unless told otherwise."
   def off_call_time_fixture(%Member{} = member, attrs \\ %{}) do
     now = DateTime.utc_now(:second)
 
@@ -573,8 +573,44 @@ defmodule App.DataFixtures do
       member_id: member.id,
       type: :off,
       starts_at: DateTime.add(now, -1, :day),
-      ends_at: DateTime.add(now, 1, :day),
-      d4h_duty_id: System.unique_integer([:positive])
+      ends_at: DateTime.add(now, 1, :day)
+    }
+    |> struct!(attrs)
+    |> Repo.insert!()
+  end
+
+  @doc "An off call time every week (#1267): weekdays, 07:00 to 16:00, for 3 months unless told otherwise."
+  def weekly_off_call_time_fixture(%Member{} = member, attrs \\ %{}) do
+    weekly = %{
+      starts_at: nil,
+      ends_at: nil,
+      days: [1, 2, 3, 4, 5],
+      start_time: ~T[07:00:00],
+      finish_time: ~T[16:00:00],
+      last_on: Date.add(Date.utc_today(), 90)
+    }
+
+    off_call_time_fixture(member, Map.merge(weekly, attrs))
+  end
+
+  @doc """
+  What D4H had for the member last time (#1267): `times` are off call times, and `attrs`
+  the list's own fields.
+  """
+  def d4h_off_call_list_fixture(%Member{} = member, times, attrs \\ %{}) do
+    times =
+      for time <- times,
+          do:
+            struct!(
+              App.Model.D4HOffCallTime,
+              Map.take(time, [:type, :starts_at, :ends_at, :note, :d4h_repeat_id])
+            )
+
+    %App.Model.D4HOffCallList{
+      team_id: member.team_id,
+      member_id: member.id,
+      read_at: DateTime.utc_now(:second),
+      times: times
     }
     |> struct!(attrs)
     |> Repo.insert!()

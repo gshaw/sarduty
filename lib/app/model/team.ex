@@ -446,8 +446,15 @@ defmodule App.Model.Team do
   def safety_reports?(%Team{safety_reports_enabled: enabled, d4h_safety_reports: d4h}),
     do: enabled and d4h
 
-  @doc "Whether the team shows its On call page (#1267): turned on, and D4H has on call on for the team."
-  def on_call?(%Team{on_call_enabled: enabled, d4h_on_call: d4h}), do: enabled and d4h == true
+  @doc "Whether the team has On call (#1267): the setting alone, with or without on call in D4H."
+  def on_call?(%Team{on_call_enabled: enabled}), do: enabled
+
+  @doc """
+  Whether D4H gets a copy of the team's off call times (#1267): On call is turned on, and
+  D4H has on call on for the team. Never for SAR Duty Records, which D4H never answers for.
+  """
+  def on_call_in_d4h?(%Team{on_call_enabled: enabled, d4h_on_call: d4h} = team),
+    do: enabled and d4h == true and not D4H.records?(team)
 
   @doc "The short name of the team's organization, else its name. Nil without one."
   def organization_name(%Team{} = team) do

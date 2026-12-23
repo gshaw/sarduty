@@ -84,7 +84,7 @@ defmodule App.Operation.RefreshD4HData do
     heads =
       SyncD4HChanges.fetch_heads(d4h,
         safety_reports?: team.safety_reports_enabled,
-        on_call?: Team.on_call?(team)
+        on_call?: Team.on_call_in_d4h?(team)
       )
 
     before = count_rows(team.id)
@@ -280,13 +280,13 @@ defmodule App.Operation.RefreshD4HData do
     end
   end
 
-  # A team that shows its On call page gets the whole list even when its head hasn't
-  # moved: two changes in one second can look like none to the syncs. Every other D4H
-  # team is asked too, so SAR Duty knows who can have the page (#1267). SAR Duty Records
-  # has no on call to ask about.
+  # A team D4H gets a copy for has its whole list read even when the head hasn't moved: two
+  # changes in one second can look like none to the syncs. Every other D4H team is asked
+  # too, so SAR Duty knows who to send to (#1267). SAR Duty Records has no on call to ask
+  # about.
   defp refresh_on_call(d4h, team, progress) do
     cond do
-      Team.on_call?(team) ->
+      Team.on_call_in_d4h?(team) ->
         progress = RefreshD4HData.Progress.update_stage(progress, "On call")
         RefreshD4HData.UpsertOffCallTimes.call(d4h, team)
         RefreshD4HData.Progress.finish_stage(progress)

@@ -43,9 +43,11 @@ defmodule App.Operation.SyncD4HChangesTest do
              "members",
              "member-qualification-awards",
              "award-documents",
-             "member-group-memberships",
-             "duties"
+             "member-group-memberships"
            ]
+
+    # Off call times come last, after every list.
+    assert plan.duties?
 
     assert plan.activities == %{}
     assert plan.attendance_since == nil
@@ -54,6 +56,7 @@ defmodule App.Operation.SyncD4HChangesTest do
   test "changed awards or certificates refetch the certificates" do
     plan = SyncD4HChanges.plan(heads(), heads(%{"member-qualification-awards" => moved()}))
     assert plan.lists == ["member-qualification-awards", "award-documents"]
+    refute plan.duties?
 
     plan = SyncD4HChanges.plan(heads(), heads(%{"award-documents" => moved()}))
     assert plan.lists == ["award-documents"]

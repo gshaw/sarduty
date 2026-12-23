@@ -87,6 +87,9 @@ defmodule App.Operation.ApplyChangeSet do
 
   @equipment_list_actions Map.keys(@equipment_list_writes)
 
+  # Off call time (#1267). App.Operation.MatchOffCall reads D4H's list before each.
+  @on_call [:add_off_call, :add_on_call]
+
   # A whiteboard note (#515) is changed as it was on the page; nothing is read first.
   @whiteboard [:create_whiteboard_note, :update_whiteboard_note, :delete_whiteboard_note]
 
@@ -96,7 +99,7 @@ defmodule App.Operation.ApplyChangeSet do
   activity that can't change, or `{:error, %D4H.Error{}}` when D4H can't be read.
 
   `user` is nil only for a member's reply from a reminder's link (#444), which needs no
-  login.
+  login, and for off call time the sync sends by itself (#1267).
 
   `photo:` in `opts` is the image a `:set_member_photo` row sends. The row never holds
   it, so a photo is never kept in SAR Duty. `logo:` is the PNG a `:set_team_logo` row
@@ -104,7 +107,8 @@ defmodule App.Operation.ApplyChangeSet do
   `:attach_award_document` row sends, `%{bytes:, filename:, content_type:}` (#493).
   `documents:` are a safety report's photos and PDFs (#841), the same maps keyed by the
   `file_id` each `:attach_safety_report_document` row names. `recorded:` gets each row as
-  it's recorded, before the next is sent.
+  it's recorded, before the next is sent. `before:` gets each row before it is sent, and
+  returns `:ok` or `{:skipped, text}`.
   """
   def call(team, change_set, user, now, opts \\ [])
 
@@ -132,7 +136,7 @@ defmodule App.Operation.ApplyChangeSet do
 
         result =
           if created[:stopped],
-            do: {:failed, "A step before this one did not go, so this was not sent."},
+            do: not_sent(change_set.source),
             else:
               d4h |> apply_row(row, change_set.source, current, opts) |> failure_text(row, team)
 
@@ -144,6 +148,12 @@ defmodule App.Operation.ApplyChangeSet do
     rows
   end
 
+  # A failed off call row may have reached D4H, so one that was never sent says so (#1267).
+  defp not_sent(source) do
+    status = if source == :on_call, do: :skipped, else: :failed
+    {status, "A step before this one did not go, so this was not sent."}
+  end
+
   # What the set created on an earlier apply, for its rows that failed then.
   defp created_before(rows), do: Enum.reduce(rows, %{}, &created(&2, &1))
 
@@ -153,6 +163,10 @@ defmodule App.Operation.ApplyChangeSet do
   defp stopped(created, :safety_reports, %ChangeSetRow{status: status})
        when status in [:failed, :skipped],
        do: Map.put(created, :stopped, true)
+
+  # With one refused or unanswered, the next sync works out again what is missing (#1267).
+  defp stopped(created, :on_call, %ChangeSetRow{status: :failed}),
+    do: Map.put(created, :stopped, true)
 
   # A brand's merge or delete is several writes, each needing the one before (#1149).
   defp stopped(created, :edit, %ChangeSetRow{action: action, status: status})
@@ -255,10 +269,11 @@ defmodule App.Operation.ApplyChangeSet do
   end
 
   defp apply_row(d4h, row, source, current, opts) do
-    case check(row, current, source) do
-      :ok -> write(d4h, row, opts)
-      skip -> skip
-    end
+    before = opts[:before] || fn _row -> :ok end
+
+    with :ok <- check(row, current, source),
+         :ok <- before.(row),
+         do: write(d4h, row, opts)
   end
 
   defp write_list(d4h, {:rename, list}, row) do
@@ -428,6 +443,7 @@ defmodule App.Operation.ApplyChangeSet do
   end
 
   def check(%ChangeSetRow{action: action}, nil) when action in @whiteboard, do: :ok
+  def check(%ChangeSetRow{action: action}, nil) when action in @on_call, do: :ok
 
   def check(%ChangeSetRow{action: action}, nil) when action in @equipment_list_actions, do: :ok
 
@@ -752,6 +768,18 @@ defmodule App.Operation.ApplyChangeSet do
     d4h
     |> D4H.create_resource_bundle(new_value["target"], new_value["title"], new_value["ordering"])
     |> answer_result(& &1.d4h_bundle_id)
+  end
+
+  # D4H's answer names one time at most, and its ids don't last, so none is kept.
+  defp write(d4h, %ChangeSetRow{action: action, new_value: new_value}) when action in @on_call do
+    d4h
+    |> D4H.add_duty_period(
+      if(action == :add_off_call, do: :off, else: :on),
+      new_value["d4h_member_id"],
+      time(new_value["starts_at"]),
+      time(new_value["ends_at"])
+    )
+    |> record_result(fn :ok -> nil end)
   end
 
   defp record_result({:ok, record}, id), do: {:applied, id.(record)}

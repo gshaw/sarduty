@@ -86,7 +86,9 @@ defmodule App.Model.ChangeSetRow do
         :update_safety_report,
         :attach_safety_report_document,
         :approve_safety_report,
-        :unapprove_safety_report
+        :unapprove_safety_report,
+        :add_off_call,
+        :add_on_call
       ]
 
     field :d4h_record_id, :integer
