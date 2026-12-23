@@ -3,8 +3,8 @@ defmodule App.Operation.MatchOffCall do
   Makes a member's off call times here and in D4H the same (#1267), for a team that has on
   call in D4H. `App.Operation.MatchOffCall.Plan` decides, and this reads, saves, and sends.
 
-  `save/5` is how every change here to off call time or an away period is made. `all/4` is
-  the sync's, which compares every member and calls D4H only for one who differs.
+  `save/5` is how every change here to off call time or an away period is made, and
+  `save_time/5` how one to a time already here is. `all/3` is the sync's, which compares every member and calls D4H only for one who differs.
 
   Both do one member at a time, under that member's lock, in one order: read their list in
   D4H, take its changes, save, send, and read again after each write. It is the only lock
@@ -51,13 +51,31 @@ defmodule App.Operation.MatchOffCall do
   `{:ok, _saved}`, or anything else to send nothing. `:gone` when the team has no such
   member. Never call it inside a transaction (App.Lock).
   """
-  def save(%Team{} = team, member_id, %User{} = user, now, fun) when is_function(fun, 2) do
-    locked(team, member_id, fn team, member ->
-      read = read_for_save(team, member, now)
-      result = fun.(team, member)
-      if read == :ok and match?({:ok, _saved}, result), do: send_missing(team, member, user, now)
-      result
-    end)
+  def save(%Team{} = team, member_id, %User{} = user, now, fun) when is_function(fun, 2),
+    do: locked(team, member_id, &read_and_save(&1, &2, user, now, fun))
+
+  @doc """
+  `save/5` for a change to one time, which `fun` gets third, as it was before D4H's changes
+  were taken. `:gone` when the team has no such time, as when someone here deleted it while
+  this waited for the lock.
+  """
+  def save_time(%Team{} = team, id, %User{} = user, now, fun) when is_function(fun, 3) do
+    if time = OffCallTime.find(team, id),
+      do: locked(team, time.member_id, &change_time(&1, &2, id, user, now, fun)),
+      else: :gone
+  end
+
+  defp change_time(team, member, id, user, now, fun) do
+    if time = OffCallTime.find(team, id),
+      do: read_and_save(team, member, user, now, &fun.(&1, &2, time)),
+      else: :gone
+  end
+
+  defp read_and_save(team, member, user, now, fun) do
+    read = read_for_save(team, member, now)
+    result = fun.(team, member)
+    if read == :ok and match?({:ok, _saved}, result), do: send_missing(team, member, user, now)
+    result
   end
 
   @doc """

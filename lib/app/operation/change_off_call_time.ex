@@ -20,7 +20,7 @@ defmodule App.Operation.ChangeOffCallTime do
     now = DateTime.truncate(now, :second)
 
     save(team, id, who, user, now, fn team, time ->
-      # Deleted in D4H a moment ago, and changed here since: the later change wins.
+      # Gone by now, D4H's list no longer had it: the change here is later.
       time = Repo.get(OffCallTime, time.id) || fresh(time)
       changed = Ecto.Changeset.change(time, Map.put(fields, :changed_at, now))
       if hours_changed?(changed), do: keep_removed(team, time, now)
@@ -42,12 +42,8 @@ defmodule App.Operation.ChangeOffCallTime do
     end)
   end
 
-  defp save(team, id, who, user, now, fun) do
-    if time = OffCallTime.find(team, id),
-      do:
-        MatchOffCall.save(team, time.member_id, user, now, &checked(&1, &2, time, who, now, fun)),
-      else: :gone
-  end
+  defp save(team, id, who, user, now, fun),
+    do: MatchOffCall.save_time(team, id, user, now, &checked(&1, &2, &3, who, now, fun))
 
   defp checked(team, member, time, who, now, fun) do
     with :ok <- OnCall.check_by(team, member, who, now),

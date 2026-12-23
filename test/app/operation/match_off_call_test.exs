@@ -1031,6 +1031,33 @@ defmodule App.Operation.MatchOffCallTest do
       assert in_d4h(ctx) == [{10, 15}]
       assert times(ctx) == [{{10, 15}, nil}]
     end
+
+    test "a time deleted here while a change to it waited stays deleted" do
+      ctx = team_in_d4h()
+      time = add(ctx, 10, 20)
+      sent(ctx)
+      holder = hold(ctx.member)
+
+      note = %{note: "Whistler"}
+
+      waiting = [
+        Task.async(fn ->
+          ChangeOffCallTime.call(ctx.team, time.id, note, :team_admin, ctx.user, @now)
+        end),
+        Task.async(fn ->
+          ChangeOffCallTime.delete(ctx.team, time.id, :team_admin, ctx.user, @now)
+        end)
+      ]
+
+      Process.sleep(50)
+      Repo.delete!(time)
+      send(holder.pid, :let_go)
+      Task.await(holder)
+
+      assert Task.await_many(waiting) == [:gone, :gone]
+      assert DutyStub.requests(ctx.d4h) == []
+      assert Repo.all(OffCallTime) == []
+    end
   end
 
   describe "a save after a change in D4H, before any sync" do
