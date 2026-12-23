@@ -45,6 +45,19 @@ defmodule Web.UserSessionControllerTest do
       refute_received {:email, _}
     end
 
+    test "sends nothing to a member with No access, with the same reply", %{conn: conn} do
+      team = member_logins_team_fixture()
+      member_fixture(team, %{email: "none@example.com", d4h_permission: 4})
+
+      reply = request_code(conn, "none@example.com")
+      refute_received {:email, _}
+
+      stranger = request_code(conn, "stranger@example.com")
+      assert redirected_to(reply) == redirected_to(stranger)
+      assert get_session(reply, :login_email) == "none@example.com"
+      assert reply.assigns.flash == stranger.assigns.flash
+    end
+
     test "queues a job and sends nothing inline, with or without access", %{conn: conn} do
       manager_fixture(team_fixture(), %{email: "pat@example.com"})
 

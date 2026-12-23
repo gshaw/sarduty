@@ -412,7 +412,7 @@ defmodule Web.MemberStandingLive do
           type="button"
           phx-click="unmark-retiring"
           phx-disable-with="Marking as not retiring…"
-          data-confirm={"Mark #{@member.name} as not retiring? They can log in to SAR Duty again, and SAR Duty counts them again."}
+          data-confirm={"Mark #{@member.name} as not retiring? SAR Duty counts them again, and they can log in unless they have No access in #{@service}."}
         >
           Mark as not retiring
         </.button>

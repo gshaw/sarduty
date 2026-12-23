@@ -311,7 +311,7 @@ defmodule Web.MemberCardLive do
         image_path={@image_path}
         revoked_at={@revoked_at}
         every_member_card?={@current_team.every_member_card}
-        member_logins?={@current_team.member_logins}
+        logs_in?={@current_team.member_logins and not Member.no_access?(@member)}
         photos?={Team.member_photos?(@current_team)}
         ask={ask_attrs(assigns)}
         service={@service}
@@ -677,7 +677,7 @@ defmodule Web.MemberCardLive do
     do: "Did not send. Select Email ID card to try again."
 
   # How the card reaches the member's phone, now that only they add it to Wallet.
-  defp delivery_hint(%{member_logins?: true, member: member}),
+  defp delivery_hint(%{logs_in?: true, member: member}),
     do: "#{member.name} adds it to Wallet from Your membership."
 
   defp delivery_hint(%{member: %{email: nil} = member, service: service}),

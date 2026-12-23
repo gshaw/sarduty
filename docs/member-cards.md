@@ -277,7 +277,7 @@ Apple Watch count as 2), and whether the member saved it to Google Wallet
 reload. It no longer shows when a phone last downloaded the pass (#1012): Google Wallet
 has nothing like it, and it added little. `pass_fetched_at` is still kept, for
 `PassRegistration.holding/2`. Under the buttons it says how the card reaches the member:
-from Your membership on a team with member logins, otherwise by email.
+from Your membership when they can log in as a member, otherwise by email.
 
 A failed push logs "APNs pass push failed". To push a pass now, select Refresh ID card
 ([Refresh ID card](#refresh-id-card)).
@@ -563,10 +563,11 @@ expired once it passes.
 ## Active and qualifications
 
 A card follows the member's standing (#893). It is active while the member is in good
-standing: current, and not in the team's Retiring group, the same rule as logins (#514,
-`Member.good_standing?/3` and `good_standing_query/2`). `MemberCard.status/3` asks it,
-and the verify page, the JSON check, the door's scanner, and both passes read that.
-Away and not a person don't change it.
+standing: current, and not in the team's Retiring group (#514,
+`Member.good_standing?/3` and `good_standing_query/2`). Logins add one more bar: a member
+with No access in D4H can't log in, and their card stays active. `MemberCard.status/3`
+asks for good standing, and the verify page, the JSON check, the door's scanner, and both
+passes read that. Away and not a person don't change it.
 
 - **Retired and retiring members keep their card.** It verifies as Not active at once,
   and its pass stops rolling Valid until. Retiring never cancels a card: Not active

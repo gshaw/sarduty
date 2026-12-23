@@ -414,7 +414,9 @@ defmodule App.Model.Member do
   The members this email logs in as (#156): one per team with member logins on, where a
   current member with this email isn't retiring. A member marked not a person, such as a
   sign-in kiosk, logs in like any member. A team where two such
-  members share the email is left out, since SAR Duty can't tell whose card to show.
+  members share the email is left out, since SAR Duty can't tell whose card to show, and
+  so is one where the member has No access, checked after sharing so it never lets the
+  other in. One whose access level D4H didn't send logs in.
   With the team, by team name.
   """
   def get_logins(email, now) when is_binary(email) do
@@ -426,6 +428,7 @@ defmodule App.Model.Member do
       {_team_id, [member]} -> [member]
       {_team_id, _shared} -> []
     end)
+    |> Enum.reject(&no_access?/1)
     |> Enum.sort_by(& &1.team.name)
   end
 
@@ -446,8 +449,8 @@ defmodule App.Model.Member do
 
   @doc """
   Narrows `query` to members in good standing on `now`: current, and not in their team's
-  Retiring group (#514). The one rule for who keeps a login and whose ID card verifies
-  as active (#893). Away and not a person don't change it.
+  Retiring group (#514). The one rule for whose ID card verifies as active (#893), and
+  part of who logs in (get_logins/2). Away, not a person, and No access don't change it.
   """
   def good_standing_query(query, now), do: query |> current_query(now) |> not_retiring_query()
 
@@ -517,6 +520,9 @@ defmodule App.Model.Member do
     do: where(query, [m], not is_nil(m.d4h_permission) and m.d4h_permission != @no_access)
 
   def d4h_access_query(query, false), do: where(query, [m], m.d4h_permission == @no_access)
+
+  @doc "Pure. Whether D4H says the member has No access, so they can't log in as a member."
+  def no_access?(%{d4h_permission: permission}), do: permission == @no_access
 
   @doc "Pure. d4h_access_query/2's `true` for one member."
   def d4h_access?(%{d4h_permission: permission}),

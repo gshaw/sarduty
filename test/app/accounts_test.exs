@@ -155,12 +155,34 @@ defmodule App.AccountsTest do
       assert Member.get_logins("retiring@example.com", @now) == []
     end
 
+    test "a member with No access may not, and any other access level may" do
+      team = member_logins_team_fixture()
+      member_fixture(team, %{email: "none@example.com", d4h_permission: 4})
+
+      refute Accounts.may_log_in?("none@example.com", @now)
+      assert Member.get_logins("none@example.com", @now) == []
+
+      for {permission, email} <- [
+            {2, "member@example.com"},
+            {3, "plus@example.com"},
+            {nil, "unknown@example.com"}
+          ] do
+        member_fixture(team, %{email: email, d4h_permission: permission})
+        assert Accounts.may_log_in?(email, @now)
+      end
+    end
+
     test "two members on one team with the same email match neither" do
       team = member_logins_team_fixture()
       member_fixture(team, %{email: "family@example.com"})
       member_fixture(team, %{email: "family@example.com"})
 
       refute Accounts.may_log_in?("family@example.com", @now)
+
+      member_fixture(team, %{email: "pair@example.com"})
+      member_fixture(team, %{email: "pair@example.com", d4h_permission: 4})
+
+      refute Accounts.may_log_in?("pair@example.com", @now)
     end
 
     test "one person on two teams logs in as each, by team name" do
