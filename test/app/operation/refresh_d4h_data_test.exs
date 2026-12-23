@@ -175,6 +175,34 @@ defmodule App.Operation.RefreshD4HDataTest do
       assert %{members: 0, groups: 0, members_deleted: 0, tags: 0} = missed
     end
 
+    # The 10-minute sync can run while the nightly refresh fetches its heads.
+    test "doesn't count a row a sync adds before it counts as deleted" do
+      team = reports_team(safety_reports_enabled: false)
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        rows =
+          case {List.last(conn.path_info), conn.params["size"]} do
+            {"exercises", "1"} ->
+              activity_fixture(team, %{d4h_activity_id: 900_001})
+              send(test, :synced)
+              []
+
+            {"exercises", _size} ->
+              [App.RecordsStub.activity_json(900_001)]
+
+            _list ->
+              []
+          end
+
+        Req.Test.json(conn, %{"results" => rows, "totalSize" => length(rows), "page" => 0})
+      end)
+
+      assert {:ok, _team, missed} = RefreshD4HData.call(team)
+      assert_received :synced
+      assert %{activities_deleted: 0} = missed
+    end
+
     test "a team with them off is never asked" do
       team = reports_team(safety_reports_enabled: false)
       stub_refresh(%{})

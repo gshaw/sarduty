@@ -83,7 +83,7 @@ defmodule App.Operation.RefreshD4HData do
     heads =
       SyncD4HChanges.fetch_heads(d4h, safety_reports?: team.safety_reports_enabled)
 
-    before = count_rows(team.id)
+    before = count_rows(team.id, started_at)
 
     RecordD4HChanges.recording(team, started_at, fn ->
       progress = refresh_team_data(d4h, team, progress)
@@ -140,10 +140,14 @@ defmodule App.Operation.RefreshD4HData do
     |> Repo.aggregate(:count)
   end
 
-  defp count_rows(team_id) do
+  # Only rows from before started_at, as count_corrections keeps: a sync can add rows
+  # while the heads are fetched, and they'd count as deleted.
+  defp count_rows(team_id, started_at) do
     team_id
     |> tables()
-    |> Map.new(fn {name, _deleted, query, _stamp} -> {name, Repo.aggregate(query, :count)} end)
+    |> Map.new(fn {name, _deleted, query, _stamp} ->
+      {name, query |> where([r], r.inserted_at < ^started_at) |> Repo.aggregate(:count)}
+    end)
   end
 
   defp tables(team_id) do
