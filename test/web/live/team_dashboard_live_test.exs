@@ -424,12 +424,16 @@ defmodule Web.TeamDashboardLiveTest do
            )
   end
 
-  test "members who share an email are counted, and link to the report that lists them",
+  test "members who share an email are counted with member logins on, and link to their report",
        %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     for _ <- 1..2, do: member_fixture(team, %{email: "pair@example.com"})
     alone = member_fixture(team, %{name: "Alone Person"})
 
+    {:ok, lv, _html} = open(conn, user, team)
+    refute has_element?(lv, "#attention-shared_emails")
+
+    team = team |> Ecto.Changeset.change(member_logins: true) |> App.Repo.update!()
     {:ok, lv, _html} = open(conn, user, team)
 
     assert has_element?(

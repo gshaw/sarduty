@@ -73,7 +73,7 @@ too ([photos.md](photos.md)).
   that another member in good standing has is refused, naming them, since neither could log
   in as a member. Members who share one already keep it until someone changes it, and
   their other details still save. D4H's own web app allows a shared email, so Needs
-  attention lists members who share one, on every team.
+  attention lists members who share one, on every team with member logins on.
 
 ## Changing a member's photo
 

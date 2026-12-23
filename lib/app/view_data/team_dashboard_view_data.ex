@@ -325,6 +325,8 @@ defmodule App.ViewData.TeamDashboardViewData do
     |> Enum.sort()
   end
 
+  defp shared_email_ids(%Team{member_logins: false}, _now), do: []
+
   defp shared_email_ids(team, now),
     do: Member |> where([m], m.team_id == ^team.id) |> Member.shares_email_query(now) |> ids()
 
