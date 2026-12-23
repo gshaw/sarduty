@@ -255,9 +255,15 @@ defmodule App.Operation.MatchOffCall do
 
     [%{id: first_id} | _rest] = change_set.rows
 
-    before = fn
-      %{id: ^first_id} -> :ok
-      row -> still_due(team, member, row, now)
+    before = fn row ->
+      # A team admin can turn On call off between two writes.
+      team = Team.get!(team.id)
+
+      cond do
+        not Team.on_call_in_d4h?(team) -> {:skipped, "On call was turned off."}
+        row.id == first_id -> :ok
+        true -> still_due(team, member, row, now)
+      end
     end
 
     {:ok, rows} = ApplyChangeSet.call(team, change_set, user, DateTime.utc_now(), before: before)

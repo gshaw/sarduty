@@ -922,6 +922,32 @@ defmodule App.Operation.MatchOffCallTest do
                |> Enum.map(& &1.status)
                |> Enum.take(-2)
     end
+
+    test "nothing more once On call is switched off, before the first write or between two" do
+      switch_off = fn team ->
+        team |> Ecto.Changeset.change(on_call_enabled: false) |> Repo.update!()
+      end
+
+      for {method, sent} <- [{"GET", []}, {"POST", [{"OFF", {12, 13}}]}] do
+        ctx = team_in_d4h()
+        time = add(ctx, 10, 12)
+        sent(ctx)
+
+        # A team admin does it while D4H answers the first request of the kind.
+        Req.Test.stub(App.Adapter.D4H, fn conn ->
+          if conn.method == method, do: ctx.team |> Repo.reload!() |> switch_off.()
+          DutyStub.serve(ctx.d4h, conn)
+        end)
+
+        moved = %{starts_at: h(11), ends_at: h(13)}
+
+        {:ok, _time} =
+          ChangeOffCallTime.call(ctx.team, time.id, moved, :team_admin, ctx.user, @now)
+
+        assert sent(ctx) == sent
+        assert times(ctx) == [{{11, 13}, nil}]
+      end
+    end
   end
 
   describe "on call turned on and off in D4H" do
