@@ -8,6 +8,7 @@ defmodule App.ViewData.ActivityMembers do
 
   alias App.Model.Activity
   alias App.Model.Attendance
+  alias Service.StringHelpers
 
   @statuses ["attending", "absent", "requested"]
 
@@ -56,14 +57,11 @@ defmodule App.ViewData.ActivityMembers do
   def in_group(rows, nil), do: rows
   def in_group(rows, ids), do: Enum.filter(rows, &MapSet.member?(ids, &1.member.id))
 
-  @doc ~s(Whether the member's name has `q` anywhere, case aside: "oka" finds Riley Okafor.)
+  @doc ~s(Whether the member's name has `q` anywhere, case and accents aside: "oka" finds Riley Okafor.)
   def name_has?(_row, nil), do: true
 
   def name_has?(row, q),
-    do:
-      row.member.name
-      |> String.downcase()
-      |> String.contains?(q |> String.trim() |> String.downcase())
+    do: StringHelpers.matches?(row.member.name, String.trim(q))
 
   @doc "The rows with `status`, or all of them for nil."
   def only(rows, nil), do: rows

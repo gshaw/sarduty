@@ -305,7 +305,7 @@ defmodule App.Report.Language do
     | Write | Is true when |
     | ----- | ------------ |
     | `=`, `!=`, `<`, `>`, `<=`, `>=` | The two sides compare that way. `<>` is `!=`. |
-    | `contains 'river'` | The text has the words, in any case. |
+    | `contains 'river'` | The text has the words, in any case, accents or not: `'zoe'` finds Zoë. |
     | `starts with 'Mt'`, `ends with 'Hut'` | The text starts or ends with them. |
     | `like '%river%'` | The text matches, with `%` for any text and `_` for one letter. |
     | `in ('incident', 'exercise')` | The value is one of the list's. `not in` is none of them. |

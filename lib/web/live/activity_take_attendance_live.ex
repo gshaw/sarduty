@@ -20,6 +20,7 @@ defmodule Web.ActivityTakeAttendanceLive do
   alias App.Operation.BuildYetToArrive
   alias App.Operation.RecordAttendanceScan
   alias App.Repo
+  alias Service.Like
 
   # Taking attendance for one activity (#475): team admins at any time, and members from 2
   # hours before it starts until 2 hours after it ends (Activity.take_attendance?/3). It
@@ -414,11 +415,11 @@ defmodule Web.ActivityTakeAttendanceLive do
   def matches(_members, search, _first) when byte_size(search) < 2, do: []
 
   def matches(members, search, first) do
-    words = search |> String.downcase() |> String.split()
+    words = search |> Like.fold() |> String.split()
 
     members
     |> Enum.filter(fn member ->
-      name = String.downcase(member.name)
+      name = Like.fold(member.name)
       Enum.all?(words, &String.contains?(name, &1))
     end)
     |> Enum.sort_by(&{&1.id not in first, &1.name})

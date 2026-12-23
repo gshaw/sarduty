@@ -386,6 +386,14 @@ defmodule Web.ActivityTakeAttendanceLiveTest do
     assert scans(activity) == []
   end
 
+  test "the name box finds a name with accents by its plain letters" do
+    zoe = %{id: 1, name: "Zoë Lefèvre"}
+    others = [%{id: 2, name: "Alex Chen"}]
+
+    for typed <- ["zoe", "lefevre", "Zoë", "LEFÈVRE zo"],
+        do: assert(Web.ActivityTakeAttendanceLive.matches([zoe | others], typed, []) == [zoe])
+  end
+
   describe "a plug-in barcode scanner in the name box" do
     test "enter with a card's link records the card and empties the box", %{
       conn: conn,
