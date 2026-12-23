@@ -925,4 +925,55 @@ defmodule Web.ActivityLiveTest do
       refute has_element?(lv, "input[name='report[starts_at_local]'][value]")
     end
   end
+
+  describe "scans not sent" do
+    setup %{conn: conn} do
+      %{user: user, team: team} = user_with_team_fixture()
+      activity = activity_fixture(team, %{title: "Rope practice"})
+      %{conn: log_in_user(conn, user), team: team, activity: activity}
+    end
+
+    defp scan!(activity, member, kind \\ "arrived") do
+      AttendanceScan.insert!(%AttendanceScan{
+        team_id: activity.team_id,
+        activity_id: activity.id,
+        member_id: member.id,
+        kind: kind,
+        method: "name",
+        scanned_at: DateTime.utc_now()
+      })
+    end
+
+    test "the Dashboard, the page, and its Members tab say who is here", ctx do
+      %{conn: conn, team: team, activity: activity} = ctx
+      path = ~p"/teams/#{team}/activities/#{activity.id}"
+      {:ok, lv, _html} = live(conn, path)
+      assert has_element?(lv, "#activity-panel-counts", "0 attended")
+
+      members = for _ <- 1..3, do: member_fixture(team)
+      Enum.each(members, &scan!(activity, &1))
+
+      send(lv.pid, :reload_activity)
+      assert has_element?(lv, "#activity-panel-counts", "3 here now, not sent yet")
+
+      {:ok, lv, _html} = live(conn, path <> "/members")
+      assert has_element?(lv, "#members-empty", "3 here now, not sent yet.")
+
+      attendance_fixture(activity, member_fixture(team), %{status: "requested"})
+      {:ok, lv, _html} = live(conn, path <> "/members")
+      assert has_element?(lv, "#members-tile-attended", "Marked attended")
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
+      assert has_element?(lv, "#next-up-hint", "3 here now, not sent yet")
+      refute has_element?(lv, "#next-up-hint", "attended")
+
+      scan!(activity, hd(members), "left")
+      {:ok, lv, _html} = live(conn, path)
+      assert has_element?(lv, "#activity-panel-counts", "2 here now, 1 left, not sent yet")
+
+      Activity.mark_attendance_sent(activity, DateTime.utc_now())
+      {:ok, lv, _html} = live(conn, path)
+      assert has_element?(lv, "#activity-panel-counts", "0 attended")
+    end
+  end
 end

@@ -26,7 +26,7 @@ defmodule App.Operation.SendAttendanceToD4H do
   `rows` now. `members` are the team's members, to match D4H's rows to. Each change is
   a map with `:key`, `:member`, `:action`, `:d4h_attendance_id`, `:arrived_at`,
   `:left_at`, `:status` (D4H's now, or nil), `:selected` (whether it starts checked),
-  and `:notes`. Actions:
+  and `:notes`. One with a time outside the activity's days starts unchecked. Actions:
 
   - `:update`: mark the member's row attending with the door's times.
   - `:create`: add a row for a member D4H has none for, as a walk-in.
@@ -124,20 +124,21 @@ defmodule App.Operation.SendAttendanceToD4H do
 
   defp plan_scanned(time, row) do
     times = [arrived_at: time.arrived_at, left_at: time.left_at, notes: time.notes]
+    selected = :outside_days not in time.notes
 
     cond do
       not BuildAttendanceTimes.sendable?(time) ->
         change(time.member, :blocked, row, [selected: false] ++ times)
 
       row == nil ->
-        change(time.member, :create, nil, [selected: true] ++ times)
+        change(time.member, :create, nil, [selected: selected] ++ times)
 
       row.status == "attending" and same_minute?(row.started_at, time.arrived_at) and
           same_minute?(row.finished_at, time.left_at) ->
         change(time.member, :unchanged, row, [selected: false] ++ times)
 
       true ->
-        change(time.member, :update, row, [selected: true] ++ times)
+        change(time.member, :update, row, [selected: selected] ++ times)
     end
   end
 
@@ -199,7 +200,7 @@ defmodule App.Operation.SendAttendanceToD4H do
            D4H.fetch_activity_published(d4h, activity.d4h_activity_id, activity.activity_kind),
          {:ok, rows} <- D4H.fetch_attendance_infos(d4h, activity.d4h_activity_id) do
       scans = AttendanceScan.get_all(activity)
-      times = BuildAttendanceTimes.call(activity, scans)
+      times = BuildAttendanceTimes.call(activity, scans, team.timezone)
       left_out = left_out(changed_by_hand(activity), scans)
       changes = plan(times, rows, Member.get_all(team.id), left_out)
       {:ok, %{published: published, changes: changes}}
@@ -208,36 +209,38 @@ defmodule App.Operation.SendAttendanceToD4H do
 
   @doc """
   A team admin's review at `now`: `preview/2`, and when it leaves nothing to send or fix,
-  or D4H has published the activity, which makes its attendance final, the attendance
-  counts as sent as of `now` (Activity.mark_attendance_sent/2), so Needs attention stops
-  listing it. Take `now` before the review reads anything, so a scan during the read
-  waits for the next one.
+  the attendance counts as sent as of `now` (Activity.mark_attendance_sent/2), so Needs
+  attention stops listing it. A published activity takes no send, so its scans stay not
+  sent. Take `now` before the review reads anything, so a scan
+  during the read waits for the next one.
   """
   def review(%Team{} = team, %Activity{} = activity, now) do
     with {:ok, %{published: published, changes: changes}} = review <- preview(team, activity) do
-      if published or up_to_date?(changes), do: Activity.mark_attendance_sent(activity, now)
+      if not published and up_to_date?(changes), do: Activity.mark_attendance_sent(activity, now)
       review
     end
   end
 
   @doc """
   Makes the kept changes, named by `keys`, from a fresh plan, as a change set applied
-  by `user`. `reviewed_at` is the time of the review the team admin chose them in. Once
-  the send finishes it (`finished?/2`), the attendance counts as sent as of then, so a
-  scan since, which the admin never saw, stays in Needs attention. `{:ok, results}` with
-  `{change, :ok | {:error, message}}` for each change sent; `{:error, :published}` when
-  D4H has published the activity; otherwise the error from `preview/2`.
+  by `user`. `reviewed` is the review the team admin chose them in: `:at`, its time, and
+  its `:changes`. Once the send finishes it (`finished?/2`), the attendance counts as sent
+  as of then, so a scan since, which the admin never saw, stays in Needs attention.
+  `{:ok, results}` with `{change, :ok | {:error, message}}` for each change sent;
+  `{:error, :not_reviewed}`, sending none, when one now has a time outside the activity's
+  days that the review didn't show; `{:error, :published}` when D4H has published the
+  activity; otherwise the error from `preview/2`.
   """
-  def call(%Team{} = team, %Activity{} = activity, %User{} = user, keys, reviewed_at, now) do
+  def call(%Team{} = team, %Activity{} = activity, %User{} = user, keys, reviewed, now) do
     keys = MapSet.new(keys)
 
     case preview(team, activity) do
       {:ok, %{published: false, changes: changes}} ->
         kept = for change <- changes, sendable?(change), change.key in keys, do: change
-        result = apply_changes(team, activity, user, kept, now)
-        mark_sent(result, activity, changes, reviewed_at)
-        Activity.changed(activity)
-        result
+
+        if Enum.all?(kept, &reviewed?(&1, reviewed.changes)),
+          do: send_kept(team, activity, user, kept, changes, reviewed.at, now),
+          else: {:error, :not_reviewed}
 
       {:ok, %{published: true}} ->
         {:error, :published}
@@ -245,6 +248,20 @@ defmodule App.Operation.SendAttendanceToD4H do
       error ->
         error
     end
+  end
+
+  defp reviewed?(change, reviewed) do
+    :outside_days not in change.notes or
+      Enum.any?(reviewed, &(times(&1) == times(change)))
+  end
+
+  defp times(change), do: Map.take(change, [:key, :arrived_at, :left_at])
+
+  defp send_kept(team, activity, user, kept, changes, reviewed_at, now) do
+    result = apply_changes(team, activity, user, kept, now)
+    mark_sent(result, activity, changes, reviewed_at)
+    Activity.changed(activity)
+    result
   end
 
   defp mark_sent({:ok, results}, activity, changes, reviewed_at) do

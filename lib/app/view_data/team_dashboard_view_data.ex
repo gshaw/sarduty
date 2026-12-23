@@ -190,35 +190,31 @@ defmodule App.ViewData.TeamDashboardViewData do
 
   @doc """
   Activities with attendance a team admin hasn't sent (#475): not deleted, not published,
-  finished in the last #{@attendance_to_send_days} days, with a scan since their
-  attendance was last sent (Activity.mark_attendance_sent/2), or never sent. Members take
+  finished in the last #{@attendance_to_send_days} days, with a scan not sent
+  (AttendanceScan.not_sent/1). Members take
   attendance on their own, so nothing else tells a team admin it's there. A published
   activity's attendance is final: it can't take a send, and whoever published it has
   checked it. The limit keeps a scan nobody means to send from waiting forever. Oldest
-  first, each `%{id:, title:}`.
+  first, each `%{id:, title:, count:}`, its members with a scan not sent.
   """
   def attendance_to_send(%Team{} = team, now) do
     now = DateTime.truncate(now, :second)
     since = DateTime.add(now, -@attendance_to_send_days, :day)
 
-    Activity
-    |> where([a], a.team_id == ^team.id)
-    |> Activity.not_deleted()
-    |> where([a], not a.is_published)
-    |> where([a], a.finished_at >= ^since and a.finished_at <= ^now)
-    |> join(:inner, [a], s in AttendanceScan, on: s.activity_id == a.id and s.team_id == ^team.id)
-    |> where([a, s], is_nil(a.attendance_sent_at) or s.inserted_at > a.attendance_sent_at)
-    |> group_by([a], a.id)
-    |> order_by([a], asc: a.started_at, asc: a.id)
-    |> select([a], %{id: a.id, title: a.title})
+    team.id
+    |> AttendanceScan.not_sent()
+    |> where([activity: a], not a.is_published)
+    |> where([activity: a], a.finished_at >= ^since and a.finished_at <= ^now)
+    |> group_by([activity: a], a.id)
+    |> order_by([activity: a], asc: a.started_at, asc: a.id)
+    |> select([s, activity: a], %{id: a.id, title: a.title, count: count(s.member_id, :distinct)})
     |> Repo.all()
   end
 
   @doc """
   Splits activities into NextUp and Coming up. NextUp is the first one starting within
-  #{@next_up_hours} hours, or started less than #{@next_up_hours} hours ago and not
-  finished. Coming up is the next #{@coming_up_count} starting within #{@coming_up_days}
-  days, without NextUp.
+  #{@next_up_hours} hours, or started and not finished. Coming up
+  is the next #{@coming_up_count} starting within #{@coming_up_days} days, without NextUp.
   """
   def agenda(activities, now) do
     activities = Enum.sort_by(activities, & &1.started_at, DateTime)
@@ -238,21 +234,27 @@ defmodule App.ViewData.TeamDashboardViewData do
 
   defp next_up?(activity, now) do
     soon = DateTime.add(now, @next_up_hours, :hour)
-    lately = DateTime.add(now, -@next_up_hours, :hour)
 
     not DateTime.after?(activity.started_at, soon) and
-      DateTime.after?(activity.started_at, lately) and
       DateTime.after?(activity.finished_at, now)
   end
 
+  # One started longer ago stays only while it has scans not sent, so an activity left
+  # open for weeks doesn't hold Next up.
   defp agenda_activities(team, now) do
     from = DateTime.add(now, -@next_up_hours, :hour)
     until = DateTime.add(now, @coming_up_days, :day)
 
+    scanned =
+      team.id
+      |> AttendanceScan.not_sent()
+      |> where([activity: a], not a.is_published and a.finished_at > ^now)
+      |> select([activity: a], a.id)
+
     Activity
     |> where([a], a.team_id == ^team.id)
     |> Activity.not_deleted()
-    |> where([a], a.started_at >= ^from)
+    |> where([a], a.started_at >= ^from or a.id in subquery(scanned))
     |> where([a], a.started_at < ^until)
     |> order_by([a], asc: a.started_at)
     |> Repo.all()

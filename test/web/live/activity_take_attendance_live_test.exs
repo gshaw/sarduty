@@ -72,6 +72,50 @@ defmodule Web.ActivityTakeAttendanceLiveTest do
     refute has_element?(lv, "#closed")
   end
 
+  test "a finished activity records nobody until a time is set", %{
+    conn: conn,
+    team: team,
+    member: member
+  } do
+    card = member_card_fixture(member)
+    raj = member_fixture(team, %{name: "Raj Patel"})
+
+    activity =
+      activity_fixture(team, %{started_at: hours_from_now(-26), finished_at: hours_from_now(-23)})
+
+    attendance_fixture(activity, raj, %{status: "attending"})
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities/#{activity.id}/take-attendance")
+    assert has_element?(lv, ".asks-time #override")
+    refute has_element?(lv, "#set-time")
+
+    render_hook(lv, "scanned", %{code: card.code, override: ""})
+    assert has_element?(lv, "#message", "Set the time first. This activity has finished.")
+    tap_name(lv, raj)
+    lv |> form("#door-form", search: "mei") |> render_change()
+    pick(lv, member)
+    assert scans(activity) == []
+
+    time = activity.started_at |> Service.Format.time_short(team.timezone)
+    lv |> form("#door-form", override: time) |> render_change()
+    refute has_element?(lv, "#message")
+    render_hook(lv, "scanned", %{code: card.code, override: time})
+    tap_name(lv, raj)
+    assert [%{override_at: %DateTime{}}, %{override_at: %DateTime{}}] = scans(activity)
+  end
+
+  test "a page left open asks for a time once the activity finishes", %{
+    conn: conn,
+    path: path,
+    activity: activity
+  } do
+    {:ok, lv, _html} = live(conn, path)
+    refute has_element?(lv, ".asks-time")
+
+    activity |> Ecto.Changeset.change(finished_at: hours_from_now(-1)) |> Repo.update!()
+    send(lv.pid, :tick)
+    assert has_element?(lv, ".asks-time #override")
+  end
+
   test "an activity deleted in D4H goes back to its page", %{conn: conn, team: team} do
     activity = activity_fixture(team, %{deleted_at: ~U[2026-10-05 06:00:00Z]})
     activity_path = ~p"/teams/#{team}/activities/#{activity.id}"

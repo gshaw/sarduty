@@ -5,6 +5,8 @@
    and the camera span a 1fr row, so neither stretches the rows beside it. */
 @layer components {
   .door { display: grid; grid-template-areas: "scan" "names" "time" "recorded"; margin-top: var(--sp-4); }
+  /* Once the activity has finished, nobody is recorded without a time, so it comes first. */
+  .door.asks-time { grid-template-areas: "time" "scan" "names" "recorded"; }
   .door-scan { grid-area: scan; }
   .door-names { grid-area: names; margin-top: var(--sp-4); }
   .door-time { grid-area: time; }
@@ -20,6 +22,7 @@
       align-items: start;
       column-gap: var(--sp-6);
     }
+    .door.asks-time { grid-template-areas: "time recorded" "scan recorded" "names recorded" ". recorded"; }
     .door-recorded { margin-top: 0; }
   }
 
@@ -28,6 +31,7 @@
       grid-template-rows: auto auto 1fr;
       grid-template-areas: "scan names" "scan time" "scan recorded";
     }
+    .door.asks-time { grid-template-areas: "scan time" "scan names" "scan recorded"; }
     .door-names { margin-top: 0; }
     .door-recorded { margin-top: var(--sp-4); }
   }

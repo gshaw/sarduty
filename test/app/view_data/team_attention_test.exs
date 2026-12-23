@@ -108,7 +108,7 @@ defmodule App.ViewData.TeamAttentionTest do
           safety_report_count: 1,
           equipment_problems: %{count: 1, unserviceable: []},
           chores_to_send: 1,
-          attendance_to_send: [%{id: 1, title: "Training"}],
+          attendance_to_send: [%{id: 1, title: "Training", count: 1}],
           no_shows: [%{id: 2, title: "Rope", count: 1}],
           untagged: [%{count: 1, year: 2025, ids: [7]}, %{count: 1, year: 2026, ids: [8]}],
           two_hours_tags: [
@@ -246,22 +246,22 @@ defmodule App.ViewData.TeamAttentionTest do
   end
 
   describe "attendance to send (#475)" do
-    @training %{id: 7, title: "Training night"}
-    @rope %{id: 8, title: "Rope practice"}
+    @training %{id: 7, title: "Training night", count: 3}
+    @rope %{id: 8, title: "Rope practice", count: 1}
 
     test "one activity is named in the title and opens" do
       item = TeamAttention.attendance_to_send_item([@training])
 
       assert %{key: :attendance_to_send, level: :info, activity_id: 7} = item
       assert item.title == "Attendance to send: Training night"
-      assert item.detail == "Review the changes, then send them."
+      assert item.detail == "3 recorded, not sent yet. Review the changes, then send them."
     end
 
     test "several are counted, and the oldest is named and opens" do
       item = TeamAttention.attendance_to_send_item([@training, @rope])
 
       assert item.title == "Attendance to send for 2 activities"
-      assert item.detail == "The oldest is Training night."
+      assert item.detail == "The oldest is Training night: 3 recorded, not sent yet."
       assert item.activity_id == 7
     end
 
@@ -501,7 +501,7 @@ defmodule App.ViewData.TeamAttentionTest do
         chore_count: 1,
         certificate_count: 1,
         chores_to_send: 1,
-        attendance_to_send: [%{id: 1, title: "Training"}]
+        attendance_to_send: [%{id: 1, title: "Training", count: 1}]
       })
 
     %{shown: all, more: []} = TeamAttention.items(nine, @october, [], :all)

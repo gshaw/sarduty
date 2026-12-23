@@ -288,8 +288,21 @@ defmodule App.Model.Attendance do
     Attendance
     |> where([r], r.activity_id == ^activity.id)
     |> attended(now)
-    |> join(:inner, [r], m in assoc(r, :member))
-    |> where([r, m], m.team_id == ^activity.team_id)
+    |> count_members(activity)
+  end
+
+  @doc "How many members signed up for the activity, coming after `now`."
+  def signed_up_count(%Activity{} = activity, %DateTime{} = now) do
+    Attendance
+    |> where([r], r.activity_id == ^activity.id)
+    |> signed_up(now)
+    |> count_members(activity)
+  end
+
+  defp count_members(query, activity) do
+    query
+    |> join(:inner, [r], m in assoc(r, :member), as: :member)
+    |> where([member: m], m.team_id == ^activity.team_id)
     |> select([r], count(r.member_id, :distinct))
     |> Repo.one()
   end

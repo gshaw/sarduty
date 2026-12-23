@@ -7,6 +7,10 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
 - Membership letters: turn them on under Features and members download a letter that says
   they're a member in good standing. Whoever they give it to scans the code to check it's
   real and that they're still a member today.
+- Taking attendance after an activity has finished asks for the time first, so catching up
+  the next day never wipes anyone's hours.
+- See who's here during an activity: the Dashboard and the activity's page count people as
+  they're scanned in, before you send attendance.
 
 ## Dec 14–20
 

@@ -303,7 +303,7 @@ defmodule Web.TemplateFormLive do
     do: "#{D4H.service_name(team)} has no fields for this #{template.activity_kind}."
 
   def handle_event("validate", params, socket) do
-    typed = params["template"] || %{}
+    typed = PlaceBox.keep_pin(params["template"] || %{})
 
     if params["_target"] == ["template", "place"],
       do: PlaceBox.typed("template", typed["place"])
@@ -319,7 +319,7 @@ defmodule Web.TemplateFormLive do
     case SaveTemplate.save(
            team,
            template,
-           params["template"] || %{},
+           PlaceBox.keep_pin(params["template"] || %{}),
            parts(action, socket.assigns, params)
          ) do
       {:ok, template} ->

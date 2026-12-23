@@ -65,9 +65,19 @@ defmodule App.Operation.RecordAttendanceScanTest do
     assert override_at(nil, @evening, ~U[2026-10-11 02:00:00Z]) == {:ok, nil}
   end
 
+  test "nothing typed is refused once the activity has finished" do
+    last_minute = ~U[2026-10-11 03:59:59Z]
+    assert override_at("", @evening, last_minute) == {:ok, nil}
+    assert override_at("", @evening, @evening.finished_at) == {:error, :time_needed}
+    assert override_at(" ", @evening, ~U[2026-10-12 16:00:00Z]) == {:error, :time_needed}
+  end
+
   test "text that isn't a time is refused" do
-    assert override_at("9am", @evening, ~U[2026-10-11 02:00:00Z]) == :error
-    assert override_at("25:00", @evening, ~U[2026-10-11 02:00:00Z]) == :error
+    assert override_at("9am", @evening, ~U[2026-10-11 02:00:00Z]) ==
+             {:error, :bad_time}
+
+    assert override_at("25:00", @evening, ~U[2026-10-11 02:00:00Z]) ==
+             {:error, :bad_time}
   end
 
   describe "check_open/2" do

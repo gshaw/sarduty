@@ -77,12 +77,14 @@ defmodule Web.Settings.PlaceFormLive do
   end
 
   def handle_event("validate", %{"place" => params} = event, socket) do
+    params = PlaceBox.keep_pin(params)
     if event["_target"] == ["place", "place"], do: PlaceBox.typed("place", params["place"])
     {:noreply, socket |> assign(params: params) |> validate(params)}
   end
 
   def handle_event("save", %{"place" => params}, socket) do
     %{current_team: team, current_user: user, place: place} = socket.assigns
+    params = PlaceBox.keep_pin(params)
 
     case SaveLocationBookmark.save(team, place, params, user, DateTime.utc_now()) do
       {:ok, title} -> {:noreply, done(socket, "Saved #{title}.")}

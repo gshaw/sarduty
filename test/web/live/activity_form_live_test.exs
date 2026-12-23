@@ -4,6 +4,8 @@ defmodule Web.ActivityFormLiveTest do
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
+  alias App.Model.Activity
+  alias App.Model.AttendanceScan
   alias App.Model.ChangeSet
   alias App.Model.ChangeSetRow
   alias App.Model.LocationBookmark
@@ -530,14 +532,97 @@ defmodule Web.ActivityFormLiveTest do
   test "deleting an activity with attendance asks for the box ticked (#651)",
        %{conn: conn, team: team} do
     started = DateTime.utc_now() |> DateTime.add(-7200, :second) |> DateTime.truncate(:second)
-    activity = activity_fixture(team, %{started_at: started})
+
+    activity =
+      activity_fixture(team, %{started_at: started, finished_at: DateTime.add(started, 1, :hour)})
+
     attendance_fixture(activity, member_fixture(team))
+    Activity.mark_attendance_sent(activity, DateTime.utc_now())
 
     {:ok, page, _html} = live(conn, ~p"/teams/#{team}/activities/#{activity.id}")
     button = page |> element("#activity-delete") |> render()
 
     assert button =~ ~s(data-confirm-check="I understand the attendance for 1 member is lost.")
     assert button =~ "Its attendance for 1 member stops counting."
+  end
+
+  describe "deleting an activity with people on it" do
+    defp delete_link(conn, team, activity) do
+      {:ok, page, _html} = live(conn, ~p"/teams/#{team}/activities/#{activity.id}")
+      page |> element("#activity-delete") |> render()
+    end
+
+    defp scan!(activity, member) do
+      AttendanceScan.insert!(%AttendanceScan{
+        team_id: activity.team_id,
+        activity_id: activity.id,
+        member_id: member.id,
+        kind: "arrived",
+        method: "name",
+        scanned_at: DateTime.utc_now()
+      })
+    end
+
+    test "counts who signed up, with no box to tick", %{conn: conn, team: team} do
+      starts = DateTime.utc_now() |> DateTime.add(1, :day) |> DateTime.truncate(:second)
+      attrs = %{started_at: starts, finished_at: DateTime.add(starts, 2, :hour)}
+      activity = activity_fixture(team, attrs)
+
+      for _ <- 1..2,
+          do:
+            attendance_fixture(
+              activity,
+              member_fixture(team),
+              Map.put(attrs, :status, "attending")
+            )
+
+      link = delete_link(conn, team, activity)
+      assert link =~ "2 members signed up. SAR Duty does not tell them."
+      refute link =~ "data-confirm-check"
+    end
+
+    test "from the start with no scans, says nobody is told", %{conn: conn, team: team} do
+      starts = DateTime.utc_now() |> DateTime.add(-3, :hour) |> DateTime.truncate(:second)
+
+      for hours <- [1, 5] do
+        attrs = %{started_at: starts, finished_at: DateTime.add(starts, hours, :hour)}
+        activity = activity_fixture(team, attrs)
+        for _ <- 1..2, do: attendance_fixture(activity, member_fixture(team))
+
+        link = delete_link(conn, team, activity)
+        assert link =~ "2 members signed up or attended. SAR Duty does not tell them."
+        assert link =~ ~s(I understand the attendance for 2 members is lost.)
+      end
+    end
+
+    test "counts scans not sent too, and asks for the box ticked", %{conn: conn, team: team} do
+      activity = activity_fixture(team)
+      for _ <- 1..2, do: attendance_fixture(activity, member_fixture(team))
+      for _ <- 1..3, do: scan!(activity, member_fixture(team))
+
+      link = delete_link(conn, team, activity)
+      assert link =~ "2 members signed up or attended. SAR Duty does not tell them."
+      assert link =~ "Attendance recorded for 3 members is not sent yet."
+
+      assert link =~
+               ~s(I understand the attendance for 2 members is lost, and so is what is not sent for 3 members.)
+
+      # A scan after a send leaves the attendance that was sent.
+      Activity.mark_attendance_sent(activity, DateTime.utc_now())
+      scan!(activity, member_fixture(team))
+      link = delete_link(conn, team, activity)
+
+      assert link =~
+               ~s(I understand the attendance for 2 members is lost, and so is what is not sent for 1 member.)
+    end
+
+    test "counts scans not sent on a published activity", %{conn: conn, team: team} do
+      activity = activity_fixture(team, %{is_published: true})
+      scan!(activity, member_fixture(team))
+
+      assert delete_link(conn, team, activity) =~
+               ~s(data-confirm-check="I understand the attendance not sent for 1 member is lost.")
+    end
   end
 
   test "a finish before the start is refused, in the summary too", %{conn: conn, team: team} do
@@ -667,6 +752,32 @@ defmodule Web.ActivityFormLiveTest do
 
       assert_received {:records, "PATCH", "/exercises/88", body}
       assert body == %{"location" => %{"latitude" => 0, "longitude" => 0}}
+    end
+
+    test "typing over the address drops its pin, even when only the save says so",
+         %{conn: conn, team: team} do
+      stub()
+
+      activity =
+        activity_fixture(team, %{
+          d4h_activity_id: 88,
+          address: "Hall training yard",
+          coordinate: "49.33,-122.86"
+        })
+
+      path = ~p"/teams/#{team}/activities/#{activity.id}/edit"
+      {:ok, lv, _html} = live(conn, path)
+      lv |> form("#activity-form", form: %{title: "Rope practice"}) |> render_change()
+      assert has_element?(lv, "#activity-pin")
+
+      lv |> form("#activity-form", form: %{place: "95, -200"}) |> render_change()
+      refute has_element?(lv, "#activity-pin")
+
+      {:ok, lv, _html} = live(conn, path)
+      lv |> form("#activity-form", form: %{place: "Bear Creek Park"}) |> render_submit()
+
+      assert_received {:records, "PATCH", "/exercises/88", body}
+      assert %{"location" => %{"latitude" => 0, "longitude" => 0}} = body
     end
 
     defp past_activities(team) do

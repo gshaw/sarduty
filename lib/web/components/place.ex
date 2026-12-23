@@ -126,6 +126,8 @@ defmodule Web.Components.Place do
         id={@coordinate.id}
         value={@coordinate.value}
       />
+      <%!-- The address the pin goes with, so typing over it drops the pin (PlaceBox.keep_pin/2). --%>
+      <input type="hidden" name={"#{@coordinate.form.name}[pinned]"} value={@field.value} />
       <div :if={@pin} id={"#{@id}-pin"} class="mt-3">
         <.activity_map id={"#{@id}-pin-map"} map={@map} label="Map of the place" />
         <p class="hint mt-2">

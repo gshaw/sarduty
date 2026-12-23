@@ -69,6 +69,55 @@ defmodule App.Model.AttendanceScan do
     |> Repo.exists?()
   end
 
+  @doc """
+  The team's scans waiting to be sent (#475): since their activity's attendance was last
+  sent (Activity.mark_attendance_sent/2), or it never was. None on a deleted
+  activity. Joins the activity as `:activity`.
+  """
+  def not_sent(team_id) do
+    AttendanceScan
+    |> join(:inner, [s], a in assoc(s, :activity), as: :activity)
+    |> where([s, activity: a], s.team_id == ^team_id and a.team_id == ^team_id)
+    |> where([activity: a], is_nil(a.deleted_at))
+    |> where(
+      [s, activity: a],
+      is_nil(a.attendance_sent_at) or s.inserted_at > a.attendance_sent_at
+    )
+  end
+
+  @doc """
+  The members with scans not sent for the activity, by their latest one:
+  `%{here: n, left: n, finished?: boolean, sent_before?: boolean}`, or nil with none
+  or on a published activity, whose attendance is final.
+  `finished?` is the activity's, by `now`. Until a first send, D4H's attending rows are
+  only sign-ups, or marked there by hand, so `sent_before?` says whether they are attendance.
+  """
+  def not_sent_counts(%Activity{} = activity, now) do
+    kinds = not_sent_kinds(activity)
+
+    if kinds != [] and not Activity.locked?(activity),
+      do: %{
+        here: Enum.count(kinds, &(&1 == "arrived")),
+        left: Enum.count(kinds, &(&1 == "left")),
+        finished?: Activity.state(activity, now) == :finished,
+        sent_before?: activity.attendance_sent_at != nil
+      }
+  end
+
+  @doc """
+  Each member's latest kind of scan not sent, on a published activity too: what a delete
+  loses, since a team that keeps its records here can unpublish it and send them.
+  """
+  def not_sent_kinds(%Activity{} = activity) do
+    activity.team_id
+    |> not_sent()
+    |> where([s], s.activity_id == ^activity.id)
+    |> distinct([s], s.member_id)
+    |> order_by([s], asc: s.member_id, desc: s.scanned_at, desc: s.id)
+    |> select([s], s.kind)
+    |> Repo.all()
+  end
+
   @doc "The topic Take attendance listens on to hear about an activity's scans."
   def topic(activity_id), do: "attendance_scans:#{activity_id}"
 

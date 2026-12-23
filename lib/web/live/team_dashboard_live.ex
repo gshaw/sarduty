@@ -11,6 +11,7 @@ defmodule Web.TeamDashboardLive do
   alias App.Adapter.D4H
   alias App.Model.Activity
   alias App.Model.Attendance
+  alias App.Model.AttendanceScan
   alias App.Model.Certificate
   alias App.Model.Chore
   alias App.Model.Member
@@ -114,11 +115,12 @@ defmodule Web.TeamDashboardLive do
   # Next up's count, and the replier's invitations to Next up and Coming up, again after
   # a reply.
   defp assign_replies(socket) do
-    %{current_team: team, view_data: view_data, replier: replier} = socket.assigns
+    %{current_team: team, view_data: view_data, replier: replier, now: now} = socket.assigns
     ids = Enum.map(List.wrap(view_data.next_up) ++ view_data.coming_up, & &1.id)
 
     assign(socket,
       counts: Attendance.reply_counts(team, ids),
+      not_sent: view_data.next_up && AttendanceScan.not_sent_counts(view_data.next_up, now),
       invitations: if(replier, do: Attendance.invitations(replier, ids), else: %{})
     )
   end
@@ -273,6 +275,7 @@ defmodule Web.TeamDashboardLive do
       team={@current_team}
       activity={@view_data.next_up}
       counts={@counts[@view_data.next_up.id]}
+      not_sent={@not_sent}
       reply={reply_assigns(assigns, @view_data.next_up)}
       maps_app={@current_user.maps_app}
       now={@now}
@@ -373,6 +376,7 @@ defmodule Web.TeamDashboardLive do
   attr :team, :map, required: true
   attr :activity, :map, required: true
   attr :counts, :map, required: true
+  attr :not_sent, :map, default: nil, doc: "`AttendanceScan.not_sent_counts/2`'s"
   attr :reply, :map, default: nil, doc: "the reply control's assigns, nil for none"
   attr :maps_app, :string, required: true
   attr :now, :any, required: true
@@ -396,7 +400,7 @@ defmodule Web.TeamDashboardLive do
       </h2>
       <p id="next-up-hint" class="hint">
         <span class="with-badge">
-          {where_and_when(@activity, @counts, @now)}
+          {where_and_when(@activity, @counts, @not_sent, @now)}
           <.need_badge id="next-up-need" activity={@activity} counts={@counts} now={@now} />
         </span>
       </p>
@@ -415,13 +419,13 @@ defmodule Web.TeamDashboardLive do
   end
 
   # "Murrin Park · in 3 hours · 6 signed up", without the place when D4H has none.
-  defp where_and_when(activity, counts, now) do
+  defp where_and_when(activity, counts, not_sent, now) do
     started? = Activity.started?(activity, now)
 
     [
       activity.address,
       Format.starts_in(activity.started_at, now),
-      Reply.yes_text(counts, started?)
+      Reply.yes_text(counts, started?, not_sent)
     ]
     |> Enum.reject(&(&1 in [nil, ""]))
     |> Enum.join(" · ")

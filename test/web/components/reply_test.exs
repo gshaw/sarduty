@@ -25,6 +25,25 @@ defmodule Web.Components.ReplyTest do
     assert text({1204, 1, 0}, false) == "1,204 signed up · 1 can't make it"
   end
 
+  test "scans not sent take the attended count's place until a first send" do
+    counts = %{attending: 6, absent: 2, requested: 0}
+    scans = %{here: 3, left: 0, finished?: false, sent_before?: false}
+
+    assert Reply.yes_text(counts, true, scans) == "3 here now, not sent yet"
+    assert Reply.counts_text(counts, true, scans) == "3 here now, not sent yet · 2 absent"
+
+    assert Reply.counts_text(counts, true, %{scans | left: 1}) ==
+             "3 here now, 1 left, not sent yet · 2 absent"
+
+    assert Reply.yes_text(counts, true, %{scans | finished?: true}) == "3 recorded, not sent yet"
+
+    assert Reply.yes_text(counts, true, %{scans | sent_before?: true}) ==
+             "3 here now, not sent yet · 6 attended"
+
+    # Setting up before the start changes nothing: people are still signing up.
+    assert Reply.yes_text(counts, false, scans) == "6 signed up"
+  end
+
   test "replies are open to an invited member until the start" do
     now = ~U[2026-10-26 16:00:00Z]
     coming = %Activity{started_at: ~U[2026-10-29 02:00:00Z]}

@@ -4,7 +4,12 @@ defmodule Web.Components.PlaceBox do
   work alike: the team's own places on focus, then Mapbox's as the person types, a pasted
   latitude and longitude, and Remove pin. It keeps the search; the form keeps the values.
 
-  The form does two things. Its phx-change passes a change to the address on:
+  The form does three things. Its phx-change and phx-submit both read their params through
+
+      params = PlaceBox.keep_pin(params)
+
+  so an address typed over drops the old pin. Its phx-change passes a change to the
+  address on:
 
       PlaceBox.typed(id, params["place"])
 
@@ -28,6 +33,22 @@ defmodule Web.Components.PlaceBox do
 
   @doc "Tells the box `id` the address now reads `text`, so it lists what matches."
   def typed(id, text), do: send_update(__MODULE__, id: id, typed: text)
+
+  @doc """
+  The form's params without the pin when the address in `field` was typed over: a missing
+  pin beats one at the old place. The form sends the address its pin goes with as
+  "pinned", so this holds for a save that gets there before the change does. Line breaks
+  don't count: a browser drops them from the box and keeps them in "pinned".
+  """
+  def keep_pin(params, field \\ "place") do
+    {pinned, params} = Map.pop(params, "pinned")
+
+    if pinned == nil or one_line(pinned) == one_line(params[field]),
+      do: params,
+      else: Map.put(params, "coordinate", "")
+  end
+
+  defp one_line(text), do: (text || "") |> String.replace(["\r", "\n"], "") |> String.trim()
 
   def mount(socket),
     do: {:ok, assign(socket, past: [], places: [], session: FindPlace.new_session())}

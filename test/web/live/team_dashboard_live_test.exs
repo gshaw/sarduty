@@ -49,6 +49,7 @@ defmodule Web.TeamDashboardLiveTest do
     {:ok, lv, _html} = open(conn, user, team)
 
     assert has_element?(lv, "#attention-attendance_to_send", "Attendance to send: Training night")
+    assert has_element?(lv, "#attention-attendance_to_send", "1 recorded, not sent yet")
 
     assert has_element?(
              lv,
