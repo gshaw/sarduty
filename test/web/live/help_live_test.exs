@@ -86,7 +86,8 @@ defmodule Web.HelpLiveTest do
     lv |> form("#help-form", help: %{to: [""], message: ""}) |> render_submit()
 
     assert has_element?(lv, "#help-to", "Select who to send it to")
-    assert has_element?(lv, "#help-form", "Enter a message")
+    assert has_element?(lv, "#help-form .error-summary", "Enter a message")
+    assert has_element?(lv, ~s{.error-summary a[href="#help-to-site-admins"]})
     refute_email_sent()
   end
 

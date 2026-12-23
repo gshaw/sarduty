@@ -171,12 +171,16 @@ defmodule Web.Org.OrgPagesTest do
       render_upload(logo, "logo.png")
       FileStoreOff.turn_off()
 
-      html =
-        lv
-        |> form("#organization-form", organization: %{name: "Renamed"})
-        |> render_submit()
+      lv
+      |> form("#organization-form", organization: %{name: "Renamed"})
+      |> render_submit()
 
-      assert html =~ "Logo not saved. Try again."
+      assert has_element?(
+               lv,
+               ~s{.error-summary a[href="#organization-logo-file"]},
+               "Logo not saved. Try again."
+             )
+
       assert Repo.get_by!(Organization, slug: "wsara").name != "Renamed"
     end
 

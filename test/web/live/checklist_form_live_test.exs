@@ -55,6 +55,10 @@ defmodule Web.ChecklistFormLiveTest do
              "Enter a name."
            )
 
+    lv |> form("#checklist-form", checklist: %{covers: "items"}) |> render_change()
+    lv |> form("#checklist-form", checklist: %{covers: "items"}) |> render_submit()
+    assert has_element?(lv, ~s{.error-summary a[href="#checklist_item_pick"]}, "Add an item.")
+
     lv |> form("#checklist-form", checklist: %{name: "Truck check"}) |> render_change()
     refute has_element?(lv, "#checklist-form .error-summary")
   end

@@ -117,6 +117,9 @@ defmodule Web.WhiteboardLiveTest do
       assert lv |> form("#whiteboard-note-form", note: %{text: "Hi"}) |> render_change() =~
                "Enter a note of 3 to 140 characters"
 
+      lv |> form("#whiteboard-note-form", note: %{text: "Hi"}) |> render_submit()
+      assert has_element?(lv, ".error-summary", "Enter a note of 3 to 140 characters")
+
       until = Date.utc_today() |> Date.add(10) |> Date.to_iso8601()
 
       {:ok, lv, _html} =

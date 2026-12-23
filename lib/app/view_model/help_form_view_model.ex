@@ -34,13 +34,13 @@ defmodule App.ViewModel.HelpFormViewModel do
   # On the field, not the change: nothing ticked is the default, so it's no change.
   defp validate_to(changeset) do
     if get_field(changeset, :to) == [],
-      do: add_error(changeset, :to, "Select who to send it to"),
+      do: add_error(changeset, :to, "Select who to send it to", input_id: "help-to-site-admins"),
       else: changeset
   end
 
   @doc "The form's values, or `{:error, changeset}` with its errors to show."
   def validate(form, params, contacts?) do
-    form |> changeset(params, contacts?) |> apply_action(:validate)
+    form |> changeset(params, contacts?) |> apply_action(:insert)
   end
 
   defp normalize(text), do: text |> String.replace("\r\n", "\n") |> String.trim()
