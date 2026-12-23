@@ -35,14 +35,14 @@ defmodule App.Staging do
   Moves a copy's Records teams to staging's Records, before any job runs. Their keys work
   on production's, so a team left on it would change the real one.
   """
-  def move_records_teams(repo \\ Repo) do
+  def move_records_teams do
     if on?() do
       host = D4H.records_host()
       if host == @live_records, do: raise("Staging needs RECORDS_HOST, its own Records.")
 
       Team
       |> where([t], t.d4h_api_host == @live_records)
-      |> repo.update_all(set: [d4h_api_host: host])
+      |> Repo.update_all(set: [d4h_api_host: host])
     end
 
     :ok

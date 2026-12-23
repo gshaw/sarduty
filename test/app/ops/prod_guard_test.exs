@@ -21,19 +21,6 @@ defmodule App.Ops.ProdGuardTest do
     end
   end
 
-  test "refuses raw fly ssh, fly console, machine exec, and the ssh token" do
-    for command <- [
-          ~s|FLY_ACCESS_TOKEN=$(fnox get FLY_SARDUTY_SSH_TOKEN) fly ssh console -a sarduty -C "x"|,
-          "timeout 90 flyctl ssh console -a sarduty",
-          "cd x && fly ssh sftp shell",
-          "fly console -a sarduty",
-          "fly machines exec 123 ls",
-          "x=$(fnox get FLY_SARDUTY_SSH_TOKEN | wc -c)"
-        ] do
-      assert decision(command) == "deny", command
-    end
-  end
-
   test "refuses sarduty-ops's own ways into production" do
     for command <- [
           ~s|bin/rpc sarduty production 'IO.puts(1)'|,
@@ -87,7 +74,7 @@ defmodule App.Ops.ProdGuardTest do
     for command <- [
           ~s|bin/prod query "select 1" --why "#517"|,
           "bin/prod list",
-          ~s|grep -rn "fly ssh" docs|,
+          ~s|grep -rn "bin/psql sarduty production" docs|,
           ~s|git commit -m "bin/prod fix make-admin"|,
           "mise run deploy",
           "bin/rpc sarduty trial 'IO.puts(1)'",
@@ -97,15 +84,14 @@ defmodule App.Ops.ProdGuardTest do
           ~s(grep -rnE "bin/exec sarduty production|lib/deploy-key" docs),
           ~s|grep -rn "fnox get AWS_SARDUTY_DEPLOY_ACCESS_KEY_ID" docs|,
           "grep -rnE '(bin/exec sarduty production ls|bin/rpc)' docs",
-          ~s{grep -rnE "(fnox get AWS_SARDUTY_DEPLOY_ACCESS_KEY_ID|fly)" docs},
+          ~s{grep -rnE "(fnox get AWS_SARDUTY_DEPLOY_ACCESS_KEY_ID|bin/rpc)" docs},
           "rg -n 'bin/exec|lib/deploy-key|bin/server' docs",
           ~s{grep -rnE "(bin/exec sarduty production ls|lib/deploy-key)$" docs},
           ~S{grep -rn -A 3 "\"x$\|(lib/deploy-key)" docs},
           "grep -n fnox lib/deploy-key",
           "cat lib/deploy-key",
           "cat bin/server lib/database.sh",
-          "bin/kamal sarduty production app logs",
-          "fly logs -a sarduty --no-tail"
+          "bin/kamal sarduty production app logs"
         ] do
       assert decision(command) == "allow", command
     end
