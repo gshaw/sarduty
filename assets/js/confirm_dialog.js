@@ -20,6 +20,9 @@ export function listenForConfirms() {
     ask(dialog, button, message)
   }, true)
 
+  // The dialog is in the root layout, so it would outlive the page that asked, as after Back.
+  window.addEventListener("phx:navigate", () => dialog.open && dialog.close())
+
   dialog.addEventListener("close", () => {
     const button = dialog.button
     dialog.button = null

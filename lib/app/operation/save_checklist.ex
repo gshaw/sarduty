@@ -146,7 +146,7 @@ defmodule App.Operation.SaveChecklist do
 
   defp validate_items(changeset, items) do
     if known_item_ids(get_field(changeset, :item_ids), items) == [],
-      do: add_error(changeset, :item_ids, "Add an item."),
+      do: add_error(changeset, :item_ids, "Add an item.", input_id: "checklist_item_pick"),
       else: changeset
   end
 

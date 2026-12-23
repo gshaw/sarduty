@@ -35,7 +35,10 @@ defmodule App.Operation.SaveOrganization do
   end
 
   defp logo_error(changeset, message),
-    do: Ecto.Changeset.add_error(%{changeset | action: :validate}, :logo, message)
+    do:
+      Ecto.Changeset.add_error(%{changeset | action: :update}, :logo, message,
+        input_id: "organization-logo-file"
+      )
 
   defp put_logo(_organization, nil), do: :ok
 

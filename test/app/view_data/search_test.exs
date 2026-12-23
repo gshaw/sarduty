@@ -23,6 +23,23 @@ defmodule App.ViewData.SearchTest do
     end
   end
 
+  test "accents don't matter in the words, the title, or a page's words" do
+    team = team_fixture()
+    member_fixture(team, %{name: "Zoë Lefèvre"})
+
+    for typed <- ["zoe", "Lefevre", "zoë lefèvre", "LEFÈVRE zoe"] do
+      assert [%{hits: [%{title: "Zoë Lefèvre"}]}] =
+               Search.run(team, typed, kinds: [:member], now: @now)
+    end
+
+    assert Search.score("Zoë Lefèvre", [], Search.terms("zoe lefevre")) == 90
+
+    pages = [%{id: "resume", title: "Résumé"}]
+
+    assert [%{hits: [%{id: "resume"}]}] =
+             Search.run(team, "resume", kinds: [:page], pages: pages, now: @now)
+  end
+
   describe "score/3" do
     test "a key that is the whole search beats any title, with or without leading zeros" do
       assert Search.score("Training night", ["02193"], ["02193"]) == 100

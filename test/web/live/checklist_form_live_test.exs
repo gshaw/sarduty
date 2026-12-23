@@ -43,6 +43,26 @@ defmodule Web.ChecklistFormLiveTest do
     assert has_element?(lv, "#checklist-contents", "what D4H says is directly inside each item")
   end
 
+  test "a failed save shows the error summary, and typing takes it away", ctx do
+    %{conn: conn, team: team} = ctx
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/checks/new")
+
+    lv |> form("#checklist-form", checklist: %{lines: "Tires"}) |> render_submit()
+
+    assert has_element?(
+             lv,
+             ~s{#checklist-form .error-summary[phx-hook="ErrorSummary"][tabindex="-1"] a[href="#checklist_name"]},
+             "Enter a name."
+           )
+
+    lv |> form("#checklist-form", checklist: %{covers: "items"}) |> render_change()
+    lv |> form("#checklist-form", checklist: %{covers: "items"}) |> render_submit()
+    assert has_element?(lv, ~s{.error-summary a[href="#checklist_item_pick"]}, "Add an item.")
+
+    lv |> form("#checklist-form", checklist: %{name: "Truck check"}) |> render_change()
+    refute has_element?(lv, "#checklist-form .error-summary")
+  end
+
   test "a team admin adds a checklist for a category, then changes and deletes it", ctx do
     %{conn: conn, team: team} = ctx
     truck = Repo.insert!(%EquipmentKind{team_id: team.id, d4h_kind_id: 77, title: "Truck"})

@@ -53,6 +53,6 @@ defmodule App.ViewModel.WhiteboardNoteFormViewModel do
 
   @doc "The form's values, or `{:error, changeset}` with its errors to show."
   def validate(form, params, today) do
-    form |> changeset(params, today) |> apply_action(:validate)
+    form |> changeset(params, today) |> apply_action(:insert)
   end
 end

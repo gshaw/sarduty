@@ -106,8 +106,16 @@ defmodule Web.Org.TeamCollectionLive do
       </:view>
     </.stat_switch>
 
+    <.empty_state
+      :if={@teams != [] and @rows == []}
+      id="no-matching-teams"
+      title={empty_title(@view)}
+    >
+      {empty_text(@view)}
+    </.empty_state>
+
     <.table
-      :if={@teams != []}
+      :if={@rows != []}
       id="teams"
       rows={@rows}
       row_id={&"team-#{&1.id}"}
@@ -174,6 +182,16 @@ defmodule Web.Org.TeamCollectionLive do
     </dl>
     """
   end
+
+  defp empty_title("not-refreshing"), do: "Every team is refreshing"
+  defp empty_title("id-cards-off"), do: "Every team has ID cards on"
+  defp empty_title("untagged"), do: "No untagged activities"
+
+  defp empty_text("not-refreshing"), do: "A team shows here when its refresh stops working."
+  defp empty_text("id-cards-off"), do: "A team shows here while its ID cards are off."
+
+  defp empty_text("untagged"),
+    do: "A team shows here when a published activity has no hours tag."
 
   defp count_or_none(nil), do: "None"
   defp count_or_none(0), do: "None"

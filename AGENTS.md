@@ -260,7 +260,8 @@ fi
   [Not a person](docs/members.md#not-a-person).
 - **SQL says its case, its blanks, and its order.** Rows with no `order_by` come back in
   any order, so a list people see always has one. Text matches in any case with `lower()` on both sides, and `LIKE` is
-  `Service.Like.like_any_case/2`; `App.AnyCaseTest` fails on a bare `LIKE` or `NOCASE`. A
+  `Service.Like.like_any_case/2`; `App.AnyCaseTest` fails on a bare `LIKE` or `NOCASE`.
+  A search also ignores accents, with `Service.Like.fold/1`. A
   sort on a column that can be blank says where blanks go, such as `asc_nulls_first` or
   `desc_nulls_last`.
 - **D4H ids live in `d4h_*_id` columns.** Foreign keys are local ids. Route params are

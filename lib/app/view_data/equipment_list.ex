@@ -16,6 +16,7 @@ defmodule App.ViewData.EquipmentList do
   alias App.Model.EquipmentItem
   alias App.Operation.BuildGroupRulePreview
   alias Service.NameSort
+  alias Service.StringHelpers
 
   @with_members "With members"
   @no_location "No location"
@@ -164,11 +165,9 @@ defmodule App.ViewData.EquipmentList do
   defp matches?(_item, q) when q in [nil, ""], do: true
 
   defp matches?(item, q) do
-    q = String.downcase(q)
-
     [item.title, EquipmentItem.model_label(item), item.brand, item.model]
     |> Enum.concat([item.barcode, item.serial, item.kind])
-    |> Enum.any?(&contains?(&1, q))
+    |> Enum.any?(&StringHelpers.matches?(&1, q))
   end
 
   @doc """
@@ -261,9 +260,6 @@ defmodule App.ViewData.EquipmentList do
   @doc "An item's category: D4H's kind, or \"No category\"."
   def category(%EquipmentItem{kind: kind}) when kind in [nil, ""], do: @no_category
   def category(%EquipmentItem{kind: kind}), do: kind
-
-  defp contains?(nil, _q), do: false
-  defp contains?(text, q), do: text |> String.downcase() |> String.contains?(q)
 
   @doc """
   Rows grouped by place, as `{place, rows}`: D4H locations by name, then "With

@@ -105,8 +105,11 @@ defmodule Web.WhiteboardLiveTest do
       refute has_element?(lv, "#whiteboard-again-#{old.id}")
     end
 
-    test "a team admin posts a note and is back on the Dashboard", %{conn: conn} do
+    test "a team admin posts a note and sees it on the Whiteboard, an important one up or not", %{
+      conn: conn
+    } do
       {conn, team} = admin_conn(conn)
+      whiteboard_note_fixture(team, %{d4h_whiteboard_note_id: 5, important: true})
       stub_d4h()
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/whiteboard/new")
@@ -114,18 +117,21 @@ defmodule Web.WhiteboardLiveTest do
       assert lv |> form("#whiteboard-note-form", note: %{text: "Hi"}) |> render_change() =~
                "Enter a note of 3 to 140 characters"
 
+      lv |> form("#whiteboard-note-form", note: %{text: "Hi"}) |> render_submit()
+      assert has_element?(lv, ".error-summary", "Enter a note of 3 to 140 characters")
+
       until = Date.utc_today() |> Date.add(10) |> Date.to_iso8601()
 
-      lv
-      |> form("#whiteboard-note-form", note: %{text: "Pager test Sunday.", until: until})
-      |> render_submit()
+      {:ok, lv, _html} =
+        lv
+        |> form("#whiteboard-note-form", note: %{text: "Pager test Sunday.", until: until})
+        |> render_submit()
+        |> follow_redirect(conn, ~p"/teams/#{team}/whiteboard")
 
-      assert_redirect(lv, ~p"/teams/#{team}")
       assert_received {:d4h, "POST", _path, body}
       assert body =~ "Pager test Sunday."
-
-      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}")
-      assert has_element?(lv, "#whiteboard", "Pager test Sunday.")
+      assert has_element?(lv, "#flash-info", "Note posted.")
+      assert has_element?(lv, "#whiteboard-notes", "Pager test Sunday.")
     end
 
     test "Post again fills the form from an archived note", %{conn: conn} do
@@ -169,13 +175,18 @@ defmodule Web.WhiteboardLiveTest do
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/whiteboard/#{note.id}/edit")
       assert has_element?(lv, "h1", "Change note")
 
+      assert has_element?(
+               lv,
+               ~s{#whiteboard-note-cancel[href="/teams/#{team.subdomain}/whiteboard"]}
+             )
+
       lv |> form("#whiteboard-note-form", note: %{text: "Pager test moved."}) |> render_submit()
-      assert_redirect(lv, ~p"/teams/#{team}")
+      assert assert_redirect(lv, ~p"/teams/#{team}/whiteboard")["info"] == "Note saved."
       assert Repo.reload(note).text == "Pager test moved."
 
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/whiteboard/#{note.id}/edit")
       lv |> element("#whiteboard-note-delete-button") |> render_click()
-      assert_redirect(lv, ~p"/teams/#{team}")
+      assert assert_redirect(lv, ~p"/teams/#{team}/whiteboard")["info"] == "Note deleted."
       refute Repo.reload(note)
     end
 

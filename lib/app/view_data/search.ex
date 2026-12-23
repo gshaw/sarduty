@@ -101,12 +101,12 @@ defmodule App.ViewData.Search do
   end
 
   @doc """
-  Pure. The words of `query`, lowercased, without a leading `#` (D4H numbers are shown
+  Pure. The words of `query`, lowercase and with no accents, without a leading `#` (D4H numbers are shown
   as #02193). At most #{@max_terms} words of #{@max_term_length} characters each.
   """
   def terms(query) when is_binary(query) do
     query
-    |> String.downcase()
+    |> Like.fold()
     |> String.split(~r/\s+/u, trim: true)
     |> Enum.map(&(&1 |> String.trim_leading("#") |> String.slice(0, @max_term_length)))
     |> Enum.reject(&(&1 == ""))
@@ -139,7 +139,7 @@ defmodule App.ViewData.Search do
   """
   def score(title, keys, terms) do
     phrase = Enum.join(terms, " ")
-    title = String.downcase(title || "")
+    title = Like.fold(title || "")
 
     cond do
       Enum.any?(keys, &key_match?(&1, phrase)) -> 100
@@ -154,7 +154,7 @@ defmodule App.ViewData.Search do
   defp key_match?(nil, _phrase), do: false
 
   defp key_match?(key, phrase) do
-    key = String.downcase(key)
+    key = Like.fold(key)
     key == phrase or zeroless(key) == zeroless(phrase)
   end
 
@@ -340,7 +340,7 @@ defmodule App.ViewData.Search do
     opts
     |> Keyword.get(:pages, [])
     |> Enum.filter(fn page ->
-      text = [page.title | Map.get(page, :words, [])] |> Enum.join(" ") |> String.downcase()
+      text = [page.title | Map.get(page, :words, [])] |> Enum.join(" ") |> Like.fold()
       Enum.all?(terms, &word_start?(text, &1))
     end)
   end

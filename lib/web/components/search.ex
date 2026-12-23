@@ -14,6 +14,7 @@ defmodule Web.Components.Search do
   alias App.Model.PublishedPDF
   alias Phoenix.LiveView.JS
   alias Service.Format
+  alias Service.Like
   alias Web.Components.Standing
 
   @kind_names %{
@@ -360,20 +361,32 @@ defmodule Web.Components.Search do
 
   @doc """
   Pure. The title in pieces, `{bold?, text}`, with the first place each word typed appears
-  in bold, or with `word_starts?` the first place it starts a word. A title whose lowercase
-  changes its length stays plain.
+  in bold, or with `word_starts?` the first place it starts a word. "zoe" bolds Zoë.
   """
   def highlight(title, terms, word_starts? \\ false) do
-    lower = String.downcase(title)
+    {folded, places} = fold_with_places(title)
 
-    if byte_size(lower) == byte_size(title) do
-      terms
-      |> Enum.flat_map(&first_match(lower, &1, word_starts?))
-      |> merge_ranges()
-      |> pieces(title)
-    else
-      [{false, title}]
-    end
+    terms
+    |> Enum.flat_map(&first_match(folded, &1, word_starts?))
+    |> Enum.filter(fn {from, to} -> places[from] && places[to] end)
+    |> Enum.map(fn {from, to} -> {places[from], places[to]} end)
+    |> merge_ranges()
+    |> pieces(title)
+  end
+
+  # The title as the terms are, and where each of its characters starts in the title, both
+  # in bytes: ë is 2 bytes, and the e it folds to is 1.
+  defp fold_with_places(title) do
+    {folded, places, _at} =
+      title
+      |> String.graphemes()
+      |> Enum.reduce({"", %{0 => 0}, 0}, fn grapheme, {folded, places, at} ->
+        folded = folded <> Like.fold(grapheme)
+        at = at + byte_size(grapheme)
+        {folded, Map.put(places, byte_size(folded), at), at}
+      end)
+
+    {folded, places}
   end
 
   # highlight/3 as HTML, every piece escaped. Built here, not in the template, so the

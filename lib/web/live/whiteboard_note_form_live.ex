@@ -99,7 +99,9 @@ defmodule Web.WhiteboardNoteFormLive do
         >
           {if @note, do: "Save note", else: "Post note"}
         </.button>
-        <.button id="whiteboard-note-cancel" navigate={~p"/teams/#{@current_team}"}>Cancel</.button>
+        <.button id="whiteboard-note-cancel" navigate={~p"/teams/#{@current_team}/whiteboard"}>
+          Cancel
+        </.button>
       </.form_actions>
     </.form>
 
@@ -123,9 +125,13 @@ defmodule Web.WhiteboardNoteFormLive do
   end
 
   defp lead(team) do
-    if D4H.records?(team),
-      do: "Everyone on the team reads it on the Dashboard.",
-      else: "Everyone on the team reads it on the Dashboard and in #{D4H.service_name(team)}."
+    where =
+      if D4H.records?(team),
+        do: "on the Whiteboard",
+        else: "on the Whiteboard and in #{D4H.service_name(team)}"
+
+    "Everyone on the team can read it #{where}. " <>
+      "The Dashboard shows up to 2 important notes, or the newest note when none is important."
   end
 
   @doc "What a delete does, naming the team's service."
@@ -146,7 +152,7 @@ defmodule Web.WhiteboardNoteFormLive do
 
     with {:ok, values} <- WhiteboardNoteFormViewModel.validate(form, params, today),
          {:ok, _saved} <- save(team, user, note, values) do
-      {:noreply, push_navigate(socket, to: ~p"/teams/#{team}")}
+      {:noreply, to_whiteboard(socket, if(note, do: "Note saved.", else: "Note posted."))}
     else
       {:error, %Ecto.Changeset{} = changeset} -> {:noreply, assign_form(socket, changeset)}
       {:error, text} -> {:noreply, put_flash(socket, :error, text)}
@@ -157,9 +163,15 @@ defmodule Web.WhiteboardNoteFormLive do
     %{current_team: team, current_user: user, note: note} = socket.assigns
 
     case SaveWhiteboardNote.delete(team, user, note) do
-      {:ok, _note} -> {:noreply, push_navigate(socket, to: ~p"/teams/#{team}")}
+      {:ok, _note} -> {:noreply, to_whiteboard(socket, "Note deleted.")}
       {:error, text} -> {:noreply, put_flash(socket, :error, text)}
     end
+  end
+
+  defp to_whiteboard(socket, message) do
+    socket
+    |> put_flash(:info, message)
+    |> push_navigate(to: ~p"/teams/#{socket.assigns.current_team}/whiteboard")
   end
 
   defp save(team, user, nil, values), do: SaveWhiteboardNote.post(team, user, values)

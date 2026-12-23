@@ -94,7 +94,8 @@ defmodule Web.Components.Messages do
 
   @doc """
   Renders an error summary at the top of a long form after a failed save. Each line is
-  the field's error, word for word, linked to the field. Renders nothing without errors.
+  the field's error, word for word, linked to the field. It takes the focus when it shows, so the page scrolls to it. Renders
+  nothing without errors.
 
   ## Examples
 
@@ -106,7 +107,14 @@ defmodule Web.Components.Messages do
     assigns = assign(assigns, :errors, form_errors(assigns.form))
 
     ~H"""
-    <div :if={@errors != []} id={"#{@form.id}-errors"} class="error-summary" role="alert">
+    <div
+      :if={@errors != []}
+      id={"#{@form.id}-errors"}
+      class="error-summary"
+      role="alert"
+      tabindex="-1"
+      phx-hook="ErrorSummary"
+    >
       <h2>There is a problem</h2>
       <ul>
         <li :for={{id, message} <- @errors}><a href={"##{id}"}>{message}</a></li>

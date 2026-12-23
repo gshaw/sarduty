@@ -138,6 +138,10 @@ defmodule Web.TaxCreditLetterCollectionLive do
       />
     </.filter_bar>
 
+    <.empty_state :if={@records == []} id="no-matching-letters" title="No members match">
+      Change the search or the filters.
+    </.empty_state>
+
     <.form
       :if={@records != []}
       for={%{}}

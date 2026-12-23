@@ -176,6 +176,16 @@ defmodule Web.Components.SearchBoxTest do
       assert Search.highlight("Rope", ["02193"]) == [{false, "Rope"}]
     end
 
+    test "bolds an accented letter for its plain one, and what follows it in the right place" do
+      assert Search.highlight("Zoë Lefèvre, éa", ["zoe", "fev", "a"]) == [
+               {true, "Zoë"},
+               {false, " Le"},
+               {true, "fèv"},
+               {false, "re, é"},
+               {true, "a"}
+             ]
+    end
+
     test "with word starts, bolds where a word starts" do
       assert Search.highlight("Button › When to use", ["to"], true) ==
                [{false, "Button › When "}, {true, "to"}, {false, " use"}]

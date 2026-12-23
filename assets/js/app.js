@@ -33,6 +33,7 @@ import {trackPointer} from "./pointer_focus"
 import {QRScanner} from "./qr_scanner"
 import {SoundSwitch, listenForScanSounds} from "./scan_sound"
 import {Combobox} from "./combobox"
+import {ErrorSummary} from "./error_summary"
 import {FileDrop} from "./file_drop"
 import {DayScroll} from "./day_scroll"
 import {DemoBanner} from "./demo_banner"
@@ -59,7 +60,7 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, AIPanel, AskDialog, AskEnter, Combobox, DayScroll, DemoBanner, DragList, FileDrop, InsertField, PasskeyAdd, PasskeyLogin, PdfFrame, PhotoPick, PhotoPlace, PictureLoad, QRScanner, RichText, SaveImage, ScannerInput, Search, Seconds, SelectAll, SoundSwitch, TableGroups, ThemeSaved, Toast, Unsaved, WebOTP},
+  hooks: {...colocatedHooks, AIPanel, AskDialog, AskEnter, Combobox, DayScroll, DemoBanner, DragList, ErrorSummary, FileDrop, InsertField, PasskeyAdd, PasskeyLogin, PdfFrame, PhotoPick, PhotoPlace, PictureLoad, QRScanner, RichText, SaveImage, ScannerInput, Search, Seconds, SelectAll, SoundSwitch, TableGroups, ThemeSaved, Toast, Unsaved, WebOTP},
 })
 
 trackPointer()

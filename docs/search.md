@@ -24,6 +24,9 @@ typo tolerance. Postgres keeps it current with every write, including the refres
   and `%` and `_` match themselves.
 - **Not searched:** email, phone, address, emergency contacts, positions, letter text, and
   activity descriptions.
+- **Case and accents are ignored**, as people type: "zoe" finds Zoë. The rule is
+  `Service.Like`, which the lists, reports, and pickers use too (assets/js/fold.js in the
+  browser).
 - **Ranking**, in `score/3`: a D4H number or barcode that is the whole search first (#02193
   finds 2193), then the title is the search, starts with it, has a word starting with each
   word, or holds each word. Ties put current members before retired ones, the activities

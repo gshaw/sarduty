@@ -1,3 +1,5 @@
+import {fold} from "./fold"
+
 // A select you type into (#324). The hook's element holds a hidden <select>, which the
 // form submits and the server renders, and a text box with an empty list beside it, under
 // phx-update="ignore". Typing lists the select's options that contain every word typed;
@@ -80,10 +82,14 @@ export const Combobox = {
         event.preventDefault()
         return this.highlight(Math.max(this.active - 1, 0))
       case "Enter":
-        // Enter picks the highlighted option; with the list closed it submits the form.
+        // Enter picks the highlighted option; otherwise it submits the form, but never with
+        // text that isn't the pick, which the form would drop without a word.
         if (this.isOpen() && options[this.active]) {
           event.preventDefault()
           this.pick(options[this.active])
+        } else if (!this.freeText && this.input.value.trim() && this.input.value !== this.selectedLabel()) {
+          event.preventDefault()
+          this.open()
         }
         return
       case "Escape":
@@ -99,6 +105,8 @@ export const Combobox = {
   open(all = false) {
     const showAll = all && (this.freeText || this.input.value === this.selectedLabel())
     this.render(showAll ? "" : this.input.value)
+    // Typing replaces the pick shown, rather than adding to it.
+    if (showAll && !this.freeText) this.input.select()
     // A free-text box lists only suggestions that match, and nothing when none do.
     if (this.freeText && this.options().length === 0) return this.close()
     this.list.hidden = false
@@ -121,13 +129,13 @@ export const Combobox = {
   },
 
   render(text) {
-    const words = text.toLowerCase().split(/\s+/).filter(Boolean)
+    const words = fold(text).split(/\s+/).filter(Boolean)
     const items = []
     let count = 0
 
     for (const child of this.select.children) {
       const options = child.tagName === "OPTGROUP" ? [...child.children] : [child]
-      const matches = options.filter(o => (o.value !== "" || this.clearable) && words.every(w => o.text.toLowerCase().includes(w)))
+      const matches = options.filter(o => (o.value !== "" || this.clearable) && words.every(w => fold(o.text).includes(w)))
       if (matches.length === 0) continue
       if (child.tagName === "OPTGROUP") items.push(this.groupItem(child.label))
       for (const option of matches) items.push(this.optionItem(option, words, count++))
@@ -171,11 +179,20 @@ export const Combobox = {
 
   // The option's text with each typed word in a <mark>. Built from text nodes, never HTML.
   marked(text, words) {
-    const lower = text.toLowerCase()
+    // Where each folded character is in the text: a letter can fold to more or fewer.
+    let folded = ""
+    const places = []
+    for (let i = 0; i < text.length; i++) {
+      for (const char of fold(text[i])) {
+        folded += char
+        places.push(i)
+      }
+    }
+
     const hits = Array(text.length).fill(false)
     for (const word of words) {
-      const at = lower.indexOf(word)
-      if (at >= 0) hits.fill(true, at, at + word.length)
+      const at = folded.indexOf(word)
+      if (at >= 0) hits.fill(true, places[at], places[at + word.length] ?? text.length)
     }
 
     const nodes = []

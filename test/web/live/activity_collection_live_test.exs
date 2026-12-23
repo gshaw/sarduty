@@ -317,6 +317,20 @@ defmodule Web.ActivityCollectionLiveTest do
     assert has_element?(lv, "#activity-filters-summary a", "Clear search")
   end
 
+  test "a search nothing matches says so, in place of the table", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    activity_fixture(team, %{title: "Soirée d'été"})
+    conn = log_in_user(conn, user)
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities?q=soiree")
+    assert has_element?(lv, "#activity_collection", "Soirée d'été")
+    refute has_element?(lv, "#no-matching-activities")
+
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities?q=zzzz")
+    assert has_element?(lv, "#no-matching-activities", "No activities match")
+    refute has_element?(lv, "#activity_collection")
+  end
+
   test "Clear shows only while a filter or search is on, and says which", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
 

@@ -171,12 +171,16 @@ defmodule Web.Org.OrgPagesTest do
       render_upload(logo, "logo.png")
       FileStoreOff.turn_off()
 
-      html =
-        lv
-        |> form("#organization-form", organization: %{name: "Renamed"})
-        |> render_submit()
+      lv
+      |> form("#organization-form", organization: %{name: "Renamed"})
+      |> render_submit()
 
-      assert html =~ "Logo not saved. Try again."
+      assert has_element?(
+               lv,
+               ~s{.error-summary a[href="#organization-logo-file"]},
+               "Logo not saved. Try again."
+             )
+
       assert Repo.get_by!(Organization, slug: "wsara").name != "Renamed"
     end
 
@@ -431,6 +435,28 @@ defmodule Web.Org.OrgPagesTest do
   end
 
   describe "the Teams stat switch" do
+    test "a view with no teams says so, in place of the table", %{
+      conn: conn,
+      dana: dana,
+      coast: coast,
+      other_team: other_team
+    } do
+      for team <- [coast, other_team],
+          do: team |> Ecto.Changeset.change(d4h_refresh_result: "OK") |> Repo.update!()
+
+      conn = log_in_user(conn, dana)
+
+      for {view, title} <- [
+            {"not-refreshing", "Every team is refreshing"},
+            {"id-cards-off", "Every team has ID cards on"},
+            {"untagged", "No untagged activities"}
+          ] do
+        {:ok, lv, _html} = live(conn, ~p"/orgs/wsara?view=#{view}")
+        assert has_element?(lv, "#no-matching-teams", title)
+        refute has_element?(lv, "#teams")
+      end
+    end
+
     test "each count matches the rows its view shows", %{conn: conn, dana: dana, coast: coast} do
       coast
       |> Ecto.Changeset.change(id_cards_enabled: false, d4h_refresh_result: "OK")

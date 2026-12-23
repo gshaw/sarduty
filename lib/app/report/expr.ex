@@ -753,14 +753,14 @@ defmodule App.Report.Expr do
   defp list_match(_type, op, sql, value), do: match_sql(op, sql, value)
 
   defp match_sql(:contains, sql, value),
-    do: {["strpos(lower(", sql, "), lower(?::text)) > 0"], [value]}
+    do: {["strpos(", Like.fold_sql(sql), ", ", Like.fold_sql("?::text"), ") > 0"], [value]}
 
   defp match_sql(:like, sql, value), do: like_sql(sql, Like.wildcards(value))
   defp match_sql(:starts_with, sql, value), do: like_sql(sql, Like.escape(value) <> "%")
   defp match_sql(:ends_with, sql, value), do: like_sql(sql, "%" <> Like.escape(value))
 
   defp like_sql(sql, pattern),
-    do: {["lower(", sql, ") LIKE lower(?::text) ESCAPE '\\'"], [pattern]}
+    do: {[Like.fold_sql(sql), " LIKE ", Like.fold_sql("?::text"), " ESCAPE '\\'"], [pattern]}
 
   defp op_example(:like), do: "%river%"
   defp op_example(_op), do: "river"

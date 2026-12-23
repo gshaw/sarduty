@@ -11,6 +11,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   the next day never wipes anyone's hours.
 - See who's here during an activity: the Dashboard and the activity's page count people as
   they're scanned in, before you send attendance.
+- Search ignores accents: "zoe" finds Zoë in the top bar, lists, and reports, and when you
+  take attendance.
 
 ## Dec 14–20
 
