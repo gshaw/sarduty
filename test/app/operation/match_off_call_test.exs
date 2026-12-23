@@ -608,12 +608,12 @@ defmodule App.Operation.MatchOffCallTest do
     end)
   end
 
-  defp waiting(ctx) do
+  defp waiting(ctx, now \\ @now) do
     team = Repo.reload!(ctx.team)
-    times = OffCallTime.open_for_member(team, ctx.member, @now)
+    times = OffCallTime.open_for_member(team, ctx.member, now)
     periods = MemberAwayPeriod.for_member(ctx.member)
     last = D4HOffCallList.for_member(team, ctx.member)
-    waiting = MatchOffCall.waiting(team, ctx.member, times, periods, last, @now)
+    waiting = MatchOffCall.waiting(team, ctx.member, times, periods, last, now)
 
     %{
       times: MapSet.size(waiting.times),
@@ -779,8 +779,10 @@ defmodule App.Operation.MatchOffCallTest do
         assert {:ok, _done} = if(is_function(undo, 1), do: undo.(ctx), else: undo.(ctx, made))
         sent(ctx)
         assert %OnCall{on?: true, away?: false} = on_call(ctx)
-        assert %{times: 0, periods: 0, still: [{_from, to}]} = waiting(ctx)
-        assert to == elem(left, 1)
+        assert waiting(ctx) == %{@matches | still: [left]}
+        # Two hours later, those two are over in D4H as well.
+        {_from, to} = left
+        assert waiting(ctx, h(2)) == %{@matches | still: [{2, to}]}
 
         DutyStub.fail(ctx.d4h, :none)
         assert sync(ctx, false) == [{"ON", left}]

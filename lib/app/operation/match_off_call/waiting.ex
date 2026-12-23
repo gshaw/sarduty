@@ -14,8 +14,8 @@ defmodule App.Operation.MatchOffCall.Waiting do
   @doc """
   - `times` and `periods` are the ids of the times and away periods with hours D4H is
     missing.
-  - `still` is hours only D4H has, as `%{starts_at:, ends_at:}`: a time ended or deleted
-    here that D4H still has.
+  - `still` is hours from now on that only D4H has, as `%{starts_at:, ends_at:}`: a time
+    ended or deleted here that D4H still has.
   """
   defstruct times: MapSet.new(), periods: MapSet.new(), still: []
 
@@ -71,13 +71,13 @@ defmodule App.Operation.MatchOffCall.Waiting do
   defp still(had, here, now) do
     {own, repeats} = Enum.split_with(had, &is_nil(&1.d4h_repeat_id))
 
-    for {_from, to} = span <-
-          own
-          |> Enum.map(&Spans.span/1)
-          |> Spans.subtract(Enum.map(here ++ repeats, &Spans.span/1)),
-        to > DateTime.to_unix(now) do
+    own
+    |> Enum.map(&Spans.span/1)
+    |> Spans.from(DateTime.to_unix(now))
+    |> Spans.subtract(Enum.map(here ++ repeats, &Spans.span/1))
+    |> Enum.map(fn span ->
       {starts_at, ends_at} = Spans.times(span)
       %{starts_at: starts_at, ends_at: ends_at}
-    end
+    end)
   end
 end
