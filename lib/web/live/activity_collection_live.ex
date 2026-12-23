@@ -86,12 +86,20 @@ defmodule Web.ActivityCollectionLive do
     >
       <:table>
         <.activity_table
+          :if={@activities != []}
           rows={@activities}
           sort={@view.sort}
           path_fn={@path_fn}
           team={@current_team}
           counts={@counts}
         />
+        <.empty_state
+          :if={@activities == []}
+          id="no-matching-activities"
+          title="No activities match"
+        >
+          Change the search or the filters.
+        </.empty_state>
       </:table>
     </.report_page>
     """

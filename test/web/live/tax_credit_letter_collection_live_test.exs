@@ -184,6 +184,21 @@ defmodule Web.TaxCreditLetterCollectionLiveTest do
       assert has_element?(lv, "#letter-view-emailed", "0")
     end
 
+    test "the search ignores accents, and a list with nobody says so", %{conn: conn, team: team} do
+      zoe = member_fixture(team, %{name: "Zoë Lefèvre"})
+      attend(team, zoe)
+      path = ~p"/teams/#{team}/tax-credit-letters?year=2025"
+
+      {:ok, lv, _html} = live(conn, "#{path}&q=lefevre")
+      assert has_element?(lv, "#member_collection", "Zoë Lefèvre")
+      refute has_element?(lv, "#no-matching-letters")
+
+      for picked <- ["q=zzzz", "filter=200", "letter=emailed"] do
+        {:ok, lv, _html} = live(conn, "#{path}&#{picked}")
+        assert has_element?(lv, "#no-matching-letters", "No members match")
+      end
+    end
+
     test "the letter switch counts the search's matches (#935) and lists one part",
          %{conn: conn, team: team} do
       avery = member_fixture(team, %{name: "Avery"})

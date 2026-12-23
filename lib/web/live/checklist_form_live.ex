@@ -75,8 +75,8 @@ defmodule Web.ChecklistFormLive do
          |> put_flash(:info, if(checklist.id, do: "Checklist saved.", else: "Checklist added."))
          |> push_navigate(to: ~p"/teams/#{team}/checks/#{saved.id}")}
 
-      {:error, %Ecto.Changeset{}} ->
-        {:noreply, assign_form(socket, params, :validate)}
+      {:error, %Ecto.Changeset{action: action}} ->
+        {:noreply, assign_form(socket, params, action)}
     end
   end
 
