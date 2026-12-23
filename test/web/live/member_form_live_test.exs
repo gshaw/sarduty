@@ -71,7 +71,6 @@ defmodule Web.MemberFormLiveTest do
     assert has_element?(lv, "#member-form .error-summary", error)
     refute_received {:records, _method, _path, _body}
 
-    # Someone who left doesn't hold their email back.
     avery |> Ecto.Changeset.change(d4h_status: "RETIRED") |> Repo.update!()
     lv |> form("#member-form", form: %{email: "avery@example.com"}) |> render_submit()
     assert_received {:records, "PATCH", _path, %{"email" => "avery@example.com"}}

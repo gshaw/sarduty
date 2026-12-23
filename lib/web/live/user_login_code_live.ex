@@ -23,7 +23,6 @@ defmodule Web.UserLoginCodeLive do
     end
   end
 
-  # Remember me is off until ticked, and stays ticked after a wrong or a new code.
   defp assign_form(socket, field, value, session) do
     remember_me = to_string(session["login_remember_me"] == true)
     form = to_form(%{field => value, "code" => nil, "remember_me" => remember_me}, as: "user")
