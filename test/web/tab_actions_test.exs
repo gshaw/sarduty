@@ -15,6 +15,8 @@ defmodule Web.TabActionsTest do
       "a PDF's page on a phone, which shows no frame: Open, under its first page, opens the PDF itself",
     "download-membership-letter" =>
       "Your membership's download, which opens a PDF, not a page: a button like the tax credit letter's under it",
+    ~S"change-off-call-#{@time.id}" =>
+      "a table row's own button: each off call time on the Standing tab changes on a page of its own (#1267)",
     ~S"item-checklist-#{checklist.id}-run" =>
       "a table row's own button: each checklist on an item's Checks tab runs on the item, and its name in the sidebar does too"
   }

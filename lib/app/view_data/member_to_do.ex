@@ -3,6 +3,8 @@ defmodule App.ViewData.MemberToDo do
   "For you to do" on the Dashboard (#389, #406): each item stays until it's done. Pure:
   what SAR Duty knows about the member in, items out.
 
+  - `:off_call`: while a time entered once has them off call (#1267), until it ends. Not a
+    weekly time, a D4H repeat, or an away period: those are no one's to end early.
   - `:sign`: each form a team admin asked them to sign (#993), until they sign or the
     request ends.
   - `:check`: each checklist with items due now for them (#407), one line a checklist,
@@ -24,10 +26,13 @@ defmodule App.ViewData.MemberToDo do
     only until the activity is published.
   """
 
+  alias App.Model.OnCall
+
   @doc """
   Items in that order. `card` is the member's current card or nil, and `rows` their
   qualifications from `MemberRecords.qualification_rows/2`.
-  `extras` may hold `chores:` their chores, `certificates:` the certificates they sent and
+  `extras` may hold `on_call:` their `App.Model.OnCall`, or nil on a team with On call off,
+  `chores:` their chores, `certificates:` the certificates they sent and
   haven't deleted, `safety_reports:` their declined safety reports, `trips:` their unchecked trips on open activities, each with its
   activity (`Trip.unchecked_for_member/1`), `unset:` their attended rows with no trip
   (`Trip.unset_for_member/2`), `sign:` their open requests to sign, oldest first,
@@ -39,9 +44,9 @@ defmodule App.ViewData.MemberToDo do
   """
   def items(card, in_wallet?, rows, extras \\ []) do
     certificates = Keyword.get(extras, :certificates, [])
-    sign = Keyword.get(extras, :sign, [])
 
-    Enum.map(sign, &Map.put(&1, :key, :sign)) ++
+    off_call_items(extras[:on_call]) ++
+      sign_items(extras[:sign] || []) ++
       check_items(Keyword.get(extras, :checks, [])) ++
       card_items(card, in_wallet?) ++
       qualification_items(rows, certificates) ++
@@ -49,6 +54,13 @@ defmodule App.ViewData.MemberToDo do
       photo_items(extras) ++
       travel_items(Keyword.get(extras, :trips, []), Keyword.get(extras, :unset, []))
   end
+
+  defp off_call_items(nil), do: []
+
+  defp off_call_items(on_call),
+    do: if(OnCall.off_once?(on_call), do: [%{key: :off_call, on_call: on_call}], else: [])
+
+  defp sign_items(sign), do: Enum.map(sign, &Map.put(&1, :key, :sign))
 
   defp check_items(due) do
     due

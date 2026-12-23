@@ -4,6 +4,8 @@ defmodule Web.MemberStandingFormLive do
   alias App.Model.Member
   alias App.Model.MemberAwayPeriod
   alias App.Model.MemberCheckIn
+  alias App.Model.OnCall
+  alias App.Model.Team
   alias App.Operation.AddAwayPeriod
   alias App.Operation.RecordCheckIn
 
@@ -14,9 +16,14 @@ defmodule Web.MemberStandingFormLive do
   def mount(%{"id" => id}, _session, socket) do
     team = socket.assigns.current_team
     member = team |> Member.find!(id) |> Map.put(:team, team)
-    today = Service.Period.today(DateTime.utc_now(), team.timezone)
+    now = DateTime.utc_now()
 
-    {:ok, socket |> assign(member: member, today: today) |> assign_form()}
+    socket
+    |> assign(member: member, today: Service.Period.today(now, team.timezone))
+    |> assign(on_call?: Team.on_call?(team))
+    |> assign(can_have_off_call?: OnCall.can_have?(team, member, now))
+    |> assign_form()
+    |> then(&{:ok, &1})
   end
 
   defp assign_form(%{assigns: %{live_action: :away}} = socket) do
@@ -50,6 +57,16 @@ defmodule Web.MemberStandingFormLive do
       <:item label={@crumb} />
     </.breadcrumbs>
     <h1 class="title">{@page_title}</h1>
+    <p :if={@live_action == :away and @on_call?} id="away-lead" class="lead measure">
+      Days not to expect {@member.name} at anything, exercises included. They are off call too.
+      <span :if={@can_have_off_call?}>
+        If they can still come to exercises,
+        <.a
+          id="away-add-off-call"
+          navigate={~p"/teams/#{@current_team}/on-call/new?#{[member: @member.id, tab: :standing]}"}
+        >add off call time</.a> instead.
+      </span>
+    </p>
 
     <.form
       :if={@live_action == :away}
