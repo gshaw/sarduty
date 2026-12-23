@@ -254,6 +254,16 @@ defmodule Web.UserAuthTest do
       refute Accounts.get_user!(user.id).last_seen_at
     end
 
+    test "a logged-in member loses the team on the next page once they have No access" do
+      %{team: team, user: user, member: member} = App.DataFixtures.member_with_login_fixture()
+      assert {:cont, _socket} = mount_team(user, team, Web.MeLive)
+
+      member |> Ecto.Changeset.change(d4h_permission: 4) |> App.Repo.update!()
+
+      assert_raise Web.Status.NotFound, fn -> mount_team(user, team, Web.TeamDashboardLive) end
+      assert_raise Web.Status.NotFound, fn -> mount_team(user, team, Web.MeLive) end
+    end
+
     test "a member gets a 404 from a page for team admins" do
       %{team: team, user: user} = App.DataFixtures.member_with_login_fixture()
 

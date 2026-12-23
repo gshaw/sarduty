@@ -12,6 +12,7 @@ defmodule App.Operation.AskToSign do
   cancels it or signs for them, or the Task Leader's Name no longer names them.
   """
 
+  alias App.Adapter.D4H
   alias App.Model.Activity
   alias App.Model.Member
   alias App.Model.SignRequest
@@ -82,6 +83,10 @@ defmodule App.Operation.AskToSign do
 
       not team.member_logins ->
         {:error, "Member logins are off, so #{leader.name} cannot log in to sign it."}
+
+      Member.no_access?(leader) ->
+        {:error,
+         "#{leader.name} has No access in #{D4H.service_name(team)}, so they cannot log in to sign it."}
 
       Member.get_login(leader.email, leader.id, now) == nil ->
         {:error,

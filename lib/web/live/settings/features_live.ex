@@ -207,9 +207,7 @@ defmodule Web.Settings.FeaturesLive do
   defp on?(team, :checklists), do: team.checklists_enabled
   defp on?(team, :safety_reports), do: team.safety_reports_enabled
 
-  defp message(%{member_logins: true}, :member_logins),
-    do: "Member logins turned on. Members can log in now."
-
+  defp message(%{member_logins: true}, :member_logins), do: "Member logins turned on."
   defp message(_team, :member_logins), do: "Member logins turned off. Members cannot log in."
   defp message(%{chores_enabled: true}, :chores), do: "Chores turned on."
   defp message(_team, :chores), do: "Chores turned off."
@@ -318,7 +316,7 @@ defmodule Web.Settings.FeaturesLive do
         >
           Members log in with the email or mobile number your team has in {@service}. They see
           the Dashboard, the members list, and Your membership, and reply to activities.
-          Retired members cannot log in.
+          Retired members and members with No access in {@service} cannot log in.
         </.switch>
 
         <div class="flex flex-col gap-6 pl-8">

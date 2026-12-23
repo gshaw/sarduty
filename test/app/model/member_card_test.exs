@@ -67,6 +67,11 @@ defmodule App.Model.MemberCardTest do
       assert MemberCard.status(%MemberCard{member: member, revoked_at: @now}, @now) == :revoked
     end
 
+    test "is active for a member with No access, who can't log in", %{team: team} do
+      member = member_fixture(team, %{d4h_permission: 4})
+      assert MemberCard.status(%MemberCard{member: member}, @now) == :active
+    end
+
     # The same rule as logins (#514, #893): a retiring member is no longer a member.
     test "is inactive while the member is retiring, and active again once they aren't",
          %{team: team, member: member} do

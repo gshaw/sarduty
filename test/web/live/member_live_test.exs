@@ -89,6 +89,58 @@ defmodule Web.MemberLiveTest do
     assert has_element?(lv, "#member-emergency", "None")
   end
 
+  describe "No access under Email" do
+    setup %{conn: conn} do
+      %{team: team, user: user} = member_with_login_fixture(%{d4h_permission: 0})
+      %{conn: log_in_user(conn, user), team: team}
+    end
+
+    defp open(conn, team, member, tab \\ "") do
+      {:ok, lv, _html} = live(conn, "/teams/#{team.subdomain}/members/#{member.id}#{tab}")
+      lv
+    end
+
+    test "says a current member with No access cannot log in, on every tab",
+         %{conn: conn, team: team} do
+      member = member_fixture(team, %{d4h_permission: 4})
+
+      for tab <- ["", "/standing", "/groups"] do
+        assert conn
+               |> open(team, member, tab)
+               |> has_element?("#member-no-access", "No access in D4H, so they cannot log in.")
+      end
+    end
+
+    test "says nothing for other access levels, or with member logins off",
+         %{conn: conn, team: team} do
+      for permission <- [2, 3, nil] do
+        member = member_fixture(team, %{d4h_permission: permission})
+        refute conn |> open(team, member) |> has_element?("#member-no-access")
+      end
+
+      member = member_fixture(team, %{d4h_permission: 4})
+      team |> Ecto.Changeset.change(member_logins: false) |> App.Repo.update!()
+      refute conn |> open(team, member) |> has_element?("#member-no-access")
+    end
+
+    test "says nothing for a retired or retiring member", %{conn: conn, team: team} do
+      leavers = group_fixture(team)
+
+      team
+      |> Ecto.Changeset.change(retiring_d4h_group_id: leavers.d4h_group_id)
+      |> App.Repo.update!()
+
+      retired = member_fixture(team, %{d4h_permission: 4, d4h_status: "RETIRED"})
+      retiring = member_fixture(team, %{d4h_permission: 4})
+      group_member_fixture(leavers, retiring)
+      retiring_bot = member_fixture(team, %{d4h_permission: 4, not_a_person: true})
+      group_member_fixture(leavers, retiring_bot)
+
+      for member <- [retired, retiring, retiring_bot],
+          do: refute(conn |> open(team, member) |> has_element?("#member-no-access"))
+    end
+  end
+
   describe "for a member (#440)" do
     setup %{conn: conn} do
       %{team: team, user: user, member: member} = member_with_login_fixture()
@@ -100,6 +152,7 @@ defmodule Web.MemberLiveTest do
       other =
         member_fixture(team, %{
           ref_id: "M-42",
+          d4h_permission: 4,
           phone: "6045551234",
           address: "12 Elm St",
           primary_emergency_contact: %{"name" => "Sam Rivera"}
@@ -113,6 +166,7 @@ defmodule Web.MemberLiveTest do
       refute has_element?(lv, "#member-phone")
       refute has_element?(lv, "#member-emergency")
       refute has_element?(lv, "#member-copy-email")
+      refute has_element?(lv, "#member-no-access")
       refute has_element?(lv, "#member-actions")
       refute has_element?(lv, "#view-as")
       refute html =~ other.email

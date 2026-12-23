@@ -354,7 +354,8 @@ admin's member page, from one query and one component each (#308, #339, decided
 
 A team admin turns on member logins in **Team settings → Features**. Then every
 current member of the team can log in with the email or mobile number D4H has for them
-(#156). They open the same team space as its team admins, and see the pages marked for
+(#156), except one with No access in D4H, whose member page tells team admins so under
+Email. They open the same team space as its team admins, and see the pages marked for
 members ([navigation.md](navigation.md)). Their own pages are under
 `/teams/:subdomain/me`:
 
@@ -791,13 +792,16 @@ goes in its list.
   another person's member pages only through View as member, which is read-only.
 - **Who logs in as a member is one query**:
   [Member.get_logins/2](../lib/app/model/member.ex). The team has member logins on, and
-  the member is current, isn't retired, and isn't retiring; Not a person logs in too.
+  the member is current, isn't retired, isn't retiring, and doesn't have No access in D4H
+  (2026-12-23); Not a person logs in too, and so does a member whose access level D4H
+  didn't send. No access ends only the login: the member is still in good standing, with
+  an ID card that verifies as active.
   Two such members on one team with the same email match neither, since SAR Duty can't
-  tell whose card to show. `Accounts.may_log_in?/2` uses it, so emailed and texted codes
-  both work.
+  tell whose card to show, even when one has No access. `Accounts.may_log_in?/2` uses it,
+  so emailed and texted codes both work.
 - **Every request checks again.** Turning member logins off, or the refresh seeing a
-  member leave, ends access on the next page. Getting a card checks the login again, in
-  case the page was open when access ended.
+  member leave or get No access, ends access on the next page. Getting a card checks the
+  login again, in case the page was open when access ended.
 - **Every team page is in one `live_session`** (#406), with one hook,
   `:ensure_team_access`. `current_team` is always the URL's team. A page is for team
   admins unless its LiveView says `access: :team` (members too) or `access: :member`

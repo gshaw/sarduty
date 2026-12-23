@@ -66,7 +66,8 @@
   (`Team.get_managed_by/2`). Admins reach every team. On a team with member logins on,
   any current member logs in to the team's Dashboard and their own page, Your
   membership, `/teams/:subdomain/me` (`Member.get_logins/2`). A member in the team's
-  Retiring group gets neither ([Retiring](docs/members.md#retiring)). Organization admins log in
+  Retiring group gets neither ([Retiring](docs/members.md#retiring)), nor does one with
+  No access in D4H. Organization admins log in
   with their email alone, with no D4H match, and reach only their organization's space,
   `/orgs/:slug`, which shows each team's totals and never its people
   (`App.Model.OrganizationAdmin`; see [docs/organizations.md](docs/organizations.md)).

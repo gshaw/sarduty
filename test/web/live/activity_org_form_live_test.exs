@@ -1018,6 +1018,21 @@ defmodule Web.ActivityOrgFormLiveTest do
              )
     end
 
+    test "a task leader with No access can't be asked", ctx do
+      %{cast: cast, hiker: hiker, form: form} = ctx
+      cast["Cameron Ruiz"] |> Ecto.Changeset.change(d4h_permission: 4) |> Repo.update!()
+      {:ok, lv, _html} = live(log_in_user(build_conn(), cast.alex), form_path(hiker, form))
+      preview(lv, "Cameron Ruiz")
+
+      refute has_element?(lv, "#publish-ask")
+
+      assert has_element?(
+               lv,
+               "#publish-cant-ask",
+               "Cameron Ruiz has No access in D4H, so they cannot log in to sign it."
+             )
+    end
+
     test "with member logins off, only a task leader who's a team admin can be asked", ctx do
       %{cast: cast, hiker: hiker, form: form} = ctx
       cast.team |> Ecto.Changeset.change(member_logins: false) |> Repo.update!()

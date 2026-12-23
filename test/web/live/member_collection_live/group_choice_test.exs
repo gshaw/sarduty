@@ -60,7 +60,7 @@ defmodule Web.MemberCollectionLive.GroupChoiceTest do
                "Marks 1 of the 2 checked as retiring. They can't log in to SAR Duty from now on. Avery Chen is retiring already."
 
       assert GroupChoice.hint(:remove, [@avery], @retiring) ==
-               "Marks the 1 checked as not retiring. They can log in to SAR Duty again."
+               "Marks the 1 checked as not retiring. SAR Duty counts them again."
 
       assert GroupChoice.hint(:remove, [@cameron], @retiring) == "Nobody checked is retiring."
     end
@@ -113,7 +113,7 @@ defmodule Web.MemberCollectionLive.GroupChoiceTest do
 
       assert GroupChoice.confirm(:remove, [@avery], @retiring, "D4H") == %{
                "data-confirm" =>
-                 "Mark Avery Chen as not retiring? They can log in to SAR Duty again, and SAR Duty counts them again."
+                 "Mark Avery Chen as not retiring? SAR Duty counts them again, and they can log in unless they have No access in D4H."
              }
     end
   end

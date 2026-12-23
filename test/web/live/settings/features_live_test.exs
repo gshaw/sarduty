@@ -34,6 +34,12 @@ defmodule Web.Settings.FeaturesLiveTest do
     assert has_element?(lv, ".tabs a[aria-current=page]", "Features")
     refute has_element?(lv, "#feature-member-logins[checked]")
 
+    assert has_element?(
+             lv,
+             "#feature-member-logins-hint",
+             "members with No access in D4H cannot log in"
+           )
+
     flip(lv, "member-logins")
     assert Repo.reload!(team).member_logins
     assert Accounts.may_log_in?(member.email)

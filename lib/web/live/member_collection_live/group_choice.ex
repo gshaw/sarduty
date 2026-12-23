@@ -97,8 +97,9 @@ defmodule Web.MemberCollectionLive.GroupChoice do
              "Take away their #{service} access too.", "I understand #{members} can't log in."}
 
         {:remove, true} ->
-          {"Mark #{who} as not retiring? They can log in to SAR Duty again, " <>
-             "and SAR Duty counts them again.", "I understand #{members} can log in again."}
+          {"Mark #{who} as not retiring? SAR Duty counts them again, " <>
+             "and they can log in unless they have No access in #{service}.",
+           "I understand SAR Duty counts #{members} again."}
       end
 
     Map.merge(%{"data-confirm" => question}, Messages.confirm_check(length(names), check))
@@ -126,7 +127,7 @@ defmodule Web.MemberCollectionLive.GroupChoice do
 
   defp reaches(:remove, %{retiring?: true}, reach, skipped),
     do:
-      "Marks #{reach} as not retiring. They can log in to SAR Duty again." <>
+      "Marks #{reach} as not retiring. SAR Duty counts them again." <>
         skipped(skipped, "isn't retiring.", "aren't retiring.")
 
   defp reaches(:add, group, reach, skipped),

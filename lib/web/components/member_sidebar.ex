@@ -150,7 +150,12 @@ defmodule Web.Components.MemberSidebar do
     <dl>
       <dt>ID</dt>
       <dd>{@member.ref_id}</dd>
-      <.contact_details :if={@team_admin?} member={@member} maps_app={@maps_app} />
+      <.contact_details
+        :if={@team_admin?}
+        member={@member}
+        maps_app={@maps_app}
+        standing={@standing}
+      />
     </dl>
     <dl>
       <%!-- The latest, and the rest on the team's Milestones page (#389). --%>
@@ -232,6 +237,7 @@ defmodule Web.Components.MemberSidebar do
 
   attr :member, :map, required: true
   attr :maps_app, :string, required: true
+  attr :standing, :any, required: true
 
   defp contact_details(assigns) do
     ~H"""
@@ -240,6 +246,9 @@ defmodule Web.Components.MemberSidebar do
       <.private id="member-private-email">
         <.email id="member-copy-email" email={@member.email} />
       </.private>
+      <p :if={shut_out?(@member, @standing)} id="member-no-access" class="hint">
+        No access in {D4H.service_name(@member.team)}, so they cannot log in.
+      </p>
     </dd>
     <dt>Phone</dt>
     <dd id="member-phone">
@@ -268,6 +277,15 @@ defmodule Web.Components.MemberSidebar do
       <.emergency_contact id="member-emergency-2" contact={@member.secondary_emergency_contact} />
     <% end %>
     """
+  end
+
+  # A retired or retiring member can't log in either, and their standing says so.
+  defp shut_out?(_member, standing) when standing in [:retired, :retiring], do: false
+
+  # Not a person hides Retiring, so good_standing?/2 asks the group.
+  defp shut_out?(member, _standing) do
+    member.team.member_logins and Member.no_access?(member) and
+      Member.good_standing?(member, DateTime.utc_now())
   end
 
   attr :member, :map, required: true

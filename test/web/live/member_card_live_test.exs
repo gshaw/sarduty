@@ -800,6 +800,10 @@ defmodule Web.MemberCardLiveTest do
       team |> Ecto.Changeset.change(member_logins: true) |> Repo.update!()
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/card")
       assert has_element?(lv, "#card-delivery", "adds it to Wallet from Your membership")
+
+      member |> Ecto.Changeset.change(d4h_permission: 4) |> Repo.update!()
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/members/#{member.id}/card")
+      assert has_element?(lv, "#card-delivery", "Email it so #{member.name} can add it")
     end
   end
 
