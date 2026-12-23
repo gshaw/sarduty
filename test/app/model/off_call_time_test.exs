@@ -104,7 +104,7 @@ defmodule App.Model.OffCallTimeTest do
       off_call_time_fixture(member, %{
         starts_at: in_hours.(1),
         ends_at: in_hours.(2),
-        removed_at: DateTime.utc_now()
+        removed_at: DateTime.utc_now(:second)
       })
 
     off_call_time_fixture(member_fixture(team_fixture()), %{ends_at: in_hours.(3)})
@@ -132,7 +132,7 @@ defmodule App.Model.OffCallTimeTest do
     assert OffCallTime.find(team, time.id).id == time.id
     assert OffCallTime.find(team_fixture(), time.id) == nil
 
-    for attrs <- [%{d4h_repeat_id: 4}, %{removed_at: DateTime.utc_now()}, %{type: :on}],
+    for attrs <- [%{d4h_repeat_id: 4}, %{removed_at: DateTime.utc_now(:second)}, %{type: :on}],
         do: assert(OffCallTime.find(team, off_call_time_fixture(member, attrs).id) == nil)
   end
 end

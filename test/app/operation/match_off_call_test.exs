@@ -335,8 +335,8 @@ defmodule App.Operation.MatchOffCallTest do
     test "the later change is kept whole, never a gap" do
       assert ended_both(h(-1), h(-2)) == %{@nothing | on: [{17, 20}]}
       assert ended_both(h(-2), h(-1)) == %{@nothing | update: %{1 => %{hours: {8, 20}}}}
-      # D4H keeps whole seconds, and a tie sends nothing.
-      assert ended_both(~U[2027-01-01 06:00:00.900000Z], h(-1)).on == []
+      # A tie sends nothing.
+      assert ended_both(h(-1), h(-1)).on == []
     end
 
     test "a change to another of their times does not decide it" do
@@ -367,6 +367,21 @@ defmodule App.Operation.MatchOffCallTest do
 
       assert 0 |> h() |> times.() |> plan(d4h: d4h, was: [duty(10, 12)]) ==
                %{@nothing | off: [{12, 13}], on: [{10, 11}]}
+    end
+
+    test "a note changed here since D4H was last read counts, with the hours as they were" do
+      edited = [once(1, 10, 20, note: "Whistler", changed_at: h(-1))]
+      unread = had([duty(10, 20)], read_at: h(-3))
+      noted = fn hours -> [duty(10, 20, note: "Home", updated_at: h(hours))] end
+
+      assert plan(edited, d4h: noted.(-2), last: unread) == @nothing
+      assert plan(edited, last: unread) == %{@nothing | off: [{10, 20}]}
+      assert plan(edited, d4h: noted.(0), last: unread).update == %{1 => %{note: "Home"}}
+
+      # D4H was read since, so what it changed after that is later.
+      read = had([duty(10, 20)], read_at: h(-1))
+      assert plan(edited, d4h: noted.(0), last: read).update == %{1 => %{note: "Home"}}
+      assert plan(edited, last: read) == %{@nothing | delete: [1]}
     end
 
     test "a time moved away here and changed there is both, each on its own" do
@@ -544,12 +559,12 @@ defmodule App.Operation.MatchOffCallTest do
   end
 
   # The sync's look at every member, with D4H's list read or as it was last time.
-  defp sync(%{team: team} = ctx, read? \\ true) do
+  defp sync(%{team: team} = ctx, read? \\ true, now \\ @now) do
     team = Repo.reload!(team)
 
     duties = if read?, do: read(team)
     if read?, do: DutyStub.requests(ctx.d4h)
-    MatchOffCall.all(team, duties, @now)
+    MatchOffCall.all(team, duties, now)
     sent(ctx)
   end
 
@@ -626,6 +641,22 @@ defmodule App.Operation.MatchOffCallTest do
     DutyStub.change(ctx.d4h, fn rows -> Enum.map(rows, moved) end)
   end
 
+  # D4H's times for hours 10 to 20 become one for each of `changes`, `at` their date.
+  defp change_in_d4h(ctx, changes, at) do
+    DutyStub.change(ctx.d4h, fn _rows ->
+      for change <- changes,
+          do: DutyStub.duty(77, ctx.member, h(10), h(20), Map.put(change, "updatedAt", iso(at)))
+    end)
+  end
+
+  defp note_while_down(ctx, time, now) do
+    DutyStub.fail(ctx.d4h, :down)
+    note = %{note: "Whistler"}
+    {:ok, _time} = ChangeOffCallTime.call(ctx.team, time.id, note, :team_admin, ctx.user, now)
+    DutyStub.fail(ctx.d4h, :none)
+    sent(ctx)
+  end
+
   defp iso(hours), do: hours |> h() |> DateTime.to_iso8601()
   defp soon, do: DateTime.utc_now() |> DateTime.add(1, :minute) |> DateTime.to_iso8601()
 
@@ -679,6 +710,38 @@ defmodule App.Operation.MatchOffCallTest do
       assert waiting(ctx) == @matches
       assert sync(ctx, false) == []
       assert times(ctx) == [{{10, 20}, "Skiing"}]
+    end
+
+    test "a note saved then stays over an older one in D4H, and a later change there wins" do
+      for later <- [[], [%{"notes" => "Work"}]] do
+        ctx = team_in_d4h()
+        time = add(ctx, 10, 20, "Skiing")
+        move_in_d4h(ctx, {10, 20}, %{"notes" => "Home", "updatedAt" => iso(1)})
+        note_while_down(ctx, time, h(2))
+
+        assert sync(ctx, true, h(3)) == []
+        assert times(ctx) == [{{10, 20}, "Whistler"}]
+
+        change_in_d4h(ctx, later, 4)
+        assert sync(ctx, true, h(5)) == []
+        assert times(ctx) == for(%{"notes" => note} <- later, do: {{10, 20}, note})
+      end
+    end
+
+    test "a note saved then brings back a time D4H deleted before the next sync, and never after" do
+      ctx = team_in_d4h()
+      time = add(ctx, 10, 20, "Skiing")
+      note_while_down(ctx, time, h(1))
+      change_in_d4h(ctx, [], 0)
+      assert sync(ctx, true, h(2)) == [{"OFF", {10, 20}}]
+      assert times(ctx) == [{{10, 20}, "Whistler"}]
+
+      note_while_down(ctx, time, h(3))
+      # The list has not moved, and the sync after it still reads theirs once.
+      assert sync(ctx, false, h(4)) == []
+      change_in_d4h(ctx, [], 5)
+      assert sync(ctx, true, h(6)) == []
+      assert times(ctx) == []
     end
 
     test "an away period to come is saved, and says so" do
@@ -1007,6 +1070,20 @@ defmodule App.Operation.MatchOffCallTest do
       assert times(ctx) == [{{10, 20}, "Whistler"}]
       assert sync(ctx) == []
       assert times(ctx) == [{{10, 20}, "Whistler"}]
+    end
+
+    test "is older than what D4H changes after it, also when a slower sync reads D4H next" do
+      ctx = team_in_d4h()
+      time = add(ctx, 10, 20, "Skiing")
+      note = %{note: "Whistler"}
+      {:ok, _time} = ChangeOffCallTime.call(ctx.team, time.id, note, :team_admin, ctx.user, h(2))
+
+      # It started before that save.
+      move_in_d4h(ctx, {10, 20}, %{"notes" => "Home", "updatedAt" => iso(3)})
+      assert sync(ctx, true, h(1)) == []
+      DutyStub.change(ctx.d4h, fn _rows -> [] end)
+      assert sync(ctx, true, h(4)) == []
+      assert times(ctx) == []
     end
 
     test "brings back a time D4H deleted" do

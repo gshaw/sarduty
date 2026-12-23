@@ -4,6 +4,7 @@ defmodule App.Model.D4HOffCallList do
   alias App.Model.D4HOffCallList
   alias App.Model.D4HOffCallTime
   alias App.Model.Member
+  alias App.Model.OffCallTime
   alias App.Model.Team
   alias App.Repo
 
@@ -34,6 +35,15 @@ defmodule App.Model.D4HOffCallList do
 
   def for_member(%Team{} = team, %Member{} = member),
     do: Repo.get_by(D4HOffCallList, team_id: team.id, member_id: member.id)
+
+  @doc """
+  Whether a person changed the time here since D4H was last read for the member, as when
+  D4H was down for the save. A save that reads D4H first has the same date as its read.
+  """
+  def changed_since?(%D4HOffCallList{} = last, %OffCallTime{changed_at: at}),
+    do: at != nil and DateTime.after?(at, last.read_at)
+
+  def changed_since?(nil, %OffCallTime{}), do: false
 
   def interrupt(%Team{} = team) do
     D4HOffCallList

@@ -25,7 +25,7 @@ defmodule App.Operation.AddOffCallTime do
           team_id: team.id,
           member_id: member.id,
           created_by_user_id: user.id,
-          changed_at: DateTime.utc_now()
+          changed_at: DateTime.truncate(now, :second)
         }
         |> struct!(fields)
         |> Repo.insert()

@@ -48,13 +48,13 @@ defmodule App.Operation.EndOffCall do
   end
 
   defp end_time(team, %OffCallTime{days: nil} = time, now) do
-    ChangeOffCallTime.keep_removed(team, time)
+    ChangeOffCallTime.keep_removed(team, time, now)
 
     # One that starts this second never was.
     if DateTime.before?(time.starts_at, now),
       do:
         time
-        |> Ecto.Changeset.change(ends_at: now, changed_at: DateTime.utc_now())
+        |> Ecto.Changeset.change(ends_at: now, changed_at: now)
         |> Repo.update!(),
       else: Repo.delete!(time)
   end
@@ -66,7 +66,7 @@ defmodule App.Operation.EndOffCall do
       |> OffCallTime.stretches(team.timezone, now)
       |> Enum.filter(&OffCallTime.covers?(&1, now))
 
-    ChangeOffCallTime.keep_removed(team, OffCallTime.day(day))
+    ChangeOffCallTime.keep_removed(team, OffCallTime.day(day), now)
 
     weekly
     |> Ecto.Changeset.change(skipped_on: OffCallTime.skip(weekly, day.on).skipped_on)

@@ -17,20 +17,24 @@ defmodule App.Operation.ChangeOffCallTime do
   alias App.Repo
 
   def call(%Team{} = team, id, fields, who, %User{} = user, now \\ DateTime.utc_now()) do
+    now = DateTime.truncate(now, :second)
+
     save(team, id, who, user, now, fn team, time ->
       # Deleted in D4H a moment ago, and changed here since: the later change wins.
       time = Repo.get(OffCallTime, time.id) || fresh(time)
-      changed = Ecto.Changeset.change(time, Map.put(fields, :changed_at, DateTime.utc_now()))
-      if hours_changed?(changed), do: keep_removed(team, time)
+      changed = Ecto.Changeset.change(time, Map.put(fields, :changed_at, now))
+      if hours_changed?(changed), do: keep_removed(team, time, now)
       {:ok, Repo.insert_or_update!(changed)}
     end)
   end
 
   @doc "Deletes the time. `{:ok, time}`, or as `call/6`."
   def delete(%Team{} = team, id, who, %User{} = user, now \\ DateTime.utc_now()) do
+    now = DateTime.truncate(now, :second)
+
     save(team, id, who, user, now, fn team, time ->
       if current = Repo.get(OffCallTime, time.id) do
-        keep_removed(team, current)
+        keep_removed(team, current, now)
         Repo.delete!(current)
       end
 
@@ -58,11 +62,11 @@ defmodule App.Operation.ChangeOffCallTime do
   @doc """
   Keeps the hours a time had, for a team D4H has a copy for, until D4H lets go of them:
   App.Operation.MatchOffCall can then tell that the change here is later than one there.
-  Never the note.
+  Never the note. `now` is in whole seconds.
   """
-  def keep_removed(%Team{} = team, %OffCallTime{} = time) do
+  def keep_removed(%Team{} = team, %OffCallTime{} = time, %DateTime{} = now) do
     if Team.on_call_in_d4h?(team),
-      do: Repo.insert!(%{fresh(time) | note: nil, removed_at: DateTime.utc_now()})
+      do: Repo.insert!(%{fresh(time) | note: nil, removed_at: now})
   end
 
   # The same time as a row of its own.

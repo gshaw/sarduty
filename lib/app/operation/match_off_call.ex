@@ -170,9 +170,12 @@ defmodule App.Operation.MatchOffCall do
   end
 
   defp save_list(last, team, member, duties, row_id, now) do
+    now = DateTime.truncate(now, :second)
+
     (last || %D4HOffCallList{team_id: team.id, member_id: member.id, times: []})
     |> Ecto.Changeset.change(
-      read_at: DateTime.truncate(now, :second),
+      # A sync can have started before the save that read the list last.
+      read_at: if(last, do: Enum.max([last.read_at, now], DateTime), else: now),
       last_row_id: row_id,
       interrupted: false
     )
@@ -299,7 +302,8 @@ defmodule App.Operation.MatchOffCall do
   end
 
   # Whether to read the member's list: D4H's is not what it was, or something here is not
-  # in D4H, or a time removed here can go.
+  # in D4H, or a time removed here can go, or one changed here is newer than the last read:
+  # left so, that change would look later than one made in D4H long after.
   defp differs?(state, by_member, now) do
     duties = by_member && Map.get(by_member, state.member.d4h_member_id, [])
 
@@ -309,7 +313,11 @@ defmodule App.Operation.MatchOffCall do
   end
 
   defp unsettled?(%{last: %{interrupted: true}}, _plan), do: true
-  defp unsettled?(state, %{off: [], on: []}), do: Enum.any?(state.times, & &1.removed_at)
+
+  defp unsettled?(state, %{off: [], on: []}) do
+    Enum.any?(state.times, &(&1.removed_at || D4HOffCallList.changed_since?(state.last, &1)))
+  end
+
   defp unsettled?(state, _sends), do: state.can_send?
 
   defp state(team, member, now) do

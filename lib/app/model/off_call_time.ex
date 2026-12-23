@@ -38,8 +38,8 @@ defmodule App.Model.OffCallTime do
     field :skipped_on, {:array, ISODate}, default: []
     field :note, :string, redact: true
     field :d4h_repeat_id, :integer
-    field :changed_at, :utc_datetime_usec
-    field :removed_at, :utc_datetime_usec
+    field :changed_at, :utc_datetime
+    field :removed_at, :utc_datetime
     timestamps(type: :utc_datetime_usec)
   end
 

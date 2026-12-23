@@ -464,7 +464,7 @@ defmodule Web.OnCallFormLiveTest do
           ] do
         time = set(time, removed_at: nil)
         lv = edit(who, ctx.team, time)
-        set(time, removed_at: DateTime.utc_now())
+        set(time, removed_at: DateTime.utc_now(:second))
         save(lv, %{note: "Late"})
         assert assert_redirect(lv, back)["error"] == "That off call time was deleted already."
         assert Repo.reload!(time).note == nil
@@ -477,7 +477,7 @@ defmodule Web.OnCallFormLiveTest do
          ctx do
       theirs = off_call_time_fixture(ctx.alex)
       repeat = off_call_time_fixture(ctx.quinn, %{d4h_repeat_id: 7})
-      removed = off_call_time_fixture(ctx.quinn, %{removed_at: DateTime.utc_now()})
+      removed = off_call_time_fixture(ctx.quinn, %{removed_at: DateTime.utc_now(:second)})
       own = off_call_time_fixture(ctx.quinn)
 
       other = %{member_logins: true} |> team_fixture() |> set(on_call_enabled: true)

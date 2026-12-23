@@ -130,6 +130,8 @@ defmodule App.Operation.MatchOffCall.Plan do
       removed: clip(removed, base),
       theirs: spans(theirs, base),
       new_days: here |> new_days(base) |> clip(base),
+      edited:
+        here |> Enum.filter(&D4HOffCallList.changed_since?(state.last, &1.time)) |> clip(base),
       dates: dates(here, removed)
     })
     |> changed_there()
@@ -162,7 +164,8 @@ defmodule App.Operation.MatchOffCall.Plan do
     unsent = Spans.subtract(context.here, context.had ++ context.new_days)
 
     Map.merge(context, %{
-      changed_here: let_go ++ unsent,
+      # With the hours as they were, a new note is still a later change.
+      changed_here: let_go ++ unsent ++ context.edited,
       # Hours let go of that no removed time explains were an away period's.
       away_let_go: Spans.subtract(let_go, context.removed)
     })
@@ -213,7 +216,7 @@ defmodule App.Operation.MatchOffCall.Plan do
     end)
   end
 
-  # D4H's times are in whole seconds, and a tie goes to D4H, which sends nothing.
+  # A tie goes to D4H, which sends nothing.
   defp later_there?(group, context) do
     there = context |> changed_duties(group) |> Enum.map(&Map.get(&1, :updated_at)) |> latest()
     here = for({span, at} <- context.dates, Spans.overlap?([span], [group]), do: at) |> latest()
@@ -224,7 +227,7 @@ defmodule App.Operation.MatchOffCall.Plan do
       # A time deleted in D4H has no date there.
       there == nil -> false
       here == nil -> true
-      true -> not (here |> DateTime.truncate(:second) |> DateTime.after?(there))
+      true -> not DateTime.after?(here, there)
     end
   end
 

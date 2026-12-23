@@ -14,8 +14,8 @@ defmodule App.Repo.Migrations.AddWeeklyOffCallTimes do
       add :last_on, :date
       add :skipped_on, :map, null: false, default: fragment("'[]'::jsonb")
       add :created_by_user_id, references(:users, on_delete: :nilify_all)
-      add :changed_at, :utc_datetime_usec
-      add :removed_at, :utc_datetime_usec
+      add :changed_at, :utc_datetime
+      add :removed_at, :utc_datetime
     end
 
     create index(:off_call_times, [:created_by_user_id])
