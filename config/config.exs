@@ -85,10 +85,9 @@ config :sarduty, App.SampleRepo, locale ++ utc
 config :sarduty, App.SampleRepo, pool_size: 2, log: false
 
 # Precompiled NIFs: GitHub's release redirect sends more headers than OTP 29's :httpc
-# accepts, so a download from there fails (#497). exqlite builds from the SQLite source
-# it ships, and mdex_native downloads from its own Cloudflare mirror. vix builds against
-# the system libvips (VIX_COMPILATION_MODE in the Dockerfile and CI).
-config :exqlite, force_build: true
+# accepts, so a download from there fails (#497). mdex_native downloads from its own
+# Cloudflare mirror. vix builds against the system libvips (VIX_COMPILATION_MODE in the
+# Dockerfile and CI).
 config :mdex_native, artifact_source: :cloudflare
 
 # Live updates reach the other server's pages through the database.

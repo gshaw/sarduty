@@ -111,16 +111,6 @@ production.
 - **ID card checks don't work there**: `verify.staging.sarduty.com` has no certificate.
 - **Passkeys don't work there**, since they belong to `sarduty.com`. Log in with a code.
 
-[bin/copy-production](../bin/copy-production) fills it from Litestream's copy of production,
-as often as wanted, without asking the server. Each time replaces all of staging in one transaction. Every
-row is read back and compared, then loaded as the app loads it, with a `CLOAK_KEY` that
-opens the copied access keys, or nothing is copied. Logins stay behind, and so do the jobs waiting in production, which would
-otherwise run twice.
-
-Production's own copy, once, goes into a database the app has never run on: within ten
-minutes of starting, its schedule adds rows, and the copy refuses a table with rows. Run it
-in a container of the release that was started without the app, then start the app.
-
 ## Database and backups
 
 - **Connections**: the database takes 191 in all, from every app, and a deploy doubles an

@@ -40,8 +40,6 @@ defmodule App.MixProject do
       {:ecto_sql, "~> 3.12"},
       {:eqrcode, "~> 0.3.0"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
-      # Only App.SQLiteCopy reads SQLite. Both go after the move (#109).
-      {:exqlite, "~> 0.42"},
       {:floki, ">= 0.30.0"},
       {:gettext, "~> 1.0"},
       {:honeybadger, "~> 0.24"},

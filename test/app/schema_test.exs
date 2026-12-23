@@ -1,7 +1,7 @@
 defmodule App.SchemaTest do
   use App.DataCase
 
-  test "every foreign key can wait for the commit, which a restored team and the SQLite copy need" do
+  test "every foreign key can wait for the commit, which a restored team needs" do
     assert rows("""
            SELECT conname::text FROM pg_constraint
            WHERE contype = 'f' AND NOT (condeferrable AND NOT condeferred)

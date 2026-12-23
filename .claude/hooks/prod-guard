@@ -2,8 +2,7 @@
 # Keeps agents on bin/prod, the one way into production (docs/production.md). Claude
 # Code runs it before every Bash command, with the call as JSON on stdin.
 #
-#   refused: fly ssh, fly console, fly machine exec, fnox get FLY_SARDUTY_SSH_TOKEN,
-#            sarduty-ops's own ways into production (bin/rpc, bin/psql, bin/exec,
+#   refused: sarduty-ops's own ways into production (bin/rpc, bin/psql, bin/exec,
 #            bin/server, and Kamal's app exec), aws ssm start-session, reading its deploy
 #            key (fnox get AWS_SARDUTY_DEPLOY_…, lib/deploy-key), and bin/prod console
 #            (people only)
@@ -12,7 +11,7 @@
 # The trial holds no real team's data, so the same commands pass there.
 #
 # It matches a command where one starts: at the start, or after a space, ; & | ( or $(.
-# So `grep "fly ssh" docs` passes and `FLY_ACCESS_TOKEN=… fly ssh …` doesn't.
+# So `grep "bin/psql sarduty production" docs` passes and `cd x && bin/psql …` doesn't.
 # lib/deploy-key takes no arguments, so only running it matches, not `cat lib/deploy-key`.
 # It stops habits, not a determined person. It and the rules are all that hold, not a lock.
 
@@ -40,9 +39,7 @@ options='([[:space:]]+-[^[:space:]]+([[:space:]]+[0-9]+)?)*'
 searched=$(printf '%s' "$command" |
   sed -E "s/(grep|rg)${options}[[:space:]]+('[^']*'|${double})/\\1/g")
 
-if matches "${at}fly(ctl)?[[:space:]]+(ssh|console|machines?[[:space:]]+exec)${end}" ||
-  matches "${at}fnox[[:space:]]+get[[:space:]]+FLY_SARDUTY_SSH_TOKEN${end}" ||
-  matches "${at}fnox[[:space:]]+get[[:space:]]+AWS_SARDUTY_DEPLOY_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)${close}" "$searched" ||
+if matches "${at}fnox[[:space:]]+get[[:space:]]+AWS_SARDUTY_DEPLOY_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)${close}" "$searched" ||
   matches "${run}lib/deploy-key${close}" "$searched" ||
   matches "${at}bin/exec[[:space:]]+[a-z-]+[[:space:]]+production${end}" "$searched" ||
   matches "${at}bin/(rpc|psql)[[:space:]]+[a-z-]+[[:space:]]+production${end}" ||
