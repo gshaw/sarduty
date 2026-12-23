@@ -392,7 +392,7 @@ defmodule Web.OnCallLiveTest do
       for conn <- [ctx.member, ctx.admin], view <- ["on", "off", "yours"] do
         lv = open(conn, ctx.team, view: view)
         add = "/teams/#{ctx.team.subdomain}/on-call/new"
-        assert has_element?(lv, "#on-call-actions .btn-primary#on-call-add[href='#{add}']")
+        assert has_element?(lv, "#on-call-actions .btn-primary#on-call-add[href^='#{add}']")
       end
     end
 

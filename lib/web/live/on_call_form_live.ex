@@ -11,20 +11,25 @@ defmodule Web.OnCallFormLive do
   alias App.Operation.ChangeOffCallTime
   alias App.ViewData.OnCallPeople
   alias App.ViewModel.OffCallTimeFormViewModel
+  alias App.ViewModel.OnCallFilterViewModel
   alias Service.Format
   alias Web.Components.MemberTabs
   alias Web.OnCallText
 
   # Add and Change off call time (#1267), for every team with On call on. A member's is
   # their own. A team admin picks who, or opens it from a member's page, whose address adds
-  # `?member=` and the `tab=` to go back to. App.Model.OnCall says who can have off call
-  # time, here and again on save, since a form can stay open while that changes.
+  # `?member=` and the `tab=` to go back to. On call's adds its `view=` and `group=`.
+  # App.Model.OnCall says who can have off call time, here and again on save, since a form
+  # can stay open while that changes.
   def mount(params, _session, socket) do
     if !Team.on_call?(socket.assigns.current_team), do: raise(Web.Status.NotFound)
     now = DateTime.utc_now()
 
     socket
     |> assign(now: now, tab: params["tab"], members: nil, time: nil, member: nil)
+    |> assign(
+      on_call: params |> OnCallFilterViewModel.validate() |> OnCallFilterViewModel.query()
+    )
     |> open(socket.assigns.live_action, params)
     |> then(&{:ok, &1})
   end
@@ -397,7 +402,7 @@ defmodule Web.OnCallFormLive do
     cond do
       from_member?(assigns) -> MemberTabs.path(team, member, tab || "standing")
       assigns.time -> yours_path(team)
-      true -> ~p"/teams/#{team}/on-call"
+      true -> ~p"/teams/#{team}/on-call?#{assigns.on_call}"
     end
   end
 

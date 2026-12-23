@@ -216,6 +216,28 @@ defmodule Web.OnCallFormLiveTest do
       assert member_id == ctx.quinn.id
     end
 
+    test "Cancel goes back to On call as it was, its view and its group", ctx do
+      group = group_fixture(ctx.team, %{title: "Rope team"})
+      page = "/teams/#{ctx.team.subdomain}/on-call"
+
+      for {conn, was} <- [
+            {ctx.admin, "?view=off&group=#{group.id}"},
+            {ctx.admin, "?group=#{group.id}"},
+            {ctx.member, "?view=on&group=#{group.id}"},
+            {ctx.admin, ""}
+          ] do
+        {:ok, lv, _html} = live(conn, page <> was)
+
+        {:ok, lv, _html} =
+          lv |> element("#on-call-add") |> render_click() |> follow_redirect(conn)
+
+        assert has_element?(lv, "#off-call-cancel[href='#{page <> was}']")
+      end
+
+      lv = new(ctx.admin, ctx.team, view: "gone", group: "ropes")
+      assert has_element?(lv, "#off-call-cancel[href='#{page}']")
+    end
+
     test "the lead says who sees it, and says nothing to a member D4H has a copy for", ctx do
       assert ctx.member |> new(ctx.team) |> text("#off-call-lead") ==
                "Your team sees this in SAR Duty. Other apps do not, so they can still contact you."

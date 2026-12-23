@@ -91,15 +91,15 @@ defmodule Web.OnCallLive do
       raise Web.Status.NotFound
   end
 
-  defp view_path(team, views, view, filter \\ %OnCallFilterViewModel{}) do
-    group = if view != :yours, do: filter.group
+  defp view_path(team, views, view, filter \\ %OnCallFilterViewModel{}),
+    do: ~p"/teams/#{team}/on-call?#{query(views, view, filter)}"
 
-    params =
-      for {key, value} <- [view: view != views.first && view, group: group],
-          value,
-          do: {key, value}
-
-    ~p"/teams/#{team}/on-call?#{params}"
+  defp query(views, view, filter) do
+    OnCallFilterViewModel.query(%{
+      filter
+      | view: if(view != views.first, do: view),
+        group: if(view != :yours, do: filter.group)
+    })
   end
 
   def render(assigns) do
@@ -114,7 +114,11 @@ defmodule Web.OnCallLive do
     </p>
 
     <.page_actions id="on-call-actions" primary>
-      <:action :if={@can_add?} id="on-call-add" navigate={~p"/teams/#{@current_team}/on-call/new"}>
+      <:action
+        :if={@can_add?}
+        id="on-call-add"
+        navigate={~p"/teams/#{@current_team}/on-call/new?#{query(@views, @view, @filter)}"}
+      >
         Add off call
       </:action>
     </.page_actions>
