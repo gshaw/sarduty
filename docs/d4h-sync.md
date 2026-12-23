@@ -270,7 +270,7 @@ See [safety-reports.md](safety-reports.md).
 
 ## Off call times
 
-Off call times go both ways (#1267). SAR Duty keeps them in `off_call_times`, for every
+Off call times go both ways (#1267). SAR Duty keeps them in `member_off_call_times`, for every
 team with [On call](members.md#off-call-time) on. A team that has on call in D4H, where
 they are duties, gets a copy there, away periods included, and what someone changes in
 D4H comes here. [MatchOffCall](../lib/app/operation/match_off_call.ex) does all of it, and

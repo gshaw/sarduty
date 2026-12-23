@@ -24,7 +24,7 @@ defmodule App.Model.OffCallTime do
   # `removed_at` marks a row that stands for hours ended, changed, or deleted here, kept
   # until D4H has let go of them, so App.Operation.MatchOffCall can tell which change is
   # later. No page reads one. Who is on call is App.Model.OnCall's to say.
-  schema "off_call_times" do
+  schema "member_off_call_times" do
     belongs_to :team, Team
     belongs_to :member, Member
     belongs_to :created_by_user, User

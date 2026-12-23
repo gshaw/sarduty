@@ -124,6 +124,37 @@ defmodule App.Model.OffCallTimeTest do
     assert removed.id in ids.(kept)
   end
 
+  # Two versions run at once during a deploy. Goes with the table `off_call_times`.
+  test "the release before this one, still copying D4H's list, changes none of them" do
+    team = team_fixture()
+    member = member_fixture(team)
+    time = off_call_time_fixture(member)
+    now = DateTime.utc_now()
+
+    copy = %{
+      team_id: team.id,
+      member_id: member.id,
+      type: "off",
+      starts_at: time.starts_at,
+      ends_at: time.ends_at,
+      d4h_duty_id: 77,
+      inserted_at: now,
+      updated_at: now
+    }
+
+    App.Repo.insert_all("off_call_times", [copy],
+      on_conflict: {:replace, [:ends_at]},
+      conflict_target: [:team_id, :d4h_duty_id]
+    )
+
+    # A D4H with no times has it delete every one.
+    assert team |> OffCallTime.open_for_member(member, time.starts_at) |> Enum.map(& &1.id) ==
+             [time.id]
+
+    App.Repo.delete_all("off_call_times")
+    assert OffCallTime.find(team, time.id)
+  end
+
   test "found by id only on its own team, and not once removed or in a D4H repeat" do
     team = team_fixture()
     member = member_fixture(team)
