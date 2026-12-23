@@ -195,7 +195,6 @@ defmodule Web.OnCallFormLive do
     """
   end
 
-  # The member the form is for, or the one a team admin has picked so far.
   defp picked(%{members: nil, member: member}), do: member
 
   defp picked(%{members: members, form: form}), do: find(members, form[:member_id].value)
@@ -397,7 +396,6 @@ defmodule Web.OnCallFormLive do
     socket |> put_flash(:error, OnCall.refusal(reason, member)) |> push_navigate(to: path)
   end
 
-  # Where the form was opened: a tab of the member's page, or On call.
   defp cancel_path(%{current_team: team, member: member, tab: tab} = assigns) do
     cond do
       from_member?(assigns) -> MemberTabs.path(team, member, tab || "standing")

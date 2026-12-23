@@ -98,7 +98,6 @@ defmodule App.Model.OffCallTime do
   @doc "Whether a weekly time from `start` to `finish` ends the next day."
   def overnight?(%Time{} = start, %Time{} = finish), do: Time.compare(finish, start) != :gt
 
-  @doc "One stretch of a weekly time, as a time entered once."
   def day(%{time: time} = stretch) do
     %OffCallTime{
       team_id: time.team_id,

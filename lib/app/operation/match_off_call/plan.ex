@@ -33,7 +33,6 @@ defmodule App.Operation.MatchOffCall.Plan do
   """
   defstruct insert: [], update: [], delete: [], off: [], on: []
 
-  # How far ahead a weekly time's days go to D4H.
   @ahead_days 14
 
   def ahead_days, do: @ahead_days
@@ -180,13 +179,11 @@ defmodule App.Operation.MatchOffCall.Plan do
     Enum.filter(here, &(&1.on != nil and DateTime.after?(&1.starts_at, reached)))
   end
 
-  # The times that touch or overlap, here, in D4H, or in D4H last time.
   defp groups(context) do
     here = context.here ++ context.removed ++ context.away ++ context.repeats
     Map.put(context, :groups, Spans.union(here ++ context.has ++ context.had))
   end
 
-  # When a person last changed each stretch here.
   defp dates(here, removed) do
     changed = for stretch <- here, at = stretch.time.changed_at, do: {Spans.span(stretch), at}
     changed ++ for(stretch <- removed, do: {Spans.span(stretch), stretch.time.removed_at})
@@ -204,7 +201,6 @@ defmodule App.Operation.MatchOffCall.Plan do
 
   ## Which way each stretch goes
 
-  # The groups whose hours are D4H's to say.
   defp taken(context) do
     Enum.filter(context.groups, fn group ->
       cond do

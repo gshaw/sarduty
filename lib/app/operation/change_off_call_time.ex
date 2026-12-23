@@ -65,7 +65,6 @@ defmodule App.Operation.ChangeOffCallTime do
       do: Repo.insert!(%{fresh(time) | note: nil, removed_at: now})
   end
 
-  # The same time as a row of its own.
   defp fresh(time) do
     fields =
       time

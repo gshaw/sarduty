@@ -1075,7 +1075,6 @@ defmodule Web.MemberStandingLiveTest do
         assert has_element?(lv, "#change-off-call-#{time.id}[href='#{edit}']")
       end
 
-      # Only the row that covers now ends.
       assert has_element?(lv, "#end-off-call-#{now.id}")
       refute has_element?(lv, "#end-off-call-#{later.id}")
 

@@ -62,7 +62,6 @@ defmodule App.ViewModel.OffCallTimeFormViewModel do
     }
   end
 
-  @doc "The form for a time to change."
   def change(%OffCallTime{days: nil} = time, timezone) do
     ends_at = local(time.ends_at, timezone)
     starts_at = local(time.starts_at, timezone)
@@ -81,7 +80,6 @@ defmodule App.ViewModel.OffCallTimeFormViewModel do
     struct!(%__MODULE__{often: :weekly}, fields)
   end
 
-  @doc "The next three of 06:00 and 18:00 after Start."
   def offers(%NaiveDateTime{} = starts_at) do
     day = NaiveDateTime.to_date(starts_at)
 

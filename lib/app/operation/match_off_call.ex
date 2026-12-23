@@ -38,10 +38,8 @@ defmodule App.Operation.MatchOffCall do
 
   require Logger
 
-  @doc "What to change here and what to send for one member: see `Plan.build/2`."
   defdelegate plan(state, now), to: Plan, as: :build
 
-  @doc "What pages say D4H does not have yet, or still has: see `Waiting.build/6`."
   defdelegate waiting(team, member, times, periods, last, now), to: Waiting, as: :build
 
   @doc """
@@ -369,7 +367,6 @@ defmodule App.Operation.MatchOffCall do
     })
   end
 
-  # Every member, in five queries.
   defp states(team, now) do
     kept = kept_by_member(team, now)
 
