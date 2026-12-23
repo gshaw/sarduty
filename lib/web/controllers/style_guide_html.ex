@@ -462,9 +462,13 @@ defmodule Web.StyleGuideHTML do
     %{
       from: "SAR Duty <noreply@sarduty.com>",
       to: "Cameron Ruiz <cameron.ruiz@example.com>",
-      subject: "2025 SRVTC tax credit letter for Cameron Ruiz",
+      subject: "Your 2025 tax credit letter from Coast Range Search and Rescue Society",
       date: "Nov 6, 10:04:12",
-      text: "Hi Cameron,\n\nYour 2025 tax credit letter from Coast Range SAR is attached.",
+      text: """
+      Attached is your 2025 tax credit letter from Coast Range Search and Rescue Society.
+
+      You need 200 or more eligible hours in the year to claim the search and rescue volunteers amount, line 31240 of your tax return. Hours from other search and rescue teams and volunteer fire departments count toward the 200. Keep this letter in case the CRA asks for it.
+      """,
       attachments: [
         %{id: 1, name: "coast-range-sar-2025-cameron-ruiz.pdf", size: 48_200, href: nil}
       ]

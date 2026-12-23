@@ -80,6 +80,9 @@ defmodule Web.TaxCreditLetterCollectionLive do
   def render(assigns) do
     ~H"""
     <h1 class="title">{@page_title}</h1>
+    <p id="letters-minimum" class="lead">
+      Members need 200 hours to claim, and hours from other teams and fire departments count.
+    </p>
 
     <.needed_banner
       id="letters-needed"

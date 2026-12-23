@@ -211,7 +211,7 @@ It's read again when the email goes, so it names the team's signer as they are t
 
 ```sql
 email to member
-  subject '{:year} SRVTC {team.legal_name}'
+  subject 'Your {:year} tax credit letter from {team.legal_name}'
   body
     'Attached is your {:year} tax credit letter from {team.legal_name}.'
     space

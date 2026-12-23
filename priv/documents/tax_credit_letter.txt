@@ -35,11 +35,11 @@ verify shows
 -- The email the letter goes out with, to the member, with the PDF attached. Questions go
 -- to the signer's email, or their phone when they have no email.
 email to member
-  subject '{:year} SRVTC {team.legal_name}'
+  subject 'Your {:year} tax credit letter from {team.legal_name}'
   body
     'Attached is your {:year} tax credit letter from {team.legal_name}.'
     space
-    'Claim the search and rescue volunteers amount on line 31240 of your tax return. Keep this letter in case the CRA asks for it.'
+    'You need 200 or more eligible hours in the year to claim the search and rescue volunteers amount, line 31240 of your tax return. Hours from other search and rescue teams and volunteer fire departments count toward the 200. Keep this letter in case the CRA asks for it.'
     space if team.signer_email is not null or team.signer_phone is not null
     'Questions about your hours? Contact {coalesce(team.signer, team.legal_name)} at {coalesce(team.signer_email, team.signer_phone)}.' if team.signer_email is not null or team.signer_phone is not null
 

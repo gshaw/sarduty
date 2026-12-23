@@ -189,7 +189,7 @@ defmodule App.DocumentTest do
       refute Enum.any?(places["letter"].value, &match?({:signature, _}, &1))
     end
 
-    test "its email says what the mailer said, and its questions line only with a contact" do
+    test "its email says the credit needs 200 hours, and its questions line only with a contact" do
       values = %{
         ":year" => 2025,
         "team.legal_name" => "North Shore Rescue",
@@ -198,11 +198,13 @@ defmodule App.DocumentTest do
 
       email = Document.evaluate(letter(), values, "Etc/UTC").email
 
-      assert email.subject == "2025 SRVTC North Shore Rescue"
+      assert email.subject == "Your 2025 tax credit letter from North Shore Rescue"
 
       assert email.body ==
                "Attached is your 2025 tax credit letter from North Shore Rescue.\n\n" <>
-                 "Claim the search and rescue volunteers amount on line 31240 of your tax return. " <>
+                 "You need 200 or more eligible hours in the year to claim the search and rescue " <>
+                 "volunteers amount, line 31240 of your tax return. Hours from other search and " <>
+                 "rescue teams and volunteer fire departments count toward the 200. " <>
                  "Keep this letter in case the CRA asks for it.\n"
 
       # The signer's phone when they have no email; their email first when they have both.
