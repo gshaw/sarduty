@@ -1,7 +1,6 @@
 defmodule Web.Components.TeamSettingsTabs do
   use Web, :function_component
 
-  alias App.Model.MembershipLetter
   alias App.Model.Team
 
   # Team settings is one link in the side navigation (#406); its pages are tabs under one
@@ -44,6 +43,22 @@ defmodule Web.Components.TeamSettingsTabs do
     """
   end
 
+  # Every feature with a switch on the tab, on or off: it is where a team admin turns
+  # one on.
+  @feature_words [
+    "logins",
+    "ID cards",
+    "certificates",
+    "chores",
+    "travel",
+    "whiteboard",
+    "checklists",
+    "files",
+    "photos",
+    "safety reports",
+    "membership letters"
+  ]
+
   @doc """
   The tabs `team` shows, in order: `%{key:, label:, path:, words:}`. Top bar search finds
   each one by its label or its `words`, the ones people search for it by
@@ -63,9 +78,7 @@ defmodule Web.Components.TeamSettingsTabs do
       tab(:notifications, "Notifications", ~p"/teams/#{team}/settings/notifications",
         words: ~w(notifications emails contacts)
       ),
-      tab(:features, "Features", ~p"/teams/#{team}/settings/features",
-        words: feature_words(team)
-      ),
+      tab(:features, "Features", ~p"/teams/#{team}/settings/features", words: @feature_words),
       tab(:members, "Members", ~p"/teams/#{team}/settings/members",
         words: ["retiring", "attendance check"]
       ),
@@ -79,20 +92,6 @@ defmodule Web.Components.TeamSettingsTabs do
       tab(:hours_tags, "Hours tags", ~p"/teams/#{team}/settings/hours-tags"),
       tab(:places, "Places", ~p"/teams/#{team}/settings/places")
     ] ++ optional(team)
-  end
-
-  defp feature_words(team) do
-    on =
-      for {word, true} <- [
-            {"checklists", Team.checklists?(team)},
-            {"files", Team.files?(team)},
-            {"photos", Team.member_photos?(team)},
-            {"safety reports", Team.safety_reports?(team)},
-            {"membership letters", MembershipLetter.members_get_them?(team)}
-          ],
-          do: word
-
-    ["logins", "ID cards", "certificates", "chores", "travel", "whiteboard"] ++ on
   end
 
   # The tabs a feature turns on.

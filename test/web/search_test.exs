@@ -291,21 +291,27 @@ defmodule Web.SearchTest do
       end
     end
 
-    test "a feature's words find nothing while it is off", %{off: team} do
+    test "a feature's words find only the Features tab while it is off", %{off: team} do
       both = [team_admin?: true, member?: true]
+      features = team_path(team, "/settings/features")
 
       for word <- ~w(certificates photo wallet) do
         refute page_hit(team, word, both, team_path(team, "/me")), "#{word} finds /me"
       end
 
       for word <- @words["/settings/features"] do
-        refute page_hit(team, word, both, team_path(team, "/settings/features")),
-               "#{word} finds Features"
+        assert %{word: ^word} = page_hit(team, word, both, features)
+        refute page_hit(team, word, @member, features), "a member finds Features by #{word}"
       end
 
-      for word <- ~w(checklists inspections injuries accidents wallet photos files) do
-        kinds = for group <- search(team, word, both), do: group.kind
-        assert kinds -- [:report] == [], "#{word} finds #{inspect(kinds)}"
+      # Not "membership letters": Your membership has tax credit letters.
+      for word <-
+            ["safety reports"] ++
+              ~w(checklists inspections injuries accidents wallet photos files),
+          group <- search(team, word, both),
+          group.kind != :report,
+          hit <- group.hits do
+        assert hit.path == features, "#{word} finds #{hit.path}"
       end
     end
 
@@ -319,9 +325,9 @@ defmodule Web.SearchTest do
       assert %{word: "ID card"} = page_hit(team, "membership id card", @member, me)
     end
 
-    test "report finds no page but the ones named for reports", %{off: team} do
+    test "report finds the Reports page first, then Features for safety reports", %{off: team} do
       titles = for %{kind: :page, hits: hits} <- search(team, "report", @admin), do: hits
-      assert titles |> List.flatten() |> Enum.map(& &1.title) == ["Reports"]
+      assert titles |> List.flatten() |> Enum.map(& &1.title) == ["Reports", "Features"]
     end
   end
 
@@ -362,7 +368,7 @@ defmodule Web.SearchTest do
 
       ctx.mine |> Ecto.Changeset.change(deleted_at: @now) |> Repo.update!()
       assert search(ctx.team, "zebra", @admin) == []
-      assert search(ctx.team, "check log", @admin) == []
+      refute ctx.team |> search("check log", @admin) |> Enum.any?(&(&1.kind == :report))
     end
 
     test "a description matches only where a word starts", %{team: team} do

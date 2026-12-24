@@ -75,8 +75,8 @@ settings, contacts and emails its Notifications tab (#847), and president its Si
 hours, card, phone, and emergency contacts find Your membership; and gear finds Equipment.
 A side navigation link's words are in `Web.Navigation`, and a tab's in
 `TeamSettingsTabs.list/1`. Never "admin", which team admins search for the admin pages, or
-"report", which is for reports (#768). A word match ranks below a name match, so "chores"
-lists Chores before Features.
+"report", which is for reports (#768), though Features has "safety reports". A word match
+ranks below a name match, so "chores" lists Chores before Features.
 
 A page found by one of its words shows it under its name: "Team settings · President". So
 write each word as it should read there, "ID card" and not "id". Words can be the ones
@@ -84,8 +84,9 @@ people say that the [glossary](writing.md#glossary) rules out, such as callouts,
 person searching typed them.
 
 A word for a feature counts only while the team has it on: "wallet" finds Your membership
-on a team with ID cards. The Features tab's first words, such as chores and certificates,
-find it either way.
+on a team with ID cards. The Features tab is the exception: every word it has, such as
+chores and checklists, finds it on or off, since it is where a team admin turns the feature
+on. Only a feature with a switch there has a word.
 
 ## Recent picks
 
