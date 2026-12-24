@@ -30,7 +30,6 @@ defmodule App.ViewModel.ActivityFormViewModel do
     field :enough_at, :integer
     field :full_at, :integer
     field :hours, :string, default: "primary"
-    field :published, :boolean, default: false
   end
 
   @fields [
@@ -65,8 +64,7 @@ defmodule App.ViewModel.ActivityFormViewModel do
       ends_at: local(activity.finished_at, timezone),
       enough_at: activity.enough_at,
       full_at: activity.full_at,
-      hours: hours_of(activity.tags, Activity.hours_tags(team)),
-      published: activity.is_published == true
+      hours: hours_of(activity.tags, Activity.hours_tags(team))
     }
   end
 
@@ -179,8 +177,7 @@ defmodule App.ViewModel.ActivityFormViewModel do
         :ends_at,
         :enough_at,
         :full_at,
-        :hours,
-        :published
+        :hours
       ],
       message: &Activity.number_message/2
     )
@@ -210,26 +207,11 @@ defmodule App.ViewModel.ActivityFormViewModel do
       else: changeset
   end
 
-  @doc """
-  The form's values, or its errors, on save. `finished_by:` is the team's wall clock now,
-  since D4H and Records publish only an activity that has happened.
-  """
+  @doc "The form's values, or its errors, on save."
   # :insert, not :validate, so a failed save shows the error summary.
-  def validate(form, params, opts \\ []) do
+  def validate(form, params) do
     form
     |> changeset(params)
-    |> validate_finished_to_publish(opts[:finished_by])
     |> apply_action(:insert)
-  end
-
-  defp validate_finished_to_publish(changeset, nil), do: changeset
-
-  defp validate_finished_to_publish(changeset, now) do
-    ends_at = get_field(changeset, :ends_at)
-
-    if (get_change(changeset, :published) == true and ends_at) &&
-         NaiveDateTime.after?(ends_at, now),
-       do: add_error(changeset, :published, "Publish it once it has finished."),
-       else: changeset
   end
 end

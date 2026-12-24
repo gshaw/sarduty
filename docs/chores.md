@@ -184,7 +184,8 @@ send, so a team admin who accepted chores every day got an activity a day (2026-
   it again.
 - **When D4H will not publish**, the event stays a draft. The send counts as done, with a
   note beside it, since SAR Duty counts a draft's hours all the same. D4H does not: its
-  statistics take only published activities, so the team publishes the draft in D4H.
+  statistics take only published activities, so the team publishes the draft,
+  with Publish activity on its page or in D4H.
 - **Why South Fraser's publish failed.** D4H answered 409 to every publish from the API
   (#02228, 2026-10-17 and 2026-10-21) while D4H's own Approve button worked. BCSARA, the
   organization, had set a forced approval message long ago, and South Fraser's own

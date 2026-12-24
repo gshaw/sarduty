@@ -214,7 +214,7 @@ defmodule Web.ActivityMembersLiveTest do
     assert has_element?(
              lv,
              "#members-locked",
-             "Published, so attendance cannot be changed. Unpublish it with Change activity first."
+             "Published, so attendance cannot be changed. Select Unpublish activity on its page first."
            )
 
     assert has_element?(lv, "#members-change", "Send an update")

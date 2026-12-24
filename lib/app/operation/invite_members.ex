@@ -277,9 +277,9 @@ defmodule App.Operation.InviteMembers do
   def error_text(_team, :deleted), do: "This activity is deleted."
   def error_text(_team, :started), do: "Nobody was added. The activity has started."
 
-  def error_text(team, :published),
+  def error_text(_team, :published),
     do:
-      "Nobody was added. Attendance cannot be changed once the activity is published. #{D4H.unpublish_text(team)}"
+      "Nobody was added. Attendance cannot be changed once the activity is published. #{D4H.unpublish_text()}"
 
   def error_text(team, error), do: "Nobody was added. #{D4H.error_text(team, error)}"
 end

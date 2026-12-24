@@ -177,8 +177,8 @@ defmodule App.Operation.SetTravel do
   def error_text(_team, :bad_km), do: "Type the km as a whole number, such as 140."
   def error_text(_team, :bad_travel), do: "Choose how they got there."
 
-  def error_text(team, :published),
-    do: "Published, so travel cannot be changed. #{D4H.unpublish_text(team)}"
+  def error_text(_team, :published),
+    do: "Published, so travel cannot be changed. #{D4H.unpublish_text()}"
 
   def error_text(_team, :deleted), do: "This activity is deleted."
   def error_text(_team, :no_travel), do: "This activity has no travel."

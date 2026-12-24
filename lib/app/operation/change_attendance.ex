@@ -302,9 +302,9 @@ defmodule App.Operation.ChangeAttendance do
   def error_text(_team, :deleted), do: "This activity is deleted."
   def error_text(_team, :not_started), do: "Nobody was changed. The activity has not started."
 
-  def error_text(team, :published),
+  def error_text(_team, :published),
     do:
-      "Nobody was changed. Attendance cannot be changed once the activity is published. #{D4H.unpublish_text(team)}"
+      "Nobody was changed. Attendance cannot be changed once the activity is published. #{D4H.unpublish_text()}"
 
   def error_text(team, error), do: "Nobody was changed. #{D4H.error_text(team, error)}"
 end

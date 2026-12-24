@@ -69,15 +69,10 @@ defmodule App.Adapter.D4H do
     do: "#{service_name(team_or_host)} did not answer. Try again."
 
   @doc """
-  Where to unpublish an activity, so attendance can change: on its page in SAR Duty, with
-  the button that page shows the team (#585).
+  How to unpublish an activity, so what publishing locks can change: with Unpublish
+  activity on its page in SAR Duty, for every team (#585).
   """
-  def unpublish_text(team_or_host) do
-    case service(team_or_host) do
-      :d4h -> "Unpublish it with Change activity first."
-      :records -> "Unpublish it with Change activity on the activity's page first."
-    end
-  end
+  def unpublish_text, do: "Select Unpublish activity on its page first."
 
   # D4H's API hosts, as D4H documents them: https://api.team-manager.us.d4h.com/v3/docs
   # and https://help.d4h.com/article/374-api-quick-start-guide.

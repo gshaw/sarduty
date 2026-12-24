@@ -292,7 +292,8 @@ defmodule Web.Components.CustomFields do
     """
   end
 
-  defp input_id(field), do: "custom-field-#{field.d4h_custom_field_id}"
+  @doc "The id of a field's input on Change fields, for a link that opens at it."
+  def input_id(field), do: "custom-field-#{field.d4h_custom_field_id}"
   defp input_name(field), do: "fields[#{field.d4h_custom_field_id}]"
 
   defp input_type("text_area"), do: "textarea"

@@ -414,10 +414,10 @@ defmodule Web.ActivityMembersLive do
       </p>
       <%!-- From the copy, which can be 10 minutes old; the send refuses it too. --%>
       <p :if={@adding == :published and !@started?} id="members-published" class="hint mb-4">
-        Published, so nobody can be added. {D4H.unpublish_text(@team)}
+        Published, so nobody can be added. {D4H.unpublish_text()}
       </p>
       <p :if={@locked?} id="members-locked" class="hint mb-4">
-        Published, so attendance cannot be changed. {D4H.unpublish_text(@team)}
+        Published, so attendance cannot be changed. {D4H.unpublish_text()}
       </p>
       <p :if={@members == [] and @adding != :published} id="members-empty" class="hint">
         {empty_text(@started?, @not_sent)}

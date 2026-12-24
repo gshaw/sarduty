@@ -5,7 +5,8 @@
   <h2>When to use</h2>
   <p>
     Before a delete or a send that can't be undone. And before a change for the whole team
-    that needs a choice first, such as snoozing a Needs attention item.
+    that needs a choice first, such as snoozing a Needs attention item. And before Publish activity, which locks the
+    activity's attendance, travel, and fields.
   </p>
 
   <h2>When not to use</h2>
@@ -70,6 +71,22 @@
         Retire
       </.button>
     </div>
+  </div>
+
+  <h3 id="stop">Nothing to go ahead with</h3>
+  <p>
+    When something stops the action, the dialog says what, with the page that fixes it as the blue button. Only a question the page asks itself can stop, such as Publish activity.
+  </p>
+  <div class="demo grid gap-6">
+    <.confirm_dialog
+      id="confirm-example-stop"
+      open
+      question="Missing hiker needs 1 more field"
+      body="Agency File # is empty. An incident cannot be published without it."
+      alt="Change fields"
+      alt_href="#stop"
+      stop
+    />
   </div>
 
   <h2 id="check-box">Check box</h2>

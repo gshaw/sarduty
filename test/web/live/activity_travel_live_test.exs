@@ -406,7 +406,7 @@ defmodule Web.ActivityTravelLiveTest do
       refute has_element?(lv, "#travel-locked")
 
       assert lv |> element("#travel-not-set-warning") |> render() =~
-               "2 members have travel to set. Forms and reports count 0 km for each row not set. To set it, unpublish it with Change activity first."
+               "2 members have travel to set. Forms and reports count 0 km for each row not set. To set it, select Unpublish activity on its page first."
     end
 
     test "a published activity with every row set keeps the plain hint", ctx do

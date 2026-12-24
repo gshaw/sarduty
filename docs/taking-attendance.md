@@ -225,7 +225,7 @@ checkboxes. Sending reads D4H again, plans again, and sends the kept changes as 
 - **Send attendance shows once someone has scanned** (#766). It only sends the scans,
   so with none it has nothing to send; the Members tab changes attendance by hand.
 - **A published activity is refused.** D4H's published flag is read live, not from the
-  copy, and the page says to unpublish it with Change activity first. Its scans still
+  copy, and the page says to select Unpublish activity on its page first. Its scans still
   count as not sent, so Delete activity names them.
 - **A 400 or 404 says the activity may be gone.** D4H answers that way when the activity
   or a row was deleted or changed, so the page says so before D4H's own text. An

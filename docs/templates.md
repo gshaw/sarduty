@@ -167,7 +167,7 @@ Save adds the activity, then sends the rest as Apply a template does, through th
 at the first refusal. One flash says it all in that order, starting "Added Monday night
 training." A refusal after the activity went still lands on its page, with an error
 flash saying what went and what didn't; Apply a template sends the rest once it is
-fixed. With a template there is no Published box: the activity is added
-unpublished, and publishing is a second step on Change activity, once what the template
-added is checked (decided 2026-10-30). D4H locks a published activity's fields and
+fixed. The activity is added
+unpublished, as every new one is, and Publish activity on its page is a second step, once
+what the template added is checked (decided 2026-10-30). D4H locks a published activity's fields and
 attendance, so they go first. Records teams have the same form and steps.

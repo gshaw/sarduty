@@ -285,7 +285,7 @@ defmodule Web.ActivityLiveTest do
       assert has_element?(
                lv,
                "#members-published",
-               "Published, so nobody can be added. Unpublish it with Change activity first."
+               "Published, so nobody can be added. Select Unpublish activity on its page first."
              )
     end
   end

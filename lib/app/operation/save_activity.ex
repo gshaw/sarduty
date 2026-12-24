@@ -6,10 +6,9 @@ defmodule App.Operation.SaveActivity do
 
   The hours choice sets the activity's tags: the team's primary or secondary hours tag
   (`Activity.hours_tags/1`), or neither, keeping any other tags it has. The place goes as
-  the address text and, when it has a pin, the location (#610). On every team, as
-  D4H does: a published activity is locked, so only its published flag changes, and only
-  an activity that has finished is published, with a tracking number of "" when it has
-  none, since D4H refuses a null one. The description goes as HTML
+  the address text and, when it has a pin, the location (#610). A
+  published activity is locked, as in D4H; App.Operation.PublishActivity publishes and
+  unpublishes it, and a new one is a draft. The description goes as HTML
   (Service.DescriptionHTML), and only when it changed; one the editor can't hold is left
   out. On a D4H team, a new activity has `full_team` and `shared` false, as a chore event
   does (#341), so D4H adds no one's attendance. Records ignores them.
@@ -33,12 +32,18 @@ defmodule App.Operation.SaveActivity do
 
   @doc """
   `{:ok, activity}`, `{:error, changeset}` for the form, or `{:error, text}` when the
-  store refused the change.
+  activity is published or the store refused the change.
   """
   def call(%Team{} = team, activity, params, %User{} = user, now) do
+    if activity && Activity.locked?(activity),
+      do: {:error, "A published activity cannot be changed. #{D4H.unpublish_text()}"},
+      else: save(team, activity, params, user, now)
+  end
+
+  defp save(team, activity, params, user, now) do
     form = ActivityFormViewModel.from_activity(activity, team)
 
-    with {:ok, values} <- ActivityFormViewModel.validate(form, params, finished_by(team, now)) do
+    with {:ok, values} <- ActivityFormViewModel.validate(form, params) do
       tag_ids =
         team
         |> D4H.build_context_from_team()
@@ -50,13 +55,6 @@ defmodule App.Operation.SaveActivity do
         row -> apply_row(team, user, activity, row, now)
       end
     end
-  end
-
-  # D4H, and Records with it, refuses to publish an activity that has not happened (409),
-  # so the form says so.
-  defp finished_by(team, now) do
-    {date, time} = Service.Convert.utc_to_local(now, team.timezone)
-    [finished_by: NaiveDateTime.new!(date, time)]
   end
 
   defp apply_row(team, user, activity, row, now) do
@@ -137,8 +135,6 @@ defmodule App.Operation.SaveActivity do
       |> Map.reject(fn {key, value} -> old[key] == value end)
       |> drop_locked_description(activity)
       |> put_hours(values.hours != form.hours, activity, values, tag_ids, team)
-      |> unless_locked(activity)
-      |> put_tracking_number(activity)
 
     if new == %{},
       do: :unchanged,
@@ -161,22 +157,6 @@ defmodule App.Operation.SaveActivity do
       new_value: new
     }
   end
-
-  # Only the published flag changes on a locked activity.
-  defp unless_locked(new, activity) do
-    if Activity.locked?(activity),
-      do: Map.take(new, ["published"]),
-      else: new
-  end
-
-  # D4H refuses to publish an activity whose tracking number is null (409). An edit sends
-  # only what changed, and a publish alone no PATCH, so a publish sends "" when the copy
-  # has none; the copy can't tell null from "" (#766).
-  defp put_tracking_number(%{"published" => true} = new, %Activity{tracking_number: number})
-       when number in [nil, ""],
-       do: Map.put_new(new, "tracking_number", "")
-
-  defp put_tracking_number(new, _activity), do: new
 
   defp drop_locked_description(new, activity) do
     if ActivityFormViewModel.description_locked?(activity),
@@ -203,7 +183,6 @@ defmodule App.Operation.SaveActivity do
       "tracking_number" => values.tracking_number,
       "started_at" => utc(values.starts_at, timezone),
       "finished_at" => utc(values.ends_at, timezone),
-      "published" => values.published,
       "enough_at" => values.enough_at,
       "full_at" => values.full_at
     }

@@ -154,12 +154,6 @@ defmodule App.Operation.SaveActivityTest do
       refute Map.has_key?(new, "full_at")
     end
 
-    test "a published activity keeps its numbers, as its other boxes" do
-      activity = %{activity() | is_published: true}
-      form = ActivityFormViewModel.from_activity(activity, @team)
-      assert SaveActivity.plan(activity, %{form | enough_at: 10}, @tag_ids, @team) == :unchanged
-    end
-
     test "numbers_row/2 sets both, from what the activity has" do
       row = SaveActivity.numbers_row(%{activity() | full_at: 3}, %{enough_at: 10, full_at: nil})
       assert row.new_value == %{"enough_at" => 10, "full_at" => nil}
@@ -229,27 +223,6 @@ defmodule App.Operation.SaveActivityTest do
         )
 
       assert row.new_value == %{"title" => "Nav"}
-    end
-
-    test ~s[a publish sends a tracking number, "" when the copy has none (#766)] do
-      form = ActivityFormViewModel.from_activity(activity(), @team)
-      row = SaveActivity.plan(activity(), %{form | published: true}, @tag_ids, @team)
-      assert row.new_value == %{"published" => true, "tracking_number" => ""}
-
-      numbered = %{activity() | tracking_number: "CR-4113"}
-      form = ActivityFormViewModel.from_activity(numbered, @team)
-      row = SaveActivity.plan(numbered, %{form | published: true}, @tag_ids, @team)
-      assert row.new_value == %{"published" => true}
-    end
-
-    test "a published activity changes only its published flag" do
-      activity = %{activity() | is_published: true}
-      form = ActivityFormViewModel.from_activity(activity, @team)
-      changed = %{form | hours: "secondary", title: "Nav"}
-      assert SaveActivity.plan(activity, changed, @tag_ids, @team) == :unchanged
-
-      row = SaveActivity.plan(activity, %{changed | published: false}, @tag_ids, @team)
-      assert row.new_value == %{"published" => false}
     end
 
     test "a Records team's plain text description is the same paragraphs as HTML" do
