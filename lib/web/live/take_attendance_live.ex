@@ -10,8 +10,7 @@ defmodule Web.TakeAttendanceLive do
   alias Web.Components.Reply
 
   # The team's Take attendance page (#475): the activities taking attendance now, and
-  # what's coming up, and for a team admin the finished ones whose attendance is still to
-  # send. Every row opens its scanner, which says when a member can start. It
+  # what's coming up. Every row opens its scanner, which says when a member can start. It
   # never opens a scanner by itself, so the page always says what it is. It looks again
   # each minute, so an activity moves to Now when its window opens. Its address doesn't
   # change, so a team prints a QR code of it; logged out, it goes to the login page, and

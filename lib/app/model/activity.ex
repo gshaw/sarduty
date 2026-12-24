@@ -496,11 +496,8 @@ defmodule App.Model.Activity do
   def attendance_finished_days, do: @finished_days
 
   @doc """
-  The team's activities whose attendance is still to finish, for Finished on the team's
-  Take attendance page: out of taking_attendance_now/2, finished in the last
-  #{@finished_days} days, not published, and with attendance never sent or scans since
-  (AttendanceScan.not_sent/1). Never one with logged time, which has no attendance to
-  take. Latest finish first. #{@finished_days} days keeps a weekly training listed until
+  The team's activities whose attendance is still to finish, for a team admin. Logged time
+  has no attendance to take. #{@finished_days} days keeps a weekly training listed until
   the next one is done.
   """
   def taking_attendance_late(%Team{} = team, now) do
