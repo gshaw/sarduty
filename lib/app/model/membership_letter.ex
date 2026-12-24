@@ -39,7 +39,6 @@ defmodule App.Model.MembershipLetter do
     end
   end
 
-  @doc "Whether the team's members get letters themselves: the switch, and what it needs."
   def members_get_them?(%Team{} = team),
     do: team.member_logins and team.id_cards_enabled and team.membership_letters_enabled
 

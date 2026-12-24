@@ -338,9 +338,8 @@ defmodule App.ViewData.Search do
     |> Enum.map(&Map.put(&1, :keys, [PublishedPDF.format_code(&1.code)]))
   end
 
-  # The team's own reports by id, and the built-in ones it can run by slug (#768). They
-  # match at the start of a word, as pages do: with this many long descriptions, "ali"
-  # would find every one about qualifications.
+  # Reports match at the start of a word: with this many long descriptions, "ali" would
+  # find every one about qualifications.
   defp candidates(:report, team, filter, _opts) do
     saved =
       SavedReport
@@ -368,8 +367,6 @@ defmodule App.ViewData.Search do
   defp candidates(:page, _team, {:ids, ids}, opts),
     do: opts |> Keyword.get(:pages, []) |> Enum.filter(&(&1.id in ids))
 
-  # The one of `words` that has every term the title doesn't, or else one for each term;
-  # nil when the title has them all.
   defp found_by(title, words, terms) do
     case Enum.reject(terms, &has_words?(title, [&1])) do
       [] ->
