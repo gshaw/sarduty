@@ -983,7 +983,6 @@ defmodule Web.ActivityFormLiveTest do
       assert has_element?(lv, ~s(#form_description[value="<p>Bring a headlamp.</p>"]))
       refute has_element?(lv, "#activity-form button", "Save activity")
 
-      # Published since the form opened.
       render_submit(lv, "save", %{form: %{title: "Changed"}})
       assert render(lv) =~ "A published activity cannot be changed."
       assert writes() == []

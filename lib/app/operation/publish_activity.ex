@@ -18,7 +18,6 @@ defmodule App.Operation.PublishActivity do
   alias App.Operation.ApplyEdit
   alias App.Repo
 
-  @doc "stopped_by/3 with the team's fields for the activity's kind."
   def check(%Team{} = team, %Activity{} = activity, now),
     do: stopped_by(activity, CustomField.get_all(team.id, activity.activity_kind), now)
 

@@ -320,7 +320,6 @@ defmodule Web.ActivityLive do
     end
   end
 
-  # Publish activity asks from the activity as it is now, and publishing checks again.
   def handle_event("publish", _params, socket) do
     team = socket.assigns.current_team
     activity = fetch_activity(team, socket.assigns.activity.id)
