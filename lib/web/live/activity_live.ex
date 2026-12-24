@@ -46,7 +46,7 @@ defmodule Web.ActivityLive do
     if connected?(socket),
       do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(socket.assigns.current_team.id))
 
-    {:ok, assign(socket, reload_pending?: false, publish_question: nil)}
+    {:ok, assign(socket, reload_pending?: false, publish_question: nil, publishing?: false)}
   end
 
   # Members open it too (#406): the same activity, facts, and people a team admin sees.
@@ -335,13 +335,10 @@ defmodule Web.ActivityLive do
   def handle_event("publish-cancel", _params, socket),
     do: {:noreply, assign(socket, publish_question: nil)}
 
+  # Sends from a message, so the page says Publishing… and can't send twice meanwhile.
   def handle_event("publish-confirmed", _params, socket) do
-    %{current_team: team, current_user: user, activity: activity} = socket.assigns
-
-    case PublishActivity.publish(team, activity, user, DateTime.utc_now()) do
-      {:ok, saved} -> {:noreply, published(socket, "Published #{saved.title}.")}
-      stop -> {:noreply, not_published(socket, stop)}
-    end
+    send(self(), :publish)
+    {:noreply, assign(socket, publish_question: nil, publishing?: true)}
   end
 
   def handle_event("unpublish", _params, socket) do
@@ -383,6 +380,16 @@ defmodule Web.ActivityLive do
   end
 
   def handle_info({:replied, _attendance}, socket), do: {:noreply, assign_people(socket)}
+
+  def handle_info(:publish, socket) do
+    %{current_team: team, current_user: user, activity: activity} = socket.assigns
+    socket = assign(socket, publishing?: false)
+
+    case PublishActivity.publish(team, activity, user, DateTime.utc_now()) do
+      {:ok, saved} -> {:noreply, published(socket, "Published #{saved.title}.")}
+      stop -> {:noreply, not_published(socket, stop)}
+    end
+  end
 
   # A burst of scans or replies is one reload, a second after the first (#1183).
   def handle_info({:activity_changed, id}, %{assigns: %{activity: %{id: id}}} = socket),
@@ -736,7 +743,9 @@ defmodule Web.ActivityLive do
           activity={@activity}
           team_admin?={@team_admin?}
           adding={Activity.adding(@activity, @team_admin?, @now)}
-          publishing={Activity.publishing(@activity, @team_admin?, @now)}
+          publishing={
+            if @publishing?, do: :sending, else: Activity.publishing(@activity, @team_admin?, @now)
+          }
           change_fields?={@change_fields? and !@fields_locked?}
           send_attendance?={@send_attendance?}
           delete_confirm={@delete_confirm}
@@ -854,7 +863,11 @@ defmodule Web.ActivityLive do
   attr :activity, :map, required: true
   attr :team_admin?, :boolean, default: false
   attr :adding, :atom, default: nil, doc: "Activity.adding/3, for Add members"
-  attr :publishing, :atom, default: nil, doc: "Activity.publishing/3"
+
+  attr :publishing, :atom,
+    default: nil,
+    doc: "Activity.publishing/3, or :sending while Publish activity sends"
+
   attr :change_fields?, :boolean, default: false, doc: "whether its custom fields can change"
   attr :send_attendance?, :boolean, default: false, doc: "whether anyone has scanned"
   attr :delete_confirm, :any, default: false, doc: "Delete's confirm dialog, or false for none"
@@ -898,6 +911,9 @@ defmodule Web.ActivityLive do
         <ul id="activity-actions" class="action-list">
           <li :if={@publishing == :publish}>
             <.a id="activity-publish" href="#" phx-click="publish">Publish activity</.a>
+          </li>
+          <li :if={@publishing == :sending}>
+            <span id="activity-publishing" class="hint" role="status">Publishing…</span>
           </li>
           <li :if={@publishing == :unpublish}>
             <.a

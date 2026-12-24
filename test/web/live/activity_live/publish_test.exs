@@ -71,6 +71,7 @@ defmodule Web.ActivityLive.PublishTest do
       refute_received {:records, "POST", _path, _body}
 
       render_hook(lv, "publish-confirmed", %{})
+      render(lv)
       assert_received {:records, "POST", "/incidents/88/publish", %{"published" => true}}
       assert render(lv) =~ "Published Overdue kayakers."
       refute has_element?(lv, "#activity-publish-dialog")
@@ -117,6 +118,7 @@ defmodule Web.ActivityLive.PublishTest do
 
     # The server checks again, whatever the page sends.
     render_hook(lv, "publish-confirmed", %{})
+    render(lv)
     assert has_element?(lv, dialog)
     refute_received {:records, "POST", _path, _body}
 
@@ -132,6 +134,7 @@ defmodule Web.ActivityLive.PublishTest do
     custom_field_fixture(ctx.team, %{title: "Region", required: true})
 
     render_hook(lv, "publish-confirmed", %{})
+    render(lv)
     assert has_element?(lv, "#activity-publish-missing", "Region is empty.")
     refute has_element?(lv, "#activity-publish-dialog")
     refute_received {:records, "POST", _path, _body}
@@ -169,6 +172,29 @@ defmodule Web.ActivityLive.PublishTest do
     assert has_element?(lv, "#{dialog} a.btn-primary[href$='/attendance']", "Send attendance")
   end
 
+  test "it says Publishing while it sends, with nothing to select twice", ctx do
+    test = self()
+
+    stub(fn _method, _path, _body ->
+      send(test, {:sending, self()})
+      receive do: (:answer -> {200, RecordsStub.activity_json(88)})
+    end)
+
+    lv = open(ctx.conn, activity(ctx.team))
+    lv |> element("#activity-publish") |> render_click()
+
+    html = render_hook(lv, "publish-confirmed", %{})
+    assert html =~ "Publishing…"
+    refute html =~ "activity-publish-dialog"
+    refute html =~ ~s(id="activity-publish")
+
+    assert_receive {:sending, sender}, 1000
+    send(sender, :answer)
+    assert render(lv) =~ "Published Overdue kayakers."
+    refute has_element?(lv, "#activity-publishing")
+    assert has_element?(lv, "#activity-unpublish")
+  end
+
   test "any other refusal shows the service's own words", ctx do
     stub(fn
       "POST", "/incidents/88/publish", _body -> {409, %{"title" => "Ask your approver."}}
@@ -200,6 +226,7 @@ defmodule Web.ActivityLive.PublishTest do
     refute has_element?(lv, "#activity-publish")
 
     render_hook(lv, "publish-confirmed", %{})
+    render(lv)
     refute Repo.reload!(activity).is_published
     assert Repo.all(ChangeSet) == []
   end
