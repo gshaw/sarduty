@@ -31,6 +31,7 @@ defmodule Web.Search do
     chore: Web.ChoreLive,
     certificate: Web.CertificateLive,
     safety_report: Web.SafetyReportLive,
+    report: Web.ReportLive,
     # A published PDF (#970) opens its form on its activity, or its letter.
     document: Web.ActivityOrgFormLive
   }
@@ -45,7 +46,6 @@ defmodule Web.Search do
       Web.Settings.ChoreCategoryFormLive => "A setting, found from Team settings.",
       Web.Settings.PlaceFormLive => "A setting, found from Team settings.",
       Web.Settings.FieldLive => "A field's details, found from Team settings' Fields tab.",
-      Web.ReportLive => "Reports lists every report on one page.",
       Web.FormLive => "A team's own forms are few, all on its Forms page.",
       Web.GroupRuleLive => "A group rule: find the group, then its rule.",
       Web.OutboxLive => "Only a demo has an Outbox, and its banner links it.",
@@ -91,7 +91,8 @@ defmodule Web.Search do
     member: Web.MemberCollectionLive,
     activity: Web.ActivityCollectionLive,
     equipment: Web.EquipmentCollectionLive,
-    qualification: Web.QualificationCollectionLive
+    qualification: Web.QualificationCollectionLive,
+    report: Web.ReportCollectionLive
   }
 
   defp list_opens?(kind, team_admin?, member?) do
@@ -143,7 +144,7 @@ defmodule Web.Search do
   def recent(_team, _keys, _opts), do: []
 
   # "member:12" or "page:tax-credit-letters", from the browser, so nothing is trusted: the
-  # kind must be one search knows, and a record's id a number.
+  # kind must be one search knows, and a record's id a number, or a built-in report's slug.
   defp parse_key(key) when is_binary(key) do
     with [kind, id] <- String.split(key, ":", parts: 2),
          {:ok, kind} <- parse_kind(kind),
@@ -164,6 +165,10 @@ defmodule Web.Search do
   end
 
   defp parse_id(:page, id), do: {:ok, id}
+
+  defp parse_id(:report, id) do
+    with :error <- parse_id(:saved_report, id), do: {:ok, id}
+  end
 
   defp parse_id(_kind, id) do
     case Integer.parse(id) do
@@ -211,7 +216,7 @@ defmodule Web.Search do
           id: link.key,
           title: link.label,
           path: link.path,
-          words: (link[:words] || []) ++ Map.get(words, link.path, [])
+          words: link.words ++ Map.get(words, link.path, [])
         }
       end
 
@@ -226,7 +231,7 @@ defmodule Web.Search do
       id: "account",
       title: "Account settings",
       path: "/account",
-      words: ~w(account passkey passkeys maps apple google emails)
+      words: ~w(account passkey passkeys maps Apple Google emails login password)
     }
   end
 
@@ -281,6 +286,7 @@ defmodule Web.Search do
   def hit_path(:chore, team, id), do: ~p"/teams/#{team}/chores/#{id}"
   def hit_path(:certificate, team, id), do: ~p"/teams/#{team}/certificates/#{id}"
   def hit_path(:safety_report, team, id), do: ~p"/teams/#{team}/safety-reports/#{id}"
+  def hit_path(:report, team, id), do: ~p"/teams/#{team}/reports/#{id}"
   def hit_path(:document, team, id), do: ~p"/teams/#{team}/pdfs/#{id}"
   def hit_path(:page, _team, _id), do: nil
 
@@ -293,5 +299,6 @@ defmodule Web.Search do
 
   def more_path(:equipment, team, query), do: ~p"/teams/#{team}/equipment?#{[q: query]}"
   def more_path(:qualification, team, query), do: ~p"/teams/#{team}/qualifications?#{[q: query]}"
+  def more_path(:report, team, query), do: ~p"/teams/#{team}/reports?#{[q: query]}"
   def more_path(_kind, _team, _query), do: nil
 end

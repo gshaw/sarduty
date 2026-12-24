@@ -29,6 +29,7 @@ defmodule Web.Components.Search do
     certificate: "Certificates",
     safety_report: "Safety reports",
     document: "Documents",
+    report: "Reports",
     page: "Pages",
     recent: "Recent"
   }
@@ -297,6 +298,32 @@ defmodule Web.Components.Search do
     """
   end
 
+  # On one line, cut off where it runs out: the title is what people pick by.
+  defp hit_line(%{kind: :report} = assigns) do
+    ~H"""
+    <span :if={@hit.about not in [nil, ""]} class="site-search-line truncate">{@hit.about}</span>
+    """
+  end
+
+  # A Team settings tab says it is one, as "Members" is also the side navigation's. A page
+  # found by one of its words says which, so the result makes sense.
+  defp hit_line(%{kind: :page} = assigns) do
+    parts =
+      Enum.reject(
+        [
+          assigns.hit[:line],
+          assigns.hit[:word] && bold_terms(upcase_first(assigns.hit.word), assigns.terms, true)
+        ],
+        &is_nil/1
+      )
+
+    assigns = assign(assigns, :parts, Enum.intersperse(parts, " · "))
+
+    ~H"""
+    <span :if={@parts != []} class="site-search-line">{@parts}</span>
+    """
+  end
+
   defp hit_line(assigns) do
     assigns = assign(assigns, line: line(assigns.kind, assigns.hit))
 
@@ -349,13 +376,16 @@ defmodule Web.Components.Search do
         end
       ])
 
-  # A Team settings tab says it is one, as "Members" is also the side navigation's.
-  defp line(:page, hit), do: hit[:line] || ""
   defp line(_kind, _hit), do: ""
 
   defp standing(:active), do: nil
   defp standing({:away, until}), do: "Away until #{Format.date_short(until)}"
   defp standing(standing), do: Standing.text(standing)
+
+  defp upcase_first(text) do
+    {first, rest} = String.split_at(text, 1)
+    String.upcase(first) <> rest
+  end
 
   defp join(parts), do: parts |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" · ")
 

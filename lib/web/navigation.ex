@@ -51,7 +51,8 @@ defmodule Web.Navigation do
   @doc """
   The area's pages in sections, each a list of links, split by a divider and never
   headed. A section with nothing you can see is left out. Each link is
-  `%{key:, label:, path:, current:}`; the one for `path` is current.
+  `%{key:, label:, path:, current:, words:}`; the one for `path` is current, and `words`
+  are what else search finds it by, each as search shows it (docs/search.md).
 
   On a team: `team_admin?` when you manage it, and `member?` when you log in as one of
   its members. No link has a count: what waits for a team admin is on the Dashboard's
@@ -135,7 +136,11 @@ defmodule Web.Navigation do
       activity_links(team),
       people_links(team),
       equipment_links(team),
-      [link("reports", "Reports", ~p"/teams/#{team}/reports")],
+      [
+        link("reports", "Reports", ~p"/teams/#{team}/reports",
+          words: ~w(export CSV spreadsheet statistics)
+        )
+      ],
       [link("settings", "Team settings", ~p"/teams/#{team}/settings")]
     ]
   end
@@ -159,17 +164,28 @@ defmodule Web.Navigation do
       )
   end
 
-  defp activities_link(team), do: link("activities", "Activities", ~p"/teams/#{team}/activities")
+  defp activities_link(team) do
+    link("activities", "Activities", ~p"/teams/#{team}/activities",
+      words: ~w(incidents exercises events trainings callouts calendar drafts)
+    )
+  end
 
   # Always there, not only while an activity is on: links that come and go with the clock
   # make the menu harder to learn (#475).
-  defp take_attendance_link(team),
-    do: link("take-attendance", "Take attendance", ~p"/teams/#{team}/take-attendance")
+  defp take_attendance_link(team) do
+    link("take-attendance", "Take attendance", ~p"/teams/#{team}/take-attendance",
+      words: ["scanner", "sign in", "QR code"]
+    )
+  end
 
   # Equipment is one page for everyone (#1250): members browse the gear, and team admins
   # also add and change it.
   defp equipment_links(team) do
-    [link("equipment", "Equipment", ~p"/teams/#{team}/equipment")] ++
+    [
+      link("equipment", "Equipment", ~p"/teams/#{team}/equipment",
+        words: ~w(gear kit items inventory)
+      )
+    ] ++
       check_links(team) ++ chore_links(team) ++ safety_report_links(team)
   end
 
@@ -177,7 +193,9 @@ defmodule Web.Navigation do
   # own there, and team admins also get the checklists.
   defp check_links(team) do
     if Team.checklists?(team),
-      do: [link("checks", "Checks", ~p"/teams/#{team}/checks")],
+      do: [
+        link("checks", "Checks", ~p"/teams/#{team}/checks", words: ~w(checklists inspections))
+      ],
       else: []
   end
 
@@ -194,7 +212,11 @@ defmodule Web.Navigation do
   # there and sees only their own, since reports hold injuries and illness.
   defp safety_report_links(team) do
     if Team.safety_reports?(team),
-      do: [link("safety-reports", "Safety reports", ~p"/teams/#{team}/safety-reports")],
+      do: [
+        link("safety-reports", "Safety reports", ~p"/teams/#{team}/safety-reports",
+          words: ~w(injuries accidents)
+        )
+      ],
       else: []
   end
 
@@ -202,20 +224,26 @@ defmodule Web.Navigation do
   defp people_links(team) do
     member_links(team) ++
       [
-        link("groups", "Groups", ~p"/teams/#{team}/groups"),
-        link("qualifications", "Qualifications", ~p"/teams/#{team}/qualifications")
+        link("groups", "Groups", ~p"/teams/#{team}/groups", words: ~w(rules)),
+        link("qualifications", "Qualifications", ~p"/teams/#{team}/qualifications",
+          words: ~w(awards expiring courses tickets)
+        )
       ] ++
       certificate_links(team) ++
       [
         link("endorsements", "Endorsements", ~p"/teams/#{team}/endorsements"),
-        link("tax-credit-letters", "Tax credit letters", ~p"/teams/#{team}/tax-credit-letters")
+        link("tax-credit-letters", "Tax credit letters", ~p"/teams/#{team}/tax-credit-letters",
+          words: ~w(CRA)
+        )
       ]
   end
 
   # The people pages members open too (#440).
   defp member_links(team) do
     [
-      link("members", "Members", ~p"/teams/#{team}/members"),
+      link("members", "Members", ~p"/teams/#{team}/members",
+        words: ~w(people roster away retired)
+      ),
       link("milestones", "Milestones", ~p"/teams/#{team}/milestones")
     ]
   end
@@ -228,14 +256,29 @@ defmodule Web.Navigation do
 
   # Your membership. A member's certificate form is under /certificates (#645), a page
   # members have no link to, so for them Your membership is current there too, as its
-  # breadcrumbs say. Its words find it in search (docs/search.md): what it shows, and
-  # Change contact details, which is reached from it.
+  # breadcrumbs say. Its words are what it shows, and Change contact details, which is
+  # reached from it.
   defp me_link(team, team_admin?) do
     also = if team_admin?, do: [], else: [~p"/teams/#{team}/certificates"]
 
-    "me"
-    |> link("Your membership", ~p"/teams/#{team}/me", also: also)
-    |> Map.put(:words, ~w(id card details mobile phone address emergency contacts))
+    link("me", "Your membership", ~p"/teams/#{team}/me", also: also, words: me_words(team))
+  end
+
+  defp me_words(team) do
+    [
+      "ID card",
+      "details",
+      "mobile",
+      "phone",
+      "address",
+      "emergency contacts",
+      "hours",
+      "letters",
+      "qualifications"
+    ] ++
+      if(Team.certificates?(team), do: ["certificates"], else: []) ++
+      if(Team.member_photos?(team), do: ["photo"], else: []) ++
+      if(team.id_cards_enabled, do: ["wallet"], else: [])
   end
 
   # Get help's link carries the page it was opened on, `?from=`, for its email; `path`
@@ -246,12 +289,9 @@ defmodule Web.Navigation do
     path = ~p"/teams/#{team}/help"
     from = if current && current != path, do: "?" <> URI.encode_query(from: current), else: ""
 
-    path
-    |> then(&link("help", "Get help", &1))
-    |> Map.merge(%{
-      href: path <> from,
-      words: ~w(help support contact question problem bug feedback)
-    })
+    "help"
+    |> link("Get help", path, words: ~w(help support contact question problem bug feedback))
+    |> Map.put(:href, path <> from)
   end
 
   defp link(key, label, path, opts \\ []) do
@@ -261,6 +301,7 @@ defmodule Web.Navigation do
       path: path,
       also: Keyword.get(opts, :also, []),
       exact: Keyword.get(opts, :exact, false),
+      words: Keyword.get(opts, :words, []),
       current: false
     }
   end

@@ -22,10 +22,12 @@ defmodule App.ViewData.Search do
   alias App.Model.PublishedPDF
   alias App.Model.Qualification
   alias App.Model.SafetyReport
+  alias App.Model.SavedReport
   alias App.Model.Standing
   alias App.Model.Team
   alias App.Model.Template
   alias App.Repo
+  alias App.Report.BuiltIn
   alias Service.Like
   alias Service.NameSort
 
@@ -41,6 +43,7 @@ defmodule App.ViewData.Search do
     :certificate,
     :safety_report,
     :document,
+    :report,
     :page
   ]
 
@@ -56,8 +59,9 @@ defmodule App.ViewData.Search do
   @doc """
   The groups matching `query`, best first: `[%{kind:, hits:, more?:}]`, with up to 5 hits
   each and `more?` when more matched. Only `kinds` are searched; `:page` searches `pages`,
-  a list of `%{key:, title:, path:}`, each with optional `words` that find it too. A hit is `%{kind:, id:, title:, score:}` plus what
-  its kind shows. Blank or wordless queries find nothing.
+  a list of `%{id:, title:, path:}`, each with optional `words` that find it too. A hit is
+  `%{kind:, id:, title:, score:}` plus what its kind shows: a page found by its words has
+  `word`, the ones that did. Blank or wordless queries find nothing.
   """
   def run(%Team{} = team, query, opts) do
     kinds = Keyword.fetch!(opts, :kinds)
@@ -334,19 +338,64 @@ defmodule App.ViewData.Search do
     |> Enum.map(&Map.put(&1, :keys, [PublishedPDF.format_code(&1.code)]))
   end
 
+  # The team's own reports by id, and the built-in ones it can run by slug (#768). They
+  # match at the start of a word, as pages do: with this many long descriptions, "ali"
+  # would find every one about qualifications.
+  defp candidates(:report, team, filter, _opts) do
+    saved =
+      SavedReport
+      |> where([r], r.team_id == ^team.id and is_nil(r.deleted_at))
+      |> matching(saved_ids(filter), [:name, :about])
+      |> select([r], %{id: r.id, title: r.name, about: r.about})
+      |> fetch()
+
+    built_in =
+      for report <- BuiltIn.for_team(team),
+          do: %{id: report.slug, title: report.name, about: report.about}
+
+    Enum.filter(saved ++ built_in, &report_match?(&1, filter))
+  end
+
   # Pages match at the start of a word, so "ali" doesn't find Qualifications.
   # A page's title, or its other `words` (#780), each matched at the start of a word.
   defp candidates(:page, _team, {:terms, terms}, opts) do
-    opts
-    |> Keyword.get(:pages, [])
-    |> Enum.filter(fn page ->
-      text = [page.title | Map.get(page, :words, [])] |> Enum.join(" ") |> Like.fold()
-      Enum.all?(terms, &word_start?(text, &1))
-    end)
+    for page <- Keyword.get(opts, :pages, []),
+        words = Map.get(page, :words, []),
+        has_words?(Enum.join([page.title | words], " "), terms),
+        do: Map.put(page, :word, found_by(page.title, words, terms))
   end
 
   defp candidates(:page, _team, {:ids, ids}, opts),
     do: opts |> Keyword.get(:pages, []) |> Enum.filter(&(&1.id in ids))
+
+  # The one of `words` that has every term the title doesn't, or else one for each term;
+  # nil when the title has them all.
+  defp found_by(title, words, terms) do
+    case Enum.reject(terms, &has_words?(title, [&1])) do
+      [] ->
+        nil
+
+      rest ->
+        Enum.find(words, &has_words?(&1, rest)) ||
+          rest
+          |> Enum.map(fn term -> Enum.find(words, &has_words?(&1, [term])) end)
+          |> Enum.uniq()
+          |> Enum.join(", ")
+    end
+  end
+
+  defp has_words?(text, terms) do
+    text = Like.fold(text)
+    Enum.all?(terms, &word_start?(text, &1))
+  end
+
+  defp saved_ids({:ids, ids}), do: {:ids, Enum.filter(ids, &is_integer/1)}
+  defp saved_ids(filter), do: filter
+
+  defp report_match?(report, {:ids, ids}), do: report.id in ids
+
+  defp report_match?(report, {:terms, terms}),
+    do: has_words?("#{report.title} #{report.about}", terms)
 
   defp titled(schema, team, filter) do
     schema
