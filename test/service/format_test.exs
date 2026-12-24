@@ -108,10 +108,12 @@ defmodule Service.FormatTest do
   end
 
   describe "day_coming_up/3 and starts_in/2" do
-    test "names today and tomorrow in the team's zone, then the date" do
+    test "names yesterday, today, and tomorrow in the team's zone, then the date" do
       # 11 p.m. on the 14th in Vancouver, though already the 15th in UTC.
       assert Format.day_coming_up(~U[2026-09-15 06:00:00Z], @now, @zone) == "Today"
       assert Format.day_coming_up(~U[2026-09-15 16:00:00Z], @now, @zone) == "Tomorrow"
+      assert Format.day_coming_up(~U[2026-09-14 06:00:00Z], @now, @zone) == "Yesterday"
+      assert Format.day_coming_up(~U[2026-09-13 06:00:00Z], @now, @zone) == "Sat Sep 12"
       assert Format.day_coming_up(~U[2026-09-19 16:00:00Z], @now, @zone) == "Sat Sep 19"
     end
 

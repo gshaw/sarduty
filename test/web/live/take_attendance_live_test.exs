@@ -5,6 +5,8 @@ defmodule Web.TakeAttendanceLiveTest do
   import App.DataFixtures
   import Phoenix.LiveViewTest
 
+  alias App.Model.Activity
+  alias App.Model.AttendanceScan
   alias App.Repo
 
   setup %{conn: conn} do
@@ -62,7 +64,12 @@ defmodule Web.TakeAttendanceLiveTest do
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/take-attendance")
 
     refute has_element?(lv, "#coming-#{now.id}")
-    assert has_element?(lv, "#opens-at", "Taking attendance opens 2 hours before each starts.")
+
+    assert has_element?(
+             lv,
+             "#opens-at",
+             "Members can take attendance from 2 hours before each starts. You can at any time."
+           )
 
     assert has_element?(
              lv,
@@ -107,6 +114,89 @@ defmodule Web.TakeAttendanceLiveTest do
 
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/take-attendance")
     assert has_element?(lv, "#nothing-coming", "Nothing coming up.")
+  end
+
+  describe "Finished" do
+    defp scan!(activity, at) do
+      AttendanceScan.insert!(%AttendanceScan{
+        team_id: activity.team_id,
+        activity_id: activity.id,
+        member_id: member_fixture(Repo.preload(activity, :team).team).id,
+        kind: "arrived",
+        method: "name",
+        scanned_at: %{at | microsecond: {0, 6}},
+        inserted_at: %{at | microsecond: {0, 6}}
+      })
+    end
+
+    defp finished_ids(html),
+      do: for([_, id] <- Regex.scan(~r/id="finished-(\d+)"/, html), do: String.to_integer(id))
+
+    test "lists the last 7 days, latest finish first, each row its scanner", %{
+      conn: conn,
+      team: team
+    } do
+      oldest = at(team, -7 * 24 - 1, %{title: "Last week"})
+      yesterday = at(team, -26)
+      at(team, -7 * 24 - 3, %{title: "Too long ago"})
+      at(team, -30, %{deleted_at: ~U[2026-10-05 06:00:00Z]})
+      at(team_fixture(), -26)
+
+      {:ok, lv, html} = live(conn, ~p"/teams/#{team}/take-attendance")
+
+      assert finished_ids(html) == [yesterday.id, oldest.id]
+
+      assert has_element?(
+               lv,
+               "#finished",
+               "The last 7 days, until you send the attendance or publish the activity."
+             )
+
+      assert has_element?(
+               lv,
+               ~s{#finished-#{yesterday.id}[href="/teams/#{team.subdomain}/activities/#{yesterday.id}/take-attendance"]}
+             )
+
+      refute has_element?(lv, "#finished-#{yesterday.id}", "not sent yet")
+    end
+
+    test "an activity is under Now until its window closes, then under Finished", %{
+      conn: conn,
+      team: team
+    } do
+      activity = at(team, -3)
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/take-attendance")
+      assert has_element?(lv, "#now #activity-#{activity.id}")
+      refute has_element?(lv, "#finished")
+
+      activity |> Ecto.Changeset.change(finished_at: hours_from_now(-3)) |> Repo.update!()
+      send(lv.pid, :tick)
+      refute has_element?(lv, "#now #activity-#{activity.id}")
+      assert has_element?(lv, "#finished-#{activity.id}")
+    end
+
+    test "one leaves once sent, and is back with a scan since", %{conn: conn, team: team} do
+      activity = at(team, -26)
+      scan!(activity, hours_from_now(-20))
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/take-attendance")
+      assert has_element?(lv, "#finished-#{activity.id}", "1 recorded, not sent yet")
+
+      Activity.mark_attendance_sent(activity, %{hours_from_now(-10) | microsecond: {0, 6}})
+      send(lv.pid, :tick)
+      refute has_element?(lv, "#finished")
+
+      scan!(activity, hours_from_now(-5))
+      send(lv.pid, :tick)
+      assert has_element?(lv, "#finished-#{activity.id}", "1 recorded, not sent yet")
+    end
+
+    test "leaves out published and chore activities", %{conn: conn, team: team} do
+      at(team, -26, %{is_published: true})
+      chore_event_fixture(team, at(team, -26))
+
+      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/take-attendance")
+      refute has_element?(lv, "#finished")
+    end
   end
 
   test "the scanner links back here while another activity is on", %{conn: conn, team: team} do
@@ -177,6 +267,16 @@ defmodule Web.TakeAttendanceLiveTest do
 
       {:ok, lv, _html} = live(log_in_user(build_conn(), user), ~p"/teams/#{team}/take-attendance")
       assert has_element?(lv, "#no-activity")
+      assert has_element?(lv, "#opens-at", "Taking attendance opens 2 hours before each starts.")
+      refute has_element?(lv, "#opens-at", "You can at any time.")
+    end
+
+    test "has no Finished" do
+      %{team: team, user: user} = member_with_login_fixture()
+      at(team, -26)
+
+      {:ok, lv, _html} = live(log_in_user(build_conn(), user), ~p"/teams/#{team}/take-attendance")
+      refute has_element?(lv, "#finished")
     end
 
     test "gets a 404 on a team with member logins off" do

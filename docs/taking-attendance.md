@@ -17,7 +17,14 @@ take attendance for. It is in the app layout, with the side navigation, so a cli
 it from a computer doesn't change the page around it; the scanner a row opens is the
 narrow page made for the hand. Under a line saying what it's for, **Now** lists the activities taking attendance
 now (`Activity.taking_attendance_now/2`), and **Coming up** the next 5 whose window opens
-later, within 14 days (`Activity.taking_attendance_later/2`). Every row opens that
+later, within 14 days (`Activity.taking_attendance_later/2`). Between them, a team admin
+also gets **Finished** (`Activity.taking_attendance_late/2`), latest finish first: the
+activities that finished in the last 7 days, once they leave Now, until their attendance is
+sent or they are published. One with no attendance yet is listed too, a scan after a send
+brings one back, and chore activities never show. It is 7 days so a team that trains weekly
+keeps last week's training until this week's is done; 3 loses a weekend incident by
+Thursday, and 30 repeats the Dashboard's drafts. Members don't get it, since their window
+has closed, and the section is left out when it is empty. Every row opens that
 activity's scanner, which says when a member can start. It never opens a scanner by
 itself: with one activity on, it jumped straight there, so "Other activities now" and a
 printed QR code landed somewhere that didn't say what it was (2026-10-25). It looks again

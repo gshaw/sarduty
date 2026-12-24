@@ -9,6 +9,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   real and that they're still a member today.
 - Taking attendance after an activity has finished asks for the time first, so catching up
   the next day never wipes anyone's hours.
+- Take attendance lists activities that finished in the last 7 days, so team admins can
+  finish the attendance the next morning. Each stays until you send it or publish.
 - See who's here during an activity: the Dashboard and the activity's page count people as
   they're scanned in, before you send attendance.
 - Search ignores accents: "zoe" finds Zoë in the top bar, lists, and reports, and when you
