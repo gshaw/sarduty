@@ -4,6 +4,9 @@
   /* A field that may stay empty but is still needed, such as a D4H field an incident
      needs to publish (#705): the error's bar in amber, since saving still works. */
   .field-missing { border-left: 5px solid var(--warning); padding-left: var(--sp-4); }
+  /* A link to one custom field, such as Publish activity's, stops with its label below
+     the fixed top bar (56px). */
+  [id^="custom-field-"] { scroll-margin-top: calc(56px + var(--sp-16)); }
 
   /* A checkbox or radio in a list of choices, beside its label. The box sits on the label's
      first line, and the label's text sets the baseline, so a table row lines up with it. */
