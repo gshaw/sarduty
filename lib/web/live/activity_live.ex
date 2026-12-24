@@ -25,6 +25,7 @@ defmodule Web.ActivityLive do
   alias App.Model.Trip
   alias App.Operation.AddFiles
   alias App.Operation.DeleteActivity
+  alias App.Operation.PublishActivity
   alias App.Operation.SaveSafetyReport
   alias App.Repo
   alias App.ViewData.ActivityForms
@@ -38,13 +39,14 @@ defmodule Web.ActivityLive do
   alias Web.Components.ReplyControl
   alias Web.Components.TravelCheck
   alias Web.Components.TravelTab
+  alias Web.PublishDialog
   alias Web.SafetyReportText
 
   def mount(_params, _session, socket) do
     if connected?(socket),
       do: Phoenix.PubSub.subscribe(App.PubSub, Team.topic(socket.assigns.current_team.id))
 
-    {:ok, assign(socket, reload_pending?: false)}
+    {:ok, assign(socket, reload_pending?: false, publish_question: nil, publishing?: false)}
   end
 
   # Members open it too (#406): the same activity, facts, and people a team admin sees.
@@ -318,6 +320,50 @@ defmodule Web.ActivityLive do
     end
   end
 
+  def handle_event("publish", _params, socket) do
+    team = socket.assigns.current_team
+    activity = fetch_activity(team, socket.assigns.activity.id)
+    now = DateTime.utc_now()
+
+    case PublishActivity.check(team, activity, now) do
+      :ok -> {:noreply, assign(socket, publish_question: PublishDialog.ask(team, activity, now))}
+      stop -> {:noreply, not_published(socket, stop)}
+    end
+  end
+
+  def handle_event("publish-cancel", _params, socket),
+    do: {:noreply, assign(socket, publish_question: nil)}
+
+  # Sends from a message, so the page says Publishing… and can't send twice meanwhile.
+  def handle_event("publish-confirmed", _params, socket) do
+    send(self(), :publish)
+    {:noreply, assign(socket, publish_question: nil, publishing?: true)}
+  end
+
+  def handle_event("unpublish", _params, socket) do
+    %{current_team: team, current_user: user, activity: activity} = socket.assigns
+
+    case PublishActivity.unpublish(team, activity, user, DateTime.utc_now()) do
+      {:ok, saved} -> {:noreply, published(socket, "Unpublished #{saved.title}.")}
+      stop -> {:noreply, not_published(socket, stop)}
+    end
+  end
+
+  # The message reaches the tab's own LiveView, whose reload keeps its state.
+  defp published(socket, text) do
+    send(self(), :reload_activity)
+    socket |> assign(publish_question: nil) |> put_flash(:info, text)
+  end
+
+  defp not_published(socket, {:missing, _fields} = question),
+    do: assign(socket, publish_question: question)
+
+  # What stopped it may be news to this page, such as someone else publishing first.
+  defp not_published(socket, {:error, text}) do
+    send(self(), :reload_activity)
+    socket |> assign(publish_question: nil) |> put_flash(:error, text)
+  end
+
   # Reminders a team admin sends (#444): each member's latest and the last batch. They
   # send them from the Members tab (#895).
   defp assign_reminders(socket, members) do
@@ -333,6 +379,16 @@ defmodule Web.ActivityLive do
   end
 
   def handle_info({:replied, _attendance}, socket), do: {:noreply, assign_people(socket)}
+
+  def handle_info(:publish, socket) do
+    %{current_team: team, current_user: user, activity: activity} = socket.assigns
+    socket = assign(socket, publishing?: false)
+
+    case PublishActivity.publish(team, activity, user, DateTime.utc_now()) do
+      {:ok, saved} -> {:noreply, published(socket, "Published #{saved.title}.")}
+      stop -> {:noreply, not_published(socket, stop)}
+    end
+  end
 
   # A burst of scans or replies is one reload, a second after the first (#1183).
   def handle_info({:activity_changed, id}, %{assigns: %{activity: %{id: id}}} = socket),
@@ -441,7 +497,8 @@ defmodule Web.ActivityLive do
     assign(socket,
       field_rows: field_rows(team, activity, fields, team_admin?),
       required_fields: Enum.count(fields, &(&1.required and (team_admin? or not &1.restricted))),
-      change_fields?: team_admin? and fields != [] and is_nil(activity.deleted_at)
+      change_fields?: team_admin? and fields != [] and is_nil(activity.deleted_at),
+      fields_locked?: Activity.locked?(activity)
     )
   end
 
@@ -661,7 +718,7 @@ defmodule Web.ActivityLive do
           required={@required_fields}
           fields_path={@team_admin? && ~p"/teams/#{@current_team}/settings/fields"}
         />
-        <p :if={@tab == :fields and @change_fields?} class="action">
+        <p :if={@tab == :fields and @change_fields? and !@fields_locked?} class="action">
           <.a
             id="activity-fields-change"
             navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/fields/edit"}
@@ -685,7 +742,10 @@ defmodule Web.ActivityLive do
           activity={@activity}
           team_admin?={@team_admin?}
           adding={Activity.adding(@activity, @team_admin?, @now)}
-          change_fields?={@change_fields?}
+          publishing={
+            if @publishing?, do: :sending, else: Activity.publishing(@activity, @team_admin?, @now)
+          }
+          change_fields?={@change_fields? and !@fields_locked?}
           send_attendance?={@send_attendance?}
           delete_confirm={@delete_confirm}
           safety_reports={@safety_reports}
@@ -694,6 +754,12 @@ defmodule Web.ActivityLive do
         />
       </aside>
     </div>
+    <PublishDialog.publish_dialog
+      :if={@publish_question}
+      team={@current_team}
+      activity={@activity}
+      question={@publish_question}
+    />
     """
   end
 
@@ -796,7 +862,12 @@ defmodule Web.ActivityLive do
   attr :activity, :map, required: true
   attr :team_admin?, :boolean, default: false
   attr :adding, :atom, default: nil, doc: "Activity.adding/3, for Add members"
-  attr :change_fields?, :boolean, default: false, doc: "whether its kind has custom fields"
+
+  attr :publishing, :atom,
+    default: nil,
+    doc: "Activity.publishing/3, or :sending while Publish activity sends"
+
+  attr :change_fields?, :boolean, default: false, doc: "whether its custom fields can change"
   attr :send_attendance?, :boolean, default: false, doc: "whether anyone has scanned"
   attr :delete_confirm, :any, default: false, doc: "Delete's confirm dialog, or false for none"
   attr :safety_reports, :list, default: [], doc: "its safety reports, for team admins"
@@ -837,7 +908,22 @@ defmodule Web.ActivityLive do
       <dt :if={@admin_actions? or @d4h? or @write_safety_report?}>Actions</dt>
       <dd :if={@admin_actions? or @d4h? or @write_safety_report?}>
         <ul id="activity-actions" class="action-list">
-          <li :if={@admin_actions?}>
+          <li :if={@publishing == :publish}>
+            <.a id="activity-publish" href="#" phx-click="publish">Publish activity</.a>
+          </li>
+          <li :if={@publishing == :sending}>
+            <span id="activity-publishing" class="hint" role="status">Publishing…</span>
+          </li>
+          <li :if={@publishing == :unpublish}>
+            <.a
+              id="activity-unpublish"
+              href="#"
+              phx-click="unpublish"
+              phx-disable-with="Unpublishing…"
+            >Unpublish activity</.a>
+          </li>
+          <%!-- Publishing locks Change activity's form and Change fields', so both go. --%>
+          <li :if={@admin_actions? and !Activity.locked?(@activity)}>
             <.a
               id="activity-edit"
               navigate={~p"/teams/#{@activity.team}/activities/#{@activity.id}/edit"}

@@ -127,13 +127,14 @@ that title.
   used can be deleted; each activity keeps its own address and pin.
 
 Records follows D4H's rules where they make sense, not where D4H's API lacks a write
-such as delete (Gerry, 2026-10-25). Both answer 409 here, and the form says so first:
+such as delete (Gerry, 2026-10-25). Both answer 409 here, and SAR Duty checks first:
 
 - **A published activity is locked.** Only its published flag changes; its details, tags,
-  and attendance do not. The form greys out every field but Published.
+  and attendance do not. Change activity and Change fields leave its Actions, and
+  Unpublish activity is there instead.
 - **Only an activity that has happened is published.** D4H answers "Activity cannot be
-  marked ready for approval or published" before its finish (Andrew, 2026-10-25), so the
-  form refuses Published until then.
+  marked ready for approval or published" before its finish (Andrew, 2026-10-25), so
+  Publish activity shows once it finishes.
 
 Every Records-only write: `POST /members`, `permission` on a member, `PUT` and `DELETE`
 on `/members/<id>/image`, `DELETE` on

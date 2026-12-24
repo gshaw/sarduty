@@ -310,7 +310,7 @@ defmodule Web.ActivitySendAttendanceTest do
     lv = open(ctx)
     lv |> element("#review") |> render_click()
 
-    assert has_element?(lv, "#published", "Unpublish it with Change activity first.")
+    assert has_element?(lv, "#published", "Select Unpublish activity on its page first.")
     refute has_element?(lv, "#send-form")
     refute Repo.reload!(ctx.activity).attendance_sent_at
   end

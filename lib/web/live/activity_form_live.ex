@@ -4,6 +4,7 @@ defmodule Web.ActivityFormLive do
   import Web.Components.CustomFields, only: [missing_text: 1, custom_fields_table: 1]
   import Web.TemplateLive, only: [items_table: 1, groups_table: 1]
 
+  alias App.Adapter.D4H
   alias App.Model.Activity
   alias App.Model.CustomField
   alias App.Model.EquipmentItem
@@ -130,7 +131,7 @@ defmodule Web.ActivityFormLive do
       </section>
       <h2 :if={@templates != []} class="heading">Activity</h2>
       <.warning_text :if={@published_locked?} id="activity-published-locked" class="mb-6">
-        A published activity cannot be changed. Untick Published and save first.
+        A published activity cannot be changed. {D4H.unpublish_text()}
       </.warning_text>
       <%!-- A disabled fieldset sends none of its fields. --%>
       <fieldset disabled={@published_locked?}>
@@ -191,11 +192,7 @@ defmodule Web.ActivityFormLive do
         passed={passed_text(@form, @current_team)}
         team={@current_team}
       />
-      <%!-- With a template, publishing is a second step, once what it added is checked. --%>
-      <.input :if={!@template} field={@form[:published]} type="checkbox" label="Published">
-        Attendance cannot be changed once the activity is published.
-      </.input>
-      <.form_actions>
+      <.form_actions :if={!@published_locked?}>
         <.button variant={:success} phx-disable-with={if @activity, do: "Saving…", else: "Adding…"}>
           {if @activity, do: "Save activity", else: "Add activity"}
         </.button>
@@ -261,9 +258,8 @@ defmodule Web.ActivityFormLive do
         travel: Activity.travel?(team, activity) && travel(activity, DateTime.utc_now())
       )
 
-  # How many attended rows have no trip yet (#230), beside the Published box: a note,
-  # never a block. Only after the start and before publishing, and only with someone
-  # attended.
+  # How many attended rows have no trip yet (#230): a note, never a block. Only after the
+  # start and before publishing, and only with someone attended.
   defp travel(activity, now) do
     if !Activity.locked?(activity) and Activity.started?(activity, now) do
       counts = ActivityTravel.counts(activity, now)

@@ -210,6 +210,7 @@ defmodule Web.Components.Messages do
   attr :typed, :string, default: nil
   attr :action, :string, default: nil
   attr :variant, :atom, default: :primary, values: [:primary, :danger, :default]
+  attr :stop, :boolean, default: false, doc: "nothing to go ahead with: only `alt` and Cancel"
   attr :alt, :string, default: nil
   attr :alt_href, :string, default: nil
   attr :rest, :global
@@ -265,7 +266,9 @@ defmodule Web.Components.Messages do
           <.button data-part="alt" variant={:primary} href={@alt_href || "#"} hidden={!@alt}>
             {@alt}
           </.button>
-          <.button variant={@variant} value="confirm" disabled={@locked}>{@action}</.button>
+          <.button :if={!@stop} variant={@variant} value="confirm" disabled={@locked}>
+            {@action}
+          </.button>
           <%!-- formnovalidate: Cancel closes even while a field the answer needs is empty. --%>
           <.button value="cancel" formnovalidate>Cancel</.button>
         </div>

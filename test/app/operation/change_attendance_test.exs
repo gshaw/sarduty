@@ -266,7 +266,7 @@ defmodule App.Operation.ChangeAttendanceTest do
                call.(%{ctx.activity | is_published: true}, casey, :absent, ctx.now)
 
       assert ChangeAttendance.error_text(ctx.team, :published) ==
-               "Nobody was changed. Attendance cannot be changed once the activity is published. Unpublish it with Change activity first."
+               "Nobody was changed. Attendance cannot be changed once the activity is published. Select Unpublish activity on its page first."
 
       assert Repo.all(ChangeSet) == []
     end

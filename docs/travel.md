@@ -39,8 +39,8 @@ Change activity's note, and whether SetTravel and CheckTravel save.
   confirmed. An email asking them to confirm is held for now (branch `230-check-email`,
   #863).
 - **Publishing locks travel**, as it does attendance. To change it, a team admin
-  unpublishes first. Change activity says how many rows aren't set, beside the Published
-  box: a note, never a block.
+  unpublishes first. Publish activity's question says how many rows aren't set, with Set
+  travel as its blue button, and so does Change activity: a note, never a block.
 
 Reports read a row's km as attendance's `km` (#950), blank when it isn't set, so a
 form, such as EMCR's claim, can pay mileage from it.

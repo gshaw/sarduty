@@ -27,7 +27,7 @@ defmodule App.Model.Activity do
   @doc """
   Whether the activity has travel (#230): the team turned Travel on, and it's an incident,
   the kind BC teams are paid mileage for. The Travel tab, Your travel, the Dashboard's
-  to-do, and Change activity's note all follow it.
+  to-do, Change activity's note, and Publish activity's all follow it.
   """
   def travel?(%{travel_enabled: enabled}, %{activity_kind: kind}),
     do: enabled == true and kind == "incident"
@@ -443,6 +443,19 @@ defmodule App.Model.Activity do
 
       true ->
         :open
+    end
+  end
+
+  @doc """
+  What a team admin can do about the activity's published flag at `now`: `:unpublish` a
+  published one, `:publish` a finished_draft?/2, or nil. Pure.
+  """
+  def publishing(%Activity{} = activity, team_admin?, %DateTime{} = now) do
+    cond do
+      !team_admin? or deleted?(activity) -> nil
+      locked?(activity) -> :unpublish
+      finished_draft?(activity, now) -> :publish
+      true -> nil
     end
   end
 

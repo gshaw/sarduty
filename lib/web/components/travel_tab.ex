@@ -149,10 +149,10 @@ defmodule Web.Components.TravelTab do
         </:failed>
 
         <p :if={@locked? and travel.not_set == []} id="travel-locked" class="hint measure">
-          Published, so travel cannot be changed. {D4H.unpublish_text(@team)}
+          Published, so travel cannot be changed. {D4H.unpublish_text()}
         </p>
         <.warning_text :if={@locked? and travel.not_set != []} id="travel-not-set-warning">
-          {not_set_text(travel, @locked?, @team)}
+          {not_set_text(travel, @locked?)}
         </.warning_text>
         <p :if={!@activity.coordinate} id="travel-no-location" class="hint measure">
           The activity has no latitude and longitude, so there's no route to the ICP. Check their rows and choose Other.
@@ -209,7 +209,7 @@ defmodule Web.Components.TravelTab do
 
           <%!-- Not set sits last, next to the bar that sets it. --%>
           <.warning_text :if={!@locked? and travel.not_set != []} id="travel-not-set-warning">
-            {not_set_text(travel, @locked?, @team)}
+            {not_set_text(travel, @locked?)}
           </.warning_text>
           <.table
             :if={travel.not_set != []}
@@ -435,7 +435,7 @@ defmodule Web.Components.TravelTab do
   defp home_text(:unknown, _service), do: "Mapbox didn't answer. Reload the page to try again."
 
   # A member with two rows counts once.
-  defp not_set_text(travel, locked?, team) do
+  defp not_set_text(travel, locked?) do
     who =
       travel.not_set
       |> Enum.uniq_by(& &1.member.id)
@@ -444,7 +444,7 @@ defmodule Web.Components.TravelTab do
 
     fix =
       if locked?,
-        do: "To set it, " <> lower_first(D4H.unpublish_text(team)),
+        do: "To set it, " <> lower_first(D4H.unpublish_text()),
         else: "Set it before you publish."
 
     "#{who}. Forms and reports count #{Format.km(0)} for each row not set. #{fix}"

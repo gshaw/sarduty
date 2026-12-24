@@ -4,6 +4,7 @@ defmodule Web.ActionOrderTest do
   # Every record's Actions run in one order, so a link is where it was on the last record.
   # The Detail list page in the style guide says why.
   @ranks [
+    {~r/^(Publish|Unpublish) /, 0},
     {~r/^Change fields/, 2},
     {~r/^Change tags/, 3},
     {~r/^Apply /, 4},

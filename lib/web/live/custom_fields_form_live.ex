@@ -71,7 +71,7 @@ defmodule Web.CustomFieldsFormLive do
       class="measure"
     >
       <.warning_text :if={@locked?} id="custom-fields-locked" class="mb-6">
-        A published activity cannot be changed. {D4H.unpublish_text(@current_team)}
+        A published activity cannot be changed. {D4H.unpublish_text()}
       </.warning_text>
       <.missing_summary
         :if={@flag_missing?}

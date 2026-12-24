@@ -39,7 +39,7 @@ defmodule App.Operation.SaveCustomFields do
   """
   def call(%Team{} = team, record, params, %User{} = user, now) when is_map(params) do
     if locked?(record) do
-      {:error, "A published activity cannot be changed. #{D4H.unpublish_text(team)}"}
+      {:error, "A published activity cannot be changed. #{D4H.unpublish_text()}"}
     else
       case plan(record, fields(team, record), params) do
         :unchanged -> {:ok, record}

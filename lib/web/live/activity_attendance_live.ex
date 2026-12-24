@@ -172,7 +172,7 @@ defmodule Web.ActivityAttendanceLive do
   defp count_changes(n),
     do: Service.Format.count(n, one: "%d attendance change", many: "%d attendance changes")
 
-  defp error_text(:published, team), do: published_text(team)
+  defp error_text(:published, _team), do: published_text()
 
   defp error_text(:not_reviewed, _team),
     do: "Times changed since you opened this review. Check them, then send."
@@ -186,10 +186,10 @@ defmodule Web.ActivityAttendanceLive do
 
   defp error_text(error, team), do: D4H.error_text(team, error)
 
-  defp published_text(team),
+  defp published_text,
     do:
       "Nothing to send: the activity is published, so its attendance is final. " <>
-        D4H.unpublish_text(team)
+        D4H.unpublish_text()
 
   # "Followed up by sam@example.com, Oct 26, 19:05"
   defp followed_up_text(no_show, timezone) do
@@ -397,7 +397,7 @@ defmodule Web.ActivityAttendanceLive do
 
   defp send_section(%{review: %{published: true}} = assigns) do
     ~H"""
-    <.warning_text id="published">{published_text(@activity.team)}</.warning_text>
+    <.warning_text id="published">{published_text()}</.warning_text>
     """
   end
 

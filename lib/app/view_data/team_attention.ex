@@ -97,7 +97,7 @@ defmodule App.ViewData.TeamAttention do
     [
       refresh_item(rows.refresh, rows.service),
       member_photos_item(rows.member_photos),
-      drafts_item(rows.draft_ids, rows.service),
+      drafts_item(rows.draft_ids),
       missing_fields_item(rows.missing_fields_ids, rows.service),
       expiring_item(rows.expiring_ids, rows.expiring_days, rows.service),
       shared_emails_item(rows.shared_email_ids),
@@ -150,23 +150,9 @@ defmodule App.ViewData.TeamAttention do
 
   defp refresh_item(_ok_or_refreshing, _service), do: nil
 
-  defp drafts_item([], _service), do: nil
+  defp drafts_item([]), do: nil
 
-  # A team on SAR Duty Records publishes on the activity's page in SAR Duty.
-  defp drafts_item(ids, :records),
-    do: %{
-      drafts_item(ids, :d4h)
-      | detail:
-          ids
-          |> length()
-          |> Format.count(
-            one: "Check its attendance, then publish it.",
-            many: "Check their attendance, then publish them."
-          )
-    }
-
-  defp drafts_item(ids, service) do
-    name = D4H.service_name(service)
+  defp drafts_item(ids) do
     count = length(ids)
 
     %{
@@ -176,8 +162,8 @@ defmodule App.ViewData.TeamAttention do
       title: Format.count(count, one: "%d draft activity", many: "%d draft activities"),
       detail:
         Format.count(count,
-          one: "Check its attendance, then publish it in #{name}.",
-          many: "Check their attendance, then publish them in #{name}."
+          one: "Check its attendance, then publish it.",
+          many: "Check their attendance, then publish them."
         ),
       action: "Show drafts"
     }

@@ -160,6 +160,10 @@ noise. Exercises and events aren't flagged: D4H's check is tested only on incide
 An activity whose values aren't copied yet isn't counted. Records refuses to publish
 such an incident with a 409, as D4H does, and the page shows its title (#1003).
 
+**Publish activity stops on one** (`App.Operation.PublishActivity`, decided 2026-12-24).
+It names up to 3 empty fields, then a count, and links to Change fields at the first.
+Nothing goes to D4H. One whose values aren't copied yet goes, and D4H decides.
+
 Later, a team may pick which fields it requires, as it picks member fields, for the
 fields D4H doesn't enforce.
 
@@ -175,7 +179,7 @@ has none: the fields wait until the activity exists, and a template fills most o
 them (#307, [templates.md](templates.md#fields)).
 
 - **An activity's**, for team admins, its kind's fields. A published one is locked, as
-  for its other details.
+  for its other details, so its links to Change fields go until it is unpublished.
 - **A member's**, every member field, restricted ones too.
 - **An equipment item's**, every equipment field.
 

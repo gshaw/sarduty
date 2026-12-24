@@ -80,8 +80,8 @@ to do next, then gets out of the way. It does not sell, apologize, or celebrate.
 16. **Name D4H or SAR Duty Records only where the reader must go there, or where it
     refused or did not answer.** Say what changed, not where: "This member has this award
     already", not "D4H has this award already". Use the verbs both share: refresh and
-    send. Name the service to send the reader there to act, as in "Unpublish it in D4H
-    first" or "Open in D4H". Name it as the actor when it says no or goes quiet, so the
+    send. Name the service to send the reader there to act, as in "Change its
+    name in D4H" or "Open in D4H". Name it as the actor when it says no or goes quiet, so the
     reader knows where the fix is: "D4H refused it: Forbidden (403)". Take the name from
     the team: `@service` on a team page, `D4H.service_name/1` elsewhere, and
     `D4H.error_text/2` for an error from the service. A test fails on "D4H" written into
@@ -115,7 +115,7 @@ retiring".
 **Links.** The link text says where it goes and makes sense out of context: "tax credit
 letters for 2025". Never "here", "click here", "more", or "this page".
 
-**Published.** Say which record: "This activity is published", "The task report is published". Never a bare "Published" where an activity and its letters or forms could both be meant. D4H's step in a workflow is "Publish in D4H".
+**Published.** Say which record: "This activity is published", "The task report is published". Never a bare "Published" where an activity and its letters or forms could both be meant.
 
 **Naming the interface.** Name a button, tab, filter, or option as it reads, capitals and
 all: "Set its hours with Change tags", "select All under Period". Name a page with the
@@ -159,7 +159,7 @@ each group by what happens to it, with its count, and a line for those it leaves
 ([/styles/confirm-dialog#many](https://sarduty.com/styles/confirm-dialog#many)).
 
 **Warnings.** The consequence first, then what to do: "Attendance cannot be changed once
-the activity is published. Unpublish it with Change activity first."
+the activity is published. Select Unpublish activity on its page first."
 
 **Empty states.** Say why it is empty and what to do: "No tax credit letters for 2025 yet.
 Create one from the member list." Not "No results".

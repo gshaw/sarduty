@@ -9,7 +9,6 @@ defmodule Web.Components.PublishedPDF do
   import Web.Components.A
   import Web.Components.Table
 
-  alias App.Adapter.D4H
   alias App.Model.PublishedPDF
   alias App.Operation.ReadDocument
   alias Web.Components.TeamSettingsTabs
@@ -124,9 +123,8 @@ defmodule Web.Components.PublishedPDF do
     """
   end
 
-  # The page that fills a value, or what the activity has to do. Publishing an activity
-  # is D4H's step, so it names the service and links the activity's page, which opens
-  # it there; finishing needs only time, so it says when.
+  # The page that fills a value, or what the activity has to do. An activity is
+  # published on its own page; finishing needs only time, so it says when.
   defp fix_parts(%{need: need, team: team, activity: activity, sentence: sentence}) do
     stop = if sentence, do: ".", else: ""
 
@@ -135,7 +133,7 @@ defmodule Web.Components.PublishedPDF do
         %{
           before: if(sentence, do: "Publish ", else: "publish "),
           link: {"the activity", ~p"/teams/#{team}/activities/#{activity.id}"},
-          after: " in #{D4H.service_name(team)}#{stop}"
+          after: stop
         }
 
       {:finished, %{} = activity, _fix} ->

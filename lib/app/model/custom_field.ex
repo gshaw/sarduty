@@ -380,6 +380,22 @@ defmodule App.Model.CustomField do
   end
 
   @doc """
+  The required `fields` left empty on an activity that flags them (a draft incident), in
+  the order Change fields lists them: what stops publishing it. None while its values
+  aren't copied yet, as `Activity.missing_required_fields/1`. Bundles must be preloaded.
+  """
+  def missing(_fields, %{custom_values: nil}), do: []
+
+  def missing(fields, %{custom_values: values} = activity) do
+    fields
+    |> rows(values, "Etc/UTC", restricted: true, missing: Activity.flag_missing_fields?(activity))
+    |> Enum.filter(& &1.missing?)
+    |> Enum.map(& &1.field)
+    |> grouped()
+    |> Enum.flat_map(fn {_bundle, fields} -> fields end)
+  end
+
+  @doc """
   A record's values as `%{"title" => text}` for the fields in `ids`, for history. A
   field the copy doesn't know is named by its D4H id.
   """

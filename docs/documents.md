@@ -196,7 +196,7 @@ only `needs` reads that way: `keep` and `verify shows` keep false as it is.
 While one is missing, publishing refuses with the same words its page's warning banner,
 Needed to publish, shows under the title: "This letter cannot be published without the
 signer's title." The banner names each, with the page that fills it, or says when
-the activity finishes and links its page to publish it in D4H. The check is in the
+the activity finishes and links its page to publish it. The check is in the
 operations, `PublishTaxCreditLetter`, `GetMembershipLetter`, and `PrintForm`
 (App.Operation.ReadDocument.needed/3),
 so no page can skip it. A draft prints without them, and a form's Missing section

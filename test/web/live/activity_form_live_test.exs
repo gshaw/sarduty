@@ -66,7 +66,7 @@ defmodule Web.ActivityFormLiveTest do
            }
 
     assert_received {:records, "POST", "/incidents/88/tags", %{"tagIds" => [1]}}
-    assert_received {:records, "POST", "/incidents/88/publish", %{"published" => false}}
+    refute_received {:records, "POST", "/incidents/88/publish", _body}
     assert [%ChangeSetRow{action: :create_activity, status: :applied}] = edit_rows(team)
   end
 
@@ -111,7 +111,6 @@ defmodule Web.ActivityFormLiveTest do
        %{conn: conn, team: team} do
     %{template: template, radio: radio, gone: gone, group: group} = template_with_details(team)
     {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities/new")
-    assert has_element?(lv, "#form_published")
     refute has_element?(lv, "#activity-template-adds")
     refute has_element?(lv, "#activity-template-summary")
 
@@ -122,7 +121,6 @@ defmodule Web.ActivityFormLiveTest do
     assert has_element?(lv, ~s|#form_starts_at[value="#{today}T19:00"]|)
     assert has_element?(lv, ~s|#form_ends_at[value="#{today}T21:30"]|)
     assert has_element?(lv, ~s|#form_hours option[value="secondary"][selected]|)
-    refute has_element?(lv, "#form_published")
 
     lines =
       Map.new(
@@ -160,7 +158,6 @@ defmodule Web.ActivityFormLiveTest do
 
     refute has_element?(lv, "#activity-template-switch")
     assert has_element?(lv, ~s|#form_ends_at:not([value])|)
-    assert has_element?(lv, "#form_published")
     refute has_element?(lv, "#activity-template-adds")
   end
 
@@ -276,8 +273,7 @@ defmodule Web.ActivityFormLiveTest do
     change_start(lv, "#{date}T09:00")
     lv |> form("#activity-form") |> render_submit()
 
-    assert_received {:write, "/exercises/88/publish", %{"published" => false}}
-    refute_received {:write, "/exercises/88/publish", %{"published" => true}}
+    refute_received {:write, "/exercises/88/publish", _json}
     refute_received {:write, "/attendance", _json}
 
     {_path, flash} = assert_redirect(lv)
@@ -395,37 +391,6 @@ defmodule Web.ActivityFormLiveTest do
 
     assert_received {:records, "DELETE", "/exercises/88", nil}
     assert Repo.reload!(activity).deleted_at
-  end
-
-  # Records keeps D4H's rule: no published incident with a required field left empty
-  # (#1003). Its title is what the page shows.
-  test "publishing an incident with an empty required field shows Records' refusal",
-       %{conn: conn, team: team} do
-    stub(fn
-      "POST", "/incidents/88/publish", _body ->
-        {409, %{"title" => "Fill in Agency File # before publishing."}}
-
-      _method, _path, _body ->
-        {200, RecordsStub.activity_json(88, %{"resourceType" => "Incident"})}
-    end)
-
-    custom_field_fixture(team, %{title: "Agency File #", required: true})
-
-    activity =
-      activity_fixture(team, %{
-        d4h_activity_id: 88,
-        activity_kind: "incident",
-        started_at: ~U[2026-10-01 18:00:00Z],
-        finished_at: ~U[2026-10-01 22:00:00Z],
-        custom_values: %{}
-      })
-
-    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities/#{activity.id}/edit")
-    lv |> form("#activity-form", form: %{published: true}) |> render_submit()
-
-    assert_received {:records, "POST", "/incidents/88/publish", %{"published" => true}}
-    assert render(lv) =~ "Fill in Agency File # before publishing."
-    refute Repo.reload!(activity).is_published
   end
 
   describe "Enough at and Full at (#447)" do
@@ -1002,59 +967,38 @@ defmodule Web.ActivityFormLiveTest do
       refute has_element?(new, "#activity-fields")
     end
 
-    test "a published activity only unpublishes, and there is no delete",
-         %{conn: conn, team: team} do
+    test "a published activity's form is locked, with nothing to save", %{conn: conn, team: team} do
       stub()
 
       activity =
         activity_fixture(team, %{
-          title: "Practice",
           d4h_activity_id: 88,
           is_published: true,
           description: "<p>Bring a headlamp.</p>"
         })
 
-      {:ok, page, _html} = live(conn, ~p"/teams/#{team}/activities/#{activity.id}")
-      assert has_element?(page, "#activity-actions #activity-edit", "Change activity")
-
-      refute has_element?(page, "#activity-delete")
-
       {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities/#{activity.id}/edit")
-      assert has_element?(lv, "#activity-published-locked")
+      assert has_element?(lv, "#activity-published-locked", "Select Unpublish activity")
       assert has_element?(lv, "#activity-form fieldset[disabled] #form_title")
       assert has_element?(lv, ~s(#form_description[value="<p>Bring a headlamp.</p>"]))
+      refute has_element?(lv, "#activity-form button", "Save activity")
 
-      lv |> form("#activity-form", form: %{published: false}) |> render_submit()
-
-      assert [{"POST", "/exercises/88/publish", %{"published" => false}} | _sync] = writes()
+      render_submit(lv, "save", %{form: %{title: "Changed"}})
+      assert render(lv) =~ "A published activity cannot be changed."
+      assert writes() == []
     end
 
-    # D4H answers 409 to publishing an activity that has not happened (Andrew, 2026-10-25).
-    test "only a finished activity is published", %{conn: conn, team: team} do
-      stub()
-      {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/activities/new")
-      later = DateTime.utc_now() |> DateTime.add(2, :day) |> Calendar.strftime("%Y-%m-%dT%H:%M")
-      ended = DateTime.utc_now() |> DateTime.add(-2, :day) |> Calendar.strftime("%Y-%m-%dT%H:%M")
+    test "neither form has a Published box", %{conn: conn, team: team} do
+      activity = activity_fixture(team)
 
-      started =
-        DateTime.utc_now() |> DateTime.add(-3, :day) |> Calendar.strftime("%Y-%m-%dT%H:%M")
-
-      lv
-      |> form("#activity-form",
-        form: %{title: "Practice", starts_at: started, ends_at: later, published: true}
-      )
-      |> render_submit()
-
-      assert has_element?(lv, "#activity-form .error-summary", "Publish it once it has finished.")
-      assert writes() == []
-
-      lv
-      |> form("#activity-form",
-        form: %{title: "Practice", starts_at: started, ends_at: ended, published: true}
-      )
-      |> render_submit()
-
-      assert {"POST", "/exercises/88/publish", %{"published" => true}} in writes()
+      for path <- [
+            ~p"/teams/#{team}/activities/new",
+            ~p"/teams/#{team}/activities/#{activity.id}/edit"
+          ] do
+        {:ok, lv, _html} = live(conn, path)
+        assert has_element?(lv, "#activity-form")
+        refute has_element?(lv, "#activity-form", "Published")
+      end
     end
 
     test "a description with a link and a list is in the editor", %{conn: conn, team: team} do

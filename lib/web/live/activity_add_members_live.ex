@@ -54,7 +54,7 @@ defmodule Web.ActivityAddMembersLive do
     socket
     |> put_flash(
       :error,
-      "Published, so nobody can be added. #{D4H.unpublish_text(activity.team)}"
+      "Published, so nobody can be added. #{D4H.unpublish_text()}"
     )
     |> push_navigate(
       to: ~p"/teams/#{socket.assigns.current_team}/activities/#{activity.id}/members"

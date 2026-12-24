@@ -11,6 +11,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   the next day never wipes anyone's hours.
 - Take attendance lists activities that finished in the last 7 days, so team admins can
   finish the attendance the next morning. Each stays until you send it or publish.
+- Publish activity is in an activity's Actions once it finishes. It says what is left to
+  do, such as attendance not sent, and names any empty field an incident needs.
 - See who's here during an activity: the Dashboard and the activity's page count people as
   they're scanned in, before you send attendance.
 - Search ignores accents: "zoe" finds Zoë in the top bar, lists, and reports, and when you

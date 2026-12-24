@@ -220,7 +220,7 @@ defmodule App.Operation.InviteMembersTest do
                InviteMembers.call(ctx.team, published, picks, ctx.user, :invite, ctx.now)
 
       assert InviteMembers.error_text(ctx.team, :published) ==
-               "Nobody was added. Attendance cannot be changed once the activity is published. Unpublish it with Change activity first."
+               "Nobody was added. Attendance cannot be changed once the activity is published. Select Unpublish activity on its page first."
 
       assert Repo.all(ChangeSet) == []
     end

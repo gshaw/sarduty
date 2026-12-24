@@ -392,9 +392,7 @@ defmodule App.Adapter.D4HTest do
     end
 
     test "every team unpublishes in SAR Duty" do
-      assert D4H.unpublish_text(:d4h) == "Unpublish it with Change activity first."
-      refute D4H.unpublish_text(:d4h) =~ "D4H"
-      refute D4H.unpublish_text(:records) =~ "Records"
+      assert D4H.unpublish_text() == "Select Unpublish activity on its page first."
     end
   end
 

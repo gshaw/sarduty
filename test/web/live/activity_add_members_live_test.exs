@@ -158,7 +158,7 @@ defmodule Web.ActivityAddMembersLiveTest do
     assert to == ~p"/teams/#{ctx.team}/activities/#{ctx.activity.id}/members"
 
     assert flash["error"] ==
-             "Published, so nobody can be added. Unpublish it with Change activity first."
+             "Published, so nobody can be added. Select Unpublish activity on its page first."
   end
 
   test "after the start, members are added as attended, with the activity's times (B)", ctx do
