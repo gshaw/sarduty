@@ -281,12 +281,14 @@ defmodule Service.Format do
   end
 
   @doc """
-  The day of an activity coming up, in `timezone`: "Today", "Tomorrow", then "Sat Oct 11".
+  The day of an activity coming up or just finished, in `timezone`: "Yesterday", "Today",
+  "Tomorrow", then "Sat Oct 11".
   """
   def day_coming_up(datetime, now, timezone) do
     days = datetime |> local_date(timezone) |> Date.diff(local_date(now, timezone))
 
     case days do
+      -1 -> "Yesterday"
       0 -> "Today"
       1 -> "Tomorrow"
       _days -> datetime(datetime, timezone, "%a %b %-d")

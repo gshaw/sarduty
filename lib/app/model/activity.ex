@@ -6,6 +6,7 @@ defmodule App.Model.Activity do
   alias App.Field.TrimmedString
   alias App.Model.Activity
   alias App.Model.Attendance
+  alias App.Model.AttendanceScan
   alias App.Model.ChoreEvent
   alias App.Model.Organization
   alias App.Model.Team
@@ -487,6 +488,33 @@ defmodule App.Model.Activity do
     |> where([a], a.started_at <= ^DateTime.add(now, seconds))
     |> where([a], a.finished_at >= ^DateTime.add(now, -seconds))
     |> order_by([a], asc: a.started_at, asc: a.id)
+    |> Repo.all()
+  end
+
+  @finished_days 7
+
+  def attendance_finished_days, do: @finished_days
+
+  @doc """
+  The team's activities whose attendance is still to finish, for a team admin. Logged time
+  has no attendance to take. #{@finished_days} days keeps a weekly training listed until
+  the next one is done.
+  """
+  def taking_attendance_late(%Team{} = team, now) do
+    now = DateTime.truncate(now, :second)
+    not_sent = team.id |> AttendanceScan.not_sent() |> select([s], s.activity_id)
+
+    Activity
+    |> from(as: :activity)
+    |> where([a], a.team_id == ^team.id)
+    |> not_deleted()
+    |> where([a], a.finished_at >= ^DateTime.add(now, -@finished_days, :day))
+    |> where([a], a.finished_at < ^DateTime.add(now, -@attendance_window_hours * 3600))
+    |> where([a], not a.is_published)
+    |> where([a], is_nil(a.attendance_sent_at) or a.id in subquery(not_sent))
+    |> join_logged(team.id)
+    |> where(^dynamic(not (^logged_dynamic())))
+    |> order_by([a], desc: a.finished_at, desc: a.id)
     |> Repo.all()
   end
 

@@ -5,7 +5,9 @@ defmodule Web.TakeAttendanceLive do
   import Web.Components.OpenOnDevice
 
   alias App.Model.Activity
+  alias App.Model.AttendanceScan
   alias Service.Format
+  alias Web.Components.Reply
 
   # The team's Take attendance page (#475): the activities taking attendance now, and
   # what's coming up. Every row opens its scanner, which says when a member can start. It
@@ -33,13 +35,19 @@ defmodule Web.TakeAttendanceLive do
   end
 
   defp load(socket, now) do
-    team = socket.assigns.current_team
+    %{current_team: team, team_admin?: team_admin?} = socket.assigns
 
     assign(socket,
       now: now,
       activities: Activity.taking_attendance_now(team, now),
+      finished: if(team_admin?, do: finished(team, now), else: []),
       coming_up: Activity.taking_attendance_later(team, now)
     )
+  end
+
+  defp finished(team, now) do
+    for activity <- Activity.taking_attendance_late(team, now),
+        do: {activity, AttendanceScan.not_sent_counts(activity, now)}
   end
 
   @doc """
@@ -63,7 +71,14 @@ defmodule Web.TakeAttendanceLive do
 
     <div class="md:flex md:gap-8">
       <div class="md:w-2/3 min-w-0">
-        <.lists activities={@activities} coming_up={@coming_up} team={@current_team} now={@now} />
+        <.lists
+          activities={@activities}
+          finished={@finished}
+          coming_up={@coming_up}
+          team={@current_team}
+          team_admin?={@team_admin?}
+          now={@now}
+        />
       </div>
       <.open_on_device id="open-on-ipad" heading="Open on the iPad" url={@url}>
         <p>Scan the code with the iPad's camera, or open this address on it:</p>
@@ -84,8 +99,10 @@ defmodule Web.TakeAttendanceLive do
   end
 
   attr :activities, :list, required: true
+  attr :finished, :list, required: true
   attr :coming_up, :list, required: true
   attr :team, :any, required: true
+  attr :team_admin?, :boolean, required: true
   attr :now, :any, required: true
 
   defp lists(assigns) do
@@ -105,11 +122,33 @@ defmodule Web.TakeAttendanceLive do
       <p :if={@activities == []} id="no-activity">No activity now.</p>
     </section>
 
+    <section :if={@finished != []} id="finished" class="mt-8">
+      <h2 class="heading">Finished</h2>
+      <p class="hint">
+        The last {Format.days(Activity.attendance_finished_days())}, until you send the attendance or publish the activity.
+      </p>
+      <ul class="row-links">
+        <.activity_row
+          :for={{activity, not_sent} <- @finished}
+          id={"finished-#{activity.id}"}
+          activity={activity}
+          not_sent={not_sent}
+          navigate={scanner_path(@team, activity)}
+          team={@team}
+          now={@now}
+        />
+      </ul>
+    </section>
+
     <section id="coming-up" class="mt-8">
       <h2 class="heading">Coming up</h2>
       <%= if @coming_up != [] do %>
         <p id="opens-at" class="hint">
-          Taking attendance opens {Format.duration(Activity.attendance_window_hours() * 60)} before each starts.
+          <%= if @team_admin? do %>
+            Members can take attendance from {window_hours()} before each starts. You can at any time.
+          <% else %>
+            Taking attendance opens {window_hours()} before each starts.
+          <% end %>
         </p>
         <ul class="row-links">
           <.activity_row
@@ -131,6 +170,7 @@ defmodule Web.TakeAttendanceLive do
   attr :id, :string, required: true
   attr :activity, :any, required: true
   attr :navigate, :string, required: true
+  attr :not_sent, :map, default: nil, doc: "`AttendanceScan.not_sent_counts/2`'s"
   attr :team, :any, required: true
   attr :now, :any, required: true
 
@@ -143,10 +183,13 @@ defmodule Web.TakeAttendanceLive do
           <.activity_kind_mark activity={@activity} />
           · {when_text(@activity, @team, @now)}<span :if={@activity.address}> · {@activity.address}</span>
         </span>
+        <span :if={@not_sent} class="hint block">{Reply.not_sent_text(@not_sent)}</span>
       </.row_link>
     </li>
     """
   end
+
+  defp window_hours, do: Format.duration(Activity.attendance_window_hours() * 60)
 
   defp when_text(activity, team, now) do
     "#{Format.day_coming_up(activity.started_at, now, team.timezone)} " <>

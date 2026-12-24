@@ -180,8 +180,10 @@ defmodule Web.StyleGuideHTML.Values do
 
   defp coming_up do
     [
-      {:day_coming_up, "The day of an activity coming up",
+      {:day_coming_up, "The day of an activity coming up or just finished",
        [
+         {"day_coming_up(now - 1 day, now, zone)",
+          Format.day_coming_up(~U[2026-10-19 19:00:00Z], @now, @zone)},
          {"day_coming_up(now + 1 day, now, zone)",
           Format.day_coming_up(~U[2026-10-21 19:00:00Z], @now, @zone)},
          {"day_coming_up(now + 5 days, now, zone)",
