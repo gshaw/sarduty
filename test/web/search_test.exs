@@ -3,6 +3,7 @@ defmodule Web.SearchTest do
 
   import App.DataFixtures
 
+  alias App.Model.SavedReport
   alias Web.Components.TeamSettingsTabs
   alias Web.Navigation
 
@@ -45,7 +46,8 @@ defmodule Web.SearchTest do
     } do
       groups = search(team, "rope", team_admin?: true, member?: false)
 
-      assert groups |> Enum.map(& &1.kind) |> Enum.sort() == [:activity, :member]
+      # The report is Hours in a tag, "such as rope".
+      assert groups |> Enum.map(& &1.kind) |> Enum.sort() == [:activity, :member, :report]
       %{hits: [hit]} = Enum.find(groups, &(&1.kind == :activity))
       assert hit.path == "/teams/#{team.subdomain}/activities/#{activity.id}"
     end
@@ -84,7 +86,7 @@ defmodule Web.SearchTest do
     test "pages a member doesn't see aren't found", %{team: team} do
       assert search(team, "tax credit", team_admin?: false, member?: true) == []
 
-      assert [%{kind: :page, hits: [%{path: path}]}] =
+      assert [%{kind: :page, hits: [%{path: path}]}, %{kind: :report}] =
                search(team, "tax credit", team_admin?: true, member?: false)
 
       assert path == "/teams/#{team.subdomain}/tax-credit-letters"
@@ -237,6 +239,151 @@ defmodule Web.SearchTest do
     end
   end
 
+  describe "the words people use for a page" do
+    @on [
+      member_logins: true,
+      id_cards_enabled: true,
+      certificates_enabled: true,
+      member_photos_enabled: true,
+      membership_letters_enabled: true,
+      checklists_enabled: true,
+      files_enabled: true,
+      safety_reports_enabled: true
+    ]
+
+    @words %{
+      "/me" => ~w(hours letters qualifications certificates photo wallet),
+      "/take-attendance" => ["scanner", "sign in", "QR code"],
+      "/activities" => ~w(incidents exercises events trainings callouts calendar drafts),
+      "/members" => ~w(people roster away retired),
+      "/groups" => ~w(rules),
+      "/qualifications" => ~w(awards expiring courses tickets),
+      "/equipment" => ~w(gear kit items inventory),
+      "/checks" => ~w(checklists inspections),
+      "/safety-reports" => ~w(injuries accidents),
+      "/tax-credit-letters" => ~w(CRA),
+      "/reports" => ~w(export CSV spreadsheet statistics),
+      "/settings/signer" => ~w(letters tax president),
+      "/settings/features" => [
+        "checklists",
+        "files",
+        "photos",
+        "safety reports",
+        "membership letters"
+      ],
+      "/settings/admins" => ~w(access permissions)
+    }
+
+    setup do
+      off = team_fixture(%{id_cards_enabled: false})
+      %{off: off, on: team_fixture() |> Ecto.Changeset.change(@on) |> Repo.update!()}
+    end
+
+    test "each finds its page and says which word did", %{on: team} do
+      for {page, words} <- @words, word <- words do
+        hit = page_hit(team, word, [team_admin?: true, member?: true], team_path(team, page))
+        assert hit, "#{word} doesn't find #{page}"
+        assert hit.word == word
+      end
+
+      for word <- ~w(login password) do
+        assert %{word: ^word} = page_hit(team, word, @member, "/account")
+      end
+    end
+
+    test "a feature's words find nothing while it is off", %{off: team} do
+      both = [team_admin?: true, member?: true]
+
+      for word <- ~w(certificates photo wallet) do
+        refute page_hit(team, word, both, team_path(team, "/me")), "#{word} finds /me"
+      end
+
+      for word <- @words["/settings/features"] do
+        refute page_hit(team, word, both, team_path(team, "/settings/features")),
+               "#{word} finds Features"
+      end
+
+      for word <- ~w(checklists inspections injuries accidents wallet photos files) do
+        kinds = for group <- search(team, word, both), do: group.kind
+        assert kinds -- [:report] == [], "#{word} finds #{inspect(kinds)}"
+      end
+    end
+
+    test "a page found by its name has no word", %{on: team} do
+      assert %{word: nil} = page_hit(team, "members", @admin, team_path(team, "/members"))
+    end
+
+    test "words in two places are both named", %{on: team} do
+      me = team_path(team, "/me")
+      assert %{word: "emergency contacts, phone"} = page_hit(team, "contacts phone", @member, me)
+      assert %{word: "ID card"} = page_hit(team, "membership id card", @member, me)
+    end
+
+    test "report finds no page but the ones named for reports", %{off: team} do
+      titles = for %{kind: :page, hits: hits} <- search(team, "report", @admin), do: hits
+      assert titles |> List.flatten() |> Enum.map(& &1.title) == ["Reports"]
+    end
+  end
+
+  describe "reports" do
+    setup do
+      team = team_fixture()
+
+      mine =
+        Repo.insert!(%SavedReport{
+          team_id: team.id,
+          name: "Crew list",
+          about: "Zebra hours",
+          query: "select title from groups"
+        })
+
+      %{team: team, mine: mine}
+    end
+
+    test "a team admin finds the team's own and built-in ones, by name or description", ctx do
+      %{team: team, mine: mine} = ctx
+
+      assert [%{kind: :report, more?: true, hits: [first | _] = hits} | _] =
+               search(team, "hours", @admin)
+
+      assert %{id: "hours-by-member", about: "Each member's" <> _} = first
+      assert first.path == team_path(team, "/reports/hours-by-member")
+      assert length(hits) == 5
+
+      assert [%{hits: [hit]}] = search(team, "ZEBRA crew", @admin)
+      assert hit.path == team_path(team, "/reports/#{mine.id}")
+
+      assert Web.Search.more_path(:report, team, "hours") == team_path(team, "/reports?q=hours")
+    end
+
+    test "never another team's, a deleted one, or one for a feature that is off", ctx do
+      other = team_fixture()
+      assert search(other, "zebra", @admin) == []
+
+      ctx.mine |> Ecto.Changeset.change(deleted_at: @now) |> Repo.update!()
+      assert search(ctx.team, "zebra", @admin) == []
+      assert search(ctx.team, "check log", @admin) == []
+    end
+
+    test "a description matches only where a word starts", %{team: team} do
+      assert search(team, "ali", @admin) == []
+    end
+
+    test "a member finds Your membership, never a report", %{team: team} do
+      assert [%{kind: :page, hits: [%{title: "Your membership", word: "hours"}]}] =
+               search(team, "hours", @member)
+
+      assert search(team, "zebra", @member) == []
+      assert recent(team, ["report:hours-by-member"], @member) == []
+    end
+
+    test "both kinds of id are recent picks", %{team: team, mine: mine} do
+      keys = ["report:hours-by-member", "report:#{mine.id}", "report:nope"]
+      assert [%{hits: hits}] = recent(team, keys, @admin)
+      assert Enum.map(hits, & &1.title) == ["Hours by member", "Crew list"]
+    end
+  end
+
   describe "chores" do
     setup do
       team = team_fixture()
@@ -327,6 +474,8 @@ defmodule Web.SearchTest do
 
     assert Web.Search.more_path(:group, team, "x") == nil
   end
+
+  defp team_path(team, page), do: "/teams/#{team.subdomain}#{page}"
 
   defp page_hit(team, query, who, path) do
     team

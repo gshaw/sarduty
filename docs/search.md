@@ -3,7 +3,7 @@
 The search in the top bar (#473) finds a team's members, activities, equipment,
 qualifications, groups, endorsements, templates, and pages by name, D4H number, or
 barcode, chores by what the member wrote, certificates by their qualification or
-member, and safety reports by what the member wrote. [App.ViewData.Search](../lib/app/view_data/search.ex) matches and ranks;
+member, safety reports by what the member wrote, and reports by name or description. [App.ViewData.Search](../lib/app/view_data/search.ex) matches and ranks;
 [Web.Search](../lib/web/search.ex) decides what the person searching may find and where
 each result opens.
 
@@ -41,7 +41,10 @@ member who logs in finds activities; a team admin finds every kind. Chores are f
 on a team with chores on (`Team.chores?/1`), as their pages open only there, and
 certificates only on a team with them on (`Team.certificates?/1`). Safety reports
 (#841) are found by team admins only, on a team with them on: a member opens only their
-own, and a report holds injuries and illness.
+own, and a report holds injuries and illness. Reports (#768) are found by team admins, as
+the Reports page is theirs: the team's own, never a deleted one, and the built-in ones the
+team can run. A team's own has a number for its id and a built-in one its slug, in the URL
+and in the recent picks.
 
 ## Which pages
 
@@ -65,12 +68,24 @@ Search finds the pages people go to by name, and never the steps reached from on
   space and Adminland have none.
 
 A page matches only where a word of its name starts, so "ali" finds Alice but not
-Qualifications, or where one of its `words` starts. The words are the ones people search
+Qualifications (a report's name and description match the same way), or where one of its `words` starts. The words are the ones people search
 for it by, beside its link or tab: help, support, contact, question, problem, bug, and
 feedback find Get help (#780); logo, access key, time zone, and address find Team
-settings, and contacts and emails its Notifications tab (#847); card, phone, address, and emergency contacts find Your membership. Never
-"admin", which team admins search for the admin pages, or "report", which is for reports
-(#768). A word match ranks below a name match, so "chores" lists Chores before Features.
+settings, contacts and emails its Notifications tab (#847), and president its Signer tab;
+hours, card, phone, and emergency contacts find Your membership; and gear finds Equipment.
+A side navigation link's words are in `Web.Navigation`, and a tab's in
+`TeamSettingsTabs.list/1`. Never "admin", which team admins search for the admin pages, or
+"report", which is for reports (#768). A word match ranks below a name match, so "chores"
+lists Chores before Features.
+
+A page found by one of its words shows it under its name: "Team settings · President". So
+write each word as it should read there, "ID card" and not "id". Words can be the ones
+people say that the [glossary](writing.md#glossary) rules out, such as callouts, since the
+person searching typed them.
+
+A word for a feature counts only while the team has it on: "wallet" finds Your membership
+on a team with ID cards. The Features tab's first words, such as chores and certificates,
+find it either way.
 
 ## Recent picks
 

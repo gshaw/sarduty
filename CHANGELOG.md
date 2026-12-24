@@ -15,6 +15,8 @@ What changed for search and rescue teams, newest first. ⭐ marks the big ones.
   do, such as attendance not sent, and names any empty field an incident needs.
 - See who's here during an activity: the Dashboard and the activity's page count people as
   they're scanned in, before you send attendance.
+- Search finds reports by name or description, and pages by the words you'd use: "hours",
+  "gear", "callouts", or "president". Reports has its own search box too.
 - Search ignores accents: "zoe" finds Zoë in the top bar, lists, and reports, and when you
   take attendance.
 

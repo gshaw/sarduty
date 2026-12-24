@@ -55,6 +55,52 @@ defmodule Web.ReportLiveTest do
     assert has_element?(lv, "tbody#reports tr:first-child", "Aardvark list")
   end
 
+  test "the search filters the list and its counts, by name or description", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+
+    {:ok, mine} =
+      SaveReport.call(team, user, nil, %{
+        "name" => "Zoë's list",
+        "about" => "Rope hours",
+        "query" => "select title from groups"
+      })
+
+    conn = log_in_user(conn, user)
+    {:ok, lv, _html} = live(conn, ~p"/teams/#{team}/reports?q=hours&sort=date-")
+    assert has_element?(lv, "#report_filter_form input[type=search][value=hours]")
+    assert has_element?(lv, "#report-#{mine.id}")
+    assert has_element?(lv, "#report-busiest-incidents")
+    refute has_element?(lv, "#report-vehicle-use")
+    assert has_element?(lv, "#report-view-team", "1")
+
+    lv |> element("#report_filter_form") |> render_change(%{"form" => %{"q" => " zoe "}})
+    assert_patch(lv, ~p"/teams/#{team}/reports?#{[sort: "date-", q: "zoe"]}")
+    assert has_element?(lv, "#report-view-all", "1")
+    assert has_element?(lv, "#report-view-built-in", "0")
+
+    lv |> element("#report-view-built-in") |> render_click()
+    assert has_element?(lv, "#no-matching-reports")
+    refute has_element?(lv, "#reports-empty")
+
+    lv |> element("#report_filter_form-summary a") |> render_click()
+    assert has_element?(lv, "#report-vehicle-use")
+  end
+
+  test "search's All reports link opens the list filled in", %{conn: conn} do
+    %{user: user, team: team} = user_with_team_fixture()
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}")
+    lv |> element("#search-form") |> render_change(%{q: "hours"})
+
+    assert has_element?(lv, "#search-hit-report-hours-by-member", "Each member's attended hours")
+    lv |> element("#search-more-report") |> render_click()
+    assert_redirect(lv, ~p"/teams/#{team}/reports?q=hours")
+
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}")
+    lv |> element("#search-form") |> render_change(%{q: "presid"})
+    html = lv |> element("#search-hit-page-settings-signer") |> render()
+    assert html =~ "Team settings · <b>Presid</b>ent"
+  end
+
   test "Your team's with none says how to make one", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
     {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/teams/#{team}/reports?show=team")

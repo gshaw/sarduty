@@ -1,6 +1,7 @@
 defmodule Web.Components.TeamSettingsTabs do
   use Web, :function_component
 
+  alias App.Model.MembershipLetter
   alias App.Model.Team
 
   # Team settings is one link in the side navigation (#406); its pages are tabs under one
@@ -47,32 +48,51 @@ defmodule Web.Components.TeamSettingsTabs do
   The tabs `team` shows, in order: `%{key:, label:, path:, words:}`. Top bar search finds
   each one by its label or its `words`, the ones people search for it by
   (docs/search.md). General's words are also its Change pages', which search leaves out:
-  "logo" finds General, where Change logo is.
+  "logo" finds General, where Change logo is. Each word is written as search shows it.
   """
   def list(team) do
     [
       tab(:general, "General", ~p"/teams/#{team}/settings",
-        words: ~w(legal abbreviated address mailing city postal place time zone timezone logo
-             access key token api records organization names)
+        words:
+          ~w(city postal place timezone logo token API records organization) ++
+            ["legal names", "abbreviated names", "mailing address", "time zone", "access key"]
       ),
-      tab(:admins, "Admins", ~p"/teams/#{team}/settings/admins", words: ~w(owner editor)),
+      tab(:admins, "Admins", ~p"/teams/#{team}/settings/admins",
+        words: ~w(owner editor access permissions)
+      ),
       tab(:notifications, "Notifications", ~p"/teams/#{team}/settings/notifications",
         words: ~w(notifications emails contacts)
       ),
       tab(:features, "Features", ~p"/teams/#{team}/settings/features",
-        words: ~w(logins id cards certificates chores travel whiteboard)
+        words: feature_words(team)
       ),
       tab(:members, "Members", ~p"/teams/#{team}/settings/members",
-        words: ~w(retiring attendance check)
+        words: ["retiring", "attendance check"]
       ),
       tab(:fields, "Fields", ~p"/teams/#{team}/settings/fields", words: ~w(custom)),
       # Forms follow Fields, which they read: its organization's forms on every team, and
       # its own while SAR Duty has team forms on for it (#1083).
-      tab(:forms, "Forms", ~p"/teams/#{team}/settings/forms", words: ~w(pdf)),
-      tab(:signer, "Signer", ~p"/teams/#{team}/settings/signer", words: ~w(signature)),
+      tab(:forms, "Forms", ~p"/teams/#{team}/settings/forms", words: ~w(PDF)),
+      tab(:signer, "Signer", ~p"/teams/#{team}/settings/signer",
+        words: ~w(signature letters tax president)
+      ),
       tab(:hours_tags, "Hours tags", ~p"/teams/#{team}/settings/hours-tags"),
       tab(:places, "Places", ~p"/teams/#{team}/settings/places")
     ] ++ optional(team)
+  end
+
+  defp feature_words(team) do
+    on =
+      for {word, true} <- [
+            {"checklists", Team.checklists?(team)},
+            {"files", Team.files?(team)},
+            {"photos", Team.member_photos?(team)},
+            {"safety reports", Team.safety_reports?(team)},
+            {"membership letters", MembershipLetter.members_get_them?(team)}
+          ],
+          do: word
+
+    ["logins", "ID cards", "certificates", "chores", "travel", "whiteboard"] ++ on
   end
 
   # The tabs a feature turns on.

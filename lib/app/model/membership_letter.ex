@@ -39,7 +39,7 @@ defmodule App.Model.MembershipLetter do
     end
   end
 
-  defp members_get_them?(team),
+  def members_get_them?(%Team{} = team),
     do: team.member_logins and team.id_cards_enabled and team.membership_letters_enabled
 
   def allowed?(team, standing, who), do: refusal(team, standing, who) == nil

@@ -2,21 +2,25 @@ defmodule Web.ReportCollectionLive do
   @moduledoc """
   Reports (#768): every report a team admin can run, the team's own and the ones built
   into SAR Duty (App.Report.BuiltIn), in one table. The counts above it show all, the
-  built-in ones, or the team's own; Report, Shows, and Date sort it. Recently deleted, a
+  built-in ones, or the team's own, and the search by name or description (`?q=`) filters
+  the list and the counts; Report, Shows, and Date sort it. Recently deleted, a
   count shown only when there is one, lists the team's deleted reports for 30 days, each
   with Restore (#834).
   """
   use Web, :live_view_app_layout
 
+  import Web.Components.FilterBar
   import Web.Components.StatSwitch
 
   alias App.Model.SavedReport
   alias App.Operation.SaveReport
   alias App.ViewData.Reports
   alias Service.Format
+  alias Service.StringHelpers
 
   @views [{"All", nil}, {"Built in", "built-in"}, {"Your team's", "team"}]
   @sorts ~w(name shows date-)
+  @max_search 100
 
   def mount(_params, _session, socket),
     do: {:ok, socket |> assign(page_title: "Reports") |> load()}
@@ -29,28 +33,52 @@ defmodule Web.ReportCollectionLive do
   def handle_params(params, _uri, socket) do
     view = if params["show"] in ["built-in", "team", "deleted"], do: params["show"], else: nil
     sort = if params["sort"] in @sorts, do: params["sort"], else: "name"
-    {:noreply, assign_rows(socket, %{show: view, sort: sort})}
+    {:noreply, assign_rows(socket, %{show: view, sort: sort, q: search(params["q"])})}
   end
 
-  defp assign_rows(socket, %{show: view, sort: sort} = options) do
-    %{reports: reports, deleted: deleted} = socket.assigns
-    rows = if view == "deleted", do: deleted, else: Enum.filter(reports, &shown?(&1, view))
+  defp search(q) when is_binary(q) do
+    case q |> String.trim() |> String.slice(0, @max_search) do
+      "" -> nil
+      q -> q
+    end
+  end
 
-    assign(socket,
-      options: options,
-      rows: sort(rows, sort),
-      views: views(deleted),
-      counts:
-        @views
-        |> Map.new(fn {_label, v} -> {v, Enum.count(reports, &shown?(&1, v))} end)
-        |> Map.put("deleted", length(deleted)),
-      path_fn: path_fn(socket.assigns.current_team, options)
+  defp search(_q), do: nil
+
+  # The counts show the search too, as Qualifications' do, so they say where its matches
+  # are.
+  defp assign_rows(socket, options) do
+    %{reports: reports, deleted: deleted, current_team: team} = socket.assigns
+    views = views(deleted)
+
+    matching =
+      Map.new(views, fn {_label, view} ->
+        rows = reports |> in_view(deleted, view) |> Enum.filter(&matches?(&1, options.q))
+        {view, rows}
+      end)
+
+    socket
+    |> assign(options: options, views: views, path_fn: path_fn(team, options))
+    |> assign(
+      form: to_form(%{"q" => options.q}, as: "form"),
+      rows: matching |> Map.get(options.show, []) |> sort(options.sort),
+      any?: in_view(reports, deleted, options.show) != [],
+      counts: Map.new(matching, fn {view, rows} -> {view, length(rows)} end)
     )
   end
+
+  defp matches?(report, q),
+    do: StringHelpers.matches?(report.name, q) or StringHelpers.matches?(report.about, q)
+
+  defp in_view(_reports, deleted, "deleted"), do: deleted
+  defp in_view(reports, _deleted, view), do: Enum.filter(reports, &shown?(&1, view))
 
   # Recently deleted, only while there is one.
   defp views([]), do: @views
   defp views(_deleted), do: Enum.concat(@views, [{"Recently deleted", "deleted"}])
+
+  def handle_event("change", %{"form" => %{"q" => q}}, socket),
+    do: {:noreply, push_patch(socket, to: socket.assigns.path_fn.(q: search(q)), replace: true)}
 
   def handle_event("restore", %{"id" => id}, socket) do
     with {id, ""} <- Integer.parse(id),
@@ -117,6 +145,16 @@ defmodule Web.ReportCollectionLive do
       </:view>
     </.stat_switch>
 
+    <.filter_bar
+      for={@form}
+      id="report_filter_form"
+      count={Format.count(length(@rows), one: "%d report", many: "%d reports")}
+      repeats
+      clear={@path_fn.(q: nil)}
+    >
+      <:search field={@form[:q]} />
+    </.filter_bar>
+
     <p :if={@options.show == "deleted"} id="reports-deleted-hint" class="hint">
       A deleted report stays here for {Format.days(SavedReport.deleted_days())} with its History, then goes for good.
     </p>
@@ -164,7 +202,10 @@ defmodule Web.ReportCollectionLive do
       </:col>
     </.table>
 
-    <.empty_state :if={@rows == []} id="reports-empty" title="Your team has no reports yet">
+    <.empty_state :if={@any? and @rows == []} id="no-matching-reports" title="No reports match">
+      Change the search.
+    </.empty_state>
+    <.empty_state :if={!@any?} id="reports-empty" title="Your team has no reports yet">
       Add report makes one. Copy report on a built-in report starts from that one.
     </.empty_state>
     """
