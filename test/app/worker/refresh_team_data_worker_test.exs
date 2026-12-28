@@ -1,11 +1,13 @@
 defmodule App.Worker.RefreshTeamDataWorkerTest do
   use App.DataCase
+  use Oban.Testing, repo: App.Repo
 
   import App.DataFixtures
 
   alias App.Model.Event
   alias App.Operation.CheckRefreshMisses
   alias App.Worker.RefreshTeamDataWorker
+  alias App.Worker.SyncTeamChangesWorker
 
   test "a team has one refresh waiting or running at a time" do
     team = team_fixture()
@@ -20,6 +22,24 @@ defmodule App.Worker.RefreshTeamDataWorkerTest do
       assert second.conflict?
       refute third.conflict?
     end)
+  end
+
+  test "a refresh waits for its team's running sync, so the sync's rows don't count as missed" do
+    team = team_fixture(%{d4h_access_key: "test-key"})
+    other = team_fixture()
+
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      conn |> Plug.Conn.put_status(401) |> Req.Test.json(%{})
+    end)
+
+    executing_sync(other)
+    assert {:cancel, _} = perform_job(RefreshTeamDataWorker, %{team_id: team.id})
+    assert refreshes(team) == 1
+
+    Req.Test.stub(App.Adapter.D4H, fn _conn -> flunk("the refresh called D4H") end)
+    executing_sync(team)
+    assert perform_job(RefreshTeamDataWorker, %{team_id: team.id}) == {:snooze, 5}
+    assert refreshes(team) == 1
   end
 
   test "a night's missed rows are weighed against the team's last 30 nights" do
@@ -39,6 +59,19 @@ defmodule App.Worker.RefreshTeamDataWorkerTest do
 
     assert CheckRefreshMisses.call(team.id, %{attendance: 20}, now) ==
              [%{table: "attendance", count: 20, normal: 2}]
+  end
+
+  defp executing_sync(team) do
+    %{team_id: team.id}
+    |> SyncTeamChangesWorker.new()
+    |> Ecto.Changeset.put_change(:state, "executing")
+    |> Repo.insert!()
+  end
+
+  defp refreshes(team) do
+    Event
+    |> where([e], e.team_id == ^team.id and e.kind == :d4h_team_refresh)
+    |> Repo.aggregate(:count)
   end
 
   defp record(team, now, days_ago, data) do
