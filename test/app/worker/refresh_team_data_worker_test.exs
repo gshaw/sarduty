@@ -27,21 +27,18 @@ defmodule App.Worker.RefreshTeamDataWorkerTest do
   test "a refresh waits for its team's running sync, so the sync's rows don't count as missed" do
     team = team_fixture(%{d4h_access_key: "test-key"})
     other = team_fixture()
-    test_pid = self()
 
     Req.Test.stub(App.Adapter.D4H, fn conn ->
-      send(test_pid, :d4h_called)
       conn |> Plug.Conn.put_status(401) |> Req.Test.json(%{})
     end)
 
     executing_sync(other)
-    refute perform_job(RefreshTeamDataWorker, %{team_id: team.id}) == {:snooze, 5}
-    assert d4h_calls() > 0
+    assert {:cancel, _} = perform_job(RefreshTeamDataWorker, %{team_id: team.id})
     assert refreshes(team) == 1
 
+    Req.Test.stub(App.Adapter.D4H, fn _conn -> flunk("the refresh called D4H") end)
     executing_sync(team)
     assert perform_job(RefreshTeamDataWorker, %{team_id: team.id}) == {:snooze, 5}
-    assert d4h_calls() == 0
     assert refreshes(team) == 1
   end
 
@@ -62,14 +59,6 @@ defmodule App.Worker.RefreshTeamDataWorkerTest do
 
     assert CheckRefreshMisses.call(team.id, %{attendance: 20}, now) ==
              [%{table: "attendance", count: 20, normal: 2}]
-  end
-
-  defp d4h_calls(count \\ 0) do
-    receive do
-      :d4h_called -> d4h_calls(count + 1)
-    after
-      0 -> count
-    end
   end
 
   defp executing_sync(team) do
