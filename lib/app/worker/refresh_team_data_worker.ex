@@ -36,8 +36,8 @@ defmodule App.Worker.RefreshTeamDataWorker do
     {:ok, team} = Team.update(team, %{d4h_refresh_result: "Refreshing"})
     Team.refreshed(team)
 
-    # Marked Refreshing first, so no new sync starts. A sync's writes would count as rows
-    # the syncs missed, so the refresh waits for a running one to finish.
+    # Marked Refreshing first, so no new sync starts. A running sync's writes would count
+    # as rows the syncs missed.
     if syncing?(team), do: {:snooze, 5}, else: refresh(team, started_at)
   end
 
