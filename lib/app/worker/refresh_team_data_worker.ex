@@ -6,6 +6,8 @@ defmodule App.Worker.RefreshTeamDataWorker do
     max_attempts: 3,
     unique: [keys: [:team_id], states: [:available, :scheduled, :executing], period: :infinity]
 
+  import Ecto.Query
+
   alias App.Adapter.D4H
   alias App.Model.Event
   alias App.Model.Team
@@ -15,8 +17,10 @@ defmodule App.Worker.RefreshTeamDataWorker do
   alias App.Operation.IssueEveryMemberCard
   alias App.Operation.RefreshD4HData
   alias App.Operation.SyncD4HChanges
+  alias App.Repo
   alias App.Worker.CopyD4HFilesWorker
   alias App.Worker.PushPassUpdatesWorker
+  alias App.Worker.SyncTeamChangesWorker
 
   @doc "Queues a full refresh of the team, unless one is already waiting or running."
   def enqueue(%Team{id: id}), do: %{team_id: id} |> new() |> Oban.insert()
@@ -32,18 +36,29 @@ defmodule App.Worker.RefreshTeamDataWorker do
     {:ok, team} = Team.update(team, %{d4h_refresh_result: "Refreshing"})
     Team.refreshed(team)
 
-    try do
-      team |> RefreshD4HData.call() |> finish(team, started_at)
-    rescue
-      e ->
-        record(team, started_at, %{outcome: "failed", error: e |> Exception.message() |> short()})
+    # Marked Refreshing first, so no new sync starts. A sync's writes would count as rows
+    # the syncs missed, so the refresh waits for a running one to finish.
+    if syncing?(team), do: {:snooze, 5}, else: refresh(team, started_at)
+  end
 
-        {:ok, team} = Team.update(team, %{d4h_refresh_result: "Error: #{refresh_error(team, e)}"})
-        Team.refreshed(team)
-        # Reraise so the job fails with the real exception and stacktrace, which
-        # App.Worker.ErrorReporter sends to Honeybadger.
-        reraise e, __STACKTRACE__
-    end
+  defp syncing?(team) do
+    Oban.Job
+    |> where([j], j.worker == ^inspect(SyncTeamChangesWorker) and j.state == "executing")
+    |> where([j], fragment("? @> ?", j.args, type(^%{team_id: team.id}, :map)))
+    |> Repo.exists?()
+  end
+
+  defp refresh(team, started_at) do
+    team |> RefreshD4HData.call() |> finish(team, started_at)
+  rescue
+    e ->
+      record(team, started_at, %{outcome: "failed", error: e |> Exception.message() |> short()})
+
+      {:ok, team} = Team.update(team, %{d4h_refresh_result: "Error: #{refresh_error(team, e)}"})
+      Team.refreshed(team)
+      # Reraise so the job fails with the real exception and stacktrace, which
+      # App.Worker.ErrorReporter sends to Honeybadger.
+      reraise e, __STACKTRACE__
   end
 
   defp finish({:ok, team, missed}, _team, started_at) do
