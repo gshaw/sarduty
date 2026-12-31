@@ -104,6 +104,14 @@ defmodule App.Operation.SetMemberPhotoTest do
       assert member |> LoadImage.page_photo() |> Image.from_binary!() |> Image.width() == 200
     end
 
+    test "a photo removed after the switches went off still deletes its copies", ctx do
+      :ok = SetMemberPhoto.call(ctx.team, ctx.member, png_fixture(400, 400), ctx.user, now())
+      team = ctx.team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
+      :ok = SetMemberPhoto.call(team, ctx.member, nil, ctx.user, now())
+
+      assert copies(team) == []
+    end
+
     test "a team with ID cards and Member photos off keeps no copy", ctx do
       team = ctx.team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
       :ok = SetMemberPhoto.call(team, ctx.member, png_fixture(400, 400), ctx.user, now())

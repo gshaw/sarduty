@@ -71,9 +71,14 @@ defmodule App.Operation.SetMemberPhoto do
   # A copy that fails to save leaves none at the new time, so the page fetches it.
   defp keep_copy(team, member, bytes, changed_at) do
     cond do
-      not Team.keeps_photo_copies?(team) -> :ok
-      bytes -> LoadImage.put_photo_copy(member, DateTime.to_unix(changed_at), bytes)
-      true -> delete_copies(member)
+      bytes == nil ->
+        delete_copies(member)
+
+      Team.keeps_photo_copies?(team) ->
+        LoadImage.put_photo_copy(member, DateTime.to_unix(changed_at), bytes)
+
+      true ->
+        :ok
     end
   end
 
