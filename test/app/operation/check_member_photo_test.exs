@@ -359,6 +359,8 @@ defmodule App.Operation.CheckMemberPhotoTest do
       set_version = DateTime.to_unix(set_at)
       had_none = member_fixture(team, %{has_photo: false})
       had = team |> member_fixture() |> CheckMemberPhoto.store(true, ~U[2026-12-01 09:00:00Z])
+      # A photo from before #1028 has no time.
+      legacy = member_fixture(team)
 
       set = fn member ->
         CheckMemberPhoto.lock(member, fn ->
@@ -372,12 +374,12 @@ defmodule App.Operation.CheckMemberPhotoTest do
       records(
         [{had_none, "2026-12-30T18:04:05Z"}],
         %{had_none.d4h_member_id => png_fixture(100, 100)},
-        fn -> Enum.each([had_none, had], set) end
+        fn -> Enum.each([had_none, had, legacy], set) end
       )
 
       check(team)
 
-      for member <- [had_none, had] do
+      for member <- [had_none, had, legacy] do
         assert %{has_photo: true, photo_changed_at: ^set_at} = Repo.reload!(member)
         assert copy(member, set_version) == {:ok, "set copy"}
       end

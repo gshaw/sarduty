@@ -213,6 +213,7 @@ defmodule App.Operation.CheckMemberPhoto do
   defp version_of(key), do: key |> Member.photo_copy_of() |> elem(1)
 
   defp same_time?(nil, _updated_at), do: false
+  defp same_time?(_changed_at, nil), do: false
   defp same_time?(changed_at, updated_at), do: DateTime.compare(changed_at, updated_at) == :eq
 
   # Each returns the ids of members with a photo where there was none.
