@@ -59,8 +59,10 @@ defmodule App.Model.Member do
     # good; nil while it works. Set and cleared only by App.Mailer, and cleared when the
     # email changes (docs/external-services.md#email-problems).
     field :email_problem, Ecto.Enum, values: Keyword.keys(@email_problems)
-    # When SAR Duty last set or removed their photo (#1028). The photo's URL carries it,
-    # so a browser that cached the old photo loads the new one. Nil until then.
+    # The photo's time: its `updatedAt` in the team's records, or when SAR Duty set or
+    # removed it (#1028), or when the photo check found it removed (#110). The photo's URL
+    # and its copy's key carry it, so a browser that cached the old photo loads the new
+    # one. Nil until then.
     field :photo_changed_at, :utc_datetime
     timestamps(type: :utc_datetime_usec)
   end

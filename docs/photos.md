@@ -64,18 +64,31 @@ narrow layout, one column.
 
 Nothing asks the team's records who has a photo as a list loads. Pages read
 `members.has_photo`
-([CheckMemberPhoto](../lib/app/operation/check_member_photo.ex)), which the night's
-refresh checks for a team with ID cards or Member photos on, and which turning Member
-photos on checks at once, behind a spinner on the switch. No photo, for the Features
-tab's ask and the member's Dashboard, is `has_photo` false and no photo waiting: one that
-waits counts as added.
+([CheckMemberPhoto](../lib/app/operation/check_member_photo.ex)), which the photo check
+keeps current for a team with ID cards or Member photos on (#110). It runs after every
+10-minute sync that works and the night's refresh: one list of every member's profile
+photo document, with its `updatedAt`, and one listing of the copies in the file store.
+It fetches a photo only when its `updatedAt` moved or it has no copy, and clears a member
+who is off the list. Turning ID cards or Member photos on runs it first, behind a spinner
+on the Member photos switch. No photo, for the Features tab's ask and the member's
+Dashboard, is `has_photo` false and no photo waiting: one that waits counts as added.
 
-A member with one loads `/members/:id/image`. The route answers
-`private, max-age=3600`, so a browser calls the team's records at most once an hour for
-each member. [Web.MemberPhoto](../lib/web/member_photo.ex) builds the path, with
-`members.photo_changed_at` as `?v=`: when SAR Duty last set or removed the photo. So a
-photo just saved shows at once, past the cached one. A photo changed in D4H's web app
-shows within the hour.
+A member with one loads `/members/:id/image`. On a team that keeps copies, it answers
+from SAR Duty's copy, the page's square in the file store (`photo-copy`,
+[files.md](files.md)), with no call to the team's records; a member with no copy yet is
+fetched once and copied. On any other team it fetches from the team's records each time.
+The route answers `private, max-age=3600`.
+[Web.MemberPhoto](../lib/web/member_photo.ex) builds the path, with
+`members.photo_changed_at` as `?v=`: the photo's `updatedAt` in the team's records, or
+when SAR Duty set or removed it. So a photo just saved shows at once, past the cached one,
+and a photo changed in D4H's web app shows after the next sync. A copy's key carries the
+same time, so a new photo is a new key; the check deletes the old ones. A nightly job,
+`DeletePhotoCopiesWorker`, deletes the copies of every team with both off.
+
+Every write to a member's photo row, the check's, the live check's, and Change photo's,
+runs under the member's photo lock (`CheckMemberPhoto.lock/2`) and reads the row again
+first, so a photo set while a check runs is never undone. The full-size original
+(`/image/original`) still passes through from the team's records.
 
 ## From the phone to the team's records
 
