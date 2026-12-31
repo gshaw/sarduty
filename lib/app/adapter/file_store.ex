@@ -332,6 +332,9 @@ defmodule App.Adapter.FileStore do
     |> Keyword.merge(options)
     |> Keyword.merge(Keyword.take(config, [:plug]))
     |> Req.request()
+  rescue
+    # Finch raises when no pooled connection frees up in time.
+    error -> {:error, error}
   end
 
   defp s3_error({:ok, %{status: status, body: body}}) do

@@ -158,6 +158,17 @@ defmodule App.Adapter.FileStoreTest do
       assert Enum.sort(keys) == for(n <- 1..3, do: "teams/4/photo-copy/#{n}-0.png")
     end
 
+    # Finch raises when no connection frees up in time; callers expect an error to fall
+    # back on (#110).
+    test "a request that raises is an error, not a crash" do
+      Req.Test.stub(FileStore, fn _conn -> raise "unable to provide a connection" end)
+      key = logo_key(4)
+
+      assert {:error, _reason} = FileStore.get(key)
+      assert {:error, _reason} = FileStore.put(key, "png")
+      assert {:error, _reason} = FileStore.keys(:teams, 4, :photo_copy)
+    end
+
     test "says what S3 refused" do
       Req.Test.stub(FileStore, fn conn ->
         Plug.Conn.send_resp(conn, 403, "<Error><Code>AccessDenied</Code></Error>")
