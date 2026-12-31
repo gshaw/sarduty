@@ -118,21 +118,18 @@ defmodule Web.Settings.FeaturesLive do
     feature = Enum.find(SetTeamFeature.features(), &(Atom.to_string(&1) == name))
     enabled = !on?(team, feature)
 
-    if checks_photos?(team, feature, enabled) do
+    if feature == :member_photos and enabled do
       # The switch saves after its photo check, which fetches every photo the first time
       # (#110), so it runs after the switch has answered.
       socket
       |> assign(checking_photos?: true)
-      |> start_async(:photos, fn -> SetTeamFeature.call(team, feature, enabled, user) end)
+      |> start_async(:photos, fn -> SetTeamFeature.turn_on_member_photos(team, user) end)
       |> then(&{:noreply, &1})
     else
       {:ok, team} = SetTeamFeature.call(team, feature, enabled, user)
       {:noreply, switched(socket, team, feature)}
     end
   end
-
-  defp checks_photos?(team, feature, enabled),
-    do: feature == :member_photos and enabled and not Team.keeps_photo_copies?(team)
 
   defp switched(socket, team, feature) do
     socket

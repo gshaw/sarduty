@@ -239,7 +239,8 @@ defmodule Web.Settings.FeaturesLiveTest do
       Req.Test.stub(App.Adapter.D4H, fn _conn -> flunk("D4H was called") end)
       {:ok, lv, _html} = open(conn, team)
 
-      assert flip(lv, "member-photos") =~ "Member photos turned on."
+      flip(lv, "member-photos")
+      assert render_async(lv) =~ "Member photos turned on."
       assert Repo.reload!(team).member_photos_enabled
     end
 

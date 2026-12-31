@@ -15,9 +15,9 @@ defmodule App.Operation.SetTeamFeature do
   - `:safety_reports` (#841), the same way with read_safety_reports/1. Never on a SAR
     Duty Records team, which has no reports. Turning it on presets the report fields
     already copied, before settings can save over them.
-  - `:member_photos` (#1028), which needs no member logins. Turning it on checks who has
-    a photo first, unless ID cards already keep that current (#110): the page shows it
-    checking while it runs.
+  - `:member_photos` (#1028), which needs no member logins. It turns on with
+    turn_on_member_photos/2, which checks who has a photo first, unless ID cards already
+    keep that current (#110): the page shows it checking while it runs.
   - `:files` (#1184), which needs no member logins: with them off, only team admins add
     files. Off hides every file and deletes none.
   - `:checklists` (#407), which needs no member logins: with them off, only team admins
@@ -51,12 +51,19 @@ defmodule App.Operation.SetTeamFeature do
 
   def features, do: Map.keys(@fields)
 
-  @doc "`{:ok, team}`."
+  @doc """
+  Turns Member photos on, after checking who has a photo, unless ID cards already keep
+  that current (#110). `{:ok, team}`.
+  """
+  def turn_on_member_photos(%Team{} = team, %User{} = user) do
+    will_be = %{team | member_photos_enabled: true}
+    CheckMemberPhoto.check_turning_on(team, will_be, DateTime.utc_now())
+    call(team, :member_photos, true, user)
+  end
+
+  @doc "`{:ok, team}`. Member photos turns on with turn_on_member_photos/2."
   def call(%Team{} = team, feature, enabled, %User{} = user)
       when is_map_key(@fields, feature) and is_boolean(enabled) do
-    will_be = Map.put(team, @fields[feature], enabled)
-    CheckMemberPhoto.check_turning_on(team, will_be, DateTime.utc_now())
-
     {:ok, team} =
       Repo.transaction(fn ->
         team = team |> Ecto.Changeset.change([{@fields[feature], enabled}]) |> Repo.update!()

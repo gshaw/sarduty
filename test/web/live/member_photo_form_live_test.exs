@@ -820,6 +820,8 @@ defmodule Web.MemberPhotoFormLiveTest do
       path: path
     } do
       {:ok, lv, _html} = live(conn, path)
+      # The page's live check as it opens may move it; accepting would move it again.
+      changed_at = Repo.reload!(cam).photo_changed_at
       photo |> Ecto.Changeset.change(status: :declined) |> Repo.update!()
 
       lv
@@ -828,7 +830,7 @@ defmodule Web.MemberPhotoFormLiveTest do
       |> follow_redirect(conn, ~p"/teams/#{team}/members/#{cam.id}/card")
 
       assert %{status: :declined} = Repo.reload!(photo)
-      refute Repo.reload!(cam).photo_changed_at
+      assert Repo.reload!(cam).photo_changed_at == changed_at
       refute_received {:records, _method, _path, _body}
     end
   end
