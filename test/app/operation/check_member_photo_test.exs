@@ -8,6 +8,7 @@ defmodule App.Operation.CheckMemberPhotoTest do
   alias App.Adapter.FileStore
   alias App.Model.Member
   alias App.Operation.CheckMemberPhoto
+  alias App.Operation.LoadImage
   alias App.Repo
 
   defp answer(status), do: Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, status, ""))
@@ -243,6 +244,7 @@ defmodule App.Operation.CheckMemberPhotoTest do
       refute member.has_photo
       assert Web.MemberPhoto.path(team, member) != old_path
       assert copies(team) == []
+      assert LoadImage.page_photo(%{member | team: team}) == nil
     end
 
     test "a list that fails or gets no answer changes nothing and doesn't raise (DW8)" do
