@@ -5,9 +5,6 @@ defmodule Web.MemberController do
   alias App.Model.MemberQualificationAward
   alias App.Operation.LoadImage
 
-  # The square photo in the member page's header and on a page of photos: SAR Duty's
-  # copy where the team keeps one (#110), or fetched with the team's D4H key, or a 404
-  # when there's none, so the header shows the member's initials.
   def image(conn, params) do
     team = conn.assigns.current_team
     member = %{Member.find!(team, params["id"]) | team: team}

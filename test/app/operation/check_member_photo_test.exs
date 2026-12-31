@@ -124,7 +124,6 @@ defmodule App.Operation.CheckMemberPhotoTest do
       assert Repo.reload!(member).photo_changed_at == removed.photo_changed_at
     end
 
-    # R14: a set that lands while the request waits wins.
     test "an answer that comes after SAR Duty set the photo leaves the set's row" do
       team = team_fixture()
       member = team |> member_fixture(%{has_photo: false}) |> Repo.preload(:team)
@@ -332,7 +331,6 @@ defmodule App.Operation.CheckMemberPhotoTest do
       assert {:ok, _png} = copy(member, Member.photo_version(member))
     end
 
-    # R11: every member of the team, not only counted, current ones.
     test "covers every member, a retired one too, on a team with ID cards or Member photos" do
       for team <- [team_fixture(), photos_team()] do
         retired = member_fixture(team, %{left_at: ~U[2020-01-01 00:00:00Z]})

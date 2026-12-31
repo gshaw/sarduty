@@ -335,7 +335,6 @@ defmodule App.Adapter.D4HTest do
     end
   end
 
-  # The photo check's one list call (#110).
   test "lists every member's profile photo with its member and when it changed" do
     Req.Test.stub(App.Adapter.D4H, fn conn ->
       conn = Plug.Conn.fetch_query_params(conn)

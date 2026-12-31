@@ -214,7 +214,6 @@ defmodule App.Operation.CheckMemberPhoto do
   defp same_time?(_changed_at, nil), do: false
   defp same_time?(changed_at, updated_at), do: DateTime.compare(changed_at, updated_at) == :eq
 
-  # Each returns the ids of members with a photo where there was none.
   defp run({:delete, nil, keys}, _d4h, _now) do
     FileStore.delete_later(keys)
     []
@@ -241,8 +240,6 @@ defmodule App.Operation.CheckMemberPhoto do
     end
   end
 
-  # Under the member's lock, with their row read again: nothing when it moved since the
-  # check read it.
   defp if_unchanged(member, fun) do
     lock(member, fn -> Member |> Repo.get(member.id) |> unchanged(member, fun) end)
   end

@@ -87,8 +87,6 @@ defmodule Web.MemberControllerTest do
     assert conn |> get(~p"/teams/#{team}/members/#{member.id}/image") |> response(404)
   end
 
-  # SAR Duty keeps a copy of each photo on a team with ID cards or Member photos on, so
-  # a page of photos makes no D4H call (#110).
   describe "the copy (#110)" do
     setup %{team: team, member: member} do
       team = team |> Ecto.Changeset.change(id_cards_enabled: false, member_photos_enabled: true)
