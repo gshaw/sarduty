@@ -3,6 +3,7 @@ defmodule App.Model.Member do
 
   import Service.Email, only: [normalized_email: 1]
 
+  alias App.Adapter.FileStore
   alias App.Model.Attendance
   alias App.Model.DemoTeam
   alias App.Model.GroupMember
@@ -756,5 +757,24 @@ defmodule App.Model.Member do
   def update!(%Member{} = record, params) do
     changeset = Member.build_changeset(record, params)
     Repo.update!(changeset)
+  end
+
+  @doc """
+  The photo's version: `photo_changed_at` as Unix seconds, or 0 when it's empty. The
+  photo's URL and its copy's key carry it (#110).
+  """
+  def photo_version(%Member{photo_changed_at: nil}), do: 0
+  def photo_version(%Member{photo_changed_at: changed_at}), do: DateTime.to_unix(changed_at)
+
+  @doc "Where the copy of the member's photo at `version` is kept (#110)."
+  def photo_copy_key(%Member{id: id, team_id: team_id}, version) when is_integer(version),
+    do: FileStore.key(:teams, team_id, :photo_copy, nil, "#{id}-#{version}.png")
+
+  @doc "The member id and version a photo copy's key names, or nil for any other key."
+  def photo_copy_of(key) when is_binary(key) do
+    case Regex.run(~r{/(\d+)-(\d+)\.png\z}, key) do
+      [_key, id, version] -> {String.to_integer(id), String.to_integer(version)}
+      nil -> nil
+    end
   end
 end
