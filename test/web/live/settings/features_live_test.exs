@@ -25,6 +25,16 @@ defmodule Web.Settings.FeaturesLiveTest do
   defp open(conn, team), do: live(conn, ~p"/teams/#{team}/settings/features")
   defp flip(lv, feature), do: lv |> element("#feature-#{feature}") |> render_click()
 
+  # Member photos turns on under App.TaskSupervisor (#110), and the page hears once it has.
+  defp settle(lv) do
+    for pid <- Task.Supervisor.children(App.TaskSupervisor) do
+      ref = Process.monitor(pid)
+      assert_receive {:DOWN, ^ref, :process, ^pid, _reason}, 5000
+    end
+
+    lv && render(lv)
+  end
+
   test "member logins are off until a team admin turns them on, and then members may log in",
        %{conn: conn, team: team} do
     member = member_fixture(team, %{d4h_permission: 2})
@@ -220,7 +230,7 @@ defmodule Web.Settings.FeaturesLiveTest do
       refute has_element?(lv, "#feature-member-photos[checked]")
 
       flip(lv, "member-photos")
-      assert render_async(lv) =~ "Member photos turned on."
+      assert settle(lv) =~ "Member photos turned on."
 
       assert_received {:listed, false}
       assert Repo.reload!(team).member_photos_enabled
@@ -240,7 +250,26 @@ defmodule Web.Settings.FeaturesLiveTest do
       {:ok, lv, _html} = open(conn, team)
 
       flip(lv, "member-photos")
-      assert render_async(lv) =~ "Member photos turned on."
+      assert settle(lv) =~ "Member photos turned on."
+      assert Repo.reload!(team).member_photos_enabled
+    end
+
+    test "the switch saves even when the page closes while it checks", %{conn: conn, team: team} do
+      team = team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
+      gate = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        send(gate, {:listing, self()})
+        receive do: (:go -> Req.Test.json(conn, %{"results" => [], "totalSize" => 0}))
+      end)
+
+      {:ok, lv, _html} = open(conn, team)
+      flip(lv, "member-photos")
+      assert_receive {:listing, checker}, 5000
+      GenServer.stop(lv.pid)
+      send(checker, :go)
+      settle(nil)
+
       assert Repo.reload!(team).member_photos_enabled
     end
 

@@ -31,8 +31,13 @@ defmodule Web.SlowButtonTest do
   ]
 
   # Work these run after the event has answered, so the page shows its own progress.
-  # The macros expand to Phoenix.LiveView.Async.
-  @async [{Phoenix.LiveView.Async, :assign_async}, {Phoenix.LiveView.Async, :start_async}]
+  # The macros expand to Phoenix.LiveView.Async. A task under App.TaskSupervisor also
+  # outlives the page, as Member photos' switch does (#110).
+  @async [
+    {Phoenix.LiveView.Async, :assign_async},
+    {Phoenix.LiveView.Async, :start_async},
+    {Task.Supervisor, :start_child}
+  ]
 
   # Slow events a confirm dialog sends as it closes (AskDialog), where its own action
   # button, not a LiveView one, is what the person pressed.

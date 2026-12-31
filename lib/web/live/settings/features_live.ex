@@ -120,11 +120,14 @@ defmodule Web.Settings.FeaturesLive do
 
     if feature == :member_photos and enabled do
       # The switch saves after its photo check, which fetches every photo the first time
-      # (#110), so it runs after the switch has answered.
-      socket
-      |> assign(checking_photos?: true)
-      |> start_async(:photos, fn -> SetTeamFeature.turn_on_member_photos(team, user) end)
-      |> then(&{:noreply, &1})
+      # (#110), so it runs after the switch has answered, and outside the page, so
+      # leaving it doesn't stop the save.
+      page = self()
+
+      {:ok, _pid} =
+        Task.Supervisor.start_child(App.TaskSupervisor, fn -> turn_on_photos(page, team, user) end)
+
+      {:noreply, assign(socket, checking_photos?: true)}
     else
       {:ok, team} = SetTeamFeature.call(team, feature, enabled, user)
       {:noreply, switched(socket, team, feature)}
@@ -191,8 +194,25 @@ defmodule Web.Settings.FeaturesLive do
     end
   end
 
-  def handle_async(:photos, {:ok, {:ok, team}}, socket),
+  def handle_info({:member_photos, {:ok, team}}, socket),
     do: {:noreply, socket |> assign(checking_photos?: false) |> switched(team, :member_photos)}
+
+  def handle_info({:member_photos, :failed}, socket) do
+    socket
+    |> assign(checking_photos?: false)
+    |> put_flash(:error, "Member photos did not turn on. Try again.")
+    |> then(&{:noreply, &1})
+  end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp turn_on_photos(page, team, user) do
+    send(page, {:member_photos, SetTeamFeature.turn_on_member_photos(team, user)})
+  catch
+    kind, reason ->
+      send(page, {:member_photos, :failed})
+      :erlang.raise(kind, reason, __STACKTRACE__)
+  end
 
   defp on?(team, :member_logins), do: team.member_logins
   defp on?(team, :chores), do: team.chores_enabled
