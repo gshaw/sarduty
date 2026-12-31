@@ -335,6 +335,38 @@ defmodule App.Adapter.D4HTest do
     end
   end
 
+  # The photo check's one list call (#110).
+  test "lists every member's profile photo with its member and when it changed" do
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      conn = Plug.Conn.fetch_query_params(conn)
+      assert conn.request_path == "/v3/team/1/documents"
+
+      assert %{"target_resource_type" => "Member", "profile" => "true", "page" => "0"} =
+               conn.query_params
+
+      Req.Test.json(conn, %{
+        "results" => [
+          %{
+            "id" => 51,
+            "updatedAt" => "2026-12-30T18:04:05.123Z",
+            "targetResource" => %{"resourceType" => "Member", "id" => 7}
+          }
+        ],
+        "totalSize" => 1
+      })
+    end)
+
+    assert [%{d4h_document_id: 51, d4h_target_id: 7, target_kind: :member, updated_at: at}] =
+             D4H.fetch_member_photo_documents(context())
+
+    assert DateTime.truncate(at, :second) == ~U[2026-12-30 18:04:05Z]
+  end
+
+  test "a member photo list that fails raises" do
+    Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, 401, ""))
+    assert_raise D4H.Error, fn -> D4H.fetch_member_photo_documents(context()) end
+  end
+
   test "reads one member's awards" do
     Req.Test.stub(App.Adapter.D4H, fn conn ->
       conn = Plug.Conn.fetch_query_params(conn)

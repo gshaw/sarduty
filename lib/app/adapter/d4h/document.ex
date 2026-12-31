@@ -13,6 +13,7 @@ defmodule App.Adapter.D4H.Document do
             target_kind: nil,
             restricted?: true,
             created_at: nil,
+            updated_at: nil,
             d4h_created_by_member_id: nil
 
   def build(record) do
@@ -27,6 +28,7 @@ defmodule App.Adapter.D4H.Document do
       available_sizes: record["availableSizes"],
       restricted?: record["restricted"] != "UNRESTRICTED",
       created_at: Parse.precise_datetime(record["createdAt"]),
+      updated_at: Parse.precise_datetime(record["updatedAt"]),
       d4h_created_by_member_id: Parse.member_id(record["createdBy"] || %{})
     }
   end
@@ -36,5 +38,6 @@ defmodule App.Adapter.D4H.Document do
   defp target_kind("Incident"), do: :incident
   defp target_kind("Equipment"), do: :equipment_item
   defp target_kind("EquipmentModel"), do: :equipment_model
+  defp target_kind("Member"), do: :member
   defp target_kind(_other), do: nil
 end
