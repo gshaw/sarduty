@@ -1,9 +1,9 @@
 defmodule Web.MemberPhoto do
   @moduledoc """
   Where a member's photo is, for an `<img>`: the team's `/members/:id/image` route, which
-  a browser keeps for an hour. The path carries when SAR Duty last changed the photo
-  (#1028), so one just saved shows at once, and a page of 85 members asks the team's
-  records once an hour, not on each visit.
+  a browser keeps for an hour. The path carries the photo's time (#1028), so one just
+  saved shows at once. On a team that keeps copies, a page of 85 members reads SAR Duty's
+  copies and never asks the team's records (#110).
 
   Also where a waiting photo is (#1029), `place/1`, the square a photo is placed in, and
   a decline's message as the member reads it.

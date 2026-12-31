@@ -37,12 +37,62 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
 
   defp list_name(conn), do: conn.path_info |> List.last()
 
+  # The 16 list checks, the 3 open years, and the photo check's list (#110), since the
+  # team has ID cards.
   test "when nothing changed, a sync makes the 16 list checks and reads the open years" do
-    check_unchanged_sync(synced_team(), 19)
+    check_unchanged_sync(synced_team(), 20)
   end
 
   test "a SAR Duty Records team's sync makes the same checks, custom fields too (#1003)" do
-    check_unchanged_sync(synced_team(%{d4h_api_host: D4H.records_host()}), 19)
+    check_unchanged_sync(synced_team(%{d4h_api_host: D4H.records_host()}), 20)
+  end
+
+  describe "the photo check (#110)" do
+    defp photo_lists(requests),
+      do: for({:d4h, "documents", %{"target_resource_type" => "Member"}} <- requests, do: 1)
+
+    test "a team with Member photos on makes the list call; one with both off makes none" do
+      requests =
+        check_unchanged_sync(
+          synced_team(%{id_cards_enabled: false, member_photos_enabled: true}),
+          20
+        )
+
+      assert photo_lists(requests) == [1]
+
+      requests = check_unchanged_sync(synced_team(%{id_cards_enabled: false}), 19)
+      assert photo_lists(requests) == []
+    end
+
+    test "a sync whose photo list fails ends as the sync would have" do
+      team = synced_team()
+      member = member_fixture(team)
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        conn = Plug.Conn.fetch_query_params(conn)
+
+        cond do
+          conn.query_params["target_resource_type"] == "Member" ->
+            send(test, :photo_list)
+            Plug.Conn.send_resp(conn, 500, "")
+
+          conn.query_params["starts_after"] ->
+            Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+
+          true ->
+            Req.Test.json(conn, head(10))
+        end
+      end)
+
+      log = ExUnit.CaptureLog.capture_log(fn -> assert perform(team) == :ok end)
+
+      assert_received :photo_list
+      assert log =~ "list failed"
+      assert Repo.reload(team).d4h_synced_at
+      refute Event.get_last(:d4h_team_sync)
+      assert Repo.reload!(member).has_photo
+    end
   end
 
   # D4H answers every head unchanged and each open year's read empty, telling the test.
@@ -53,9 +103,10 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
       conn = Plug.Conn.fetch_query_params(conn)
       send(test, {:d4h, list_name(conn), conn.query_params})
 
-      if conn.query_params["starts_after"],
-        do: Req.Test.json(conn, %{"results" => [], "totalSize" => 0}),
-        else: Req.Test.json(conn, head(10))
+      if conn.query_params["starts_after"] ||
+           conn.query_params["target_resource_type"] == "Member",
+         do: Req.Test.json(conn, %{"results" => [], "totalSize" => 0}),
+         else: Req.Test.json(conn, head(10))
     end)
   end
 
@@ -71,6 +122,7 @@ defmodule App.Worker.SyncTeamChangesWorkerTest do
     refute_received {:team_refreshed, _}
     assert Repo.reload(team).d4h_synced_at
     refute Event.get_last(:d4h_team_sync)
+    requests
   end
 
   test "drops an attendance row D4H deleted, found through its activity" do

@@ -5,8 +5,6 @@ defmodule Web.MemberController do
   alias App.Model.MemberQualificationAward
   alias App.Operation.LoadImage
 
-  # The square photo in the member page's header, fetched with the team's D4H key, or a
-  # 404 when D4H has none, so the header shows the member's initials.
   def image(conn, params) do
     team = conn.assigns.current_team
     member = %{Member.find!(team, params["id"]) | team: team}
@@ -24,9 +22,9 @@ defmodule Web.MemberController do
   end
 
   # The photo as the team's records keep it, full size and uncropped, as a download
-  # named for the member (#1028). It passes through: SAR Duty keeps no copy. The bytes
-  # come from outside, so nosniff and sandbox keep them from running as a page, as for a
-  # certificate (Web.CertificateResponse).
+  # named for the member (#1028). It passes through: SAR Duty copies only the square.
+  # The bytes come from outside, so nosniff and sandbox keep them from running as a
+  # page, as for a certificate (Web.CertificateResponse).
   def original_image(conn, params) do
     team = conn.assigns.current_team
     member = %{Member.find!(team, params["id"]) | team: team}

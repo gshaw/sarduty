@@ -76,6 +76,19 @@ defmodule App.Adapter.FileStoreTest do
       assert FileStore.delete_all(:orgs, id) == :ok
     end
 
+    test "keys/3 lists one kind of an owner's files, and no other kind or owner" do
+      id = org()
+      copies = for n <- 1..2, do: FileStore.key(:teams, id, :photo_copy, nil, "#{n}-0.png")
+      for key <- copies, do: :ok = FileStore.put(key, "png")
+      logo = FileStore.key(:teams, id, :logo, nil, "logo.png")
+      other_team = FileStore.key(:teams, id * 10, :photo_copy, nil, "3-0.png")
+      for key <- [logo, other_team], do: :ok = FileStore.put(key, "png")
+
+      assert {:ok, keys} = FileStore.keys(:teams, id, :photo_copy)
+      assert Enum.sort(keys) == copies
+      assert FileStore.keys(:teams, org(), :photo_copy) == {:ok, []}
+    end
+
     test "refuses a key that could leave the store's folder" do
       for key <- ["../outside.jpg", "orgs/../../outside.jpg", "/etc/passwd", "orgs//a", "", "a b"] do
         assert FileStore.put(key, "bytes") == {:error, :invalid_key}, key
@@ -93,6 +106,7 @@ defmodule App.Adapter.FileStoreTest do
     assert FileStore.get(key) == {:error, :off}
     assert FileStore.delete(key) == {:error, :off}
     assert FileStore.delete_all(:orgs, 1) == {:error, :off}
+    assert FileStore.keys(:teams, 1, :photo_copy) == {:error, :off}
   end
 
   describe "in S3" do
@@ -134,6 +148,25 @@ defmodule App.Adapter.FileStoreTest do
 
       assert FileStore.delete_all(:orgs, 4) == :ok
       assert bucket |> Agent.get(& &1) |> Map.keys() == ["orgs/40/logo/logo.png"]
+    end
+
+    test "keys/3 lists a kind's keys a page at a time", %{bucket: bucket} do
+      for n <- 1..3, do: Agent.update(bucket, &Map.put(&1, "teams/4/photo-copy/#{n}-0.png", %{}))
+      Agent.update(bucket, &Map.put(&1, "teams/4/logo/logo.png", %{}))
+
+      assert {:ok, keys} = FileStore.keys(:teams, 4, :photo_copy)
+      assert Enum.sort(keys) == for(n <- 1..3, do: "teams/4/photo-copy/#{n}-0.png")
+    end
+
+    # Finch raises when no connection frees up in time; callers expect an error to fall
+    # back on (#110).
+    test "a request that raises is an error, not a crash" do
+      Req.Test.stub(FileStore, fn _conn -> raise "unable to provide a connection" end)
+      key = logo_key(4)
+
+      assert {:error, _reason} = FileStore.get(key)
+      assert {:error, _reason} = FileStore.put(key, "png")
+      assert {:error, _reason} = FileStore.keys(:teams, 4, :photo_copy)
     end
 
     test "says what S3 refused" do

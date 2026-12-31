@@ -433,6 +433,13 @@ defmodule App.Model.Team do
   @doc "Whether members add their own photo (#1028): the setting alone, with or without member logins."
   def member_photos?(%Team{member_photos_enabled: enabled}), do: enabled
 
+  @doc """
+  Whether SAR Duty keeps a copy of each member's photo for the team (#110): with ID cards
+  or Member photos on, which is when the photo check keeps `has_photo` current.
+  """
+  def keeps_photo_copies?(%Team{id_cards_enabled: cards, member_photos_enabled: photos}),
+    do: cards or photos
+
   @doc "Whether the team has checklists (#407): the setting alone, with or without member logins."
   def checklists?(%Team{checklists_enabled: enabled}), do: enabled
 

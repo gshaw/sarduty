@@ -148,7 +148,9 @@ defmodule App.Adapter.D4H do
     if api_host in Map.values(regions()), do: :d4h, else: :records
   end
 
-  # D4H sends no rate-limit headers, so a 429 is the only sign of a limit. This step goes
+  # D4H sends `ratelimit: limit=2500, remaining=N, reset=S` and `ratelimit-policy:
+  # 2500;w=300` (seen 2026-12-31), which nothing reads yet. A 429 can also be a separate
+  # limit on open requests per token, as a page of photos got that day. This step goes
   # ahead of Req's retry, which would otherwise retry it unseen. Honeybadger groups them
   # into one error, and its first email is the cue to slow down; the event counts them.
   defp report_rate_limits(request),
@@ -358,6 +360,18 @@ defmodule App.Adapter.D4H do
     else
       {:error, response}
     end
+  end
+
+  @doc """
+  Every member's profile photo as a document, each with the member's D4H id in
+  `d4h_target_id` and `updated_at`, which moves when the photo does (#110). Raises on a
+  page that fails.
+  """
+  def fetch_member_photo_documents(context) do
+    fetch_all(context, "/documents", &D4H.Document.build/1,
+      target_resource_type: "Member",
+      profile: true
+    )
   end
 
   def download_document(context, document_id, file_name) do

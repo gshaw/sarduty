@@ -68,7 +68,7 @@ defmodule App.Worker.RefreshTeamDataWorker do
     Team.refreshed(team)
     Team.synced(team.id, SyncD4HChanges.lists())
     PushPassUpdatesWorker.enqueue(team)
-    # New photos are found here, nightly, so the switch's cards go to them (#1012).
+    # Before Every member gets a card, so the switch's cards go to new photos (#1012).
     CheckMemberPhoto.check_team(team, DateTime.utc_now())
     IssueEveryMemberCard.call(team, DateTime.utc_now())
     # After the refresh, so a new record's files have it to go on (#1184 R53).

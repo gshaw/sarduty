@@ -8,6 +8,7 @@ defmodule Web.MeLiveTest do
   alias App.Model.NoShow
   alias App.Model.PhotoAsk
   alias App.Operation.AskForPhoto
+  alias App.Operation.CheckMemberPhoto
   alias App.Operation.SetTeamFeature
   alias App.Repo
   alias Web.Components.WalletBadges
@@ -512,7 +513,7 @@ defmodule Web.MeLiveTest do
       assert [content_type] = get_resp_header(conn, "content-type")
       assert content_type =~ "image/png"
 
-      Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, 404, ""))
+      CheckMemberPhoto.store(member, false)
       assert conn |> recycle() |> get(~p"/teams/#{team}/members/#{member}/image") |> response(404)
     end
   end

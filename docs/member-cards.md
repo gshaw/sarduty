@@ -150,20 +150,20 @@ checker compares the photo on the verify page, so a card with the placeholder ca
 matched to the person holding the phone.
 
 - **`members.has_photo`** says whether the team's records had a photo at the last check.
-  [CheckMemberPhoto](../lib/app/operation/check_member_photo.ex) decides it with one
-  `GET /members/:id/image`: a 200 is a photo, a 204 or 404 none. For a member with no
-  photo D4H answers 204 with no body, never a stock avatar (checked on South Fraser's 85
-  current members, 2026-11-11: 66 photos, all different, and 19 204s), and Records 404.
-  Any other answer, such as a rate limit or an outage, or none at all, keeps what was
-  stored.
-- **Nightly**, after a team's full refresh and before Every member gets a card, it checks
-  each counted, current member on a team with ID cards or Member photos on, card holders
-  too, so the report is right for everyone. One request per member, outside any transaction. New
-  photos are found then, not on the 10-minute sync. A card holder with a photo where
-  there was none gets their card refreshed, a job per card spread out
-  (`RefreshMemberCard.resend_cards/2`), so a card that went out with the placeholder gets
-  the photo on the phones that night. A photo swapped for another needs Refresh ID card:
-  seeing a change would mean downloading and comparing every photo.
+  [CheckMemberPhoto](../lib/app/operation/check_member_photo.ex) keeps it. One member's
+  live check is one `GET /members/:id/image`: a 200 is a photo, a 204 or 404 none. For a
+  member with no photo D4H answers 204 with no body, never a stock avatar (checked on
+  South Fraser's 85 current members, 2026-11-11: 66 photos, all different, and 19 204s),
+  and Records 404. Any other answer, such as a rate limit or an outage, or none at all,
+  keeps what was stored.
+- **After every sync that works, and nightly**, on a team with ID cards or Member photos
+  on, the photo check reads the list of every member's profile photo document in place of
+  one request per member (#110), and covers every member, card holders too. It fetches a
+  photo only when its `updatedAt` moved or SAR Duty has no copy, so a photo swapped for
+  another in D4H is found too. A card holder with a photo where there was none gets their
+  card refreshed, a job per card spread out (`RefreshMemberCard.resend_cards/2`), so a
+  card that went out with the placeholder gets the photo on the phones. A list that fails
+  changes nothing, and never fails the sync. See [photos.md](photos.md#who-has-a-photo).
 - **Issue** checks live first, outside the transaction, so a photo added a minute ago
   counts. `IssueMemberCard` refuses with `:no_photo`, one rule for Issue and the switch
   (`IssueMemberCard.refusal/2`). The toast: "Riley Okafor has no photo. Add one, then try

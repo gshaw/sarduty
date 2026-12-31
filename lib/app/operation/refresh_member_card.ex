@@ -40,7 +40,7 @@ defmodule App.Operation.RefreshMemberCard do
 
   @doc """
   Marks these cards' passes changed and queues a job per card to send them to the phones
-  again (UpdateCardWorker), as for the nightly check's first photos (CheckMemberPhoto).
+  again (UpdateCardWorker), as for the photo check's first photos (CheckMemberPhoto).
   Returns the cards.
   """
   def resend_cards(cards, now) do

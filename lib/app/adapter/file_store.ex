@@ -30,6 +30,7 @@ defmodule App.Adapter.FileStore do
     form_draft: %{folder: "form-draft", owner: [:teams, :orgs], token: true, expires: nil},
     safety_report: %{folder: "safety-report", owner: :teams, token: true, expires: nil},
     member_photo: %{folder: "member-photo", owner: :teams, token: true, expires: nil},
+    photo_copy: %{folder: "photo-copy", owner: :teams, token: false, expires: nil},
     record_file: %{folder: "files", owner: :teams, token: true, expires: nil},
     integration_test: %{folder: "integration-test", owner: :site, token: true, expires: "2d"}
   }
@@ -147,6 +148,21 @@ defmodule App.Adapter.FileStore do
     if store(), do: delete_all_in_store(store(), prefix(owner, id) <> "/"), else: {:error, :off}
   end
 
+  @doc """
+  Every key of one kind a team or an organization owns, such as `keys(:teams, 12,
+  :photo_copy)`: `{:ok, keys}`, in no set order, or `{:error, reason}`.
+  """
+  def keys(owner, id, kind) when owner in [:teams, :orgs] do
+    %{folder: folder} = Map.fetch!(@kinds, kind)
+    prefix = "#{prefix(owner, id)}/#{folder}/"
+
+    case store() do
+      nil -> {:error, :off}
+      :s3 -> list(prefix, nil, [])
+      :disk -> disk_keys(prefix)
+    end
+  end
+
   # A key is made by key/5, so a bad one is a bug, but a key never leaves the store's
   # folder or names another bucket: segments of letters, digits, `.`, `_`, and `-`, and
   # none that is only dots.
@@ -227,6 +243,19 @@ defmodule App.Adapter.FileStore do
     end
   end
 
+  defp disk_keys(prefix) do
+    root = path(prefix)
+
+    keys =
+      root
+      |> Path.join("**")
+      |> Path.wildcard(match_dot: true)
+      |> Enum.filter(&(File.regular?(&1) and not String.ends_with?(&1, ".part")))
+      |> Enum.map(&(prefix <> Path.relative_to(&1, root)))
+
+    {:ok, keys}
+  end
+
   defp delete_from_store(:disk, key) do
     case key |> path() |> File.rm() do
       :ok -> :ok
@@ -303,6 +332,9 @@ defmodule App.Adapter.FileStore do
     |> Keyword.merge(options)
     |> Keyword.merge(Keyword.take(config, [:plug]))
     |> Req.request()
+  rescue
+    # Finch raises when no pooled connection frees up in time.
+    error -> {:error, error}
   end
 
   defp s3_error({:ok, %{status: status, body: body}}) do

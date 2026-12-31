@@ -3,6 +3,7 @@ defmodule App.Model.Member do
 
   import Service.Email, only: [normalized_email: 1]
 
+  alias App.Adapter.FileStore
   alias App.Model.Attendance
   alias App.Model.DemoTeam
   alias App.Model.GroupMember
@@ -58,8 +59,10 @@ defmodule App.Model.Member do
     # good; nil while it works. Set and cleared only by App.Mailer, and cleared when the
     # email changes (docs/external-services.md#email-problems).
     field :email_problem, Ecto.Enum, values: Keyword.keys(@email_problems)
-    # When SAR Duty last set or removed their photo (#1028). The photo's URL carries it,
-    # so a browser that cached the old photo loads the new one. Nil until then.
+    # The photo's time: its `updatedAt` in the team's records, or when SAR Duty set or
+    # removed it (#1028), or when the photo check found it removed (#110). The photo's URL
+    # and its copy's key carry it, so a browser that cached the old photo loads the new
+    # one. Nil until then.
     field :photo_changed_at, :utc_datetime
     timestamps(type: :utc_datetime_usec)
   end
@@ -756,5 +759,24 @@ defmodule App.Model.Member do
   def update!(%Member{} = record, params) do
     changeset = Member.build_changeset(record, params)
     Repo.update!(changeset)
+  end
+
+  @doc """
+  The photo's version: `photo_changed_at` as Unix seconds, or 0 when it's empty. The
+  photo's URL and its copy's key carry it (#110).
+  """
+  def photo_version(%Member{photo_changed_at: nil}), do: 0
+  def photo_version(%Member{photo_changed_at: changed_at}), do: DateTime.to_unix(changed_at)
+
+  @doc "Where the copy of the member's photo at `version` is kept (#110)."
+  def photo_copy_key(%Member{id: id, team_id: team_id}, version) when is_integer(version),
+    do: FileStore.key(:teams, team_id, :photo_copy, nil, "#{id}-#{version}.png")
+
+  @doc "The member id and version a photo copy's key names, or nil for any other key."
+  def photo_copy_of(key) when is_binary(key) do
+    case Regex.run(~r{/(\d+)-(\d+)\.png\z}, key) do
+      [_key, id, version] -> {String.to_integer(id), String.to_integer(version)}
+      nil -> nil
+    end
   end
 end

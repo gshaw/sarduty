@@ -41,10 +41,38 @@ defmodule App.Operation.LoadImage do
   def placeholder_photo(shape), do: shape!(default_photo(), &shape_photo(&1, shape))
 
   @doc """
-  The member's photo for a page header, square, or nil when D4H has none or it won't
-  decode, so the page shows their initials instead of the placeholder.
+  The member's photo for a page header, square, or nil when they have none or it won't
+  decode, so the page shows their initials instead of the placeholder. On a team that
+  keeps copies (#110), from the copy at the member's version, with no D4H call: one with
+  no photo is nil, and one with no copy yet is fetched once and copied. Any other team
+  fetches it from D4H each time, since nothing keeps `has_photo` current there.
+  Expects the member with `:team` preloaded.
   """
-  def page_photo(%Member{} = member) do
+  def page_photo(%Member{team: team} = member) do
+    if Team.keeps_photo_copies?(team), do: copied_photo(member), else: live_photo(member)
+  end
+
+  defp copied_photo(%Member{has_photo: false}), do: nil
+
+  defp copied_photo(%Member{} = member) do
+    version = Member.photo_version(member)
+
+    case member |> Member.photo_copy_key(version) |> FileStore.get() do
+      {:ok, png} -> png
+      {:error, _reason} -> copy_live_photo(member, version)
+    end
+  end
+
+  # The row stays as it is: a copy saved under a version that has since moved is a stray
+  # the next check deletes.
+  defp copy_live_photo(member, version) do
+    with png when is_binary(png) <- live_photo(member) do
+      put_copy(member, version, png)
+      png
+    end
+  end
+
+  defp live_photo(member) do
     d4h = D4H.build_context_from_team(member.team)
 
     with {:ok, bytes, _filename} <- D4H.fetch_member_image(d4h, member.d4h_member_id),
@@ -52,6 +80,25 @@ defmodule App.Operation.LoadImage do
       png
     else
       _none -> nil
+    end
+  end
+
+  @doc """
+  Shapes `bytes` as the page's square and keeps it as the member's copy at `version`
+  (#110). `:ok`, or `{:error, reason}` when it won't decode or the store refuses.
+  """
+  def put_photo_copy(%Member{} = member, version, bytes) do
+    with {:ok, png} <- shape_photo(bytes, :square), do: put_copy(member, version, png)
+  end
+
+  defp put_copy(member, version, png) do
+    case member |> Member.photo_copy_key(version) |> FileStore.put(png, "image/png") do
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("member #{member.id}'s photo copy not saved: #{inspect(reason)}")
+        {:error, reason}
     end
   end
 
