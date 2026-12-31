@@ -147,6 +147,21 @@ defmodule Web.MemberControllerTest do
       refute_received :d4h
     end
 
+    test "a photo the check finds removed in the team's records is a 404 (DW7)", ctx do
+      copy!(ctx.member, Member.photo_version(ctx.member), "copy png")
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        if conn.request_path =~ ~r{/documents$},
+          do: Req.Test.json(conn, %{"results" => [], "totalSize" => 0}),
+          else: flunk("D4H was asked for the image")
+      end)
+
+      CheckMemberPhoto.check_team(ctx.team, DateTime.utc_now())
+      member = Repo.reload!(ctx.member)
+
+      assert ctx.conn |> image(ctx.team, member) |> response(404)
+    end
+
     test "a team with ID cards and Member photos off fetches from D4H each time (DW4)", ctx do
       team = ctx.team |> Ecto.Changeset.change(member_photos_enabled: false) |> Repo.update!()
       copy!(ctx.member, Member.photo_version(ctx.member), "copy png")

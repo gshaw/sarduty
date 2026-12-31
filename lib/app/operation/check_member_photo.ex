@@ -267,7 +267,7 @@ defmodule App.Operation.CheckMemberPhoto do
       failed -> fetch_failed(row, delete_if_failed, failed)
     end
   rescue
-    error in Req.TransportError -> fetch_failed(row, delete_if_failed, error)
+    error -> fetch_failed(row, delete_if_failed, error)
   end
 
   defp found(row, now) do
@@ -282,7 +282,7 @@ defmodule App.Operation.CheckMemberPhoto do
   end
 
   defp failure({:error, %{status: status}}), do: "HTTP #{status}"
-  defp failure(%Req.TransportError{} = error), do: Exception.message(error)
+  defp failure(error) when is_exception(error), do: Exception.message(error)
   defp failure(other), do: inspect(other)
 
   defp moved?(row, member),

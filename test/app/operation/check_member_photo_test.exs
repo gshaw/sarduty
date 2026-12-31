@@ -47,6 +47,7 @@ defmodule App.Operation.CheckMemberPhotoTest do
   end
 
   defp image(conn, :timeout), do: Req.Test.transport_error(conn, :timeout)
+  defp image(_conn, :raise), do: raise("no connection left in the pool")
   defp image(conn, status) when is_integer(status), do: Plug.Conn.send_resp(conn, status, "")
   defp image(conn, bytes), do: Plug.Conn.send_resp(conn, 200, bytes)
 
@@ -213,7 +214,9 @@ defmodule App.Operation.CheckMemberPhotoTest do
       old_at = ~U[2026-12-01 09:00:00Z]
 
       member =
-        team |> member_fixture() |> CheckMemberPhoto.store(true, old_at) |> copy!(1_764_579_600)
+        team |> member_fixture() |> CheckMemberPhoto.store(true, old_at)
+
+      copy!(member, Member.photo_version(member))
 
       old_path = Web.MemberPhoto.path(team, member)
 
@@ -266,9 +269,10 @@ defmodule App.Operation.CheckMemberPhotoTest do
 
     test "one member's image that fails leaves them and their copy, and another is fetched (DW8)" do
       team = photos_team()
-      fetched = team |> member_fixture(%{has_photo: false})
 
-      for failure <- [500, :timeout] do
+      for failure <- [500, :timeout, :raise] do
+        fetched = member_fixture(team, %{has_photo: false})
+
         failing =
           team |> member_fixture() |> CheckMemberPhoto.store(true, ~U[2026-12-01 09:00:00Z])
 
@@ -281,8 +285,9 @@ defmodule App.Operation.CheckMemberPhotoTest do
 
         assert capture_log(fn -> check(team) end) =~ "not copied"
 
-        assert Repo.reload!(failing).photo_changed_at == ~U[2026-12-01 09:00:00Z]
-        assert copy(failing, Member.photo_version(failing)) == {:ok, "old copy"}
+        failing = Repo.reload!(failing)
+        assert failing.photo_changed_at == ~U[2026-12-01 09:00:00Z]
+        assert LoadImage.page_photo(%{failing | team: team}) == "old copy"
 
         assert %{has_photo: true, photo_changed_at: ~U[2026-12-30 18:04:05Z]} =
                  Repo.reload!(fetched)
