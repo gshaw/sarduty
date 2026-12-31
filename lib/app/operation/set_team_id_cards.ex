@@ -11,8 +11,8 @@ defmodule App.Operation.SetTeamIdCards do
   Turning it off cancels every live card on the team, with a job per card that tells
   phones holding one to fetch the voided pass, so turning it back on never wakes old
   cards. It also turns off the team's Every member gets a card
-  (App.Operation.IssueEveryMemberCard). Turning it on checks who has a photo first,
-  unless Member photos already keeps that current (#110). Either way the team's team admins get an email:
+  (App.Operation.IssueEveryMemberCard). Turning it on checks who has a photo first
+  (#110). Either way the team's team admins get an email:
   `emails` are the ones the page's confirm counted, from TeamAdminMailer.recipients/2,
   and the mailer sends only to those still on that list (#1128).
   """
@@ -49,7 +49,7 @@ defmodule App.Operation.SetTeamIdCards do
   end
 
   defp set(team, enabled, user, emails, now) do
-    CheckMemberPhoto.check_turning_on(team, %{team | id_cards_enabled: enabled}, now)
+    if enabled, do: CheckMemberPhoto.check_turning_on(%{team | id_cards_enabled: true}, now)
 
     {:ok, {team, revoked}} =
       Repo.transaction(fn ->

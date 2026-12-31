@@ -244,16 +244,6 @@ defmodule Web.Settings.FeaturesLiveTest do
       refute Repo.reload!(team).member_photos_enabled
     end
 
-    test "on a team with ID cards, turning it on saves at once: the syncs already check",
-         %{conn: conn, team: team} do
-      Req.Test.stub(App.Adapter.D4H, fn _conn -> flunk("D4H was called") end)
-      {:ok, lv, _html} = open(conn, team)
-
-      flip(lv, "member-photos")
-      assert settle(lv) =~ "Member photos turned on."
-      assert Repo.reload!(team).member_photos_enabled
-    end
-
     test "the switch saves even when the page closes while it checks", %{conn: conn, team: team} do
       team = team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
       gate = self()

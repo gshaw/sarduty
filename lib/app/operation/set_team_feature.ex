@@ -16,8 +16,8 @@ defmodule App.Operation.SetTeamFeature do
     Duty Records team, which has no reports. Turning it on presets the report fields
     already copied, before settings can save over them.
   - `:member_photos` (#1028), which needs no member logins. It turns on with
-    turn_on_member_photos/2, which checks who has a photo first, unless ID cards already
-    keep that current (#110): the page shows it checking while it runs.
+    turn_on_member_photos/2, which checks who has a photo first (#110): the page shows
+    it checking while it runs.
   - `:files` (#1184), which needs no member logins: with them off, only team admins add
     files. Off hides every file and deletes none.
   - `:checklists` (#407), which needs no member logins: with them off, only team admins
@@ -52,12 +52,10 @@ defmodule App.Operation.SetTeamFeature do
   def features, do: Map.keys(@fields)
 
   @doc """
-  Turns Member photos on, after checking who has a photo, unless ID cards already keep
-  that current (#110). `{:ok, team}`.
+  Turns Member photos on, after checking who has a photo (#110). `{:ok, team}`.
   """
   def turn_on_member_photos(%Team{} = team, %User{} = user) do
-    will_be = %{team | member_photos_enabled: true}
-    CheckMemberPhoto.check_turning_on(team, will_be, DateTime.utc_now())
+    CheckMemberPhoto.check_turning_on(%{team | member_photos_enabled: true}, DateTime.utc_now())
     call(team, :member_photos, true, user)
   end
 

@@ -105,16 +105,14 @@ defmodule App.Operation.CheckMemberPhoto do
   end
 
   @doc """
-  For a switch that starts the team keeping copies, ID cards or Member photos: the check
-  on the team as it will be, run before the switch is saved, so `has_photo` is current
-  when pages start reading the copies (#110). A check that fails leaves it to the next
-  sync. `:ok`.
+  For a switch turning on ID cards or Member photos: the check on the team as it will
+  be, run before the switch is saved, so `has_photo` is current when pages read it
+  (#110). A check that fails leaves it to the next sync. `:ok`.
   """
-  def check_turning_on(%Team{} = was, %Team{d4h_access_key: key} = will_be, now) do
-    if key not in [nil, ""] and not Team.keeps_photo_copies?(was),
-      do: check_team(will_be, now),
-      else: :ok
-  end
+  def check_turning_on(%Team{d4h_access_key: key} = will_be, now) when key not in [nil, ""],
+    do: check_team(will_be, now)
+
+  def check_turning_on(%Team{}, _now), do: :ok
 
   defp check(team, now) do
     with {:ok, keys} <- list_copies(team),

@@ -46,6 +46,22 @@ defmodule App.Operation.SetTeamIdCardsTest do
     refute Repo.reload!(member).has_photo
   end
 
+  test "turning ID cards on checks with Member photos already on too", %{admin: admin} do
+    team =
+      team_fixture(%{id_cards_enabled: false, member_photos_enabled: true, d4h_access_key: "k"})
+
+    test = self()
+
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      send(test, :listed)
+      Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+    end)
+
+    {:ok, _team} = SetTeamIdCards.call(team, true, admin, [])
+
+    assert_received :listed
+  end
+
   test "a photo check that fails doesn't stop ID cards turning on", %{admin: admin} do
     team = team_fixture(%{id_cards_enabled: false, d4h_access_key: "team-key"})
     Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, 500, ""))
