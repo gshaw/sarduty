@@ -15,8 +15,9 @@ defmodule App.Operation.SetTeamFeature do
   - `:safety_reports` (#841), the same way with read_safety_reports/1. Never on a SAR
     Duty Records team, which has no reports. Turning it on presets the report fields
     already copied, before settings can save over them.
-  - `:member_photos` (#1028), which needs no member logins. Once it's on, the page calls
-    check_photos/2, so Members knows who has one without waiting for the night's check.
+  - `:member_photos` (#1028), which needs no member logins. Turning it on checks who has
+    a photo first, unless ID cards already keep that current (#110): the page shows it
+    checking while it runs.
   - `:files` (#1184), which needs no member logins: with them off, only team admins add
     files. Off hides every file and deletes none.
   - `:checklists` (#407), which needs no member logins: with them off, only team admins
@@ -53,6 +54,9 @@ defmodule App.Operation.SetTeamFeature do
   @doc "`{:ok, team}`."
   def call(%Team{} = team, feature, enabled, %User{} = user)
       when is_map_key(@fields, feature) and is_boolean(enabled) do
+    will_be = Map.put(team, @fields[feature], enabled)
+    CheckMemberPhoto.check_turning_on(team, will_be, DateTime.utc_now())
+
     {:ok, team} =
       Repo.transaction(fn ->
         team = team |> Ecto.Changeset.change([{@fields[feature], enabled}]) |> Repo.update!()
@@ -84,15 +88,6 @@ defmodule App.Operation.SetTeamFeature do
   end
 
   def read_whiteboard(team), do: team
-
-  @doc """
-  Checks who has a photo, for a team that just turned Member photos on (#1028). A team with ID
-  cards has it from the night's check; any other team has never been asked. `:ok`.
-  """
-  def check_photos(%Team{d4h_access_key: key} = team, now) when key not in [nil, ""],
-    do: CheckMemberPhoto.check_team(team, now)
-
-  def check_photos(_team, _now), do: :ok
 
   @doc """
   Reads the safety reports from D4H for a team that just turned them on, and returns the

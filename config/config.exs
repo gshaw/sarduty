@@ -115,6 +115,8 @@ config :sarduty, Oban,
       # The sync every 10 minutes (#163). The nightly full refresh is its safety net.
       {"*/10 * * * *", App.Worker.ScheduleTeamSyncsWorker},
       {"30 5 * * *", App.Worker.PruneEventsWorker},
+      # Photo copies of teams that keep none (#110).
+      {"45 5 * * *", App.Worker.DeletePhotoCopiesWorker},
       {"15 8 * * *", App.Worker.ReseedSampleWorker},
       # Try a demo (#857): deletes the demos past their time.
       {"5 * * * *", App.Worker.DemoTeamsWorker},

@@ -203,18 +203,26 @@ defmodule Web.Settings.FeaturesLiveTest do
       assert Team.member_photos?(%Team{member_photos_enabled: true, member_logins: false})
     end
 
-    # A team without ID cards has never had its photos checked, so the switch asks. It
-    # adds no page: photos live on each member's ID card tab.
-    test "turning it on checks who has a photo, and adds no link", %{conn: conn, team: team} do
+    # A team without ID cards has never had its photos checked, so the switch checks
+    # first, after it has answered, then saves (#110). It adds no page: photos live on
+    # each member's ID card tab.
+    test "turning it on checks who has a photo first, and adds no link", %{conn: conn, team: team} do
+      team = team |> Ecto.Changeset.change(id_cards_enabled: false) |> Repo.update!()
       member = member_fixture(team, %{has_photo: true})
-      Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, 204, ""))
+      test = self()
+
+      Req.Test.stub(App.Adapter.D4H, fn conn ->
+        send(test, {:listed, Repo.reload!(team).member_photos_enabled})
+        Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+      end)
 
       {:ok, lv, _html} = open(conn, team)
       refute has_element?(lv, "#feature-member-photos[checked]")
 
-      assert flip(lv, "member-photos") =~ "Member photos turned on."
-      render_async(lv)
+      flip(lv, "member-photos")
+      assert render_async(lv) =~ "Member photos turned on."
 
+      assert_received {:listed, false}
       assert Repo.reload!(team).member_photos_enabled
       assert %{data: %{"feature" => "member_photos"}} = Event.get_last(:feature_turned_on)
       assert has_element?(lv, "#feature-member-photos[checked]")
@@ -224,6 +232,15 @@ defmodule Web.Settings.FeaturesLiveTest do
 
       assert flip(lv, "member-photos") =~ "Member photos turned off."
       refute Repo.reload!(team).member_photos_enabled
+    end
+
+    test "on a team with ID cards, turning it on saves at once: the syncs already check",
+         %{conn: conn, team: team} do
+      Req.Test.stub(App.Adapter.D4H, fn _conn -> flunk("D4H was called") end)
+      {:ok, lv, _html} = open(conn, team)
+
+      assert flip(lv, "member-photos") =~ "Member photos turned on."
+      assert Repo.reload!(team).member_photos_enabled
     end
 
     test "asks everyone with no photo whom nobody asked, in one confirm",

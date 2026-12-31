@@ -5,7 +5,8 @@ defmodule App.Worker.SyncTeamChangesWorker do
   at a time, on its own queue so it never waits behind another team's full refresh.
 
   A sync that changed something, failed, or found the key rejected is recorded as a
-  `d4h_team_sync` event; a quiet one isn't.
+  `d4h_team_sync` event; a quiet one isn't. Each one that works then runs the photo check
+  (App.Operation.CheckMemberPhoto), which never fails the sync.
 
   A failed sync isn't retried: the next one is 10 minutes away. Honeybadger hears about
   it only after an hour of failures. A missing or rejected key is left for the nightly
@@ -20,6 +21,7 @@ defmodule App.Worker.SyncTeamChangesWorker do
 
   alias App.Model.Event
   alias App.Model.Team
+  alias App.Operation.CheckMemberPhoto
   alias App.Operation.IssueEveryMemberCard
   alias App.Operation.SyncD4HChanges
   alias App.Worker.PushPassUpdatesWorker
@@ -57,7 +59,8 @@ defmodule App.Worker.SyncTeamChangesWorker do
     started_at = DateTime.utc_now()
 
     case SyncD4HChanges.call(team) do
-      {:ok, _team, []} ->
+      {:ok, team, []} ->
+        CheckMemberPhoto.check_team(team, DateTime.utc_now())
         :ok
 
       {:ok, team, changed} ->
@@ -66,6 +69,8 @@ defmodule App.Worker.SyncTeamChangesWorker do
         Team.synced(team.id, changed)
         PushPassUpdatesWorker.enqueue(team)
         IssueEveryMemberCard.call(team, DateTime.utc_now())
+        # After the card step: a photo found here gets its card at a later sync (#110).
+        CheckMemberPhoto.check_team(team, DateTime.utc_now())
         :ok
 
       {:error, {:key_rejected, status} = reason} ->

@@ -116,31 +116,32 @@ defmodule Web.Settings.FeaturesLive do
   def handle_event("set", %{"feature" => name}, socket) do
     %{current_team: team, current_user: user} = socket.assigns
     feature = Enum.find(SetTeamFeature.features(), &(Atom.to_string(&1) == name))
+    enabled = !on?(team, feature)
 
-    {:ok, team} = SetTeamFeature.call(team, feature, !on?(team, feature), user)
+    if checks_photos?(team, feature, enabled) do
+      # The switch saves after its photo check, which fetches every photo the first time
+      # (#110), so it runs after the switch has answered.
+      socket
+      |> assign(checking_photos?: true)
+      |> start_async(:photos, fn -> SetTeamFeature.call(team, feature, enabled, user) end)
+      |> then(&{:noreply, &1})
+    else
+      {:ok, team} = SetTeamFeature.call(team, feature, enabled, user)
+      {:noreply, switched(socket, team, feature)}
+    end
+  end
 
+  defp checks_photos?(team, feature, enabled),
+    do: feature == :member_photos and enabled and not Team.keeps_photo_copies?(team)
+
+  defp switched(socket, team, feature) do
     socket
     |> assign(current_team: team)
     |> assign_photo_asks()
     |> put_flash(:info, message(team, feature))
     |> read_whiteboard(feature)
     |> read_safety_reports(feature)
-    |> check_photos(feature)
-    |> then(&{:noreply, &1})
   end
-
-  # Who has a photo comes from the team's records, asked after the switch has answered
-  # (#1028). Each answer is stored as it comes, and the night's check asks again.
-  defp check_photos(
-         %{assigns: %{current_team: %{member_photos_enabled: true} = team}} = socket,
-         :member_photos
-       ) do
-    socket
-    |> assign(checking_photos?: true)
-    |> start_async(:photos, fn -> SetTeamFeature.check_photos(team, DateTime.utc_now()) end)
-  end
-
-  defp check_photos(socket, _feature), do: socket
 
   # The whiteboard's notes come from D4H, read after the switch has answered.
   defp read_whiteboard(
@@ -193,8 +194,8 @@ defmodule Web.Settings.FeaturesLive do
     end
   end
 
-  def handle_async(:photos, _result, socket),
-    do: {:noreply, socket |> assign(checking_photos?: false) |> assign_photo_asks()}
+  def handle_async(:photos, {:ok, {:ok, team}}, socket),
+    do: {:noreply, socket |> assign(checking_photos?: false) |> switched(team, :member_photos)}
 
   defp on?(team, :member_logins), do: team.member_logins
   defp on?(team, :chores), do: team.chores_enabled

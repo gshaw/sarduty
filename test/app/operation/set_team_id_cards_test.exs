@@ -29,6 +29,36 @@ defmodule App.Operation.SetTeamIdCardsTest do
     assert Event.get_last(:id_cards_turned_on).team_id == team.id
   end
 
+  # So `has_photo` is current when pages start reading the photo copies (#110).
+  test "turning ID cards on checks who has a photo before it saves", %{admin: admin} do
+    team = team_fixture(%{id_cards_enabled: false, d4h_access_key: "team-key"})
+    member = member_fixture(team)
+    test = self()
+
+    Req.Test.stub(App.Adapter.D4H, fn conn ->
+      send(test, {:listed, Repo.reload!(team).id_cards_enabled})
+      Req.Test.json(conn, %{"results" => [], "totalSize" => 0})
+    end)
+
+    {:ok, _team} = SetTeamIdCards.call(team, true, admin, [])
+
+    assert_received {:listed, false}
+    refute Repo.reload!(member).has_photo
+  end
+
+  test "a photo check that fails doesn't stop ID cards turning on", %{admin: admin} do
+    team = team_fixture(%{id_cards_enabled: false, d4h_access_key: "team-key"})
+    Req.Test.stub(App.Adapter.D4H, &Plug.Conn.send_resp(&1, 500, ""))
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, %{id_cards_enabled: true}} = SetTeamIdCards.call(team, true, admin, [])
+      end)
+
+    assert log =~ "list failed"
+    assert Repo.reload!(team).id_cards_enabled
+  end
+
   test "turning ID cards off cancels the team's cards, and no other team's", %{admin: admin} do
     team = team_fixture(%{every_member_card: true})
     card = team |> member_fixture() |> member_card_fixture()
