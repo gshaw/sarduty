@@ -722,7 +722,8 @@ defmodule Web.TeamDashboardLiveTest do
 
   test "the team's year loads after the rest of the page", %{conn: conn} do
     %{user: user, team: team} = user_with_team_fixture()
-    activity_fixture(team, at(-24 * 5, %{activity_kind: "incident"}))
+    %{mid_year: mid_year} = this_year_fixture(team)
+    activity_fixture(team, %{activity_kind: "incident", started_at: mid_year})
 
     {:ok, lv, _html} = open(conn, user, team)
 
