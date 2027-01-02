@@ -27,6 +27,17 @@ defmodule Web.HomePageLiveTest do
     assert has_element?(lv, ~s(a[href="#{Web.VerifyHost.url()}"]))
   end
 
+  # The pictures are the app's own screens, with its buttons and links in them.
+  test "each picture has a name, and nothing in it takes focus", %{conn: conn} do
+    {:ok, lv, _html} = live(conn, ~p"/")
+
+    for id <- ~w(home-dashboard home-letter home-id-card home-door home-check home-report) do
+      assert has_element?(lv, "##{id}[role=img][aria-label] > [inert]")
+    end
+
+    refute has_element?(lv, ".home-picture :is(a[href], button, input):not([inert] *)")
+  end
+
   test "a logged-in user with no team is told where access comes from", %{conn: conn} do
     {:ok, lv, _html} = conn |> log_in_user(user_fixture()) |> live(~p"/")
 
@@ -65,6 +76,26 @@ defmodule Web.HomePageLiveTest do
     for team <- teams do
       assert has_element?(lv, ~s(#start-top .home-teams li a[href="/teams/#{team.subdomain}"]))
     end
+  end
+
+  test "a member who manages no team opens their membership", %{conn: conn} do
+    %{team: team, user: user} = App.DataFixtures.member_with_login_fixture()
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/")
+
+    assert has_element?(lv, "#start-top", "Your membership")
+    assert has_element?(lv, ~s(#start-top a[href="/teams/#{team.subdomain}/me"]))
+    refute has_element?(lv, "#start-end")
+  end
+
+  # Their email alone logs them in, with no team to match (#512).
+  test "an organization admin on no team opens their organization", %{conn: conn} do
+    user = user_fixture()
+    organization = App.DataFixtures.organization_fixture()
+    App.DataFixtures.organization_admin_fixture(organization, user.email)
+    {:ok, lv, _html} = conn |> log_in_user(user) |> live(~p"/")
+
+    assert has_element?(lv, "#start-top", "Your organization")
+    assert has_element?(lv, ~s(#start-top a[href="/orgs/#{organization.slug}"]))
   end
 
   test "the footer links to the home, terms and privacy pages", %{conn: conn} do

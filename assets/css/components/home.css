@@ -1,10 +1,8 @@
-/* The public home page and its made-up pictures (Web.Components.HomeMockups). The
-   pictures keep fixed sizes and a few fixed colours, since they show a paper letter and a
-   Wallet card, which look the same in light and dark. */
+/* The public home page, and its pictures (Web.Components.HomeMockups). */
 @layer components {
   .home h1 { font-size: 44px; line-height: 52px; font-weight: 700; letter-spacing: -0.015em; margin-bottom: var(--sp-4); text-wrap: balance; }
   .home h2 { font-size: var(--fs-2xl); line-height: var(--lh-2xl); font-weight: 700; margin-bottom: var(--sp-3); text-wrap: balance; }
-  .home h3 { font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 700; margin-bottom: var(--sp-2); }
+  .home h3 { font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 700; margin-bottom: var(--sp-4); }
   .home a:not(.btn) { text-decoration: underline; text-underline-offset: 0.15em; }
 
   .home-wrap { max-width: 96rem; margin: 0 auto; padding: 0 var(--sp-6); }
@@ -14,9 +12,10 @@
   }
   .home-measure { max-width: 60ch; }
   .home-measure > :last-child { margin-bottom: 0; }
-  .home-hero { background: linear-gradient(180deg, var(--surface-alt), var(--bg)); padding: var(--sp-16) 0 var(--sp-8); }
-  .home-hero-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--sp-12); align-items: center; }
-  .home-lead { font-size: var(--fs-lg); line-height: var(--lh-lg); color: var(--text-muted); margin-bottom: var(--sp-6); }
+  .home-hero { background: linear-gradient(180deg, var(--surface-alt), var(--bg)); padding: var(--sp-12) 0 0; }
+  .home-hero-split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--sp-12); align-items: start; margin-bottom: var(--sp-12); }
+  .home-lead { font-size: var(--fs-lg); line-height: var(--lh-lg); color: var(--text-muted); margin-bottom: var(--sp-6); text-wrap: pretty; }
+  .home-hero-split .home-lead { margin-bottom: 0; }
   /* Sign up a team and Log in: one row at every width, never wrapping to two. */
   .home-cta { display: flex; gap: var(--sp-3); }
   .home-section { padding: var(--sp-16) 0; }
@@ -25,17 +24,19 @@
      its 64px, so the space under it matches the space above. */
   .home-section:not(.is-alt):last-child { padding-bottom: var(--sp-8); }
 
-  .home-feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--sp-12); align-items: center; padding: var(--sp-12) 0; border-top: 1px solid var(--border-subtle); }
+  /* A feature: its words, and its picture beside them, 592px wide whatever it shows. */
+  .home-feature { display: grid; grid-template-columns: minmax(0, 1fr) 592px; gap: var(--sp-12); align-items: center; padding: var(--sp-12) 0; border-top: 1px solid var(--border-subtle); }
   .home-feature:first-child { border-top: 0; padding-top: 0; }
   .home-feature:last-child { padding-bottom: 0; }
+  .home-feature.is-flipped { grid-template-columns: 592px minmax(0, 1fr); }
   .home-feature.is-flipped > :first-child { order: 2; }
-  .home-feature > figure { justify-self: center; }
-  .home-feature > div p { font-size: var(--fs-lg); line-height: var(--lh-lg); color: var(--text-muted); }
-
+  .home-feature > div p { font-size: var(--fs-lg); line-height: var(--lh-lg); color: var(--text-muted); text-wrap: pretty; }
+  /* What a team needs to know before it counts on the feature, such as a beta. */
+  .home-feature > div .home-limit { font-size: var(--fs-md); line-height: var(--lh-md); }
 
   /* Boxes with a coloured edge keep that edge straight: no rounding on its side. */
   .home-start { padding: var(--sp-4); background: var(--bg); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 0 var(--radius) var(--radius) 0; box-shadow: 0 2px 8px rgb(0 0 0 / 0.06); }
-  .home-start p { color: var(--text-muted); margin-bottom: var(--sp-3); }
+  .home-start p { color: var(--text-muted); margin-bottom: var(--sp-3); text-wrap: balance; }
   .home-start .home-start-title { font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 700; color: var(--text); margin-bottom: var(--sp-1); }
   .home-start > :last-child { margin-bottom: 0; }
   .home-start .home-cta, .home-teams { margin-top: var(--sp-2); }
@@ -49,108 +50,203 @@
   /* On a touch screen the link takes a 44px tap, without moving. */
   @media (pointer: coarse) { .home-start .action > a { padding-block: 10px; margin-block: -10px; } }
   .home-end > .home-start { max-width: 592px; margin-inline: auto; }
-  .home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8) var(--sp-12); margin-top: var(--sp-8); }
-  .home-grid p { color: var(--text-muted); }
-  .home-hero-art figcaption { margin-top: var(--sp-2); text-align: center; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-muted); }
 
-  /* The pictures */
-  .home figure { position: relative; margin: 0; }
-  .home-sample { position: absolute; top: 8px; right: 8px; z-index: 2; font: 700 10px/16px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 0 6px; border-radius: 3px; background: #ffdd00; color: #0b0c0c; }
-  .home-caps { display: block; font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
-  .home-muted { color: var(--text-muted); }
-  .home-mono { font-family: var(--mono); font-size: 0.9em; }
-  .home-logo { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--nav); color: var(--accent); font-weight: 700; font-size: 12px; }
-  .home-photo { display: grid; place-items: center; flex: none; width: 76px; height: 92px; border-radius: 6px; background: linear-gradient(160deg, #5b7899, #2e4664); color: rgb(255 255 255 / 0.75); font-size: 24px; font-weight: 700; }
-  .home-qr { display: block; flex: none; width: 72px; background: #fff; }
-  .home-qr svg { display: block; width: 100%; height: auto; }
-  .home-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; background: var(--info); }
-  .home-dot.is-incident { background: var(--incident); }
-  .home-dot.is-exercise { background: var(--exercise); }
-  .home-dot.is-warning { background: var(--warning); }
-  .home-fake-btn { font-weight: 600; font-size: var(--fs-sm); padding: 2px var(--sp-3); border-radius: var(--radius-btn); background: var(--surface-alt); box-shadow: 0 2px 0 color-mix(in srgb, var(--surface-alt) 55%, var(--text)); white-space: nowrap; }
-  .home-fake-btn.is-primary { background: var(--primary); color: var(--on-fill); box-shadow: 0 2px 0 color-mix(in srgb, var(--primary) 60%, #000); }
-
-  .home-browser { width: 100%; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 12px 40px rgb(0 0 0 / 0.18); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-  .home-browser-bar { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; background: var(--surface-alt); border-bottom: 1px solid var(--border-subtle); }
-  .home-browser-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--shade-2); }
-  .home-browser-bar span { margin-left: var(--sp-3); flex: 1; font-size: 12px; color: var(--text-muted); background: var(--bg); border-radius: 4px; padding: 0 var(--sp-2); }
-  .home-browser .home-sample { top: 6px; }
-  .home-app-bar { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-4); background: var(--nav); color: #d5dbe3; border-bottom: 3px solid var(--accent); font-weight: 600; white-space: nowrap; }
-  .home-app-bar .brand { color: #fff; font-size: var(--fs-md); margin-right: var(--sp-2); }
-  .home-app-bar .brand span { color: var(--accent); }
-  .home-app-bar .is-current { color: #fff; box-shadow: inset 0 -3px var(--accent); }
-  .home-app-body { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); }
-  .home-team-head { display: flex; gap: var(--sp-3); align-items: center; }
-  .home-team-head div { display: flex; flex-direction: column; }
-  .home-team-head strong { font-size: var(--fs-xl); line-height: var(--lh-xl); }
-  .home-team-head div span { font-size: var(--fs-xs); color: var(--text-muted); }
-  .home-next-up { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-4); align-items: center; padding: var(--sp-3); border: 1px solid var(--border-subtle); border-left: 4px solid var(--primary); border-radius: 0 var(--radius) var(--radius) 0; }
-  .home-next-up > div { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-  .home-big { font-size: var(--fs-xl); line-height: var(--lh-xl); }
-  .home-app-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
-  .home-panel { padding: var(--sp-3); border: 1px solid var(--border-subtle); border-radius: var(--radius); }
-  .home-panel ul { margin-top: var(--sp-2); }
-  .home-panel li { display: flex; gap: var(--sp-2); align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-xs); line-height: var(--lh-xs); }
-  .home-when { min-width: 72px; }
-  .home-when b { display: block; }
-  /* A title that wraps breaks into even lines, never one word alone on the second. */
-  .home-link { color: var(--link); text-decoration: underline; text-wrap: balance; }
-
-  .home-letter { width: 400px; max-width: 100%; aspect-ratio: 8.5 / 11; padding: 34px 38px; display: flex; flex-direction: column; background: #fff; color: #1b1b1b; font-size: 10.5px; line-height: 15px; box-shadow: 0 12px 40px rgb(0 0 0 / 0.18); border-radius: 2px; }
-  .home-letter p { margin-bottom: 10px; color: #1b1b1b; }
-  .home-letter-head { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; }
-  .home-letter-head div { display: flex; flex-direction: column; }
-  .home-letter-head strong { font-size: 1.3em; }
-  .home-letter-hours { font-weight: 700; }
-  .home-letter-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
-  .home-letter-foot > div { display: flex; flex-direction: column; }
-  .home-signature { font-family: "Snell Roundhand", "Segoe Script", cursive; font-size: 2em; line-height: 1.4; color: #1d3f7a; }
-
-  .home-pass { width: 290px; flex: none; display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 16px; background: #13243a; color: #fff; font-size: 13px; box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); }
-  .home-pass-top { display: flex; align-items: center; gap: 8px; }
-  .home-pass .home-logo { width: 30px; height: 30px; font-size: 11px; background: #ffb81c; color: #13243a; }
-  .home-pass-main { display: flex; justify-content: space-between; gap: 12px; }
-  .home-pass-main > div { display: flex; flex-direction: column; }
-  .home-pass-label { color: #ffc400; text-transform: uppercase; font-size: 10px; letter-spacing: 0.06em; font-weight: 600; }
-  .home-pass-name { font-size: 22px; line-height: 28px; margin-bottom: 8px; }
-  .home-pass-qr { align-self: center; display: flex; flex-direction: column; align-items: center; padding: 10px 10px 4px; border-radius: 8px; background: #fff; color: #111; font-family: var(--mono); font-size: 11px; }
-  .home-pass-qr .home-qr { width: 110px; }
-
-  .home-phone { width: 270px; padding: 12px; border-radius: 36px; background: #111; outline: 1px solid var(--border); box-shadow: 0 12px 40px rgb(0 0 0 / 0.25); }
-  .home-phone-screen { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 460px; padding: var(--sp-8) var(--sp-4) var(--sp-4); border-radius: 26px; background: var(--bg); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-  .home-phone .home-sample { top: 24px; right: 28px; }
-  .home-door-title { font-size: var(--fs-lg); line-height: var(--lh-lg); }
-  .home-door-modes { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: var(--radius); background: var(--surface-alt); text-align: center; font-weight: 600; }
-  .home-door-modes .is-current { background: var(--bg); border-radius: var(--radius); box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); }
-  .home-door-scan { display: grid; place-items: center; height: 120px; border-radius: 12px; background: #1d2a38; }
-  .home-door-scan i { width: 80px; height: 80px; border: 3px solid var(--accent); border-radius: 10px; }
-  .home-phone li { display: flex; justify-content: space-between; gap: var(--sp-2); padding: 6px 0; border-bottom: 1px solid var(--border-subtle); }
-
-
-  /* Under 80rem the frame's margins leave too little for a picture beside its words. */
-  @media (width < 80rem) {
-    .home-hero-split, .home-feature { grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
-    .home-feature.is-flipped > :first-child { order: 0; }
+  /* Everything else: a row for each part, its name beside its features once there is room
+     for both. */
+  .home-more > section { padding: var(--sp-8) 0; border-top: 1px solid var(--border); }
+  .home-more > section:last-child { padding-bottom: 0; }
+  .home-more dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6) var(--sp-8); margin: 0; }
+  .home-more dt { font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 700; color: var(--text); }
+  .home-more dd { margin: 0; padding: 0; border: 0; color: var(--text-muted); text-wrap: pretty; }
+  @media (width >= 80rem) {
+    .home-more > section { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: var(--sp-8); }
   }
-  @media (max-width: 900px) {
-    .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-8); }
+
+  /* The pictures: screens of the app at their real size, scaled by --zoom. A media query
+     reads the reader's window, not the picture, so the pictures set the layout a screen of
+     that size has themselves. The letter, the Wallet card, and the sticker keep fixed
+     colors, since they look the same in light and dark. A contrast theme leaves the
+     pictures alone, as it would a photo: it would take away their bars and edges. */
+  .home-picture { --zoom: 0.72; --home-shadow: 0 12px 40px rgb(0 0 0 / 0.18); --home-case: light-dark(#101418, #2b353f); forced-color-adjust: none; }
+  .home-picture u { color: var(--link); text-underline-offset: 0.15em; }
+  .home-picture :is(p, .title, .lead, .heading, .subheading, .table-wrap) { margin: 0; }
+  .home-picture :is(.title, .lead, .heading, .subheading) { display: block; }
+  .home-picture .btn { min-width: 0; min-height: 0; }
+  .home-screen { zoom: var(--zoom); overflow: hidden; background: var(--bg); }
+  .home-sample { position: absolute; top: 8px; right: 8px; z-index: 1; font: 700 10px/16px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 0 6px; border-radius: 3px; background: #ffdd00; color: #0b0c0c; }
+
+  /* A browser window, and a phone or an iPad. */
+  .home-window, .home-device, .home-letter, .home-pass, .home-sticker { position: relative; box-shadow: var(--home-shadow); }
+  .home-window { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .home-window-bar { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; background: var(--surface-alt); border-bottom: 1px solid var(--border-subtle); }
+  .home-window-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+  .home-window-bar span { margin-inline: 12px 72px; flex: 1; font-size: 12px; line-height: 20px; color: var(--text-muted); background: var(--bg); border-radius: 4px; padding: 0 8px; }
+  .home-device { width: fit-content; padding: 9px; border-radius: 34px; background: var(--home-case); outline: 1px solid rgb(255 255 255 / 0.18); outline-offset: -1px; }
+  .home-device > .home-screen { border-radius: calc(26px / var(--zoom)); }
+  .home-device > .home-sample { top: -7px; right: 32px; }
+  .is-phone > .home-screen { width: 375px; }
+  .is-tablet > .home-screen { width: 820px; }
+
+  /* The app's top bar: whole on a desktop, and Menu, the team, and you on a phone. */
+  .home-bar { display: flex; align-items: center; gap: var(--sp-3); height: 56px; padding: 0 var(--sp-2); background: var(--nav); color: #fff; border-bottom: 4px solid var(--accent); white-space: nowrap; }
+  .home-bar > strong { display: inline-flex; align-items: center; gap: var(--sp-1); font-weight: 600; }
+  .home-bar .avatar { font-style: normal; }
+  .home-bar > .home-brand { display: block; font-size: var(--fs-lg); font-weight: 700; }
+  .home-brand b { color: var(--accent); }
+  .home-slash { font-size: var(--fs-lg); font-style: normal; font-weight: 300; color: rgb(255 255 255 / 0.45); }
+  .home-search { display: flex; align-items: center; gap: var(--sp-2); flex: 0 1 320px; margin-left: auto; padding: 7px var(--sp-3); border: 1px solid rgb(255 255 255 / 0.3); border-radius: var(--radius); background: rgb(255 255 255 / 0.1); color: rgb(255 255 255 / 0.75); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+  .home-search kbd { margin-left: auto; padding: 0 6px; border: 1px solid rgb(255 255 255 / 0.4); border-radius: var(--radius); font: inherit; font-size: var(--fs-xs); }
+  .home-bar-site { margin-left: auto; font-size: var(--fs-sm); color: rgb(255 255 255 / 0.8); }
+  .home-bar.is-compact { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .home-bar.is-compact > span { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: 600; }
+  .home-bar.is-compact > span:last-child { justify-content: flex-end; gap: var(--sp-4); }
+  .home-window .is-compact { display: none; }
+
+  /* A team page: its parts one under the other, and the side navigation, fading out where
+     the page ends. */
+  .home-app { display: flex; gap: var(--sp-8); padding: 0 var(--sp-2); }
+  .home-nav { flex: none; width: var(--side-nav-width); contain: size; overflow: hidden; mask-image: linear-gradient(#000 calc(100% - var(--sp-8)), transparent); padding-top: var(--sp-2); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+  .home-nav ul { padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
+  .home-nav ul:first-child { padding-top: 0; }
+  .home-nav li { padding: var(--sp-2) var(--sp-3); }
+  .home-nav .is-current { font-weight: 700; box-shadow: inset 4px 0 var(--primary); }
+  .home-page { display: flex; flex-direction: column; gap: var(--sp-6); flex: 1; min-width: 0; padding: var(--sp-3) 0 var(--sp-6); }
+  .home-device .home-page { gap: var(--sp-4); padding: var(--sp-3) var(--sp-2) var(--sp-4); }
+  .is-phone .home-crest { width: 48px; height: 48px; }
+
+  /* The Dashboard, down to its totals. */
+  #home-dashboard { --zoom: 0.8; }
+  .home-head { display: flex; align-items: center; gap: var(--sp-4); }
+  .home-crest { flex: none; }
+  .home-cards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-6); align-items: start; }
+  .home-attention li { display: flex; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border-subtle); }
+  .home-attention li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .home-attention div { flex: 1; }
+  .home-attention u { display: block; font-weight: 700; }
+  .home-attention .icon { align-self: center; color: var(--text-muted); }
+  .home-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-4); }
+
+  /* Take attendance: an ID card held up to the camera, beside who it recorded. */
+  #home-door { --zoom: 0.7; }
+  .home-door { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-6); align-items: start; }
+  .home-door > div { display: grid; gap: var(--sp-3); }
+  .home-picture .home-camera { max-width: none; aspect-ratio: 1.2; background: linear-gradient(160deg, #59636d, #20262c); }
+  .home-camera .home-pass { position: absolute; top: 46%; left: 50%; translate: -50% -79%; rotate: -2deg; }
+  .home-camera .home-sample { display: none; }
+
+  /* A check: each line with its answers. */
+  .home-line { padding-top: var(--sp-2); }
+
+  /* The verify page, for a letter and for a card. */
+  .home-verify .hint { display: block; }
+  .home-verify .home-portrait { width: 88px; height: 88px; border: 1px solid var(--border-subtle); border-radius: var(--radius); }
+
+  /* An object with a QR code, and the phone that opened it. */
+  .home-pair { --zoom: 0.7; max-width: 592px; }
+  .home-pair > .home-picture-inside { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+  .home-qr { flex: none; background: #fff; }
+
+  /* The letter, like the PDF: Arial on white paper, the verify code at the bottom left. */
+  .home-letter { zoom: 0.71; flex: none; width: 420px; aspect-ratio: 8.5 / 11; display: flex; flex-direction: column; gap: 10px; padding: 32px 40px 24px; background: #fff; color: #1b1b1b; font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 15px; }
+  .home-letter-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .home-letter .home-crest { width: 46px; height: 46px; }
+  .home-signature { display: block; font: 700 17px/24px "Snell Roundhand", "Segoe Script", cursive; }
+  .home-letter-verify { display: flex; align-items: center; gap: 6px; margin: auto 0 0 -18px; font-size: 8.5px; line-height: 11px; }
+  .home-letter-verify .home-qr { width: 42px; }
+
+  /* The ID card, in the Wallet pass's own colors. */
+  .home-pass { flex: none; width: 280px; display: flex; flex-direction: column; gap: 16px; padding: 14px 16px 16px; border-radius: 14px; background: rgb(28 45 66); color: #fff; }
+  .home-pass-top { display: flex; align-items: center; gap: 10px; }
+  .home-pass .home-crest { width: 34px; height: 34px; }
+  .home-pass b { display: block; color: rgb(255 196 0); font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  .home-pass-name { display: flex; justify-content: space-between; gap: 12px; font-size: 22px; line-height: 28px; }
+  .home-pass .home-portrait { width: 72px; border-radius: 4px; }
+  .home-pass-facts { display: flex; justify-content: space-between; font-size: 14px; line-height: 20px; }
+  .home-pass-code { align-self: center; margin-top: 8px; padding: 6px 6px 4px; border-radius: 6px; background: #fff; color: #111; text-align: center; font: 600 12px/16px var(--mono); }
+  .home-pass-code .home-qr { width: 116px; }
+
+  /* A checklist sticker, like the PDF: 4 by 2 inches, at 72px to the inch. */
+  .home-sticker { flex: none; display: flex; align-items: center; gap: 13px; width: 288px; height: 144px; padding: 14px; border-radius: 6px; background: #fff; color: rgb(17 24 39); font-family: Arial, Helvetica, sans-serif; }
+  .home-sticker .home-qr { width: 116px; }
+  .home-sticker p > * { display: block; }
+  .home-sticker strong { font-size: 18px; line-height: 24px; }
+  .home-sticker span:not(.home-sample) { font-size: 12px; line-height: 16px; }
+  .home-sticker small { margin-top: 4px; font-size: 9px; line-height: 14px; color: rgb(75 85 99); }
+
+  /* Under 88rem the frame's margins leave too little for a picture beside its words. */
+  @media (width < 88rem) {
+    .home-feature, .home-feature.is-flipped { grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
+    .home-feature.is-flipped > :first-child { order: 0; }
+    .home-feature > div { max-width: 60ch; }
+  }
+  /* Just over a phone, and where the frame's margins start, they leave less than 592px. */
+  @media (600px < width < 41rem), (64rem <= width < 68rem) {
+    .home-feature .home-picture-inside { zoom: 0.89; }
+  }
+  /* Under 80rem there is too little room for the pictures' side navigation, or for the
+     start box beside the title. */
+  @media (width < 80rem) {
+    .home-hero-split { grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); margin-bottom: var(--sp-8); }
+    .home-nav { display: none; }
   }
 
   @media (max-width: 600px) {
     .home h1 { font-size: 32px; line-height: 38px; }
     .home-wrap { padding: 0 var(--sp-4); }
-    .home-hero { padding: var(--sp-8) 0 var(--sp-6); }
+    .home-hero { padding-top: var(--sp-8); }
     .home-section, .home-feature { padding: var(--sp-8) 0; }
     .home-section:not(.is-alt):last-child { padding-bottom: 0; }
     /* The buttons fill the row, each as wide as its words need, and teams fill the box. */
     .home-cta .btn { flex: 1 1 auto; }
     .home-teams { width: 100%; }
-    .home-hero-art { display: none; }
-    .home-hide-sm { display: none; }
-    .home-app-cols, .home-next-up, .home-grid { grid-template-columns: minmax(0, 1fr); }
-    .home-next-up { grid-template-columns: auto minmax(0, 1fr); }
-    .home-letter { width: 100%; padding: 22px 24px; font-size: 8.5px; line-height: 12.5px; }
-    .home-letter p { margin-bottom: 7px; }
-    .home-letter .home-qr { width: 54px; }
+    .home-more dl { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+
+    /* A phone shows one thing at a time: a phone's own screens, and the letter or the card
+       without the page its QR code opens. */
+    .home-picture, #home-dashboard, #home-door { --zoom: 0.8; width: fit-content; margin-inline: auto; }
+    .home-pair > .home-picture-inside { flex-direction: column; gap: var(--sp-6); }
+    .home-verify { display: none; }
+    .home-letter { zoom: 0.78; }
+    .is-tablet > .home-screen { width: 375px; }
+    .home-door { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+    /* As tall as on the iPad, so the camera cuts no words off the card. */
+    .home-picture .home-camera { aspect-ratio: 1.1; }
+    .home-cards { grid-template-columns: minmax(0, 1fr); }
+    .home-stats { grid-template-columns: 1fr 1fr; }
+    .home-hide-phone, .home-picture .home-hide-phone { display: none; }
+    /* A window turns into a phone. */
+    .home-window { padding: 9px; border: 0; border-radius: 34px; overflow: visible; background: var(--home-case); outline: 1px solid rgb(255 255 255 / 0.18); outline-offset: -1px; }
+    .home-window-bar, .home-window .home-bar:not(.is-compact) { display: none; }
+    .home-window .is-compact { display: grid; }
+    .home-window .home-screen { width: 375px; border-radius: 32px; }
+    .home-window .home-page { gap: var(--sp-4); }
+    .home-window .home-sample { top: -7px; right: 32px; }
+    #home-dashboard .home-screen { height: 812px; }
+    /* The line under the team's name takes the full width, as on the Dashboard. */
+    #home-dashboard .home-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-2) var(--sp-3); }
+    #home-dashboard .home-head > div { display: contents; }
+    #home-dashboard .home-head .hint { grid-column: 1 / -1; }
+    #home-dashboard .home-crest { width: 48px; height: 48px; }
+    #home-dashboard .home-head .title { font-size: var(--fs-xl); line-height: var(--lh-xl); }
+    /* The report's bars, without the table that says the same. */
+    #home-report .table-wrap { display: none; }
   }
+  /* The narrowest phones, 320px and up, have 288px for a picture. */
+  @media (max-width: 360px) {
+    .home-picture, #home-dashboard, #home-door { --zoom: 0.7; }
+    .home-letter { zoom: 0.68; }
+  }
+  /* A phone zoomed in has less than that, so the pictures shrink to fit. */
+  @media (max-width: 319px) {
+    .home-picture-inside { zoom: 0.75; }
+  }
+}
+
+/* chart.css and dashboard.css sit outside any layer, so these do too. */
+.home-picture .card { grid-column: auto; }
+/* A team admin's totals are links to their reports. */
+.home-picture .chart-stat .label { color: var(--link); }
+@media (max-width: 600px) {
+  #home-dashboard .dash-row { flex-direction: column; gap: 0; }
+  #home-dashboard .dash-row-when { flex-direction: row; gap: var(--sp-2); width: auto; }
 }
