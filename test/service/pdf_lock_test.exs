@@ -76,7 +76,7 @@ defmodule Service.PDFLockTest do
     locked = PDFLock.lock(plain)
 
     # About 230 KB of ciphertext holds "Tax" by chance about 1 run in 40.
-    for text <- ["Tax", "credit", "Treasurer", "D:2026", "Typst"] do
+    for text <- ["Tax", "credit", "Treasurer", "D:20", "Typst"] do
       assert plain =~ text
       refute without_streams(locked) =~ text
     end
